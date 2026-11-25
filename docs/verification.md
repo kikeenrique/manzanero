@@ -2193,7 +2193,7 @@ So on a physical watch every command family has now run inside the probe, except
 | `--signed` on a binary signed without the hardened runtime | Refused: "is not signed with the hardened runtime" |
 | The table with AVConference's entry taken out, then restored | `InterfaceTableCoverageTests` failed on it; and `check:hardened` on the build made from it reported `native-recording` missing (1 of 13 capabilities) and failed |
 
-A first version of the task failed now and then on a correct signature: `grep -q` in a pipe closed it early and, with `pipefail`, `codesign`'s broken pipe failed the check; the signature is now read whole before it is matched. The Developer ID path (`release:notarize` running `check:hardened --signed` on the notarized binary) has not run yet; it runs in the next release.
+A first version of the task failed now and then on a correct signature: `grep -q` in a pipe closed it early and, with `pipefail`, `codesign`'s broken pipe failed the check; the signature is now read whole before it is matched. The Developer ID path ran first the same night, in a release: `release:notarize` ran `check:hardened --signed` on the signed, notarized binary, and `doctor` loaded all 13 capabilities under the Developer ID signature before anything was published. GitHub's CI runner passed the commit check (`check:hardened` on its build) the same night.
 
 ### The Duo simulator's inner display in other orientations
 
