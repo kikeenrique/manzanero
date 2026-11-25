@@ -18,6 +18,7 @@ mise run test                       # all Swift tests through xcsift; a compiler
 mise run cli -- --help              # run .build/debug/manzanero; does NOT build first
 mise run cli tap 0.5 0.5 --device <UDID> --dry-run   # print the planned invocation, touch nothing
 mise tasks validate                 # after editing task definitions
+mise run check:hardened             # the build under the hardened runtime; doctor must load every private interface
 ```
 
 - The `test` task takes no arguments. Run one suite or test directly, keeping the task's cache path and formatter:

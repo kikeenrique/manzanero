@@ -143,7 +143,7 @@ Host configuration formats vary. Set a suitable working directory: relative file
 
 ## For contributors
 
-Run `mise run test` for local checks and `mise tasks validate` for task definitions. Device tests are opt-in and may mutate the selected device; read their help first.
+Run `mise run test` for local checks, `mise run check:hardened` to run the build under the hardened runtime a release is signed with, and `mise tasks validate` for task definitions. Device tests are opt-in and may mutate the selected device; read their help first.
 
 Start with [architecture and dependencies](docs/dependencies.md), [development tasks](docs/development-tasks.md), the [roadmap](docs/roadmap.md) and [verification](docs/verification.md). The [live check plan](docs/live-check-plan.md) lists what still has to be run on hardware. Protocol and implementation references are collected in [accessibility notes](docs/accessibility-protocol.md), [transport notes](docs/transport.md) and the [AXe review](docs/axe-physical-review.md). The [probe app](docs/probe-app.md) is a fixture iOS app for measuring touch delivery, driven by the [touch measurement runner](docs/probe-touch-runner.md), and for checking [app log capture](docs/app-logs.md) and text entry against known values. Repository workflow rules are in [AGENTS.md](AGENTS.md); how the docs are kept consistent is in [documentation maintenance](docs/documentation-review.md), and CI history in the [CI review](docs/ci-review.md).
 

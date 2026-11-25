@@ -12,7 +12,7 @@ The test now explicitly marks that task closure `@Sendable`, requiring the compi
 
 ## Changes
 
-- Build/test CI runs on main pushes and pull requests, using the project's mise tasks and device-free native sender tests.
+- Build/test CI runs on main pushes and pull requests, using the project's mise tasks and device-free native sender tests, and runs the build under the hardened runtime (`check:hardened`).
 - Dependency and debug caches are shared by CI and packaging; release products have a separate cache. Keys distinguish OS, architecture, compiler toolchain, package inputs and build commits.
 - Superseded ordinary CI runs are cancelled. Release runs on a ref are serialized without cancellation.
 - `mise run release <version>` checks a clean worktree, the declared version and any existing tag before pushing a tag. Published assets remain immutable.

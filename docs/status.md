@@ -64,11 +64,16 @@ A result says which accessibility route a command took: `serviceDirectory: own-t
 
 The same order as the roadmap's [next list](roadmap.md#next-in-the-order-suggested).
 
-1. **A release**: a lot changed since v0.1.0-beta.3 (new commands and options, `reboot`, the watch's crown, typing, buttons, video and `logs`, the iPhone Duo's two displays, fixes for an iPad's and a watch's panels); one command from the human owner's terminal.
-2. **Apple TV, only if it happens again**: error 25004 on `wake`; a `wake` that waits for the HID service; services that stop answering while awake (collect logs first).
-3. **Waiting on something outside**: the `.xcappdata` export, for a sample from Xcode's Devices window; a press at a point of the first-generation remote's touch surface, for a case that needs it. Durable sessions are put off by the human owner's decision.
+1. **Apple TV, only if it happens again**: error 25004 on `wake`; a `wake` that waits for the HID service; services that stop answering while awake (collect logs first).
+2. **Waiting on something outside**: the `.xcappdata` export, for a sample from Xcode's Devices window; a press at a point of the first-generation remote's touch surface, for a case that needs it; the Duo simulator's Home Screen tree, on the next iOS runtime; a real `profile remove`, the next time Apple's watchOS logging profile is installed. Unclassified failures get a category as each is met. Durable sessions and the input drain under load are put off by the human owner's decision.
 
 A release is one command, `mise run release <version>`, whenever the human owner chooses; its binaries are signed with the Developer ID and notarized on the human owner's Mac ([releasing](releasing.md#publish-a-beta)).
+
+## Done on the night of 2026-11-25
+
+- **Every build checked under the hardened runtime**: `check:hardened` runs a build with the hardened runtime a release is signed with and fails when `doctor` cannot load a private interface; CI runs it on every commit and `release:notarize` on the signed binary before it publishes, with a test that keeps `doctor`'s table complete ([releasing](releasing.md#the-hardened-runtime)).
+- **No evidence in the binary's own texts**: help, MCP descriptions and results say what a command does and its limits, not where it was seen working, and a test keeps it so; the tester guide shipped in each archive was brought up to date.
+- **The Duo simulator**: its unfolded inner display is always `rot90`; its Home Screen tree is still empty on its runtime; two of its open items closed.
 
 ## Done on 2026-11-25
 

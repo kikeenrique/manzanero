@@ -82,6 +82,6 @@ Run these as `mise run <task> ...`. They use explicit targets and write their wo
 
 Keep compiler/package caches, temporary tools and downloaded references under visible `tmp/`; build products use `.build/`. Never commit device artifacts or pairing records.
 
-The main-push/pull-request CI runs task validation, the build and the Swift tests. It cancels superseded runs. CI and beta packaging share dependency and debug caches; release products have a separate cache. See [release workflows](releasing.md#ci-and-caching) for the paths and invalidation rules.
+The main-push/pull-request CI runs task validation, the build, the hardened-runtime check (`check:hardened`) and the Swift tests. It cancels superseded runs. CI and beta packaging share dependency and debug caches; release products have a separate cache. See [release workflows](releasing.md#ci-and-caching) for the paths and invalidation rules.
 
 After editing task definitions, check Bash syntax, task discovery/help and `mise tasks validate`. Run the affected task when its behavior changed. The layout follows [mise file tasks](https://mise.jdx.dev/tasks/file-tasks.html).
