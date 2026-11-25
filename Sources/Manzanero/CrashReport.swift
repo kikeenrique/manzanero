@@ -80,7 +80,7 @@ struct LastCrashQuery: Sendable, Equatable {
             plan["listing"] = ["executable": "/usr/bin/xcrun", "arguments": listingPlan?.arguments ?? []]
             plan["download"] = ["executable": "/usr/bin/xcrun", "arguments": (try? DeviceCommand.plan(physical: true, device: device, operation: "report", operands: ["<report.ips>", "<tmp/crash-…/report.ips>"]))?.arguments ?? [],
                                 "maxDownloads": Self.maxDownloads]
-            plan["execution"] = "Lists systemCrashLogs without recursion, keeps .ips names newer than --since (and starting with '<process>-' for --process), downloads the newest into tmp/ one at a time (at most \(Self.maxDownloads)) until a header matches the bundle or process, deletes non-matching downloads, and parses the match. The download route is not yet verified on hardware."
+            plan["execution"] = "Lists systemCrashLogs without recursion, keeps .ips names newer than --since (and starting with '<process>-' for --process), downloads the newest into tmp/ one at a time (at most \(Self.maxDownloads)) until a header matches the bundle or process, deletes non-matching downloads, and parses the match."
         } else {
             plan["backend"] = "host-files"
             plan["directory"] = "~/Library/Logs/DiagnosticReports"

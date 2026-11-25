@@ -85,8 +85,7 @@ struct ConsoleCapture: Sendable, Equatable {
             plan["arguments"] = physicalArguments(json: directory.appendingPathComponent("launch.json").path)
             plan["backend"] = "devicectl"
             plan["hardDeadlineSeconds"] = hardDeadlineSeconds
-            plan["liveVerification"] = "one iPhone 13 mini"
-            plan["execution"] = "Relaunches the app attached to devicectl's console. At the duration devicectl receives SIGINT, which it forwards to the app, so the app always ends then (--terminate changes nothing). On the one phone checked, stdout, stderr and (with --os-log) mirrored log lines at info and above reached the host, and an app that aborted was reported with its output and signal."
+            plan["execution"] = "Relaunches the app attached to devicectl's console. At the duration devicectl receives SIGINT, which it forwards to the app, so the app always ends then (--terminate changes nothing). On a device stdout, stderr and (with --os-log) mirrored log lines at info and above reached the host, and an app that aborted was reported with its output and signal."
         } else {
             plan["arguments"] = simulatorArguments(stdout: directory.appendingPathComponent("stdout.txt").path,
                                                    stderr: directory.appendingPathComponent("stderr.txt").path)
@@ -270,9 +269,9 @@ enum AppConsole {
             "stdoutBytes": out.total, "stderrBytes": err.total, "truncated": out.truncated || err.truncated || stopReason == "byteLimit",
             "stopReason": stopReason, "terminatedByTool": stopReason != "exited", "exitStatus": exitStatus,
             "devicectlOutcome": outcome, "osLog": capture.osLog, "seconds": capture.seconds,
-            "appOutputObserved": observed, "liveVerification": "one iPhone 13 mini", "launchJSON": json.path,
+            "appOutputObserved": observed, "launchJSON": json.path,
             "note": observed
-                ? "stdout includes devicectl's own status lines. On the one phone checked, stdout, stderr and (with --os-log) mirrored log lines at info and above were bridged."
+                ? "stdout includes devicectl's own status lines. On a device stdout, stderr and (with --os-log) mirrored log lines at info and above were bridged."
                 : "No app output was captured: only devicectl's own status lines (if any) arrived. The app may simply have printed nothing in this window.",
         ]
         if !observed { result["captured"] = false }

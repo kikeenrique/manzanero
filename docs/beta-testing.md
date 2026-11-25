@@ -18,7 +18,7 @@ Updates use `brew update && brew upgrade manzanero`. The formula records the bet
 
 For a manual release archive, download matching assets and `SHA256SUMS` from the same release. v0.1.0-beta.1's checksum file lists two archive names (the same file twice), so download both for `shasum -a 256 -c SHA256SUMS`; later betas have one archive, `manzanero-aarch64-apple-darwin.tar.gz`. Extract it, keep `lib/` beside the executable and add that directory to PATH.
 
-Archives are ad-hoc signed, without Developer ID notarization. They do not provide Apple-verified publisher identity. Installed with Homebrew, the tool ran at once on the one Mac tried, because Homebrew's download is not quarantined; an archive downloaded by hand in a browser is quarantined, and Gatekeeper is expected to refuse it, which nobody has tried; install through the tap.
+Since v0.1.0-beta.3 the executable is signed with a Developer ID and notarized by Apple, and Gatekeeper's assessment of each release reports it as notarized (`spctl` finds the notarization online: a single executable cannot hold a stapled ticket). Install through the tap; an archive downloaded by hand in a browser has not been tried. Earlier betas were signed ad hoc. Every release is checked under the hardened runtime it is signed with before it is published ([releasing](releasing.md#the-hardened-runtime)).
 
 ## Prepare the Mac and device
 
@@ -26,7 +26,7 @@ Archives are ad-hoc signed, without Developer ID notarization. They do not provi
 - Xcode 27 or later, the full application, selected as the active developer directory, license accepted and developer components installed. From v0.1.0-beta.2, `manzanero doctor` reports an older Xcode as an unmet requirement; v0.1.0-beta.1 has no such check.
 - A paired, trusted device with Developer Mode enabled, or a booted simulator addressed by its UUID (`--simulator <UUID>`).
 - For the verified UI flows: awake/unlocked device and **Settings → Developer → Enable UI Automation** enabled.
-- For native recording with the macOS firewall on: a rule allowing incoming connections for the installed `manzanero` executable. The beta archive is ad-hoc signed, so it is not allowed automatically. `manzanero doctor` reports the state and the path; see [recording](recording.md#the-macos-firewall-can-drop-the-video).
+- For native recording with the macOS firewall on: incoming connections allowed for the installed `manzanero` executable, by a rule or by the firewall's setting that allows signed software. `manzanero doctor` reports the state and the path; see [recording](recording.md#the-macos-firewall-can-drop-the-video).
 
 ```sh
 manzanero devices
@@ -38,7 +38,7 @@ manzanero button home --device <hardware-UDID>
 
 Ensure the output parent directory exists. Readiness reports CoreDevice prerequisites and separate display/passcode observations; it does not verify UI Automation or prove current UI unlock.
 
-The live evidence is mostly iPhone 13 mini on iOS 27.2.1, with macOS 27.2.1/Xcode 27.2. Accepting another device ID does not verify that hardware.
+Which commands have run on which kinds of device is in the [status page](status.md), kept current with each run; the binary itself makes no such claims. Accepting another device ID does not verify that hardware.
 
 ## Testing safely and usefully
 
@@ -56,4 +56,12 @@ Launch the installed executable with argument `mcp` from your host configuration
 
 Include the release version, host macOS/Xcode versions, device model/OS, redacted command, expected result and stderr. Review captures, app inventories, paths and `tmp/` contents before sharing. Never upload pairing records, credentials or commercial application binaries.
 
-Known gaps include recording recovery, device-side release after a failure (the Mac only [quarantines](native-input.md#quarantine-after-an-uncertain-release) the device), devices other than one iPhone 13 mini and one Apple TV 4K, and Apple Watch and iPhone Duo hardware (simulators only so far). The Apple TV work, `batch`, the searching `scroll`, `pair`, sound in a recording and physical `logs` came after v0.1.0-beta.1 and are in v0.1.0-beta.2. Check [feature status](feature-status.md), the [roadmap](roadmap.md#pending) and [verification](verification.md) before interpreting a failure.
+Lasting limits worth knowing before reading a failure:
+
+- After an input whose release is unknown the Mac only [quarantines](native-input.md#quarantine-after-an-uncertain-release) the device; nothing on the device is released by the tool.
+- An Apple TV's accessibility commands need the tool's own pairing (`manzanero pair`, [transport](transport.md#a-pairing-of-the-tools-own)).
+- An Apple Watch's `logs` receives nothing unless Apple's watchOS logging profile is installed, for three days at a time ([app logs](app-logs.md#an-apple-watch)).
+- `fold`, `unfold` and `hinge` are for an iPhone Duo simulator; a physical Duo is folded by hand, and every command follows the display in use.
+- A simulator refuses `wake` and `paste`.
+
+What is open now, and what has run where, is in the [status page](status.md); the evidence is in [verification](verification.md).

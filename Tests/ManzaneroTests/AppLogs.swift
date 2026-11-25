@@ -673,7 +673,7 @@ struct AppDiagnosticsServiceTests {
         #expect((logsPlan["bounds"] as? [String: Any])?["hardDeadlineSeconds"] as? Double == 15)
         #expect((((logsPlan["targetResolution"] as? [[String: Any]])?.first)?["query"] as? [String: Any])?["arguments"] as? [String] == ["simctl", "get_app_container", uuid, "com.example.app", "app"])
         let consolePlan = try object(await service().run(["console", "com.example.app", "--seconds", "5", "--device", "phone"], dryRun: true).data)
-        #expect(consolePlan["liveVerification"] as? String == "one iPhone 13 mini" && consolePlan["readOnly"] as? Bool == false && (consolePlan["execution"] as? String)?.contains("forwards to the app") == true)
+        #expect(consolePlan["liveVerification"] == nil && consolePlan["readOnly"] as? Bool == false && (consolePlan["execution"] as? String)?.contains("forwards to the app") == true)
         let simConsole = try object(await service().run(["console", "com.example.app", "--seconds", "5", "--simulator", uuid], dryRun: true).data)
         #expect((simConsole["arguments"] as? [String])?.prefix(3) == ["simctl", "launch", "--terminate-running-process"])
         let crash = try object(await service().run(["last-crash", "--process", "Example", "--device", "phone"], dryRun: true).data)

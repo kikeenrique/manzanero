@@ -23,7 +23,6 @@ struct PairCommand: Equatable, Sendable {
         ["backend": "remote-pairing", "operation": Self.operation, "device": device, "forget": forget,
          "pinSource": pinFile.map { "file \($0), waited for up to \(Self.pinWaitSeconds) seconds" } ?? "the terminal",
          "hostName": RemotePairingClient.hostName,
-         "liveVerification": "one Apple TV 4K (3rd generation), tvOS 27.2",
          "execution": forget
             ? "Delete this Mac's pairing identity for the device. Nothing is sent to the device, which keeps the host in its list until it is removed there."
             : "Read the device's details for its hardware identifier, its name and its address. If a stored identity is still known to the device (pair-verify at its pairing service), stop there. Otherwise find the manual-pairing service the device advertises while its pairing screen is open, start a pairing there, take the PIN the device shows, finish the pairing and store the identity; then verify it on a new connection. No input is sent to the device."]
