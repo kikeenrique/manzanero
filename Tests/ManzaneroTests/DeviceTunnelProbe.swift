@@ -117,7 +117,7 @@ struct AccessibilityShimSelectorProbeTests {
         // (`AXAuditObjectTransportManager` in the AccessibilityAudit
         // framework, asked on the Mac): a typed dictionary, never a plain
         // name. On 2026-11-20 a plain name made the Apple TV's axauditd abort
-        // (SIGABRT), twice (docs/verification.md#an-element-read-through-the-shim).
+        // (SIGABRT), twice (docs/verification/transport.md#an-element-read-through-the-shim).
         // The attributes asked for are named in MANZANERO_SHIM_ATTRIBUTES,
         // comma-separated, so that a new one is tried alone.
         func attribute(_ name: String) -> NSDictionary {

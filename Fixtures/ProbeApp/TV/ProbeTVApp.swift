@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The tvOS probe: reports which Siri Remote command the app received, so
 /// Manzanero's `remote` can be checked without opening anyone's own apps
-/// (docs/probe-app.md#tvos-probe). Separate from the iOS probe; it shares
+/// (docs/internals/probe-app.md#tvos-probe). Separate from the iOS probe; it shares
 /// no state with it.
 @main
 struct ProbeTVApp: App {

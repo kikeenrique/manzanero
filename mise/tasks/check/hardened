@@ -12,7 +12,7 @@
 # with the same flags as the operations (AppleInterfaceAvailability.m), and a
 # unit test keeps that table complete (InterfaceTableCoverageTests). CI runs
 # this on every commit; release:notarize runs it on the signed binary before
-# it publishes (docs/releasing.md#the-hardened-runtime).
+# it publishes (docs/contributing/releasing.md#the-hardened-runtime).
 set -euo pipefail
 
 binary="${usage_binary:-.build/debug/manzanero}"

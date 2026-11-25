@@ -4,7 +4,7 @@
 // (com.apple.accessibility.axAuditDaemon.remoteserver.shim.remote), which
 // remoted serves to the framework's helper. No service directory connection
 // of this process is opened, so the device does not reset remoted's
-// (docs/transport.md#the-cost-of-this-route). Experimental.
+// (docs/internals/transport.md#the-cost-of-this-route). Experimental.
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
 #include <string.h>

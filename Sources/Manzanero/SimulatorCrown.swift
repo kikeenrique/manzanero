@@ -1,7 +1,7 @@
 import AppleDeviceBridge
 import Foundation
 
-/// Digital Crown rotation on a watchOS simulator (docs/other-families.md).
+/// Digital Crown rotation on a watchOS simulator (docs/guides/apple-watch.md).
 /// The simulator's dtuhidd takes `IndigoScrollEvent`s on its scroll service
 /// with an integer delta; one unit moved a SwiftUI `digitalCrownRotation`
 /// value by 0.005 at low sensitivity, so 200 units moved it by 1.
@@ -71,7 +71,7 @@ enum DigitalCrown {
 
     /// `key` and `type` were dispatched on a watchOS 27.2 simulator and
     /// changed nothing, in Calculator and in the system text entry sheet of a
-    /// SwiftUI text field (docs/other-families.md).
+    /// SwiftUI text field (docs/guides/apple-watch.md).
     static let keyboardRefusal = "Keyboard events do not reach watchOS: key and keyboard-event typing were dispatched on a watchOS 27.2 simulator and changed nothing, even in the system text entry sheet. type uses the watch's on-screen keyboard instead. No input sent."
 
     static func checkFamily(_ input: SimulatorInput, info: SimulatorDeviceInfo) throws {

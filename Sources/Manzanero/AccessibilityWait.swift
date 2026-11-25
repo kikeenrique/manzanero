@@ -14,7 +14,7 @@ struct AccessibilityWait {
         /// `visible`, and the snapshot value is exactly this string.
         case value(String)
         /// `visible`, and the live focused attribute (28) is true: the
-        /// Apple TV focus (docs/other-families.md).
+        /// Apple TV focus (docs/guides/apple-tv.md).
         case focused
 
         var name: String {

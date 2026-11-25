@@ -58,7 +58,7 @@ jobs:
             swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-release-${{ hashFiles('Package.swift', 'Package.resolved') }}-
             swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-release-
       # The whole job is one mise task, which also runs on the human owner's
-      # Mac when no workflow run comes (docs/releasing.md). A pushed tag gets a
+      # Mac when no workflow run comes (docs/contributing/releasing.md). A pushed tag gets a
       # draft prerelease, unseen by the public: its binaries are signed with
       # the human owner's Developer ID and notarized on that Mac, which then
       # replaces the archive and publishes it (mise run release:notarize). No

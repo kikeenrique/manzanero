@@ -7,7 +7,7 @@ import ProbeCore
 /// The tree is a JSON object with a `nodes` array; each node may carry `identifier` and
 /// `value` scalars (Sources/Manzanero/AccessibilitySnapshot.swift). The probe puts its
 /// summary, last-gesture and recent-gestures JSON in the `value` of `probe.touch.summary`,
-/// `probe.touch.last-gesture` and `probe.touch.recent-gestures` (docs/probe-app.md).
+/// `probe.touch.last-gesture` and `probe.touch.recent-gestures` (docs/internals/probe-app.md).
 ///
 /// A node may also carry `nativeAttributes`, string metadata copied from native attributes
 /// `5003`, `5004` and `3003`. On one phone `3003` held the owning app's bundle identifier

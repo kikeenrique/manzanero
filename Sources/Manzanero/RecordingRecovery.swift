@@ -1,7 +1,7 @@
 import Foundation
 
 /// When a native recording restarts its media session, and what it says
-/// about it afterwards (docs/recording-recovery.md). Pure bookkeeping: the
+/// about it afterwards (docs/internals/recording-recovery.md). Pure bookkeeping: the
 /// recording loop reports packets, pictures and failures with host times in
 /// nanoseconds and acts on the answers.
 struct RecordingRecovery: Sendable {

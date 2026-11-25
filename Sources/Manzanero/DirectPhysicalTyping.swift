@@ -2,8 +2,8 @@ import AppleDeviceBridge
 import Foundation
 
 /// `type`: text as Indigo keyboard events at the current focus, in the
-/// keyboard layout the caller names (docs/physical-typing.md,
-/// docs/keyboard-layouts.md). Shared by the physical and simulator routes.
+/// keyboard layout the caller names (docs/guides/physical-typing.md,
+/// docs/archive/keyboard-layouts.md). Shared by the physical and simulator routes.
 enum DirectPhysicalTyping {
     /// The text and its layout from `type`'s operands: `[text]` or `[text, layout]`.
     static func request(_ operands: [String], subject: String) throws -> (text: String, layout: KeyboardLayout) {

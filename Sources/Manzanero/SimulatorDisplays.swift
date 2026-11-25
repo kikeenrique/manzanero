@@ -111,7 +111,7 @@ enum SimulatorDisplays {
     /// The outer (primary) and inner integrated displays of a foldable
     /// simulator: exactly two integrated displays with a framebuffer, one of
     /// them primary. The iPhone Duo's are LCD (outer) and LCD-1 (inner); no
-    /// device type key marks a foldable (docs/duo-fold-research.md).
+    /// device type key marks a foldable (docs/archive/duo-fold-research.md).
     static func foldable(_ displays: [SimulatorDisplayEntry]) -> (outer: SimulatorDisplayEntry, inner: SimulatorDisplayEntry)? {
         let integrated = displays.filter { $0.isIntegrated && $0.capturable }
         guard integrated.count == 2, let outer = integrated.first(where: \.primary),

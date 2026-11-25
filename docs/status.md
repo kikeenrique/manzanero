@@ -1,6 +1,6 @@
 # Status at a glance
 
-One table of what works where, for a reader who wants the answer before the detail, with the limits that matter under it. [Verification](verification.md) has the evidence: when the two disagree, verification is right and this page is stale. The work still open is in the [roadmap](roadmap.md), and which release carries a change is in the release notes on [GitHub](https://github.com/kikeenrique/manzanero/releases).
+One table of what works where, for a reader who wants the answer before the detail, with the limits that matter under it. [Verification](verification/readme.md) has the evidence: when the two disagree, verification is right and this page is stale. The work still open is in the [roadmap](roadmap.md), and which release carries a change is in the release notes on [GitHub](https://github.com/kikeenrique/manzanero/releases).
 
 The tool runs on an Apple silicon Mac with macOS 26.6 or later and Xcode 27 or later.
 
@@ -66,7 +66,7 @@ A result says which accessibility route a command took: `serviceDirectory: own-t
 
 The [roadmap](roadmap.md#next-in-the-order-suggested) is the list. In short: on the Apple TV, a few faults to diagnose only if they happen again; four items waiting for something outside the repository (an `.xcappdata` sample, a case for a press on the first-generation remote's surface, the next iOS runtime for the Duo simulator's Home Screen, the next install of Apple's watchOS logging profile); and the [hardware runs owed](roadmap.md#hardware-runs-owed).
 
-A release is one command, `mise run release <version>`, whenever the human owner chooses; its binaries are signed with the Developer ID and notarized on the human owner's Mac ([releasing](releasing.md#publish-a-beta)).
+A release is one command, `mise run release <version>`, whenever the human owner chooses; its binaries are signed with the Developer ID and notarized on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-beta)).
 
 ## Limits that matter
 
@@ -80,21 +80,21 @@ Finding and preparing:
 
 Input and text:
 
-- A receipt says what was sent, not what the interface did. After an input with an unknown outcome the device is [quarantined](native-input.md#quarantine-after-an-uncertain-release) on the Mac; nothing is released on the device, and the lease is host-side too.
-- A phone's keyboard layout cannot be read (`deviceLayout: not-read`): name it, or use `detect-layout`. Text the named layout cannot produce is refused in favour of `set-value` ([typing](physical-typing.md)).
+- A receipt says what was sent, not what the interface did. After an input with an unknown outcome the device is [quarantined](guides/native-input.md#quarantine-after-an-uncertain-release) on the Mac; nothing is released on the device, and the lease is host-side too.
+- A phone's keyboard layout cannot be read (`deviceLayout: not-read`): name it, or use `detect-layout`. Text the named layout cannot produce is refused in favour of `set-value` ([typing](guides/physical-typing.md)).
 - `set-value` is acknowledged by a web input and does not change it: press the field and `type`. A secure field reads back as bullets (`readBack: masked`). `paste` replaces the clipboard.
 - An iPhone has no system recognizer for four or five contacts; iPadOS cancels four moving contacts. Opening Control Centre cancels the app's contacts, a held one too.
-- System gestures (Home, the app switcher, back) have no touch route: Home is `button home` ([presets](gesture-sequences.md#presets)).
+- System gestures (Home, the app switcher, back) have no touch route: Home is `button home` ([presets](guides/gesture-sequences.md#presets)).
 - On an Apple Watch keyboard events do not arrive: `key` and `detect-layout` are refused, `type` taps the on-screen keys (no accents), and on a simulator `set-value` changes a field's text without the app's bound value.
 - On an Apple TV touch is refused, a held Home is refused, and seeking in Apple's player is `scrub`.
 
 Accessibility:
 
-- Snapshot identifiers are local to one snapshot; a node's `handle` is the reusable one ([handles](direct-accessibility.md#tree-output-and-consistency)).
-- With a web page in front the tree is the page alone; the browser's own controls are reached by `--pid` ([web content](direct-accessibility.md#web-content)).
+- Snapshot identifiers are local to one snapshot; a node's `handle` is the reusable one ([handles](guides/direct-accessibility.md#tree-output-and-consistency)).
+- With a web page in front the tree is the page alone; the browser's own controls are reached by `--pid` ([web content](guides/direct-accessibility.md#web-content)).
 - An element with neither label nor identifier is selected by its current value (`--with-value`); one with no value either cannot be selected. Elements that share a label are told apart with `--index`.
 - A label wait on a row whose label includes its value matches the hidden inner text: use the identifier.
-- A permission prompt has no command of its own: `press --label '^Allow' --match regex` answers it ([recipe](direct-accessibility.md#current-native-tree-route)), and nothing notices a prompt by itself.
+- A permission prompt has no command of its own: `press --label '^Allow' --match regex` answers it ([recipe](guides/direct-accessibility.md#current-native-tree-route)), and nothing notices a prompt by itself.
 - Control Centre's snapshots are slow on a phone (8 to 20 s), and `tree` of the app times out while Control Centre is in front.
 - An Apple TV's accessibility commands need `manzanero pair`; without it only `press` works, by the Inspector's cursor (the routes above).
 - The iPhone Duo simulator's Home Screen tree is empty; other simulators' Home Screen trees take about 12 s.
@@ -104,14 +104,14 @@ Pictures, video and sound:
 - OCR regions are not guaranteed to be hittable.
 - A sleeping phone answers a screenshot with a black picture and no error (`displayPower`, `displayNote`); a black picture from an awake device says why when the tool can tell (`blankImage`, `playerOnScreen`).
 - `record`'s default `devicectl` backend fails on the test phone (error 1001): use `--backend coredevice`. With the macOS firewall on, the executable needs an allow rule.
-- A lost stream is restarted, up to three times, into one movie with its gaps listed; the devices negotiate no RTCP feedback, so there is no keyframe request ([recovery](recording-recovery.md)).
+- A lost stream is restarted, up to three times, into one movie with its gaps listed; the devices negotiate no RTCP feedback, so there is no keyframe request ([recovery](internals/recording-recovery.md)).
 - Protected audio is left out of a recording's sound, and an app may mute its own player while the screen is captured.
 - The iPhone Duo's inner display is recorded at about half its resolution, as the device sends it.
 
 Apps, files and output:
 
 - `files` lists one level and pulls or pushes single files: no `.xcappdata` export and no whole-container replacement. Saved reports cannot be deleted.
-- Physical `logs` is a stream from now, at most 600 seconds; the device's stored log is not read. `console` mirrors info and above, so `logs` is the only way to debug-level lines from a device. An Apple Watch sends nothing until Apple's watchOS logging profile is installed ([app logs](app-logs.md#an-apple-watch)).
+- Physical `logs` is a stream from now, at most 600 seconds; the device's stored log is not read. `console` mirrors info and above, so `logs` is the only way to debug-level lines from a device. An Apple Watch sends nothing until Apple's watchOS logging profile is installed ([app logs](guides/app-logs.md#an-apple-watch)).
 - `build-run`'s device registration, CoreDevice UUID resolution and cancellation are unverified.
 - `settings` does not expose `audio` or `reset`; `status-bar` is refused on a device; a watch refuses `settings`.
 - Simulator `wake` and `paste` are refused.

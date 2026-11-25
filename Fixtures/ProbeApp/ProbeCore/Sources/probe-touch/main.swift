@@ -2,7 +2,7 @@ import Foundation
 import ProbeAnalysis
 import ProbeTouchRunner
 
-// Front end for the touch measurement runner. See docs/probe-touch-runner.md.
+// Front end for the touch measurement runner. See docs/internals/probe-touch-runner.md.
 // stdout: the dry-run plan or the run summary; stderr: progress and errors.
 
 func writeError(_ text: String) { FileHandle.standardError.write(Data(text.utf8)) }

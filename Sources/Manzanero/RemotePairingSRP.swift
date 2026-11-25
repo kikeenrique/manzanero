@@ -3,7 +3,7 @@ import Foundation
 
 /// An unsigned integer of any size, for the one place the tool needs one:
 /// the SRP exchange of Apple's remote pairing, whose numbers are 3072 bits
-/// (docs/transport.md#a-pairing-of-the-tools-own). Limbs are 64 bits, least
+/// (docs/internals/transport.md#a-pairing-of-the-tools-own). Limbs are 64 bits, least
 /// significant first, with no zero limb on top. Not constant time: the
 /// secret here is a six-digit PIN shown on a television, used once.
 struct BigNumber: Equatable, Comparable {

@@ -1,7 +1,7 @@
 import os
 import SwiftUI
 
-/// The watchOS probe (docs/probe-app.md#watchos-probe): what reached the app,
+/// The watchOS probe (docs/internals/probe-app.md#watchos-probe): what reached the app,
 /// so Manzanero's watch commands (touch, `crown`, `type` by the on-screen
 /// keyboard, `scroll --search`) can be checked on a watch without opening
 /// any of the wearer's apps. It shows nothing but its own controls.
@@ -20,7 +20,7 @@ struct ProbeWatchApp: App {
 
 /// `-ProbeCrownList YES`: forty rows and nothing bound to the crown, so the
 /// crown scrolls the list as it scrolls any app's. Which rows moved is read
-/// from the rows' frames in the tree (docs/probe-app.md#watchos-probe).
+/// from the rows' frames in the tree (docs/internals/probe-app.md#watchos-probe).
 struct ProbeCrownListView: View {
     static var isRequested: Bool { UserDefaults.standard.bool(forKey: "ProbeCrownList") }
 
@@ -63,7 +63,7 @@ struct ProbeWatchView: View {
     @State private var record = WatchRecord()
     @State private var text = ""
     /// The Digital Crown's value, low sensitivity: 200 of `crown`'s units
-    /// make 1.0 (docs/other-families.md). The list itself does not scroll
+    /// make 1.0 (docs/guides/apple-watch.md). The list itself does not scroll
     /// with the crown on a watchOS 27.2 simulator, so the crown is read here.
     @State private var crown = 0.0
     @FocusState private var focused: Bool

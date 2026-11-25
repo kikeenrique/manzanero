@@ -6,7 +6,7 @@ import Testing
 
 /// The recording loop's own wiring, restarts included, against a scripted
 /// stream and a clock that moves only when the stream or the loop's waits
-/// move it (docs/recording-recovery.md#how-it-is-tested-before-a-device).
+/// move it (docs/internals/recording-recovery.md#how-it-is-tested-before-a-device).
 /// Nothing here sleeps: every wait advances the clock.
 @MainActor struct NativeRecordingLoopTests {
     static let second: UInt64 = 1_000_000_000

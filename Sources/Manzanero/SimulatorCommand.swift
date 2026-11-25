@@ -19,7 +19,7 @@ struct SimulatorInput: Sendable, Equatable {
     /// multi-drag with three to five paths (`DirectPhysicalGesture.handles`).
     static let gestureOperations = ["multi-tap", "gesture"]
     static let inputOperations = touchOperations + gestureOperations + ["button", "key", "type"] + familyOperations
-    /// Apple TV, Apple Watch and iPhone Duo controls (docs/other-families.md).
+    /// Apple TV, Apple Watch and iPhone Duo controls (docs/guides/apple-watch.md).
     static let familyOperations = ["remote", "crown"] + SimulatorHinge.operations
     static let operations = accessibilityOperations + inputOperations
     /// Operations that exist for physical devices but not yet for simulators.
@@ -44,7 +44,7 @@ struct SimulatorInput: Sendable, Equatable {
     init(device: String, operation: String, operands: [String]) throws {
         if operation == "paste" {
             // simctl pbcopy did not reach the pasteboard the simulator pastes
-            // from (docs/simulator-input.md), so Command+V could insert text
+            // from (docs/guides/simulator-input.md), so Command+V could insert text
             // the caller never supplied.
             throw CommandFailure.unsupported("Simulator paste is refused: simctl pbcopy did not change the simulator's pasteboard in testing, so a paste could insert other text. For Unicode text use set-value with --id or --label, which replaces a named element's value without the clipboard. No input sent.")
         }
@@ -266,7 +266,7 @@ enum DirectSimulatorAccessibility {
                         isolation: isolated (any Actor)? = #isolation) async throws -> Data {
         try Task.checkCancellation()
         // The current interface: frames, hit points and the centre are in
-        // interface points, which a rotation swaps (docs/simulator-input.md).
+        // interface points, which a rotation swaps (docs/guides/simulator-input.md).
         let mapping = SimulatorHitMapping()
         let display = {
             try Task.checkCancellation()

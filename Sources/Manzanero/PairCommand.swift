@@ -3,7 +3,7 @@ import Foundation
 
 /// `pair`: a pairing of the tool's own with a device, for a tunnel of the
 /// tool's own to a device the Mac's usbmuxd does not list, which is an
-/// Apple TV (docs/transport.md#a-pairing-of-the-tools-own). It is Apple's
+/// Apple TV (docs/internals/transport.md#a-pairing-of-the-tools-own). It is Apple's
 /// newer pairing, the one Xcode makes: the device shows a PIN, and from then
 /// on lists a host named `manzanero`. The identity is kept on this Mac, in a
 /// file only its owner can read.

@@ -436,7 +436,7 @@ int ADCStartVideoSession(void *owner, int64_t displayID, int (^cancelled)(void),
 
 // The device's system audio as a second stream of the same client session,
 // started before the video as Apple's Device Hub starts it
-// (docs/recording.md#sound). Its negotiator is the one AVConference keeps for
+// (docs/guides/recording.md#sound). Its negotiator is the one AVConference keeps for
 // a CoreDevice's system audio; the socket is a second one, because the video
 // socket is connected to the video's sender. Nothing is played or muted on
 // the device by it.

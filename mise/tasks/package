@@ -73,7 +73,7 @@ done
 # llhttp's separate MIT notice belongs to the C module linked by SwiftNIO.
 mkdir -p "$work/payload/ThirdParty/packages/swift-nio/CNIOLLHTTP"
 cp tmp/release-build/checkouts/swift-nio/Sources/CNIOLLHTTP/LICENSE "$work/payload/ThirdParty/packages/swift-nio/CNIOLLHTTP/"
-cp docs/beta-testing.md "$work/payload/beta-testing.md"
+cp docs/guides/beta-testing.md "$work/payload/beta-testing.md"
 cp license "$work/payload/license"
 cp "$work/linkage.txt" "$destination/linkage.txt"
 # One archive, named by its target triple. An archive left by an earlier

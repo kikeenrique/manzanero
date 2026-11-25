@@ -75,7 +75,7 @@ struct DeviceUIReadiness: Encodable, Sendable {
 
     /// An external display has no backlight: an Apple TV 4K reported
     /// `backlightState: off` for its television while it drew the Home Screen
-    /// (docs/verification.md, first look at a physical Apple TV).
+    /// (docs/verification/readme.md, first look at a physical Apple TV).
     static func isExternal(_ display: [String: Any]) -> Bool {
         (display["type"] as? [String: Any])?["external"] is [String: Any]
     }

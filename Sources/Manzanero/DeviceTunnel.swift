@@ -4,7 +4,7 @@ import Darwin
 import Foundation
 
 /// A tunnel of the tool's own to a device on its cable or on the network
-/// (docs/transport.md#a-tunnel-of-the-tools-own).
+/// (docs/internals/transport.md#a-tunnel-of-the-tools-own).
 ///
 /// Apple's MobileDevice framework opens the device's tunnel service with the
 /// trust the Mac already has; the service then exchanges raw IPv6 packets,
@@ -72,7 +72,7 @@ final class DeviceTunnel: @unchecked Sendable {
     /// usbmuxd does not list, an Apple TV: pair-verify with the stored
     /// identity at the device's pairing service, a listener asked of it, and
     /// TLS to that listener keyed by the session
-    /// (docs/transport.md#a-pairing-of-the-tools-own). `address` is where
+    /// (docs/internals/transport.md#a-pairing-of-the-tools-own). `address` is where
     /// the device answers: its address on Apple's tunnel is one. No pairing
     /// is started here: without a stored identity, or with one the device
     /// no longer knows, it fails and says so.

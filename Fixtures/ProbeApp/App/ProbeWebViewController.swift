@@ -1,7 +1,7 @@
 import UIKit
 import WebKit
 
-/// The web probe (docs/probe-app.md#web-probe): shown instead of the touch
+/// The web probe (docs/internals/probe-app.md#web-probe): shown instead of the touch
 /// surface when the app is launched with `-ProbeWeb YES`. An app's own
 /// `WKWebView` that does not start at the screen's corner: it is inset by
 /// `inset` from the safe area on every side, below a native label, so a page

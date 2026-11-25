@@ -3,7 +3,7 @@ import UIKit
 
 /// `probe.url`: reports the URLs the app was opened with, so Manzanero's
 /// `open-url` can be checked against an app of the project's own
-/// (docs/probe-app.md#url-probe). The app registers the scheme
+/// (docs/internals/probe-app.md#url-probe). The app registers the scheme
 /// `manzanero-probe`; its value is `none`, or the count and the last URL.
 /// Separate from the other probes.
 @MainActor

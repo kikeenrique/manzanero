@@ -1,7 +1,7 @@
 import AVFoundation
 import UIKit
 
-/// The tone probe (docs/probe-app.md#tone-probe): launched with
+/// The tone probe (docs/internals/probe-app.md#tone-probe): launched with
 /// `-ProbeTone YES`, the app plays four rising beeps over and over while it
 /// is in front, so that a recording with sound has something known to hold.
 /// It plays through the silent switch, and only with that argument. The

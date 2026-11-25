@@ -46,7 +46,7 @@ extension NativeVideoEncoder: NativeRecordingSink {}
 
 /// Everything the capture loops do to the device and to time, so that a
 /// test can run them, restarts included, against a scripted stream and a
-/// clock of its own (docs/recording-recovery.md#how-it-is-tested-before-a-device).
+/// clock of its own (docs/internals/recording-recovery.md#how-it-is-tested-before-a-device).
 @MainActor struct NativeRecordingLink {
     /// A new media session on the current endpoint, not yet started.
     var open: () throws -> any NativeRecordingSession
@@ -113,7 +113,7 @@ extension NativeVideoEncoder: NativeRecordingSink {}
 }
 
 /// One media session after another on the same endpoint, for `record` and
-/// `frames` (docs/recording-recovery.md): the session, decoder and
+/// `frames` (docs/internals/recording-recovery.md): the session, decoder and
 /// assembler in use, and a restart after a loss that closes the lost
 /// session, confirms its end (waiting for a device that stopped answering
 /// and stopping its own lost stream by identifier), and opens the next.
@@ -367,7 +367,7 @@ extension NativeVideoEncoder: NativeRecordingSink {}
         var decodedCount = 0
         let duration = UInt64(seconds * 1_000_000_000)
         // A lost session after the first picture is restarted on the same
-        // endpoint (docs/recording-recovery.md), with its sound stream too
+        // endpoint (docs/internals/recording-recovery.md), with its sound stream too
         // since 2026-11-22.
         var recovery: RecordingRecovery? = RecordingRecovery(durationNanoseconds: duration)
         /// The session the sound track's timeline belongs to.

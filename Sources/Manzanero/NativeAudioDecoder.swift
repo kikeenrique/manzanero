@@ -2,7 +2,7 @@ import AudioToolbox
 import Foundation
 
 /// Decodes a device's system audio, one RTP payload at a time, with the
-/// public AudioToolbox converter (docs/recording.md#sound). An iPhone 13 mini
+/// public AudioToolbox converter (docs/guides/recording.md#sound). An iPhone 13 mini
 /// sends AAC-ELD at 48 kHz in stereo, 480 samples (10 ms) a packet, each
 /// payload one access unit with nothing around it; while the device plays
 /// nothing every payload is the same four bytes.

@@ -3,7 +3,7 @@ import Foundation
 /// A physical device's installed profiles through `devicectl device profile`:
 /// `profile list` (read-only) and `profile remove <identifier>`. Apple's
 /// watchOS logging profile, which a watch's `logs` needs, was listed and
-/// removed this way on 2026-11-25 (docs/app-logs.md#an-apple-watch). There is
+/// removed this way on 2026-11-25 (docs/guides/app-logs.md#an-apple-watch). There is
 /// no install: Apple's logging profiles go on through the paired iPhone.
 enum ProfileCommand {
     static let listOperation = "profiles"

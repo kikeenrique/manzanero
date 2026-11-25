@@ -143,7 +143,7 @@ actor MCPHandoffChannel {
     /// those are the answer. A field of the form's own asked the same thing a
     /// second time: a checkbox was submitted unticked four times by a person
     /// who had done the step, and a required done/not-done choice was shown
-    /// in an error state beside the host's buttons (docs/verification.md).
+    /// in an error state beside the host's buttons (docs/verification/readme.md).
     static let schema = Elicitation.RequestSchema(title: "Device step", properties: [:], required: [])
 
     private var lastAnswer: String?

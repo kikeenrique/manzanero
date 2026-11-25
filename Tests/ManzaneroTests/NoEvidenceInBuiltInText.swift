@@ -6,7 +6,7 @@ import Testing
 /// describes what a command does and its limits, never which devices it
 /// was seen working on: such claims go stale inside a published binary,
 /// where they cannot be corrected, while `docs/status.md` and
-/// `docs/verification.md` are kept current. On 2026-11-25 an agent read
+/// `docs/verification/readme.md` are kept current. On 2026-11-25 an agent read
 /// beta.4's built-in claims and reported the iPhone Duo and iPads as
 /// untried, a day after both had run.
 struct NoEvidenceInBuiltInTextTests {

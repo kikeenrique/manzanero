@@ -31,7 +31,7 @@ final class NativeMediaFrames {
     /// `plainOffer` takes VideoToolbox's resolution adaptation out of the
     /// offer. An Apple TV uses it when it is offered, and its pictures then
     /// come out on top of each other from any standard decoder, this one
-    /// included (docs/other-families.md#a-physical-apple-tv).
+    /// included (docs/guides/apple-tv.md#a-physical-apple-tv).
     init(endpoint: NativeMediaEndpoint, version: String, plainOffer: Bool = false) throws {
         var pointer: UnsafeMutableRawPointer?, error = [CChar](repeating: 0, count: 1024)
         let result = ADCCreateVideoPacketSession(endpoint.uuid, version, endpoint.interface, endpoint.host, endpoint.device,
@@ -60,7 +60,7 @@ final class NativeMediaFrames {
     private(set) var audioProfile: AudioProfile?
 
     /// Starts the device's system audio as a second stream beside the video
-    /// (docs/recording.md#sound). Before `start(displayID:)`. Nothing is
+    /// (docs/guides/recording.md#sound). Before `start(displayID:)`. Nothing is
     /// played or muted on the device by it.
     func startAudio() throws {
         try Task.checkCancellation()

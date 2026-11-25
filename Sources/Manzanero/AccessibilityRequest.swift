@@ -54,7 +54,7 @@ enum AccessibilityRequest {
     /// primary one, unless the interface is on another display), used by the
     /// simulator route. It carries the same synthetic PID-zero translation as
     /// a hit test. The physical route sends it only for an Apple TV, whose
-    /// display is external (docs/other-families.md).
+    /// display is external (docs/guides/apple-tv.md).
     static func frontmost(displayId: Int = 0) throws -> Data {
         try archive(kind: 4, parameters: ["displayId": displayId], token: nil, pointQuery: true)
     }
@@ -87,7 +87,7 @@ enum AccessibilityRequest {
 
     /// The application's focused element (19, AXFocusedUIElement) and an
     /// element's focused state (28, AXFocused), as AccessibilityPlatformTranslation
-    /// maps those macOS names. Read on Apple TV simulators (docs/other-families.md).
+    /// maps those macOS names. Read on Apple TV simulators (docs/guides/apple-tv.md).
     static let focusedElementAttribute = 19
     static let focusedAttribute = 28
 

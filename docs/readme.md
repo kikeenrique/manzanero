@@ -1,0 +1,62 @@
+# Documentation
+
+Start with [status](status.md): what works on which device, and the limits that matter. The root [readme](../readme.md) has installation and a first run.
+
+| Page | What it is |
+| --- | --- |
+| [status.md](status.md) | Commands by platform, the routes to a device, the limits |
+| [roadmap.md](roadmap.md) | Only what is still open: next work, hardware runs owed, open questions |
+| [decisions.md](decisions.md) | The human owner's decisions, by date |
+
+## Guides: using the tool
+
+| Guide | Covers |
+| --- | --- |
+| [Beta testing](guides/beta-testing.md) | Installing a beta and what to try first; copied into every release archive |
+| [Readiness](guides/readiness.md) | Preparing a device, `readiness` and `doctor` |
+| [Physical input](guides/native-input.md) | Touch, buttons, keys, receipts, ownership and quarantine |
+| [Multitouch](guides/multitouch.md), [gesture sequences](guides/gesture-sequences.md) | Several contacts, timed sequences, presets, a contact held across `batch` steps |
+| [Typing](guides/physical-typing.md) | `type` in a named keyboard layout, `detect-layout`, `set-value`, `paste` |
+| [Screen inspection](guides/screen-understanding.md) | `screenshot`, `screen`, `ocr`, black pictures |
+| [Accessibility](guides/direct-accessibility.md) | `tree`, `press`, `scroll`, `set-value`, `wait`, selectors, web content |
+| [Device settings](guides/device-settings.md) | `rotate`, `settings`, `location`, `status-bar`, `clipboard` |
+| [Recording](guides/recording.md) | `record`, `frames`, sound |
+| [Build & Run](guides/build-run.md) | `build-run` |
+| [App logs](guides/app-logs.md) | `logs`, `console`, `last-crash` |
+| [Human handoff](guides/handoff.md) | `handoff` and its three ways to end |
+| [MCP](guides/mcp.md) | The MCP server, its tools and `batch` |
+| [Errors](guides/errors.md) | Failure categories and exit codes |
+| [Simulators](guides/simulator-input.md) | Input and accessibility on a booted simulator |
+| [Apple TV](guides/apple-tv.md), [Apple Watch](guides/apple-watch.md), [iPhone Duo](guides/iphone-duo.md) | What each family adds, on simulators and on hardware |
+
+## Internals: how it works
+
+| Page | Covers |
+| --- | --- |
+| [Dependencies](internals/dependencies.md) | Architecture, private interfaces, third-party code and attribution; reading `doctor` |
+| [Transport](internals/transport.md) | Apple's tunnel, the tool's own tunnel and pairing, the accessibility routes |
+| [Device services](internals/device-services.md) | The services a device offers and which ones the tool uses |
+| [Accessibility protocol](internals/accessibility-protocol.md) | The accessibility service's messages |
+| [Recording recovery](internals/recording-recovery.md) | How `record` and `frames` restart a lost stream |
+| [Probe app](internals/probe-app.md), [touch runner](internals/probe-touch-runner.md) | The project's own test apps and the touch measurement |
+
+## Contributing
+
+| Page | Covers |
+| --- | --- |
+| [Development tasks](contributing/development-tasks.md) | The mise tasks, CI, opt-in device checks |
+| [Releasing](contributing/releasing.md) | `mise run release`, signing, notarization, the hardened runtime |
+| [Publication checklist](contributing/public-readiness.md) | License, privacy and the pre-release scans |
+| [Documentation maintenance](contributing/documentation.md) | Where a fact belongs, and what to check in a change |
+
+## Verification: what was observed
+
+The [verification record](verification/readme.md) is one file per area: [iPhone and iPad](verification/iphone.md), [Apple TV](verification/apple-tv.md), [Apple Watch](verification/apple-watch.md), [iPhone Duo](verification/iphone-duo.md), [simulators](verification/simulators.md), [transport](verification/transport.md), [media](verification/media.md), [handoff](verification/handoff.md), [apps and logs](verification/apps-and-logs.md) and [distribution](verification/distribution.md).
+
+## Archive
+
+Finished research, proposals and reviews, frozen as written: they describe the day they were written, and their commands and page names may be out of date.
+
+- Research: [simulator input](archive/simulator-input-research.md), [other simulator families](archive/other-families-research.md), [folding the iPhone Duo simulator](archive/duo-fold-research.md), [app logs](archive/app-logs-research.md), [keyboard layouts](archive/keyboard-layouts.md)
+- The [argument parser proposal](archive/cli-argument-parser-proposal.md), implemented on 2026-11-16
+- Reviews: [AXe's physical backend](archive/axe-physical-review.md), [CI and the release workflow](archive/ci-review.md)

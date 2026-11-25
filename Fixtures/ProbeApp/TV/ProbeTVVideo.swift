@@ -7,7 +7,7 @@ import SwiftUI
 /// `-ProbeVideo YES`: Apple's own player (`AVPlayerViewController`) playing
 /// a movie the probe makes for itself, so seeking, the player's tree and a
 /// capture of a player can be measured without anyone's streaming app
-/// (docs/probe-app.md#a-silent-video). The movie has no sound track: the
+/// (docs/internals/probe-app.md#a-silent-video). The movie has no sound track: the
 /// room the Apple TV is in stays quiet. Each frame shows its own time in
 /// large figures, so a screenshot reads the position, and the position is
 /// also logged (category `video`) and kept as an accessibility value
@@ -177,7 +177,7 @@ private struct PlayerController: UIViewControllerRepresentable {
 /// `AVSampleBufferDisplayLayer` whose `preventsCapture` is on, Apple's public
 /// way for an app to keep a layer out of screen captures (tvOS 13 and later),
 /// so that a capture of protected content can be checked without FairPlay,
-/// a streaming app or sound (docs/probe-app.md#a-protected-video). The
+/// a streaming app or sound (docs/internals/probe-app.md#a-protected-video). The
 /// position is shown and kept as `probe.tv.video.time` outside the protected
 /// layer, and `probe.tv.video.protected` says that the layer prevents capture.
 @MainActor

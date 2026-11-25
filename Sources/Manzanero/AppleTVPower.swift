@@ -1,7 +1,7 @@
 import Foundation
 
 /// `remote sleep` and `remote wake` on a physical Apple TV
-/// (docs/other-families.md#sleep-and-wake).
+/// (docs/guides/apple-tv.md#sleep-and-wake).
 ///
 /// Sleep is Control Centre's Power Off. `button lock` opens Control Centre,
 /// which the system UI process draws over whatever is in front, and Power

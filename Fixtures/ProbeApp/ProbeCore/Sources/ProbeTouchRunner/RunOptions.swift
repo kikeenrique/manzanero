@@ -56,7 +56,7 @@ public enum RunnerArguments {
     Run options:
       --dry-run              Print the plan and every command; contact no device. Each action is
                              also checked with `manzanero --dry-run` when the binary exists.
-      --plan <file>          Plan JSON instead of the built-in plan (docs/probe-touch-runner.md)
+      --plan <file>          Plan JSON instead of the built-in plan (docs/internals/probe-touch-runner.md)
       --repeat <n>           Run the plan n times, 1...50 (default 1)
       --readback each|end    Readback after every action (default) or only at the end
       --settle <seconds>     Pause before each readback, 0...5 (default: plan, else 0.5)
@@ -148,7 +148,7 @@ public enum RunnerArguments {
         if options.platform == "simulator" {
             guard UUID(uuidString: device) != nil else { throw RunnerError("--platform simulator requires the simulator's UUID") }
             // Manzanero has no simulator app-data pull; the recent-gestures and
-            // last-gesture readouts are the evidence (docs/probe-touch-runner.md).
+            // last-gesture readouts are the evidence (docs/internals/probe-touch-runner.md).
             options.pull = false
         }
         return options

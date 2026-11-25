@@ -5,7 +5,7 @@
 #USAGE arg "<device>" help="Explicit physical device UDID, or simulator UUID with --platform simulator; probe app foreground, awake, unlocked and portrait"
 #USAGE flag "--platform <platform>" default="physical" help="physical, or simulator (a booted simulator; no log pull, the readouts are the evidence)"
 #USAGE flag "--dry-run" help="Print the plan and every command and check them with manzanero --dry-run; contacts no device"
-#USAGE flag "--plan <file>" help="Plan JSON instead of the built-in plan (docs/probe-touch-runner.md)"
+#USAGE flag "--plan <file>" help="Plan JSON instead of the built-in plan (docs/internals/probe-touch-runner.md)"
 #USAGE flag "--repeat <count>" default="1" help="Run the plan this many times, 1...50"
 #USAGE flag "--readback <mode>" default="each" help="each: accessibility readback after every action; end: only after the last"
 #USAGE flag "--settle <seconds>" help="Pause before each readback, 0...5 (default: the plan's, else 0.5)"

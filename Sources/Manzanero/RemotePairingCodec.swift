@@ -1,7 +1,7 @@
 import Foundation
 
 /// The small encodings of Apple's remote pairing
-/// (docs/transport.md#a-pairing-of-the-tools-own): TLV8 items inside each
+/// (docs/internals/transport.md#a-pairing-of-the-tools-own): TLV8 items inside each
 /// pairing message, OPACK for the host's description, and the `RPPairing`
 /// frame that carries one JSON message. Written from the protocol as the
 /// reference project describes it (github.com/jkcoxson/idevice, MIT).

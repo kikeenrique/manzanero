@@ -5,7 +5,7 @@ import Foundation
 /// as Apple's Accessibility Inspector reaches it: Apple's MobileDevice
 /// framework is served the daemon's shim service, and this process opens no
 /// service directory connection of its own, so the device does not reset the
-/// one `remoted` holds (docs/transport.md#the-cost-of-this-route). Experimental:
+/// one `remoted` holds (docs/internals/transport.md#the-cost-of-this-route). Experimental:
 /// only the opt-in check uses it.
 final class AccessibilityShim {
     private var owner: UnsafeMutableRawPointer?

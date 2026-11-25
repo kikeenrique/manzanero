@@ -18,7 +18,7 @@ version="${tag#v}"
 # tmp/ is untracked on purpose and never ignored, so it is left out of the check.
 [[ -z "$(git status --porcelain -- . ':(exclude)tmp')" ]] || { echo "Commit or set aside working-tree changes before releasing." >&2; exit 1; }
 [ "$(git branch --show-current)" = "main" ] || { echo "Release from main." >&2; exit 1; }
-[ -n "${MANZANERO_SIGN_IDENTITY:-}" ] || { echo "Set MANZANERO_SIGN_IDENTITY in .env.local (docs/releasing.md#notarization)." >&2; exit 1; }
+[ -n "${MANZANERO_SIGN_IDENTITY:-}" ] || { echo "Set MANZANERO_SIGN_IDENTITY in .env.local (docs/contributing/releasing.md#notarization)." >&2; exit 1; }
 gh auth status >/dev/null 2>&1 || { echo "Sign in with gh auth login first." >&2; exit 1; }
 repository=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 

@@ -8,7 +8,7 @@
 
 // The single table of dynamically resolved Apple interfaces, grouped by the
 // capability that needs them. Operation code keeps its own lazy guards; this
-// table mirrors them (see docs/dependencies.md) so doctor can name a missing
+// table mirrors them (see docs/internals/dependencies.md) so doctor can name a missing
 // interface before a device operation starts.
 //
 // Checking only loads frameworks, with the same path and flags the operation

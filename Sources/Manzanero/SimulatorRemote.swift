@@ -2,7 +2,7 @@ import AppleDeviceBridge
 import Foundation
 
 /// The Apple TV simulator's Siri Remote over the existing Indigo routes
-/// (docs/other-families.md). The D-pad and select are keyboard usages, which
+/// (docs/guides/apple-tv.md). The D-pad and select are keyboard usages, which
 /// tvOS treats as the remote's arrows and click; Menu, TV/Home and Play/Pause
 /// are consumer-page buttons on the simulator's button service.
 enum AppleTVRemote {
@@ -146,7 +146,7 @@ enum AppleTVRemote {
     /// Sends a swipe to a touch-pad service created for the call on the
     /// device's Universal HID service, as on a simulator. On an Apple TV 4K
     /// (tvOS 27.2) one swipe to the right moved the focus across the screen
-    /// and the tvOS probe recorded `right` (docs/other-families.md).
+    /// and the tvOS probe recorded `right` (docs/guides/apple-tv.md).
     static func dispatchSwipe(_ swipe: Swipe) throws {
         var error = [CChar](repeating: 0, count: 1024)
         let status = swipe.times.withUnsafeBufferPointer { times in
@@ -173,7 +173,7 @@ enum AppleTVRemote {
     /// on the consumer usages for Menu (0x46) and Play/Pause (0xCD), so both
     /// go as the keys a keyboard uses for them on tvOS: Escape and Space.
     /// The tvOS probe recorded both, and the other buttons, on an Apple TV 4K
-    /// (3rd generation, tvOS 27.2) (docs/other-families.md).
+    /// (3rd generation, tvOS 27.2) (docs/guides/apple-tv.md).
     static let physicalRoutes: [String: Route] = routes.merging(["menu": .key(41), "play-pause": .key(44)]) { $1 }
 
     /// Operands for a physical device, checked before any contact.

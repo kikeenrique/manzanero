@@ -2,7 +2,7 @@ import Foundation
 
 /// `logs`, `console` and `last-crash`: what an app under test wrote and how it
 /// ended. Parsing and dry-run plans only; execution lives in
-/// `UnifiedLogCapture`, `AppConsole` and `CrashReport`. See docs/app-logs.md.
+/// `UnifiedLogCapture`, `AppConsole` and `CrashReport`. See docs/guides/app-logs.md.
 enum AppDiagnosticsCommand: Sendable, Equatable {
     case logs(LogCapture)
     case console(ConsoleCapture)

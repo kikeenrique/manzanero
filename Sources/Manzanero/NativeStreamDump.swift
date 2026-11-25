@@ -7,7 +7,7 @@ import Foundation
 /// has one line for each RTP packet: sequence number, timestamp, marker,
 /// payload bytes, the header extension's profile and data when there is
 /// one, the payload type and the payload's first two bytes. Reading one of these showed what damaged an Apple TV's pictures
-/// (docs/verification.md#the-apple-tvs-video-stream-read-packet-by-packet).
+/// (docs/verification/media.md#the-apple-tvs-video-stream-read-packet-by-packet).
 struct NativeStreamDump {
     static var requested: Bool { ProcessInfo.processInfo.environment["MANZANERO_KEEP_STREAM"] == "1" }
     static let streamName = "stream.h265", packetsName = "packets.txt"

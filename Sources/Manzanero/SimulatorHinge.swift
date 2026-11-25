@@ -1,8 +1,8 @@
 import AppleDeviceBridge
 import Foundation
 
-/// Folding the iPhone Duo simulator (docs/other-families.md, research in
-/// docs/duo-fold-research.md). One vendor-defined Indigo event, the one Device
+/// Folding the iPhone Duo simulator (docs/guides/iphone-duo.md, research in
+/// docs/archive/duo-fold-research.md). One vendor-defined Indigo event, the one Device
 /// Hub's hinge control sends, sets the hinge angle; the guest animates to it
 /// (0 to 180 in about 0.3 s) and swaps the active display on its own.
 ///

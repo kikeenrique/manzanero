@@ -49,7 +49,7 @@ protocol PairingStream {
 /// The host's side of Apple's remote pairing, as far as this tool needs it:
 /// the handshake, pair-verify with a stored identity, pair-setup with the
 /// PIN a device shows, and the request for a tunnel listener
-/// (docs/transport.md#a-pairing-of-the-tools-own). The messages are the ones
+/// (docs/internals/transport.md#a-pairing-of-the-tools-own). The messages are the ones
 /// the reference project sends (github.com/jkcoxson/idevice, MIT; nothing
 /// copied). It contacts only the pairing service; it opens no tunnel itself.
 final class RemotePairingClient {

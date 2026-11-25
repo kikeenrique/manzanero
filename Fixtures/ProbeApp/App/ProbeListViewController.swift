@@ -1,6 +1,6 @@
 import UIKit
 
-/// The list probe (docs/probe-app.md#list-probe): shown instead of the touch
+/// The list probe (docs/internals/probe-app.md#list-probe): shown instead of the touch
 /// surface when the app is launched with `-ProbeList YES`. A table of sixty
 /// rows and a strip of forty columns, both of which keep only the cells near
 /// the screen, so a row further on has no accessibility element until the

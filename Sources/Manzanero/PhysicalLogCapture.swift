@@ -5,7 +5,7 @@ import Synchronization
 /// `logs` on a physical device: unified-log entries streamed from now through
 /// the device's log relay (`OSTraceRelay`), on the tool's own tunnel when it
 /// reaches the device and over Apple's tunnel otherwise
-/// (docs/app-logs.md#physical-devices).
+/// (docs/guides/app-logs.md#physical-devices).
 ///
 /// One process (`--pid`, or a single `--bundle` or `--process` that matches
 /// one running process): the device is asked for that PID, and the capture
@@ -296,7 +296,7 @@ enum PhysicalLogCapture {
     }
 
     /// Said in the result when an Apple Watch's stream ends with nothing
-    /// received. The sources are in docs/app-logs.md#an-apple-watch.
+    /// received. The sources are in docs/guides/app-logs.md#an-apple-watch.
     static let silentWatchNote = "The Apple Watch accepted the stream and sent nothing. Logging is off by default on watchOS: "
         + "its log streams only with Apple's watchOS logging profile installed (Apple staff, Apple Developer Forums thread 711833; "
         + "Xcode's \"Acquiring crash reports and diagnostic logs\"). Apple's Console shows nothing either. "

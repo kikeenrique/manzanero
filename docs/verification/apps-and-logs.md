@@ -1,0 +1,133 @@
+# Verification: apps, files, logs and crashes
+
+What was observed for app operations, files, reports, `logs`, `console`, `last-crash`, profiles and `reboot`. Part of the [verification record](readme.md).
+
+## App console and last crash on the phone
+
+**2026-11-16**, iPhone 13 mini (iOS 27.2.1, wired), macOS 27.2.1, Xcode 27.2 (27B52), with the probe app's log probe.
+
+| Check | Observed |
+| --- | --- |
+| `console <bundle> --seconds 10 --os-log -- -probeLogToken P1` | Exit 0. stdout carried the flushed and the unflushed line, stderr the stderr line plus the mirrored log lines; `exitStatus` reported terminating signal 2, the forwarded interrupt |
+| The same without `--os-log` | stdout and stderr lines only; no mirrored log lines |
+| `console … -- -probeCrash abort` | First attempt failed with `devicectl failed (exited(1))` and returned nothing, because `devicectl` exits non-zero when the app it launched aborts. After the change that treats this as the app's outcome, the result carried the output, `appEndedAbnormally: true` and terminating signal 6 |
+| `last-crash --bundle <bundle> --since <time>` a few seconds after the abort | `found: true`, `EXC_CRASH`, `SIGABRT`, "Abort trap: 6", with frames from `libsystem_kernel` upward; the report was downloaded under `tmp/` |
+
+This answers the research note's first two open questions for this phone: `devicectl`'s console does bridge stderr, the mirroring setting does copy the app's log lines on a device, and the termination result is reported. Debug-level lines, a large output, and other iOS versions were not checked.
+
+**The phone stopped answering before this run.** Every `devicectl` query timed out while the phone was still listed as connected; replugging and unlocking did not help. Stopping `CoreDeviceService` and `remotepairingd` on the Mac, which macOS restarts on demand, restored it at once. The services' state was not captured before they were stopped and the system log held no entries for them, so the cause is unknown. It followed a period of very high load on the Mac and two console launches that failed to start.
+
+## The log relay on the phone
+
+**2026-11-18, about 01:00**, the iPhone 13 mini (iOS 27.2.1), macOS 27.2.1. Two experiments the owner approved before deciding whether physical `logs` is worth building (later that day he made it a pending task). Neither is a command: the second is the opt-in task `test:os-trace-relay`.
+
+What the service advertises, read from `/usr/libexec/remotectl dumpstate` on the Mac without opening anything on the phone: `com.apple.os_trace_relay.shim.remote` has `UsesRemoteXPC => false` and `EncryptSocketData => false`, and nothing else; `syslog_relay` and `crashreportcopymobile` shims the same.
+
+The stream, over the route accessibility uses (tunnel assertion, port discovery, RSD directory), then a plain TCP socket to the port the directory advertises for the shim:
+
+| Step | Observed |
+| --- | --- |
+| Settings' PID, 50 records or 5 s | `RSDCheckin` and `StartService` answered, `StartActivity` returned `RequestSuccessful` after one leading byte (1). No records in 5 s: Settings was idle. The reopen on the same directory failed, because the directory connection was no longer active 5 s after its handshake |
+| The probe app's PID, 50 records, a directory of its own for each stream, `press --id probe.log.emit` from a second process | 50 records in 0.3 s (19,379 bytes), all from that PID, none failing to parse: 49 debug and 1 notice, mostly UIKit's. A second stream on a new directory read 5 records |
+| The same with a bound of 3000 records and 15 s, the log trigger pressed twice | 165 records (64,853 bytes), no parse failures; levels 148 debug, 5 info, 8 notice, 2 error, 2 fault. From the probe's own subsystem 12 records: per press 2 notice, 1 info, 1 debug, 1 error and 1 fault. The rest were UIKit (132), hangtracer, network and Siri subsystems in the same process. The second stream again read 5 records; the tunnel assertion was released each time |
+
+So the relay works over Apple's native tunnel on this phone, a PID filter holds on the device, the reference's record layout decoded every record seen, and debug-level lines of an app arrive, which `console` never shows. Not shown: entries with long or unusual fields, a stream of every process (`Pid: -1`), minutes-long streams, what a relaunch does to a PID stream, and whether closing the socket ends the subscription on the phone (a new stream opening is the only evidence). One phone, one iOS version.
+
+## App logs, console and crashes
+
+First run of [`logs`, `console` and `last-crash`](../guides/app-logs.md), 2026-11-16: macOS 27.2.1 (26B131), Xcode 27.2 (27B52), devicectl 651.32, one iPhone Air simulator on iOS 27.2 (24B8117), booted for the run and shut down afterwards, with the probe app's [log probe](../internals/probe-app.md#log-probe) installed through `simulator <UUID> build-run`. Every command went through the real CLI. Captured output stayed under `tmp/`; only shapes and counts are recorded here. No physical device was contacted.
+
+| Check | Result |
+| --- | --- |
+| `logs --seconds 10 --bundle <probe> --level debug`, with `press-id probe.log.emit` three seconds in | Exit 0, `stopReason: duration`, 6 entries kept, 1 filtered out (not a log event), `toolReportedCount` 7. Debug, info, default, error and fault tokens each arrived once with the probe's subsystem and category `probe`; the private-interpolated value arrived in clear text. Every entry came from `ProbeApp` |
+| Same, earlier, when the emit did not land | 9 entries, all from `ProbeApp` (UIKit, RunningBoard and other frameworks logging inside the app's process) |
+| `logs --last 120 --bundle <probe> --level debug` | `stopReason: complete`, 422 entries kept of 439 reported. The emitted set was there at info, default (twice, with the private line), error and fault; **no debug**, as the research predicted |
+| `logs --start <5 min ago> --bundle … --subsystem … --category probe` | 8 entries, levels default, error and fault only (no `--level`). The first attempt failed with exit 64: `log show --start` parses with `%z` (`+0000`), not the `+00:00` the man page shows; fixed |
+| Bounds on SpringBoard at debug: `--max-entries 3`, then `--max-bytes 1024` | `entryLimit` after 2.2 s and `byteLimit` after 1.2 s of a 30-second request, both `truncated: true`; 3 entries (1,013 bytes) kept in the byte case |
+| Q7: `logs --seconds 10 --bundle <probe>` across two `simctl launch --terminate-running-process` relaunches | Entries from both new processes (2 PIDs, both tokens) |
+| `console <probe> --seconds 5 --os-log -- -probeLogToken C1` | `stopReason: duration`, app still running. stdout had the flushed token only (21 bytes); stderr had the stderr token and the DT-mode lines for info, default, error, fault and the private line, in the form `[probe] probe.log …` |
+| `console … --seconds 3 --terminate -- -probeLogToken C2` | `terminatedByTool: true`, `stillRunning: false`; still only the flushed stdout token, and no `os_log` lines on stderr without `--os-log` |
+| `console … --seconds 6 -- -probeLogToken K1 -probeCrash abort` | `stopReason: exited` when the app aborted; stdout had both stdout tokens and the `about to crash` line (the crash path flushes stdout) |
+| `last-crash --bundle <probe> --since <before launch>` | Called at once: `found: false` (the report was written about two seconds later). Again a few seconds later: `found: true`, `EXC_CRASH`/`SIGABRT`, `Abort trap: 6`, `deviceMatch: procPath`, top frames `__pthread_kill`, `pthread_kill`, `abort`, then the probe's closure in `LogProbeEmitter.launched`, symbolised in the Debug build |
+| `-probeCrash trap`, then `last-crash --process ProbeApp --since …` | `EXC_BREAKPOINT`/`SIGTRAP`, `Trace/BPT trap: 5`, top frame `_assertionFailure` then the probe's closure; `crashMessages` empty (no application-specific information in the report) |
+| Physical dry runs | `console` planned `devicectl device process launch --device <UDID> --console --terminate-existing --timeout 70 --json-output <tmp>/launch.json <bundle> <app args>` with `DEVICECTL_CHILD_OS_ACTIVITY_DT_MODE=enable`; `last-crash` planned the `systemCrashLogs` listing and `copy from`; physical `logs` failed as `unsupported-operation`, `inputSent: none` |
+
+**Open questions settled** (research section 6):
+
+- **Q3.** Unflushed `print` output was lost with `simctl launch --stdout=<file>` both while the app ran and after `simctl terminate`, and with `--console` (simctl's stdout redirected to a file) after SIGTERM to simctl. With `--console-pty` the unflushed line arrived at once. `console` keeps file mode and documents the loss.
+- **Q7.** `processImagePath BEGINSWITH "<installed .app>/"` matched a user app's entries in the simulator (entries carry host paths) and kept matching across two relaunches. Extensions were not tested; the probe has none.
+- **Q8.** With `OS_ACTIVITY_DT_MODE=enable` alone, info, default, error and fault lines were mirrored to stderr and debug was not. Adding `OS_ACTIVITY_MODE=debug` (set directly through `simctl launch`) mirrored debug too, once each.
+- **Q9.** Yes for a user app: the simulator crash report's `procPath` is the host path under `CoreSimulator/Devices/<simulator UUID>/data/Containers/Bundle/Application/…`, so `last-crash` excludes other simulators' reports.
+
+**Process hygiene.** After a normal end, after an entry or byte limit, after SIGINT (exit 130) and after SIGTERM (exit 143) to `manzanero logs`, no `simctl spawn` process and no in-simulator `log stream` process was left (during the capture both were visible, the latter as a child of the simulator's launchd). An unrelated host `log stream` belonging to other work was present before and after and was not touched.
+
+**Above the default bound, 2026-11-22.** The probe's `-probeBulk <KiB>` ([log probe](../internals/probe-app.md#log-probe)) on the `manzanero-research-phone` simulator (iOS 27.2), Xcode 27.2, three runs with `--terminate`:
+
+| Run | Result |
+| --- | --- |
+| `-probeBulk 128`, default `--max-bytes` | `stdoutBytes` 131,146, `stderrBytes` 131,868; each tail exactly 65,536 bytes, starting inside line 1026 and ending with `end lines=2048`; `truncated: true`, `stopReason: duration` |
+| `-probeBulk 2048`, `--max-bytes 1048576` | About 2 MiB per stream; each tail exactly 1,048,576 bytes; `truncated: true`, `stopReason: duration` |
+| `-probeBulk 4096`, 10 s | `stopReason: byteLimit` once the two files passed 8 MiB together (4,194,379 and 4,194,348 bytes), `truncated: true`, the app terminated by the tool; the stdout tail ended with `end lines=65536` |
+
+**Probe trigger.** A `manzanero-probe://` URL opened with `open-url` showed "Open in “Probe”?" and needed a touch, so the trigger became the accessibility element `probe.log.emit`, which `press-id` activated (`status: accepted`).
+
+Not established: anything on a physical device (physical `console` and `last-crash` have only unit tests and dry runs), `log show` over long windows, extensions, other runtimes or Xcode versions, and MCP calls against a live simulator (the tools' routing and schemas are unit-tested).
+
+## Apps, files, reports and development
+
+Physical Settings launch and app inventory succeeded. The launch option-order fix (`4c47998`) ensures devicectl options precede the bundle operand. One Safari URL preflight failed; broad physical URL/lifecycle claims are not made.
+
+App-data command plans and an Apple-tool-owned temporary-domain synthetic copy round trip were checked. This is not actual app-container access/round-trip evidence. Physical saved-report listing passed. Download is implemented but hardware-unverified. Filtering and parsing now exist as [`last-crash`](#app-logs-console-and-crashes), verified on a simulator only; symbolication and deletion are missing. See [feature status](../status.md). Later: a report was downloaded on the phone ([wider command run](iphone.md#wider-command-run-on-the-phone-and-a-simulator)), physical `last-crash` found and downloaded a crash ([console and last crash](#app-console-and-last-crash-on-the-phone)), and the probe app's container was listed, pushed and pulled ([remaining phone checks](iphone.md#remaining-phone-checks-keys-files-waits-prompts-and-a-live-mcp-session)).
+
+The [probe app](../internals/probe-app.md) fixture and its touch probe passed its core unit tests, a warning-free simulator build, a simulator launch, XCUITest recording checks and a simulator `build-run` (2026-11-15, iPhone 17e simulator, iOS 27.2). It has not been run on hardware, so it has produced no delivery evidence yet. Its [touch measurement runner](../internals/probe-touch-runner.md) passed offline tests against canned tree output, receipts and logs, and its dry run's commands were accepted by `manzanero --dry-run`; it has not been run against a device. Later: both ran on the phone ([touch delivery](iphone.md#touch-delivery-measured-with-the-probe-app)).
+
+Simulator screenshot and finite H.264/HEVC movie checks passed. Build & Run passed simulator project/Debug and workspace/Release flows with product validation/install/launch; complete physical signing/deployment remains unverified. Later: physical signing, install and launch of the probe app passed ([touch delivery](iphone.md#touch-delivery-measured-with-the-probe-app), [remaining phone checks](iphone.md#remaining-phone-checks-keys-files-waits-prompts-and-a-live-mcp-session)).
+
+Human handoff has synthetic terminal/form completion and per-device mutation-pause coverage. No actual biometric/passcode/purchase action, automatic prompt detection or native notification is claimed.
+
+## Launch options and terminate by bundle
+
+2026-11-21, `manzanero-research-phone` (iPhone simulator, iOS 27.2), Xcode 27.2. `launch com.lemambo.manzanero.probeapp --relaunch --env PROBE_X=1 --language es -- -ProbeList YES` started the probe on its list screen: the next `tree` held `probe.list.row.1` and the rows after it, which only that argument shows. `terminate com.lemambo.manzanero.probeapp` then ended it with exit 0. Whether the variable and the language reached the app was not read: the probe shows neither. Physical `terminate <bundle>`, which finds the app's one running process in `devicectl`'s app and process lists before it terminates, is unit-tested only; so is a physical launch with options, whose plan passes the environment as `--environment-variables` and the rest after the bundle, as `console` already did on the phone.
+
+## `profile list` and `profile remove`
+
+**2026-11-25, evening**, the iPhone 13 mini (iOS 27.2.1), through `devicectl device profile`.
+
+| Step | Observed |
+| --- | --- |
+| `profile list` | Exit 0: 0 configuration and 11 provisioning profiles (only the counts were read) |
+| `profile remove manzanero.no-such-profile --type configuration` | Refused by the device, nothing removed: CoreDevice error 22701, "was not found". Reported first as `tool-failed` with `inputSent: unknown`; since then as `ambiguous-or-missing-target`, `inputSent: none`, with a message pointing at `profile list` (`CommandFailure.missingProfile`) |
+
+The same two `devicectl` requests, run by hand that afternoon, listed and removed the watchOS logging profile on the Apple Watch ([app logs](../guides/app-logs.md#an-apple-watch)); through the tool a real removal has not run yet.
+
+## Reboot on a simulator and on an iPhone
+
+**2026-11-25**, Xcode 27.2's `simctl`, an iPhone Air simulator (iOS 27.2) booted for the run and shut down after it.
+
+| Step | Observed |
+| --- | --- |
+| `reboot --simulator <UUID>` | Exit 0 after 4 s, the simulator `Booted` again |
+| The same, with SpringBoard's PID read from `launchctl list` in the simulator before and after | A new PID afterwards, so the simulator really restarted |
+
+The same day on the iPhone 17 Pro Max (iOS 27.2.1), over the network, named by the human owner:
+
+| Step | Observed |
+| --- | --- |
+| `reboot --device <UDID>` while the phone had not been unlocked for a while (`readiness`: `connection: disconnected`) | Refused at once, nothing done: `devicectl` answered CoreDevice error 10003, "the device was still locked", caused by RemotePairing error 1016, "The device has not been unlocked recently". The tool reported it as `tool-failed` with `inputSent: unknown`; since then such an answer is `device-not-ready`, `inputSent: none`, with a message that says to unlock the device (`CommandFailure.lockedDevice`) |
+| `reboot --device <UDID>` again, after the phone had been unlocked | Exit 0 at once, `devicectl`'s outcome `success`; `readiness` read `connection: unavailable` for 50 s and `connected` at 60 s |
+
+So `devicectl device reboot` returns when the device takes the request, and a phone that has not been unlocked recently refuses it, as it refuses every `devicectl` request.
+
+## Crash symbols for a stripped build on the phone
+
+**2026-11-24, 18:30**, the iPhone 13 mini (iOS 27.2.1), display on and unlocked.
+
+| Step | Observed |
+| --- | --- |
+| `xcodebuild archive` of the iOS probe, Release, generic iOS | An `.xcarchive` with `ProbeApp.app` and `dSYMs/ProbeApp.app.dSYM`; the executable stripped (no local text symbols in `nm`), its UUID the dSYM's |
+| `install` of the archived `.app`, then `console … -- -probeCrash trap` | The probe crashed with `fatalError` (`exited(1)`) |
+| `last-crash --process ProbeApp` | `SIGTRAP`; the first frame `_assertionFailure` in libswiftCore, then two `ProbeApp` frames with an offset and no symbol |
+| `--symbols <archive>/dSYMs` | First failed: the folder went to `dwarfdump` whole ("Is a directory"). Fixed the same day: a folder gives the DWARF files of each `.dSYM` in it, an `.xcarchive` those of its `dSYMs` |
+| `--symbols <archive>/dSYMs`, then `--symbols <archive>` | Each: the UUID matched the `ProbeApp` image, 2 frames resolved, named `closure #1 in LogProbeEmitter.launched(arguments:)` and `thunk for @escaping @callee_guaranteed @Sendable () -> ()`, `<compiler-generated>:0` |
+
+The archived Release probe stayed installed on the phone in place of the development build.

@@ -1,7 +1,7 @@
 import Foundation
 
 /// A device's audio stream turned into timed samples for a movie
-/// (docs/recording.md#sound). The first packet is put where it arrived on
+/// (docs/guides/recording.md#sound). The first packet is put where it arrived on
 /// the movie's timeline; from there time follows the packets' own RTP
 /// timestamps, 48 000 to the second, so the network's jitter does not reach
 /// the sound. A packet that was lost becomes silence of its length, and one
@@ -44,7 +44,7 @@ struct NativeAudioTrack {
     private var end: UInt64 = 0
     private(set) var receipt = Receipt()
 
-    /// A recording restarted its session (docs/recording-recovery.md): the
+    /// A recording restarted its session (docs/internals/recording-recovery.md): the
     /// new sound stream has timestamps of its own, so its first packet
     /// starts a new timeline where it arrives, never before the last piece
     /// ended, and decoding starts afresh. The time between is a gap.

@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import Manzanero
 
-/// Opt-in experiment (docs/app-logs-research.md, Q6): does the phone's log
+/// Opt-in experiment (docs/archive/app-logs-research.md, Q6): does the phone's log
 /// relay answer over Apple's native tunnel, and can it be opened again after
 /// its socket is closed? Read-only on the device: it starts a log stream for
 /// one process and reads a bounded number of records. Not a command.

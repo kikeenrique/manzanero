@@ -5,7 +5,7 @@ import Foundation
 ///
 /// Reading the directory is what disturbs the Mac's `remoted`: the device
 /// resets `remoted`'s own directory connection when the tool's arrives, and
-/// now and then `remoted` never reconnects (docs/transport.md#the-cost-of-this-route).
+/// now and then `remoted` never reconnects (docs/internals/transport.md#the-cost-of-this-route).
 /// The port the directory gives does not change while the tunnel lives, so
 /// the directory is read once per tunnel and later commands connect straight
 /// to the port: in the same process from memory, in another process from a

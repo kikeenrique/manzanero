@@ -8,7 +8,7 @@ import Foundation
 /// from the message text, so the wording stays free to change. A failure
 /// created with `init(description:)` is `unclassified`: whether input reached
 /// the device is then `unknown` and a retry needs inspection first. See
-/// docs/errors.md for the meaning of every value.
+/// docs/guides/errors.md for the meaning of every value.
 struct CommandFailure: Error, CustomStringConvertible {
     /// A small closed set; each value calls for a different reaction.
     enum Code: String, Sendable, CaseIterable {

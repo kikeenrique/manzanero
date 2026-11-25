@@ -1,0 +1,314 @@
+# Verification: iPhone and iPad simulators
+
+What was observed on iPhone and iPad simulators, and the runs that covered several simulator families at once. Part of the [verification record](readme.md).
+
+## Safari on a simulator, by selector
+
+2026-11-21, evening, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2. A test page typed into Safari's address bar as a `data:` URL (no website): a heading "Ready", a field labelled Email and a Send button whose click writes "Clicked " and the field's text into the heading. `simctl openurl` refuses a `data:` URL (LSApplicationWorkspaceErrorDomain error 115). The page's process was 85695 (`WebViewProcessID` in Safari's tree), Safari's 85662.
+
+Before the change:
+
+| Command | Result |
+| --- | --- |
+| `tree` | Safari only: no page element |
+| `tree --pid 85695` | The page: Ready, Email, Send. Send's frame 8, 188, 97 × 69, where the screenshot draws it |
+| `wait --label Send --pid 85695` | `condition-met` |
+| `press --label Send`, `set-value --label Email …` | Refused before input: no match in the snapshot |
+| the same with `--pid 85695` | Refused before input: "requested PID differs from foreground application process and does not host it" |
+| `tap` on the field, `type 'tap ok'`, `tap` on Send | The heading read "Clicked tap ok": the page could be used by points all along |
+
+After it (`acceptsShownProcess` on the simulator platform):
+
+| Command | Result |
+| --- | --- |
+| `set-value --label Email web-1 --pid 85695` | `acknowledged`, `valueMatches: false`, the field unchanged, as with a web input on the phone |
+| the field changed to "zz" by taps and keys, then `press --label Send --pid 85695` | `accepted`, `selection: explicit-pid-shown-by-frontmost-or-centre-hit`, `hostPid: 85662`; the heading went from "Clicked tap ok" to "Clicked zz" |
+
+No offset was needed for the hit: Safari's remote element spans the whole screen from 0, 0. Not run: a web view that does not start at the screen's corner (an app's `WKWebView` under a bar), `scroll` on a page, and Safari on the phone, which has only been seen in Chrome.
+
+## A search on an iPhone simulator, and a table row's two objects
+
+On 2026-11-20, a new simulator of this project's own, `manzanero-research-phone` (iPhone 17, iOS 27.2), macOS 27.2.1, Xcode 27.2, with the iOS probe built by `build-run` and launched with `-ProbeList YES` ([list probe](../internals/probe-app.md#list-probe)). The tree held 18 of the lists' 100 elements at launch: rows 1 to 13 and the first columns.
+
+| Command | Result |
+| --- | --- |
+| `scroll --id probe.list.col.35 --search 80 --toward right`, then `--id probe.list.col.3 --toward left` | `postcondition-verified` in 16 and 15 steps |
+| `scroll --id probe.list.row.55 --search 80`, then `--id probe.list.row.2 --toward up` | The rows were found and brought on screen in 4 and 16 steps, and the check afterwards failed: "target centre hit is another native element" |
+| `press --id probe.list.row.31` and `press --label "Row 32"`, rows on screen | Refused before any input with the same sentence |
+| What the hit test at a row's centre answered | An element with the row's identifier, label and frame, visible, and another object than the tree's: the tree holds the `UITableViewCell`, and UIKit answers a hit with its own element for that row |
+
+The guard compared objects only. It now also accepts a hit in the same process that has the target's frame and its identifier, or its label when the target has no identifier (`DirectAccessibilityAction.sameElement`; the live label is attribute 3). A view that merely covers the target has neither, and a row with another identifier or label is still refused. After the change, on the same simulator:
+
+| Command | Result |
+| --- | --- |
+| `press --id probe.list.row.31`, `press --label "Row 32"` | `accepted`, and `wait --id probe.list.last --until value` met `row-31` and `row-32` |
+| `scroll --search 80` to row 58 down, row 2 up, column 38 right, column 2 left | `postcondition-verified` each: 2, 16, 16 and 17 steps |
+
+So `scroll --search` works in four directions on an iPhone simulator, and plain table rows can be pressed there. The collection view's cells answered a hit with the tree's own object and needed no change.
+
+Not shown: a plain table row on a physical iPhone, where the same guard runs and nothing was tried; an iPad; a list whose rows do not share an edge; a table row hidden under another view with the same frame and no identifier or label, which the rule refuses by construction and no app showed.
+
+## Simulator input and accessibility
+
+**2026-11-15**, one simulator: iPhone 17e (390 × 844 points at 3×), iOS 27.2 runtime (24B8117), headless (Simulator.app not running). Host macOS 27.2.1 (26B131), Xcode 27.2 (27B52), CoreSimulator 1174.21, Swift 6.4.2. The simulator was booted for the run and shut down afterwards; no other simulator and no physical device was contacted. Apps: the project's probe app and Settings. Route and limits: [simulator input](../guides/simulator-input.md).
+
+| Command | Observed |
+| --- | --- |
+| `doctor` | `simulator-input` (18 interfaces) and `simulator-accessibility` (22) available |
+| Any command on the shut-down simulator | `tree` refused with `device-not-ready` before any connection |
+| `tree` | Probe: 9 nodes, the three readouts with their JSON values and `nativeAttributes["3003"]` = the probe's bundle identifier. Settings: 133 nodes. Lock screen: 105 nodes. Home Screen: failed, the full-depth SpringBoard snapshot came back empty after about 3 s (depth 4: 0.39 s, depth 10: 2.0 s in a separate experiment) |
+| `press-id probe.touch.reset` | Accepted; the probe session changed and no touch was recorded |
+| `press-label Appearance`, later `press-label General` | Settings navigated (screenshot, and a wait for the next page's row) |
+| `scroll-id com.apple.settings.standBy` | Native true, postcondition verified; the row moved from y 799 to y 377 (screenshot) |
+| `wait-id probe.touch.summary` | `condition-met` in one poll, 0.10 s |
+| `wait-id` for a missing identifier, `--timeout 2` | Exit 124, `timed-out` after 5 polls, 2.04 s |
+| `wait-label "Reset probe" --until enabled --timeout 0` | Met |
+| `wait-label General` started 1.5 s before `simctl launch` of Settings | Met after 8.5 s and 13 polls, following the process change (two PIDs observed) |
+| `wait-label Dark` in Settings' Appearance | Timed out `not-visible`: the SwiftUI static text reports visibility false while its row reports true |
+| `tap`, `long-press`, `swipe`, `drag` on the probe | Delivered at the requested positions; see the runner results below. Tap at (0.5, 0.45): received (0.5, 0.44984), held 0.074 s. 0.8 s long press held 0.800 s. 0.8 s drag: 30 moves, 0.802 s |
+| `tap` on a Home Screen icon | Opened the probe |
+| `button home` | Returned to the Home Screen (screenshot) |
+| `button lock` | Display black; the frontmost process became SpringBoard's lock screen |
+| `button home` on the dark display, then `swipe 0.5 0.99 0.5 0.4 0.3` | Lock screen shown, then unlocked back to the probe |
+| `tap` on Settings search, `type 'Wi-Fi 5'` | The field read `Wi-Fi 5` |
+| `key backspace` twice, `key return` | The field read `Wi-Fi`; return submitted the search ("No Results") |
+| SIGINT / SIGTERM during a 5 s `long-press` | Exit 130 / 143; the probe recorded the contact `ended` after 0.95 s / 1.0 s, none left down |
+| `tap` while another process held a 3 s `long-press` | Refused immediately with `device-busy` naming the holder; a concurrent `wait-id` (no lease) was met |
+| `--platform simulator` runner, built-in plan | 6 single-contact actions delivered; multi-contact ones refused, measured `missing`, run stopped after 3 consecutive dispatch failures (expected) |
+| Runner, 8 single-contact actions × 5 | 40/40 delivered; start error median 0.0001, max 0.0005; hold error median +0.6 ms, max +5.4 ms ([details](../internals/probe-touch-runner.md#simulator-runs)) |
+| `mise run test:mcp-live` (real stdio MCP session) | Passed: `get_ui_tree`, `press_element` reset, `tap`, `wait_for_element` reading one new gesture, `screenshot`, `record_screen`, synthetic `request_handoff`, `get_screen` (accessibility method). Run twice, once in each foreground-selection state below |
+
+Findings beyond the research:
+
+- The project's own request archives unarchive with secure coding into the framework's `AXPTranslatorRequest`, and the archived responses decode with the physical decoder unchanged ([research open question 3](../archive/simulator-input-research.md#open-questions-and-the-experiment-that-settles-each)).
+- Client type 2 is what makes a hit test over an empty area work: with type 0 it failed with error 8, with type 2 it returned the container; at an element centre both returned the element.
+- **Frontmost selection is not always available.** After the first boot the frontmost request answered within seconds. After a second fresh boot it answered with no application for at least 15 minutes, whatever was in front (Home Screen, probe, Settings), also through Apple's own `AXPTranslator` layer, while centre hits and explicit-PID trees worked. The session therefore falls back to a centre hit with client type 2 and reports which was used (`foregroundSelection`). The single-contact runner pass and the MCP check were repeated in that state and passed.
+- Twelve taps and swipes sent with no drain before disconnect all arrived; the 380 ms drain is kept from IDB's measurement on another model, not from evidence here.
+- The first request after boot was slow (about 3 s for the first tree) only on the first boot.
+
+Not observed: rotation or landscape, iPad or other families, other runtimes or Xcode versions, two contacts or more, Unicode entry, volume buttons, and a simulator under Xcode's own UI tests or with Simulator.app open.
+
+**Second run and physical re-check, 2026-11-15 at `7b1bfbd`.** A separate run on the same simulator repeated the refusal when shut down, `tree` (9 probe nodes), `press-id probe.touch.reset`, a `tap` sent at (0.3, 0.6) and recorded by the probe at (0.3, 0.59992), a 0.4-second `swipe` recorded with exact endpoints and 16 moves, both waits (met, and exit 124), `screen auto` on Settings (accessibility, 141 nodes) and `button home`. The probe's recent-gestures readout was read through the tree here for the first time, about 500 bytes for two gestures.
+
+Because the accessibility code shared with the phone was refactored, the iPhone 13 mini was re-checked with the same build: `tree` (137 nodes, both cleanups acknowledged), `press-label`, `wait-id` met and timed out with exit 124, `scroll-id` with its postcondition verified (a row moved from y 793 to 416), `screen auto`, `swipe`, a 2-second native recording (39 frames) and `button home` all behaved as before. A `scroll-id` for a row that the lazy Settings list had not yet created was refused before sending with "no match", which is the documented limit, not a change.
+
+## Two contacts on the simulator
+
+**2026-11-16**, same iPhone 17e simulator, iOS 27.2 runtime (24B8117), Xcode 27.2 (27B52), macOS 27.2.1, headless; the probe app in front. `pinch 0.5 0.5 0.2 0.5 0.6` was recorded as two simultaneous contacts (`maxActive` 2) from (0.4, 0.5) and (0.6, 0.5) to (0.2504, 0.5) and (0.7504, 0.5). The measurement runner with `--platform simulator` and a four-action plan (a 0.6 s spread and a 0.4 s inward pinch, two parallel upward paths over 0.5 s, two paths moving apart over 0.8 s), five rounds: 20 of 20 actions and 40 of 40 contacts `delivered`, all through the recent-gestures readout; `maxActive` 2 in every action; start error median 0.0003, max 0.0005; end error median 0.0004, max 0.0082; hold error median +0.5 ms, max +9.2 ms; foreground identity matched on all 21 readbacks.
+
+## Three to five contacts on the simulator
+
+**2026-11-16**, same simulator and versions. The simulator's `universalhidservice` answered the phone's Universal HID requests; it lists two touchscreens, one per display, and only the primary display's delivered (details in [research open question 1](../archive/simulator-input-research.md#open-questions-and-the-experiment-that-settles-each)). `multi-tap 0.3 0.45 0.5 0.45 0.7 0.45` reached the probe as three simultaneous contacts at (0.3, 0.44984), (0.5, 0.44984) and (0.7, 0.44984), held 0.082 s, through service 257. The built-in measurement plan over five rounds: 70 of 70 actions and 145 of 145 contacts delivered, every scheduled contact count (one to five) reached; start error at most 0.0005; absolute hold error median 0.7 to 3.0 ms per contact count, max 20.5 ms ([table](../internals/probe-touch-runner.md#simulator-runs)). The display information request (`getdisplayinfo`) needs the device identifier and the host CoreDevice version (651.32 here); without either it answered with a `CoreDevice.ActionError` naming the missing key.
+
+## Rotation and iPad on the simulator
+
+**2026-11-16**, iPhone 17e (390 × 844 points at 3×) and iPad mini (A17 Pro) (744 × 1133 points at 2×), both on the iOS 27.2 runtime (24B8117), headless; same host and Xcode. The probe app was rebuilt for iPhone and iPad (full screen) and launched with `-ProbeAllowRotation YES`; the device orientation was changed through the simulator's `devicecontrol.orientation` service (`changeOrientation`). Route and mapping: [simulator input](../guides/simulator-input.md#how-it-works).
+
+Findings, each from direct readback of the probe:
+
+- `getdisplayinfo` reported `nativeOrientation: rot0` on both models and `currentOrientation` `rot270` (landscape left), `rot90` (landscape right), `rot180` (iPad upside down). With the iPhone turned upside down, the interface stayed `rot90`.
+- Before mapping, a raw digitizer tap at (0.2, 0.3) in landscape left landed at (0.30016, 0.8) of the 844 × 390 interface and (0.7, 0.6) at (0.59992, 0.3): the digitizer is portrait-native. After mapping, `tap 0.2 0.3` landed at (0.19984, 0.3) in landscape left and right on the iPhone and at (0.2, 0.3) ± 0.0003 in all four orientations on the iPad; multi-tap, pinch and swipe likewise.
+- The tree's frames were interface points in landscape. `press-id probe.touch.reset` failed at the centre-hit guard with error 8 until hit points were mapped to native points; afterwards it was accepted in every orientation on both models. `set-value-id probe.text.field` matched in landscape on both models (after the probe's field moved to the top of the screen in landscape; lower down it reported itself not visible).
+
+Measurement runner, built-in plan, five rounds each (70 actions, 145 contacts per run), all through the recent-gestures readout with identity matched on every readback:
+
+| Simulator | Orientation | Delivered | Contacts | Start error median / max per contact count 1, 2, 3, 4, 5 | Absolute hold error max per contact count (ms) |
+| --- | --- | --- | --- | --- | --- |
+| iPhone 17e | portrait | 70/70 | 145/145 | 0.0002/0.0002, 0.0004/0.0005, 0.0001/0.0002, 0.0001/0.0001, 0.0004/0.0004 | 20.5, 19.3, 4.0, 4.1, 4.8 |
+| iPhone 17e | landscape left | 70/70 | 145/145 | 0.0004/0.0005, 0.0001/0.0004, 0.0002/0.0004, 0.0002/0.0002, 0.0001/0.0004 | 4.2, 13.3, 3.6, 4.2, 4.7 |
+| iPhone 17e | landscape right | 70/70 | 145/145 | 0.0004/0.0005, 0.0001/0.0004, 0.0002/0.0004, 0.0002/0.0002, 0.0001/0.0004 | 14.9, 3.2, 2.0, 1.9, 2.4 |
+| iPad mini | portrait | 70/70 | 145/145 | 0.0001/0.0003, 0.0001/0.0002, 0.0003/0.0003, 0.0003/0.0003, 0.0002/0.0002 | 12.3, 12.3, 7.8, 1.9, 2.2 |
+| iPad mini | landscape left | 70/70 | 145/145 | 0.0003/0.0003, 0.0002/0.0003, 0.0002/0.0003, 0.0002/0.0002, 0.0001/0.0003 | 3.7, 4.1, 2.3, 1.9, 2.6 |
+
+Every scheduled contact count was reached in every action. Median absolute hold errors were 0.7 to 3.0 ms. Not run: the runner in upside-down and landscape-right on the iPad (single taps, multi-taps, swipes and presses were checked there by hand), other iPad models, Split View or windowed iPad apps (the probe requires full screen), and orientation changes during an action (the two display reads would refuse a change between them, not one during sending).
+
+## Volume buttons and the Home Screen tree on the simulator
+
+**2026-11-16**, iPhone 17e, same versions. Volume: one press of usage 233 (the phone's volume-up) on the button service showed the system volume HUD with its level raised; usage 234 lowered it to empty. `button volume-up` through Manzanero returned `dispatched`. Both are now accepted on simulators.
+
+Home Screen (second page, SpringBoard in front): with raw snapshot requests, depth 6 answered in 0.53 to 0.63 s, 8 in 0.87 to 0.99 s, 9 in 1.25 s, 10 in 1.8 to 2.5 s (with the page's icons and the dock; depth 8 and 9 lacked the dock), 12 came back empty after 3.0 s. Directly after an empty full-depth answer, every snapshot of SpringBoard, at any depth, came back empty within a millisecond, three rounds out of three; about three seconds later depth 10 answered again. With the shallow retry, `tree` on the Home Screen returned 123 nodes (22 records cut at the limit) in 12.5 s and 11.6 s, of which 8.1 s and 7.8 s were waiting. `wait-label Probe` was met in one poll (11.9 s in all). `press-label Probe` was refused at the exact centre-hit guard with "target centre hit is another native element"; `wait-label Settings` timed out because that icon was on the other page (visible false).
+
+## Unicode entry by set-value on the simulator
+
+**2026-11-16**, same simulator and versions, with the probe's new text field (`probe.text.field`, readout `probe.text.value`). `set-value-id probe.text.field 'mañana 🚀 中 héllo'` returned `acknowledged` with `valueMatches: true`, and the readout showed exactly that text (23 UTF-8 bytes, 16 scalars). Then ten values in a row (one ASCII letter, accented Latin, emoji, CJK, Greek, Hebrew, Devanagari, a skin-tone ZWJ emoji sequence, and 301 characters) each matched in the receipt and in the readout's byte count; three more by label (`set-value-label "Probe text field" …`, including Japanese and a family emoji) also matched. `type ' ok 5'` and `key backspace` afterwards appended at the caret of the focused field, so HID typing and set-value combine as documented.
+
+Refusals: a `set-value-id` on the summary readout (a static text) was refused at the settable query with nothing sent. With the first probe build the set-value focused the field and the on-screen keyboard covered it; the next set-value was refused by the visibility guard (`stage=live-attributes`). The probe field now has no on-screen keyboard. Physical `set-value-*` is refused before any device query.
+
+Paste: `printf … | simctl pbcopy <UUID>` exited 0 three times, and `simctl pbpaste` each time returned 13 characters of other text, not the copied text (the content was not recorded). `simctl pbinfo` listed one item with promised `public.utf8-plain-text`, `public.html`, RTF types and `com.apple.coredevice.dtpasteboardd.sync`. Simulator `paste` stays refused.
+
+Also observed: after the probe's XCUITest suite ran on this simulator (6 of 6 tests passed, including a new text-field test), every snapshot of the probe came back empty within 1 ms, also after relaunching the probe; frontmost and application requests answered. A reboot cleared it. In about the first minute after the reboot, four snapshots came back empty; then 20 of 20 trees in a row succeeded.
+
+## Keyboard layouts on the simulator
+
+**2026-11-16**, the build committed as `76a322d`; the German row and the first Latin American row ran on the same code before its keyboard type changed from ANSI to ISO (German's table is the same in both), one iPhone 17e simulator, iOS 27.2 runtime (24B8117), headless (no Simulator or DeviceHub window opened). Host macOS 27.2.1 (26B131), Xcode 27.2 (27B52), Swift 6.4.2; host input source Spanish – ISO. The simulator was booted for the run with `manzanero boot` and shut down afterwards; no other simulator was touched. No physical device was contacted. Research and design: [keyboard layouts](../archive/keyboard-layouts.md).
+
+Method: the simulator's hardware layout was set by writing an input mode with an explicit `hw=` into `AppleKeyboards` (global domain) and into `KeyboardLastUsed` and `KeyboardsCurrentAndNext` of `com.apple.keyboard.preferences` with `xcrun simctl spawn <UUID> defaults write`, then the probe app was relaunched. The probe's field was focused with `set-value-id probe.text.field x` and emptied with `key backspace`; the text was sent with `type --layout <name> --simulator <UUID> -- '<text>'`, and the readout `probe.text.value` was read from `tree`. "Exact" means the readout's `text` equalled the requested string code point for code point.
+
+| Simulator input mode | Command | Readout | Receipt `deviceLayout` |
+| --- | --- | --- | --- |
+| `es_ES@sw=QWERTY-Spanish;hw=Spanish - ISO` | `type --layout spanish-iso 'Año Ñandú ¿Qué? ¡Sí! €5 ç <º> @# à ü'` (106 events) | Exact: dead acute and grave (`ú é í à`), dead diaeresis (`ü`), Shift (`Ñ ¿ Q`), Option (`€ @ #`), `<` on HID 53 and `º` on HID 100 | `matches` |
+| same | `type --layout spanish-iso 'ok → no'` | Unchanged; refused with exit 64: "cannot type '→' (U+2192), character 4 …", pointing to set-value | — |
+| `de_DE@sw=QWERTZ-German;hw=German` | `type 'hello'` (no layout, so `us`) | Unchanged; refused with exit 64: "uses the german hardware keyboard layout, not us. Pass --layout german …" | — |
+| same | `type --layout german 'Grüße, Straße! @ € ê ÄÖÜ y<z> {[\|]} ~'` | Exact: `ß` and umlauts on their own keys, `y`/`z` swapped back, Option `@ € { [ \| ] } ~`, dead circumflex `ê` | `matches` |
+| `es_419@sw=QWERTY-Spanish;hw=Latin American` | first build (ANSI keyboard type): `type --layout latin-american '\|°¬ ñÑ ¿? á'` | `<>≤ ñÑ ¿? á`: HID 53 typed the ISO table's `<`, `>`, `≤` instead of the ANSI `\|`, `°`, `¬` | `matches` |
+| same | after switching the tables to the ISO type: `type --layout latin-american '<>≤ \|°¬ ñÑ ¿? á'` | Exact | `matches` |
+| `fr_FR@sw=AZERTY-French;hw=French` | `type --layout french 'Ça va? àéèùç ê ë 1234 @#€ AZERTY qw'` | Exact: AZERTY letters, Shift digits, dead circumflex and diaeresis, Option `€` | `matches` |
+| `en_US@sw=QWERTY;hw=Automatic` (the simulator's default) | ``type 'Ab9!z;[ ~`"<>?'``, then `type ' mañana café über ß €'` | Exact: US ASCII, Option dead keys (`ñ é ü`), Option `ß` and Shift+Option `€` | `not-checked` (`hw=Automatic`) |
+| `de_DE@sw=QWERTZ-German;hw=Automatic` | MCP `type_text` over a real stdio session, `platform: simulator`, `layout: german`, `Grüße @ ê` | Exact; `isError: false` | `not-checked` (`hw=Automatic`) |
+
+Other observations, from the research on the same simulator (details in [keyboard layouts](../archive/keyboard-layouts.md#where-the-layout-comes-from)):
+
+- With `hw=Automatic`, `de_DE` typed German and `es_ES` Spanish – ISO, but the multilingual `es_419@…;hw=Automatic;ml=120` typed US.
+- A layout change reached the probe only after it was relaunched; a running probe kept the previous layout.
+- An explicit `hw=German` in an `es_ES` mode typed German: the explicit value wins over the language.
+- The host's Spanish – ISO input source did not change what the simulator typed.
+
+Not verified: any physical device (only US ASCII has ever been typed on a phone); layouts other than the five above; Shift+Option dead keys outside US; input-method layouts (Japanese, Chinese, Korean); Caps Lock on; texts near the 2048-event limit; other runtimes and Xcodes. The simulator's keyboard preferences were restored to their earlier values (`en_US@sw=QWERTY;hw=Automatic`, no `AppleKeyboards`) after the run.
+
+## Layout detection
+
+**2026-11-16**, macOS 27.2.1 (26B131), Xcode 27.2 (27B52), 262 keyboard layouts on the Mac; the probe was 12 keys in 215 groups. Each run used the probe app's `probe.text.field`; the result was checked against the app's own readout `probe.text.value`. Guide: [finding the layout](../guides/physical-typing.md#finding-the-layout-detect-layout).
+
+**Simulator**: one iPhone 17e, iOS 27.2 runtime (24B8117), booted for the run and shut down afterwards. The hardware layout was set as for the [typing checks](#keyboard-layouts-on-the-simulator) (input mode written with `defaults write`, app relaunched) and restored afterwards to the earlier preferences (`en_US@sw=QWERTY;hw=Automatic`, no `AppleKeyboards`; iOS had changed `DictationLanguagesEnabled` on its own and that was put back too).
+
+| Simulator input mode | Arrived | Result | `deviceSetting` | Restore |
+| --- | --- | --- | --- | --- |
+| `en_US@sw=QWERTY;hw=Automatic` (the default) | `` [`o\'#q=z^;5 `` | `ambiguous`: the ten US-like layouts | `automatic` | `cleared-to-original`, confirmed; readout empty |
+| `es_ES@sw=QWERTY-Spanish;hw=Spanish - ISO` | `` `<oç´·q¡z&ñ5 `` | `detected`, `--layout spanish-iso` | `explicit`, agrees | `cleared-to-original`, confirmed |
+| `de_DE@sw=QWERTZ-German;hw=German` | `ü<o#ä§q´y&ö5` | `ambiguous`: `abc-qwertz`, `austrian`, `german` | `explicit`, agrees | `cleared-to-original`, confirmed |
+| `fr_FR@sw=AZERTY-French;hw=French` | `` ^<o`ù3a-w6m( `` | `ambiguous`: `abc-azerty`, `belgian`, `french`, `french-numerical` | `explicit`, agrees | `cleared-to-original`, confirmed |
+| French, field holding `hola señor ✓`, through MCP `detect_keyboard_layout` over a real stdio session | as above | `ambiguous`, `isError: false` | `explicit` | `set-value`, confirmed; readout `hola señor ✓` |
+| SIGINT 3 s into a run | — | Exit 130, during the first set-value (not sent) | — | `unchanged`, confirmed |
+| SIGINT 4.6 s into a run, after the probe was typed | — | Exit 130 | — | `set-value`, confirmed; readout `hola señor ✓` |
+
+Each run took about 7 seconds. The two dead keys in the Spanish probe that do not compose (grave before `<`, acute before `·`) arrived as `UCKeyTranslate` predicts. After the setting was put back to `hw=Automatic` without relaunching the app, one more run still came back with the French group (`deviceSetting: automatic`): detection reports what the running app applies, which is what `type` will meet, not what the setting says.
+
+**Phone**: iPhone 13 mini (iOS 27.2.1, wired), the probe app in front, the field holding `<>≤ ºª\` from earlier checks.
+
+| Command | Observed |
+| --- | --- |
+| `detect-layout --id probe.text.field` | 8.7 s. Arrived `` `<oç´·q¡z&ñ5 ``; `detected`, `--layout spanish-iso`; restore `set-value` after 13 backspaces, confirmed; the readout showed `<>≤ ºª\` again |
+| `set-value … x`, `key backspace`, then `type --layout spanish-iso` with `` ¿Qué? ¡Sí! "x" (p) [a] {b} <c> #1 $2 %3 &4 /5 =6 +7 *8 ^9 ~0 @€ºª\\|;:,._-'¨ç `` (76 characters, 226 events) | The readout's text equalled the requested string: 76 scalars, 86 UTF-8 bytes |
+| `set-value … '<>≤ ºª\'` | The field's earlier text put back; `valueMatches: true` |
+
+Not covered: other phones and phone layouts (only Spanish – ISO, which this phone uses), fields other than the probe's (autocorrecting, SwiftUI, web), MCP against the phone, input-method layouts, and a phone whose iOS ships a different table from the Mac's.
+
+## Selectors that are not exact
+
+2026-11-21, `manzanero-research-phone`, the probe's list screen. `press --label 'row 1' --match contains` was refused before anything was sent, listing ten matches (Row 1, Row 10 to Row 13 and five more), as an ambiguous exact selector is. `press --label '^Row 12$' --match regex` was accepted and the probe's `Last:` label read `row-12`. `wait --id list.row.3 --match contains --timeout 2` met `visible`. `scroll --id 'probe\.list\.row\.5[0-9]$' --match regex --index 1 --search 10` found `probe.list.row.50` in four steps and verified its postcondition. `press --label '(' --match regex` exited 64 with "not a valid regular expression". Not run on a device; the physical commands share the selector code with the simulator's.
+
+## Other simulator families
+
+## Simulator completeness run: iPad, iPhone Duo and Apple Watch
+
+2026-11-21, at the human owner's request: every command family on an iPad mini (A20 Pro), briefly an iPad Pro 13-inch (M5), the iPhone Duo (`manzanero-research-duo`), an Apple Watch Series 12 (`manzanero-research-watch`) and an Apple Watch Ultra 4 (`manzanero-research-watch-ultra`). Runtimes iOS 27.2 (24B8117) and watchOS 27.2 (24S118), Xcode 27.2, macOS 27.2.1, the build of that afternoon (with `launch` options and `--match`, before the settings commands). Run by a delegated agent of laia-LLM. The iOS probe was installed on the iPads and the Duo, a text-field app on the Ultra, and both were removed afterwards. No sound, volume key or `--audio`.
+
+| Commands | iPad mini | iPhone Duo | Watch Series 12 | Watch Ultra 4 |
+| --- | --- | --- | --- | --- |
+| Find and check | works | works | works | works |
+| Touch | partly: a four-path `multi-drag` was cancelled by iPadOS after 0.09 s (also 0.13 s for a one-second one, and on the iPad Pro); two, three and five paths arrived whole at the probe | works, folded and unfolded, against the probe | works (`tap`, `swipe`, `long-press` effects seen); the multi-contact commands moved the interface, with no way to count contacts | as the Series |
+| Buttons and keys | works (`home`, `lock`, `key`); `side`, `action`, `wake` refused | works; `wake` refused | partly: `home` works, `side` opens Control Center, `action` and `lock` do nothing, `key` and `wake` refused | partly: `home`, `side` work, `action` opened "Choose Action", `lock` does nothing |
+| Text | works (`type`, `detect-layout`, `set-value`); `paste` refused | works, folded and unfolded | partly: `type` refused, `set-value` changes only the reported value; `detect-layout` was not refused and left `x` in the field (refused since, below) | as the Series |
+| Accessibility read | works, the Home Screen too; `wait` visible, gone, value, a timeout's exit 124, `--match contains` and `regex` | partly: Home Screen tree empty, as recorded; one error 17 two seconds after a launch on a fresh boot, gone three seconds later | works | works |
+| Accessibility act | works: `press --label 'row 1' --match contains --index 1`, and a regex with `--index 3` pressed Row 3 | partly: `press` in the letterboxed probe failed with error 8, as recorded (built since, below) | works (`press`, `scroll --id`, `set-value`) | works |
+| `scroll --search` | works, four directions | works, four directions, unfolded | works, up and down (Website Data in 4 steps) | fails: "the list stopped moving after 1 search step(s)", in Settings and Settings › General |
+| Pictures, `record` | works | works, with and without `--display` | works | works; `screen ocr` reads nothing of the large-digit face |
+| Apps | works; `--relaunch -- -ProbeList YES`, `--language es` and `--env A=1` were seen in the process's arguments and environment | works; the first `open-url` after its prompt looked lost, because `wait --until value` on `probe.url` timed out; rechecked the same day, the URL had arrived (the tree read `1 manzanero-probe://first`) while the wait answered `not-visible`: on the folded Duo's 466 × 678 screen the probe's `probe.url` reports itself not visible at y 460, and a value wait needs a visible element. Read the value from `tree` there | install, uninstall and `open-url` not run | works; `open-url` of a scheme nothing handles fails (error 115) |
+| `console`, `last-crash`, `logs`, `handoff --until`, `batch` | works (`build-run` too, 13 s) | works | works | works |
+
+Other observations: on the Duo a `tap` after `button lock` was dispatched where the iPad refused it as display off, and it took three `button home` presses to leave the lock screen; on the watch a Maps location prompt stayed up after `terminate` and caught later touches; simulator `screenshot`, `boot`, `shutdown`, `install` and `uninstall` print no JSON; `unfold` was seen after four display reads and `fold` after eighteen.
+
+Changed after the run, the same day: `detect-layout` is refused on a watch with the keyboard refusal, and was checked so on `manzanero-research-watch`. A letterboxed app on the Duo is pressed by moving the hit check by the window's centred offset ([guide](../guides/iphone-duo.md#the-inner-display-unfolded)): `press --id probe.log.emit` was accepted and `set-value --id probe.text.field` wrote "duo ok". The Ultra's search was reproduced in Settings (`com.apple.NanoSettings`), and the guess first written here (every row already on screen) was wrong: General's row sat at y 255 of 257, mostly below the edge. The search anchors on elements without children, here the rows' texts, and a watch shrinks rows towards the list's edges, so the texts started at x 42.5, 43.8 and 85 and only two shared a line; that pair's lowest text was on screen, so its scroll moved nothing and the search stopped. The rows themselves, which all start at x 2, are now candidates too (before the texts when no texts form a list, after them otherwise). Afterwards `scroll --label Bluetooth --search 15` found Bluetooth in 5 steps on the Ultra and in 4 on the Series 12, and Website Data was found in Settings › General on the Ultra.
+
+**The four-path drag on the iPad, looked at again** the same evening, on the iPad mini (A20 Pro) simulator (iOS 27.2) with the iOS probe installed by `build-run`, each drag after `press --id probe.touch.reset`, the probe's summary read from `tree`:
+
+| Paths, iPadOS's gesture settings | What the probe received |
+| --- | --- |
+| Four, upward, both switches on (the default) | Nothing: the iPad went to its Home Screen, iPadOS's four-finger gesture |
+| Two, three and five, upward, both switches off | Every contact began, moved 27 to 30 times and ended |
+| Four, upward, with Settings › Multitasking & Gestures › Four & Five Finger App Switching off | 4 began, 4 cancelled after one move each |
+| Four, with Productivity Gestures off as well: upward, downward, sideways, close together, over 0.6 s and over 3 s | The same each time, cancelled after one move |
+| Four contacts that do not move (start and end alike) | 4 began, 4 ended, none cancelled |
+| The same four paths on `manzanero-research-phone` (iPhone, iOS 27.2) | 4 began, 120 moves, 4 ended |
+
+So iPadOS cancels four moving contacts whatever their direction, with both of its gesture switches off, and lets five through; four contacts that stay put are not cancelled, and an iPhone takes the same four paths whole. The tool sends them as it sends two, three and five. Which recognizer of iPadOS claims them is not known; the switches were put back on and the probe removed afterwards.
+
+Three simulators created for this work, headless (Simulator.app not opened): `manzanero-research-tv` (Apple TV 4K (4th generation) at 1080p, tvOS 27.2, 24K150), `manzanero-research-watch` (Apple Watch Series 12 (46mm), watchOS 27.2, 24S118) and `manzanero-research-duo` (iPhone Duo, iOS 27.2, 24B91016s). Host macOS 27.2.1 (26B131), Xcode 27.2 (27B52). No physical device was contacted. Background and the first pass are in [the research](../archive/other-families-research.md); the commands are described in [Apple TV](../guides/apple-tv.md), [Apple Watch](../guides/apple-watch.md) and [iPhone Duo](../guides/iphone-duo.md).
+
+## Simulator closing runs of 2026-11-22
+
+Items left open on the roadmap that need no hardware, run by laia-LLM on simulators only (host macOS 27.2.1, Xcode 27.2). No physical device was contacted.
+
+**`batch` with touch steps on an iPhone simulator** (`manzanero-research-phone`, iOS 27.2, the iOS probe in front). One batch of seven steps: `press --id probe.touch.reset`, `tap`, `double-tap`, `swipe` (0.3 s), `multi-tap` with two points, `long-press` (0.6 s), `wait --until visible`. `status: completed`, seven of seven, each step's receipt from `coresimulator-dtuhid`. The probe then read five gestures, six contacts began and six ended, none cancelled, `maxActive` 2, the swipe with 14 moves, each at its point to within 0.0002. The long press was not among them: it was aimed at y 0.75, which is inside the probe's text field (y 642 to 682 of 874 points), which takes the touch itself; a plain `tap` there was not counted either, and a long press at y 0.6 was. A step with a missing operand (`swipe` without its seconds, `wait --until exists`) was refused before anything ran, as designed.
+
+**`fold` straight after boot, nothing else booted** (`manzanero-research-duo`, iOS 27.2, the phone simulator shut down first, so the Duo was the only simulator booted on the Mac). Right after `bootstatus` returns, the display information reads `backlightState: unknown`, then both `LCD` and `LCD-1` `activeOn` for about six seconds, then the folded state on its own, with the hinge at 0 throughout. With the 10 s bound (40 reads), in three boots of `fold`, `unfold`, `fold`, `unfold`: three of six folds were not observed, the first of a boot and twice the second, about 25 s after boot; one was observed at read 38. One missed fold was followed with `displays`: it had settled 14 s after it was sent. Once settled (a minute after boot), six folds of six were observed after 13 or 14 reads, 3 to 5 s. So it was neither load nor other simulators: a Duo that has just booted folds slowly, up to 14 s. The bound became 20 s (80 reads). With it, in seven boots: every first fold was observed, five of them after 41 to 46 reads (11 to 13 s), which the old bound would have missed. One fold, 13 s after a boot, was not observed: the hinge read 0 and both displays stayed `activeOn` for over 40 s more, so the simulator itself stayed between states; the receipt said `displayObserved: false` and the next `unfold` was observed after two reads. One `unfold` 15 s after a boot was not observed within 20 s either, and the next fold was. The receipt is right in both cases; nothing is resent, as designed.
+
+**`scroll --search` on a list whose rows share no edge** (`manzanero-research-phone`, the iOS probe with `-ProbeList YES -ProbeListStagger YES`: each row's label at its own x, about 13 rows in the tree, none below or above the screen). Three faults, fixed that evening:
+
+| Run | Before | After |
+| --- | --- | --- |
+| `--search 40` to row 55 | Failed after 30 s with "no reply within 0.1 seconds": on a simulator the session had the standard 30 s whatever the search's steps, where a physical one has 30 s plus 3 s a step. It now has the search's allowance | Ran out its 40 steps, then (below) reached row 55 in 18 s, `postcondition-verified` |
+| Four searches of four steps down | The list went to rows 11–23, then back up to rows 1–13: a step that moved the list back counted as progress | A backward move is a failed try; row 55 in 18 s and row 60 in 20 s |
+| `--search 40 --toward up` from row 60 | Stopped after 4 steps: with every row a line of its own, the highest candidates were the `Last` label and the strip's columns, which move nothing upward | Leaving out elements that form a list the other way, from rows 48–60 to row 1 in 50 steps over two runs (48 s) |
+
+Row 1 and row 60 were then pressed and `probe.list.last` read `row-1` and `row-60`. A staggered step moves about one row upward and four downward, because the table holds no rows beyond the screen. With the final code the plain list and strip still searched in four directions (row 55 in 6 s, row 1 in 19 s, columns 38 and 2 in about 20 s), and so did the tvOS probe on `manzanero-research-tv` (row 35 in 9 s, row 1 in 21 s, columns 28 and 2 in 13 and 14 s).
+
+**`set-value` on a SwiftUI field** (`manzanero-research-phone`, the iOS probe's new [SwiftUI form](../internals/probe-app.md#swiftui-form-probe), a `TextField` with a label and an identifier). `set-value --id probe.swiftui.field 'Año café'`: `acknowledged`, `valueMatches: true`, and the app's bound value read `Año café` with one change. `set-value --label 'Probe name' second`: the same, bound value `second`, two changes. So on iOS the request reaches a SwiftUI field's binding, unlike on watchOS, where it changes the field's text without the bound value ([other families](../guides/apple-watch.md#digital-crown-and-side-button-apple-watch)).
+
+**Watch typing in other keyboard languages** (`manzanero-research-watch`, Apple Watch Series 12, watchOS 27.2, its language set with `defaults write -g AppleLanguages` and `AppleLocale` and rebooted, then put back to its original `en-US, en-ES, es-ES` and `en_US@rg=eszzzz`). In German the keyboard is QWERTZ with Ü, Ö and Ä, and every function key is labelled in German: the first `type 'Zoey 42!'` typed `Zoey` and stopped at the space, whose key is labelled `Leerzeichen`. The keys' identifiers are not translated (`shift`, `more`, `space`, `delete`), nor their classes; with keys named by them ([other families](../guides/apple-watch.md#digital-crown-and-side-button-apple-watch)), `type 'Zoey 42! a[1]#€x & b'` left Contacts' Vorname, Prénom and First name reading exactly that, in German, French and English. A `type` sent two seconds after pressing the field once found no keyboard yet; it now waits up to three seconds for it, and one sent at once typed `Al 7`. With no field pressed it still refuses with nothing sent. No contact was saved.
+
+**`--index` in a two-column layout, and a regression fixed** (`manzanero-research-duo` unfolded, Settings in its two-column layout). `press --label General` listed five matches, the third the visible sidebar row; `press --label General --index 3` and even `press --id com.apple.settings.general` then failed with "target centre hit is another native element". Settings' root reported its frame as 669 × 951, unrotated, in the 951 × 669 interface, and the letterbox correction of 2026-11-21 took that for a narrow window and moved the hit by (141, −141). With the check requiring a window that fits inside the interface, `--index 3` pressed General, `press --label Accessibility --index 1` opened Accessibility (its VoiceOver row in the tree), and the letterboxed probe (root 469 × 669) was still pressed by `probe.touch.reset` and `probe.log.emit`.
+
+## Press refused on the Duo and the Apple TV: the hit-test client type
+
+**2026-11-16**, `manzanero-research-duo` (Settings) and `manzanero-research-tv` (Settings). Reproduced: `press --label General` on the Duo was refused at `stage=target-hit` with `target centre hit is another native element`. With temporary diagnostics, the fresh snapshot had two `General` nodes: the row (visible, 362 × 52 pt) and its static text child (visibility false), so the selector had already chosen the row as the only visible match. The hit test at the row's centre, sent with client type 2 as the simulator bridge then did for every hit, answered with an unrelated zero-size, invisible container near the top of the tree, not the row or its text. Sent with client type 0 (what the physical route sends for element hits) it answered with the row, and the press was accepted and Settings opened General (a wait for `About` was met). After the change (element hits type 0, the process-selection centre hit still type 2):
+
+| Simulator | Command | Observed |
+| --- | --- | --- |
+| Duo | `press --label General`, then `press --label About` | Both accepted; the tree then showed the About page |
+| Duo | `scroll --label "44,15 GB"` on About | Native true, the text moved from y 628 to 590; postcondition `failed` on visibility (the SwiftUI static text reports not visible, as noted in [simulator input](../guides/simulator-input.md#observed-limits)) |
+| TV | `press --label "Video and Audio"` | Accepted; the tree then showed the Video and Audio page (`VIDEO`, `AUDIO`, `CALIBRATION`) |
+
+The selector, duplicate-match rule and press guards in `DirectAccessibilityAction` are unchanged and physical requests are unchanged. Not re-checked: the iPhone 17e simulator (in use elsewhere), where type 2 had worked; the Home Screen icon press refused there by the same guard may have the same cause.
+
+## A Face ID prompt on a simulator
+
+**2026-11-24**, `manzanero-research-phone` (iOS 27.2), the iOS probe with its new [biometric button](../internals/probe-app.md#biometric-probe). Face ID was disabled on the simulator at the start (`settings --biometrics state`).
+
+| Step | Observed |
+| --- | --- |
+| `settings --biometrics on`, then the probe's value | `biometry=faceID`: the app sees Face ID enrolled |
+| `press --id probe.biometrics.request` | Accepted; the screenshot showed the probe with no prompt drawn, the tree's foreground process changed, and the probe's value was not readable until it ended |
+| `simctl spawn … notifyutil -p com.apple.BiometricKit_Sim.pearl.match`, later `settings --biometrics match` | The probe's value `success` |
+| A press and `pearl.nomatch` | The "Face Not Recognized / Try Again" alert with Try Face ID Again and Cancel, drawn in the screenshot. Not in the default tree (SpringBoard's, two labels); in `LocalAuthenticationUIService`'s (`tree --pid`): `com.apple.localauthentication.ax.authentication.alert`, `….button.cancel`, `….button.try-again` |
+| `press --id com.apple.localauthentication.ax.authentication.button.cancel --pid <that process>` | Accepted; the probe's value `failed:-2` (user cancel) |
+| The same through the tool: press, `settings --biometrics nomatch`, `wait --id ….button.cancel --pid … --until visible`, `press` it | `posted`, `condition-met`, `accepted`; `failed:-2` |
+| Press, `settings --biometrics match` | `success` |
+| `settings --biometrics match --device <UDID>` | Refused, `unsupported-operation`, nothing contacted |
+| `settings --biometrics off` | `enabled: false`, as the simulator was found |
+
+## Element handles on a simulator
+
+**2026-11-23**, `manzanero-research-phone` (iOS 27.2), the iOS probe in front.
+
+| Step | Observed |
+| --- | --- |
+| Two `tree` reads in separate sessions | Every node's `handle` the same in both (14 nodes; the reset button `ax:86455:d5af…`) |
+| `press --handle <reset button's handle>` | `status: accepted`, selector `by: handle`; the probe's session changed from `acf05f88288e1c67` to `916a636351de2cea`, as a press of the reset button does |
+| `launch --relaunch` of the probe, then `press --handle` with the old handle | Refused before sending (`ambiguous-or-missing-target`, `inputSent: none`, stage `first-snapshot`): the new process has new handles |
+| `wait --handle <current handle> --until visible` and `wait --handle <old handle> --until gone` | `condition-met`, reasons `visible` and `absent` |
+
+## Hold on a simulator
+
+**2026-11-23**, `manzanero-research-phone` (iOS 27.2), the iOS touch probe in front, `batch --simulator` with the new simulator stream (`ADCSimulatorPerformLiveDigitizerReports`). The probe's own readouts, read from screenshots, are the ground truth.
+
+| Batch | Observed |
+| --- | --- |
+| `hold 0.5 0.5`, `tap 0.2 0.3`, `release`, sent at once after a `launch --relaunch` of the probe | Receipt: 7 reports, release confirmed by the barrier. The probe recorded nothing: it was not yet taking touches |
+| The same, a minute later | One gesture of two contacts: c0 (0.500, 0.500) for 0.106 s and c1 (0.200, 0.300) for 0.081 s, both ended |
+| `hold 0.5 0.6`, `wait --id probe.touch.reset --until visible`, `tap 0.3 0.7`, `release` | The wait failed after 12 s: the simulator returned no accessibility snapshot of the probe. The hold had sent 49 reports (48 refreshes) and was released by the failed step, confirmed; the probe recorded one contact at (0.500, 0.600) for 12.107 s, ended. A plain `tree` with nothing held failed the same way, so the hold was not the cause; VoiceOver had been switched on and off on that simulator earlier the same evening (`settings --voiceover`), and after `simctl shutdown` and `boot` the tree read 14 nodes |
+| The same after the restart | The wait was met (`visible`) while the contact was down; the probe recorded one gesture: c0 (0.500, 0.600) for 0.165 s and c1 (0.300, 0.700) for 0.081 s, both ended; release confirmed |
+
+## The new tools over MCP
+
+**2026-11-16**, a real stdio `manzanero mcp` session fed from a file, against the three simulators at once: `list_displays` (Duo), `press_remote play-pause` (TV probe), `rotate_crown 200` (watch probe) and `screenshot` with `display: LCD` (Duo). All four answered `isError: false`; over six sessions the probes counted every Play/Pause and moved the crown value by exactly 1.0 per call, and the PNG was written. When the first `tools/call` followed `notifications/initialized` with no pause, it sometimes got no response at all (in about half of eight such sessions, each time a `list_displays` call; the same `list_displays` alone also answered in one run and not in another, and two sessions starting with `inspect_device` answered). With a one-second pause after initialization three sessions in a row answered every call. This looked like a startup race in the MCP session, not in these tools; it was one, and is fixed ([MCP calls sent without waiting](iphone.md#mcp-calls-sent-without-waiting)).

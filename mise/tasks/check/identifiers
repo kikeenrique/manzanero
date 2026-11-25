@@ -2,7 +2,7 @@
 #MISE dir = "{{ config_root }}"
 #MISE description = "Fail if lines added since a revision, or their commit messages, carry this Mac's device identifiers, account names or signing details"
 #USAGE flag "--since <revision>" help="Compare with this revision (default: origin/main)"
-# Part of the pre-release checks (docs/public-readiness.md). The terms are
+# Part of the pre-release checks (docs/contributing/public-readiness.md). The terms are
 # read from this Mac each time and never written anywhere: the paired
 # devices' identifiers and the names given to them, every simulator's UDID,
 # the signing certificates' hashes and team IDs, the account name, the home

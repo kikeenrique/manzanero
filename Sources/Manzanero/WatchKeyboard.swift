@@ -5,7 +5,7 @@ import Foundation
 /// keys are not in the app's tree: the app holds a remote element whose
 /// process (`QuickboardViewService`) draws the keyboard, and that process's
 /// tree lists every key with its label and frame (seen on a watchOS 27.2
-/// simulator, 2026-11-21; docs/other-families.md). Each character is typed
+/// simulator, 2026-11-21; docs/guides/apple-watch.md). Each character is typed
 /// by reading the keys, switching page or case when its key is not showing,
 /// and tapping the key; Done is tapped at the end, because the app receives
 /// the text only then.

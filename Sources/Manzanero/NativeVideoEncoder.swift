@@ -39,7 +39,7 @@ actor NativeVideoEncoder {
               nanoseconds < UInt64(seconds * 1_000_000_000) else { return }
         try Task.checkCancellation()
         // A piece that starts after the last one ended (a recording's restart,
-        // docs/recording-recovery.md) leaves a gap. The AAC writer encodes the
+        // docs/internals/recording-recovery.md) leaves a gap. The AAC writer encodes the
         // samples it is given back to back whatever their times, so a gap left
         // empty disappeared from the movie and all the sound after a restart
         // played seven seconds early (iPhone 13 mini, 2026-11-22). The gap is

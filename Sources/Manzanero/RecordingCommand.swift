@@ -13,7 +13,7 @@ struct RecordingCommand: Sendable, Equatable {
     /// The simulator display chosen at run time; nil keeps the plain recordVideo.
     var selection: SimulatorDisplaySelection? = nil
     /// `--audio`: the device's sound in the movie, with the in-process
-    /// backend only (docs/recording.md#sound).
+    /// backend only (docs/guides/recording.md#sound).
     private(set) var audio = false
 
     /// `--audio` is the in-process physical backend's.

@@ -4,7 +4,7 @@ import ImageIO
 /// `frames`: save a run of a physical device's live screen as numbered JPEG
 /// files and a JSON index, from one native video session. Its use is fast
 /// repeated screenshots: the stream is negotiated once, so each further frame
-/// costs no new `devicectl` process. See docs/recording.md.
+/// costs no new `devicectl` process. See docs/guides/recording.md.
 struct FramesCommand: Sendable, Equatable {
     static let countRange = 1...1000
     static let secondsRange = 0.5...300.0
@@ -134,7 +134,7 @@ struct FrameRun: Sendable {
         case count, duration
         case byteLimit = "byte-limit"
         case interrupted
-        /// Pictures stopped and no restart was left (docs/recording-recovery.md).
+        /// Pictures stopped and no restart was left (docs/internals/recording-recovery.md).
         case streamStalled = "stream-stalled"
     }
 

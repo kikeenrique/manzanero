@@ -7,7 +7,7 @@ import Synchronization
 /// can produce: plain, Shift, Option, Shift+Option, and one dead key followed
 /// by one key. Built from the macOS layout of the same name through the Text
 /// Input Sources API and `UCKeyTranslate`; the iOS 27.2 runtime ships the same
-/// tables (docs/keyboard-layouts.md). The caller names the layout; nothing
+/// tables (docs/archive/keyboard-layouts.md). The caller names the layout; nothing
 /// here reads or guesses the device's.
 struct KeyboardLayout: Sendable {
     /// One key press: a Keyboard/Keypad usage with Left Shift and Left Option held around it.

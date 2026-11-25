@@ -4,12 +4,12 @@ import Foundation
 /// standard-RTP mode native recording uses), HEVC decoded with VideoToolbox,
 /// each saved frame encoded as JPEG, then the same owned cleanup as recording.
 /// A session lost after the first picture is restarted as a recording's is
-/// (`NativeStreamSessions`, docs/recording-recovery.md#frames).
+/// (`NativeStreamSessions`, docs/internals/recording-recovery.md#frames).
 ///
 /// Apple's own decoder output (`AVCStreamOutput`) is not an option: its
 /// access check admits only the process names in AVConference's
 /// AVCStreamOutputAccess.plist, and manzanero is not one of them. The bridge
-/// mode built on it was removed (docs/recording.md).
+/// mode built on it was removed (docs/guides/recording.md).
 @MainActor enum NativeFrameCapture {
     /// JPEG quality of saved frames.
     static let quality = 0.85

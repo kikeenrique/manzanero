@@ -1,0 +1,632 @@
+# Verification: iPhone and iPad hardware
+
+What was observed on the iPhone 13 mini, the iPhone 17 Pro Max and the iPad mini (6th generation): readiness, input, accessibility, web content and the dated phone sessions. Part of the [verification record](readme.md).
+
+## Discovery and readiness
+
+**2026-11-11 through 2026-11-14 — current Apple-tool route.**
+
+Physical CoreDevice details, app listing, Developer Mode/image preparation and pairing/connection observations were read successfully. The app inventory contained 74 entries including system components; it remains private. Physical inventory is unfiltered CoreDevice JSON and may contain simulators.
+
+An explicitly disabled Developer Mode result blocked developer-operation dispatch with preparation guidance. Missing/unknown state was not treated as enabled.
+
+The latest CLI and real MCP readiness checks reported:
+
+- top-level `status: prerequisitesPresent`;
+- `ui.displayPower: off`;
+- `ui.passcodeRequired: false`, `ui.unlockedSinceBoot: true`;
+- `ui.status: needsUserAction` with a wake instruction.
+
+This verifies state reporting, not current UI unlock or UI Automation permission. The two UI queries are sequential. Wrong/missing identity, malformed Boolean data, ambiguous displays, failures and cancellation have local coverage.
+
+Relevant checkpoints: `182ad0e` (initial readiness), `37ecf0a` (actionable display preflight), `cddd4a0` (separate UI observations). See [readiness](../guides/readiness.md).
+
+## Transient wake, not reliable unattended wake
+
+At `d58a229`, a fresh Apple display read showed off, one native `button lock` dispatch preceded an immediate active-display read, and the next media probe found it off again. The probe stopped before starting a stream. No passcode or unlock action was attempted and no button was replayed.
+
+This is a transient observed state change, not a durable wake/unlock guarantee. Earlier native Home dispatch while off also left the display off. The side button can turn an awake screen off and is not an idempotent wake command.
+
+## Guarded wake
+
+**2026-11-15 — `physical <UDID> wake` at `dbac428`**, iPhone 13 mini with no passcode and Auto-Lock set to Never, macOS 27.2.1, Xcode 27.2 (27B52).
+
+Readiness first reported `ui.displayPower: off`, `passcodeRequired: false`. One `wake` then returned `status: awake` with `displayPowerBefore: off`, `displayPower: on`, `sideButtonPressed: true` and `homePressed: true`, exit 0. A screenshot taken afterwards showed the Home screen, and three further readiness reads over the next seconds still reported the display on. A second `wake` on the lit display returned `already-awake` with both press fields false: nothing was sent.
+
+This was one run on one phone. It does not establish behaviour with a passcode, on a lock screen with a notification or call, after a restart before first unlock, or on other devices. Unlike the earlier bare side-button press, the display stayed on; whether the Home press is what made the difference was not isolated.
+
+The same run was the first on hardware for the command service's own queue, the per-device lease and the prefetched identity details. One side-button press and one Home press were dispatched through them, and the lease file was left zero-length afterwards. That is a single observation, not a two-process lease check.
+
+## First live run of the queue, lease, wait and trimmed bridge
+
+**2026-11-15, after `a59af0c`**, same iPhone 13 mini (iOS 27.2.1, wired), macOS 27.2.1, Xcode 27.2 (27B52). The build included the removal of unreachable bridge paths.
+
+| Check | Observed |
+| --- | --- |
+| `tree` on the Home screen | 245 nodes in about 5 s; subscription stop and tunnel release acknowledged |
+| `button home`, `launch` of Settings, `screenshot` | Dispatched; the screenshot showed Settings |
+| Lease across two processes | While one process held an 8 s `long-press`, a second process's `tap` exited 1 at once with `Device is controlled by another manzanero process (pid …, long-press)`. A `tree` from the second process succeeded. After the hold, a `tap` was accepted and the lease file was empty |
+| SIGINT during an 8 s `long-press` | Exit 130 with the interruption message and no receipt; the next `tap` was accepted; the screen was unchanged |
+| `wait-id` for a visible Settings row | `condition-met` on the first poll in about 1 s |
+| `press-id` on that row, then `wait-id … --until gone` | The press was accepted and a screenshot showed the next page; the wait met on its first poll |
+| `wait-label` for text that does not exist, 3 s timeout | Exit 124, `timed-out`, 3 polls, cleanup acknowledged |
+| `wait-label` for a visible Settings row | First attempt timed out as `ambiguous`: the row and a hidden text node inside it share the label. After the change that accepts one visible match among explicitly hidden ones, it met on the first poll and reported the row's identifier |
+
+One `wait-id` reported `subscriptionStop: unconfirmed` while its tunnel release was acknowledged; the others acknowledged both. The cause was not investigated. Since 2026-11-17 an unconfirmed stop's `diagnostic` also says how long the stop exchange ran (of its 3 s) and how many cleanup frames were read (of 32), which tells a lost acknowledgement from a device still sending callbacks; it has not recurred since.
+
+**Native recording failed.** Five 3-second `--recording-backend coredevice` attempts in a row ended with `exceeded its twelve-second first-frame budget`, `packets=0`, with owned stop, stream absence and tunnel release acknowledged each time. A build of `276ec6c`, the code as it stood before any of this day's changes, failed the same way twice, so the failure is not attributed to those changes. `media-status` reported no running session and support flags 972. The recordings that succeeded on 2026-11-14 have not been reproduced since; the cause is unknown.
+
+**The cause appears to be the macOS firewall.** It was on, with an "allow incoming connections" rule for this project's earlier executable name and path and none for `manzanero`. The opt-in packet probe, which runs the same media code inside Apple's SwiftPM test helper (a process the firewall does allow), received 194 datagrams (about 205 kB) in two seconds from the same phone minutes later, while the `manzanero` executable received none in six attempts. After the owner added a firewall rule for the executable, `doctor` reported `allowed` and recording worked: a 3-second HEVC capture produced 51 source frames at 1136×2464 with every cleanup acknowledged, and nine of eleven 2–3-second captures succeeded in all, including six in a row after a rebuild at the same path. The two failures happened back to back before any packet stage, with `Apple pairing daemon did not select the exact hardware endpoint within the bounded browse`, within about two seconds each. They did not recur; that error now names which browse failure occurred.
+
+Two longer checks followed with the rule in place. A 60-second CLI HEVC capture of a still screen finished in 63 seconds with 1070 source frames, 58 receiver reports sent, 60 sender reports observed and every cleanup acknowledged. The opt-in real-MCP interaction check then recorded 20 seconds (365 source frames, 19/20 report counters) while the same server read the accessibility tree and pressed Home; frames taken from that movie near its start and end show Settings and then the Home screen, and a media status read afterwards reported no session. Within one process the device lease is shared, so input during the server's own recording was accepted. Motion quality and frame pacing were not assessed. One of two probe runs first failed with `mediastreamgetsupportinfo failed: unknown Apple socket failure`; the retry passed. `doctor` now reports the firewall state and a recording that receives no packet names it as the likely cause. Earlier "intermittent startup" results may have had the same cause after a rebuild at a new path; that was not checked.
+
+**Probe app not installed.** `build-run` with `--allow-provisioning-updates` resolved the destination and failed at signing: Xcode reported no account, and the existing wildcard profile does not include this phone. The failure hints named both causes. Nothing about the probe or the touch measurement runner has run on hardware.
+
+These are single observations on one phone. The lease check used one pair of processes and one timing; the interrupt check does not show the contact was released on the device.
+
+## Wider command run on the phone and a simulator
+
+**2026-11-15, through `084b809`**, same iPhone 13 mini and host. Each row is one run unless it says otherwise; effects were checked by screenshot or a follow-up read.
+
+| Command | Observed |
+| --- | --- |
+| `screen auto`, `screen ocr` | In Settings: accessibility method with 106 nodes; OCR returned the visible Spanish labels |
+| `swipe`, `drag` | Scrolled the General list down and back; the tree's row positions changed accordingly |
+| `scroll-id` | A partly off-screen row was scrolled into view: native result true, postcondition verified |
+| `wait-id … --until enabled` | Met for that row |
+| `press-label` | First attempt refused before sending: the row and its hidden text share the label. After the change that accepts one visible match among explicitly hidden ones, it navigated |
+| `button volume-up`, `volume-down` | The volume indicator appeared after volume-up; volume-down was dispatched |
+| `type`, `key backspace` | `Wifi 12` typed into Settings search and two backspaces left `Wifi `, with matching results listed |
+| `paste` | The clipboard was replaced and iOS asked whether Settings may paste. After the operator allowed it, the field read `Wifi mañana 🚀 中` |
+| `pinch`, two-path `multi-drag`, two-contact `multi-tap` | In Maps: zoomed out, zoomed in and zoomed out respectively |
+| `gesture` (timed double tap) | Zoomed Maps in |
+| Three-contact `multi-tap` | Opened the place card under the middle contact, as a single tap would. Not evidence of three contacts |
+| `processes`, `terminate` | Maps was terminated by PID and left the process list |
+| `open-url` | An https URL opened in the default browser |
+| `reports`, `report` | 30 reports listed; one `.ips` (about 290 kB) downloaded and began with its JSON header |
+| MCP readiness and Home button checks | Passed |
+| MCP foreground check (`get_ui_tree`, `get_screen`) | Failed on the Home screen: its PNG is about 8.9 MB and was left out of the result. Passed after oversized images are sent downscaled |
+
+Two observations about system prompts. The paste prompt is not reachable through accessibility: `press-label` on its button failed before sending with `semantic refusal or notification in request response (error 8)` at process selection, while a coordinate tap worked. And a `wait-label` for a static detail row reported the single match as not visible, so labels of non-interactive rows are not reliable wait targets.
+
+Operator errors during this run, recorded because they changed device state: a 6-second long press meant for a Settings page was sent on the Home screen and put it into edit mode, left with one Home press and no layout change; and a `terminate` was first sent to the PID of the process listed before Maps (`passwordbreachd`, a system daemon) because of a wrong filter on the process list.
+
+**Simulator** (iPhone 17e, iOS 27.2, shut down beforehand and afterwards): `boot`, `apps`, `build-run` of the probe app, `screenshot`, `screen ocr` (read the probe's on-screen counters), `screen auto` (fell back to OCR with the "hierarchy is not available yet" diagnostic), a 3-second `record`, `terminate`, `launch`, `open-url`, `uninstall` and `shutdown` all exited 0 with the expected effect where one was checked. `tap` and `tree` were refused with the unsupported-operation error; that was before [simulator input and accessibility](simulators.md#simulator-input-and-accessibility) existed. The page opened by `open-url` was not checked beyond the foreground change.
+
+## Touch delivery measured with the probe app
+
+**2026-11-15/16**, iPhone 13 mini (iOS 27.2.1, wired), macOS 27.2.1, Xcode 27.2 (27B52). The probe app was signed and installed after the owner registered the phone with the team; `build-run` with `--allow-provisioning-updates` then built, installed and launched it in about 12 seconds.
+
+**Probe readback by hand.** With an explicit PID, `tree` returned the probe's nine nodes, the readouts as JSON values, and attribute 3003 equal to the probe's bundle identifier. A `tap` at (0.5, 0.45) was recorded at (0.50044, 0.44992) with a 0.081 s hold. `press-id probe.touch.reset` started a new session with no touch recorded, so the press activates through accessibility rather than a synthesized tap. `pull` of `Documents/touch-log.jsonl` wrote a single file.
+
+**`tree` without a PID failed on the probe** with `semantic refusal or notification in request response (error 8)`: the display centre of the probe has no accessibility element, and the centre hit test was refused. Process selection now asks with client type 2, which answers with the enclosing container; `tree` then selected the probe's process, and `tree`, `press-label`, waits and `scroll-id` were re-run in Settings with the same results as before. The earlier refusal while a paste prompt was showing may have had the same cause; that was not re-checked.
+
+**Measurement runner, built-in plan** (14 actions: taps, long press, swipe, drag, two-to-five-contact gestures, two timed sequences; evidence from the pulled log, foreground identity matched on every readback):
+
+| Run | Delivered | Notes |
+| --- | --- | --- |
+| 1 round | 14/14, contacts 29/29 | Three, four and five contacts each arrived as that many simultaneous touches |
+| 5 rounds | 66/70 | The four missing actions were all 80 ms taps or multi-taps; nothing was received for them |
+| Tap-versus-hold plan, 10 rounds | 33/80 | Taps 8/50, 0.1 s holds 5/10, 0.2 s and 0.4 s holds 20/20. Delivered actions had exact durations, so loss was all-or-nothing |
+| Same plan after the fix below, 10 rounds | 80/80 | |
+| Built-in plan after the fix, 5 rounds | 70/70, contacts 145/145 | Start error median 0.0004, max 0.0005 of the screen; hold error median +3 ms, max +12 ms |
+
+**Cause of the lost short gestures.** The input connection was cancelled as soon as the completion barrier was acknowledged. That acknowledgement does not mean the device has injected the events: a gesture shorter than about 0.2 s could be discarded whole when the connection closed first, while its receipt still said `dispatched`. The connection now stays open for 400 ms after the barrier. This is the likely explanation of the taps and the Home press that had no visible effect on 2026-11-12/14; the same function sends buttons and keys, which were not separately re-measured. The 400 ms value was a first margin. On 2026-11-16 the tap-versus-hold plan was repeated with shorter waits on a quiet Mac: 50 ms delivered 50 of 80 actions, 100 ms 76 of 76 (the run stopped on an unrelated tunnel error), and 200 ms 80 of 80. The wait is now 200 ms, and the built-in plan then delivered 70 of 70 actions and 145 of 145 contacts. Three earlier attempts at this measurement, made while the Mac's load average was above 20, each stopped early on connection setup failures and are not counted.
+
+These are results from one phone on one iOS version, with the probe in front and nothing else running. They measure what reached a UIKit view, not behaviour in other apps, near screen edges, during animations or in landscape.
+
+## Operation-first grammar on the phone
+
+**2026-11-16, at `184d064`**, after the CLI moved to Swift Argument Parser with typed dispatch. iPhone 13 mini (iOS 27.2.1, wired), macOS 27.2.1, Xcode 27.2 (27B52). Every command below was run through the real CLI in the new grammar, most with the target taken from `MANZANERO_DEVICE`.
+
+| Family | Commands run | Observed |
+| --- | --- | --- |
+| State | `wake`, `readiness`, `details`, `apps`, `processes`, `media-status` | All exit 0 |
+| Accessibility | `tree`, `press --id`, `wait --id`, `wait --label` for a missing label | Seven probe identifiers; press accepted; wait met; the missing label exited 124 |
+| Touch | `tap`, `pinch`, three-contact `multi-tap`, `gesture`, `long-press`, `swipe` | The probe recorded six gestures, nine contacts begun and ended, at most three at once, as sent |
+| Capture | `screenshot`, `screen`, `record … --backend coredevice` | Screen used the accessibility method; a 3-second recording had 59 source frames |
+| Apps and files | `launch`, `files list`, `files pull`, `reports list`, `build-run` | The pulled log had 63 lines; Build & Run reinstalled and launched the probe |
+| Diagnostics | `console … -- -probeLogToken N1`, `last-crash --bundle` | The token came back nine times; the earlier abort was found |
+| Keys and buttons | `button home`, `key escape` | Dispatched |
+| Options | `--dry-run` after the operation; explicit `--device` over the environment; both targets together; `tap 2 0.5` | Plan printed; explicit target used; "Give exactly one of --device or --simulator" with exit 64; the coordinate message with exit 64 |
+
+The measurement runner then delivered 28 of 28 actions and 58 of 58 contacts over two rounds, and the opt-in MCP readiness, foreground and button checks passed. `paste`, `type` into a field, `uninstall`, `files push`, `reports get` and `terminate` were not repeated in the new grammar on the phone; their plans were compared with the earlier grammar's by dry run.
+
+## Unicode entry by set-value on the phone
+
+**2026-11-16**, iPhone 13 mini (iOS 27.2.1, wired), macOS 27.2.1, Xcode 27.2 (27B52), with the probe app's text field (`probe.text.field`, readout `probe.text.value`). This was the first time the settable query (request type 3, attribute 53) and the set-value request (type 8) were sent over the physical accessibility session; both answered with the shapes seen on the simulator.
+
+| Command | Observed |
+| --- | --- |
+| `set-value --id probe.text.field 'mañana 🚀 中'` | `status: acknowledged`, `valueMatches: true`, 16 bytes requested and read back |
+| `set-value --label 'Probe text field'` with accented Latin, typographic quotes, Japanese, a three-person family emoji and Arabic | `valueMatches: true`, 75 bytes requested and read back |
+| `tree` afterwards | The app's own readout reported the same text, 75 UTF-8 bytes, 38 scalars, two edits, field focused |
+| `set-value --id probe.touch.summary x` (a static text) | Refused at the settable query, `state=not-sent`; nothing sent |
+
+The clipboard was not involved. Not covered: other apps (SwiftUI fields, secure fields, web views, search fields), text longer than 75 bytes, a field under the keyboard, and the MCP tool against the phone.
+
+## Remaining phone checks: keys, files, waits, prompts and a live MCP session
+
+**2026-11-16**, iPhone 13 mini (iOS 27.2.1, wired), macOS 27.2.1, Xcode 27.2 (27B52), with the 200 ms input drain.
+
+| Check | Observed |
+| --- | --- |
+| Separate key presses | Twelve typed letters were removed by twelve separate `key backspace` calls, and two separate `key space` calls arrived (iOS turned them into ". ", its double-space shortcut) |
+| Taps in Settings | Opening and closing Settings search by coordinate tap worked 30 times out of 30, checked through the tree, and the first tap after switching apps worked 6 times out of 6. One earlier tap on the search field had no effect; it did not recur and is unexplained |
+| `wait … --until disabled` / `enabled` | On the greyed-out Personal Hotspot row, by identifier: `disabled` met with `enabled: false`; `enabled` timed out as `not-enabled` |
+| `wait … --value` | On the Airplane Mode switch: met for its current value `0`, timed out as `value-differs` for another |
+| A label wait on a row whose label includes its value | Matched only the hidden inner text and reported `not-visible`. Use the identifier for such rows |
+| `files`, `push`, `pull` | In the probe app's container: listed `Documents`, pushed a small file, listed it, and pulled it back byte-identical |
+| `uninstall`, then `build-run` without the provisioning flag | The app left the app list, then was reinstalled and launched using the existing profile |
+| `tree` and `press-label` with a system prompt showing | With the paste-permission prompt up, `tree` returned 158 nodes selected by the container hit test, 156 of them owned by SpringBoard, including the prompt's title and both buttons. `press-label` on the decline button was accepted and a wait confirmed the prompt was gone. So the earlier refusal with error 8 was the empty-centre hit test, not a protected prompt |
+
+**Live MCP session** (one `manzanero mcp` process over stdio, eleven requests):
+
+| Tool call | Result |
+| --- | --- |
+| `wake_device` | `already-awake`, not an error |
+| `press_button` home | `dispatched` |
+| `screenshot`, default options, Home screen | Inline image 724×1568 JPEG, 155 kB, scale 1.554; the saved PNG is 1125×2436 and 9.1 MB. `auto` chose JPEG because the PNG at that size exceeded 1 MiB |
+| `screenshot` with `image_format: jpeg`, `image_quality: 0.6` | 95 kB |
+| `screenshot` with `image_max_edge: 800` | 369×800, 47 kB |
+| `screenshot` asking for the saved resolution as PNG with a 16 MiB cap | The 9.1 MB PNG itself; the response was 12.2 MB |
+| `get_screen` with `image_include: false` | Tree result, `inlineImage.included: false`, no image block |
+| `wait_for_element` for a missing label, 2 s | `timed-out` with `isError: false` |
+| `tap` with x = 2 | `isError: true` with `structuredContent.error.code: usage` |
+| `screenshot` with `image_max_edge: 1` | JSON-RPC invalid-params error before any capture |
+
+Not covered: `handoff` with a real prompt, `set_element_value` on a phone (refused at the time; enabled and run later, see [set-value on the phone](#unicode-entry-by-set-value-on-the-phone)), and anything on a second device.
+
+## Web content in an app's own inset web view
+
+2026-11-22, Xcode 27.2, macOS 27.2.1, the iOS probe's new web screen (`-ProbeWeb YES`, [web probe](../internals/probe-app.md#web-probe)): a `WKWebView` 40 points in from the safe area on every side, below a native label.
+
+- **iOS 27.2 simulator** (`manzanero-research-phone`). The web view sat at (40, 154) and the page's process was the one its `AXRemoteElement` named, reached with `--pid`. The page's remote element came into the host's tree some seconds after launch (11 reads of the tree at about three a second, once). The first `tree --pid` of the page then had its frames relative to the web view ("Top button" at (12, 95) and the web area at (0, 0)); the second, 0.3 s later, had them in screen points ((52, 249), web area at (40, 154)), and every later one too. Reading the host's tree twelve more times over five seconds first changed nothing: the first page read was still relative. So it is the first read of the page, not its age. After the fix (the first page snapshot in a command is read twice), a `press --label "Top button" --pid <page>` sent on the page's first read hit (52, 249) and the label read `web-top`. `scroll --label "Bottom button"` moved the page, as a screenshot showed, but its check failed (`target enabled/visible state is unavailable, changed or unsuitable`): read at once, the target was still hidden in the snapshot while its live attributes said it was shown. With the check reading until the target stops moving, `scroll` to the bottom and back to the top both ended `postcondition-verified`, a press on "Bottom button" after the scroll read `web-bottom`, and `press --label "Web field" --index 2`, `type hola` and `wait --until value --value web-field:hola` all succeeded.
+- **iPhone 13 mini** (iOS 27.2.1, on the tool's own tunnel over the cable). The web view sat at (40, 142); the page was the display-centre process, as with Chrome and Safari, and its first `tree` already had screen points ("Top button" at (52, 237)). `press` on "Top button", `scroll` down to "Bottom button" and back up (both `postcondition-verified`), `press` on "Bottom button", then `press --label "Web field" --index 2` and `type hola`: a screenshot showed `hola` in the field and the label `Last: web-field:hola`. The button presses were accepted; their effect was not read separately, since the field's value replaced it.
+
+Not shown: a web view in a third-party app, a page that zooms, a horizontal scroll on a page.
+
+## Hold and act on the phone, and the Apple TV without a person
+
+2026-11-22, late afternoon. The iPhone 13 mini on Wi‑Fi, the probe launched with `-ProbeSystemEdges YES`; the Apple TV 4K (tvOS 27.2) on its paired tunnel.
+
+**`hold` and `release` on the phone** ([design](../guides/gesture-sequences.md#holding-a-contact-across-steps)):
+
+| Batch | Result |
+| --- | --- |
+| `hold 0.3 0.6`, `tap 0.7 0.6`, `tree`, `release`, `tree` | `completed`; during the hold the probe read one contact down (`active: 1`) after the tap had lifted; afterwards one gesture of two contacts, the held one 2.92 s at (0.300, 0.600), the tap 82 ms at (0.700, 0.600); `release: confirmed-by-barrier`, 17 reports, 10 of them refreshes |
+| `hold`, `tap` and no release | `releasedBy: end-of-batch`, confirmed; both contacts ended in the probe |
+| `hold`, a 40-second `wait` for an element that does not exist, SIGINT after 6 s | Exit 130, the device quarantined, the held contact ended normally in the probe after 3.9 s |
+| `hold`, a short swipe opening Control Centre, `wait --id flashlight`, `press --id flashlight`, `wait … --value Brillante`, `press`, `wait … --value No`, `button home`, `release` | `completed` in 151 s: the contact held 147 s through 617 reports while the flashlight was switched on and off and each state read back; the release confirmed. Two earlier tries failed at the press's second snapshot, with the hold released and confirmed (`releasedBy: failed-step 4`) |
+| The same with `press --id wifi-button` | The press `accepted`; the next step found no device, the release `unknown`, the device quarantined; the human owner switched Wi‑Fi on again. The probe had the held contact `cancelled` 0.9 s in, when Control Centre opened |
+
+Control Centre's tree could not be read at first: every request had four seconds to be answered, and with Control Centre open each read of SpringBoard (the display-centre process then) took longer. A snapshot's answer may now take 40 s and a session 120 s (it was 30 s); then a `tree` took 21 s and a `press` in Control Centre 37 s. Its controls carry identifiers that do not depend on the language: `wifi-button`, `airplane-button`, `airdrop-button`, `flashlight`, `orientation-lock`, `cc-volume-slider`, `cc-brightness-slider`.
+
+**The Apple TV 4K, no person needed:**
+
+- The pairing two days after it was made: `tree` over `own-tunnel`, `ownTunnelLink: paired`.
+- `record … 180 --backend coredevice --audio` on the tvOS probe's still screen, nothing playing: `recorded`, 180 s of video (49 pictures: a still screen sends almost none) and 179.97 s of sound, 18,011 packets with none lost or refused, 174 receiver reports, no restart.
+- Swipe durations, sideways between the probe's text field and its rows, counting only swipes that could move the focus: 0.04 to 0.15 s, 0 of 20; 0.2 s (then the default), 3 of 9; 0.3 s, 9 of 11; 0.4 and 0.5 s, 16 of 16. The default became 0.4 s, and four default swipes between two buttons then moved the focus four times.
+- `remote sleep` from the screen saver could not run: with the probe in front and no input for 20 minutes, checked every two minutes by screenshot, no screen saver started. Later the Home Screen was in front instead of the probe, for a reason not seen.
+
+## Phone session of 2026-11-22, afternoon: with the human owner at the phone
+
+The same phone, after the morning's runs, with the human owner's hands for the three checks that need them. No Apple TV command was sent.
+
+**Another viewer.** `record … 90 --backend coredevice`; when the human owner opened Device Hub's screen view of the phone, the recording ended at once as `status: partial`, `stopCause: another-viewer`, a 6.7-second movie that plays (111 frames). Device Hub's view left open then refused the next recording ("Another media session is active; no recording started").
+
+**Sound across a pulled cable, a fault and its fix.** The probe with `-ProbeTone YES` (its flash with each round's first beep), the phone on its cable (`ownTunnel: cable`) at about half volume, `record … 60 --backend coredevice --audio`, the human owner pulling the cable some 20 s in and plugging it back 10 s later. The recording recovered (`status: recorded`, one restart, a 7.0-second gap at 17.8 s), but its sound track was one unbroken 53.3 s run while the picture had the gap: after the restart every beep came about seven seconds before its flash, and the beep spacing broke once (1.24 s instead of 1.6 s) where the sound was spliced. `NativeAudioTrack` placed the restarted sound at its arrival, after the gap, but the movie's AAC writer encodes the samples it is given back to back whatever their times, so the gap vanished. The writer now fills a gap with silence (`NativeVideoEncoder.consumeAudio`). The same run with the fix (an 8.5-second gap at 17.4 s): a sound track of 59.97 s; measured from the movie (each flash's rise in brightness against the onset of each round's first beep), the sound trailed the picture by 48 ms at the median before the restart (11 pairs, 43 to 93 ms) and by −2 ms after it (21 pairs, −90 to +52 ms).
+
+**A full ten minutes of logs.** `logs --seconds 590 --pid <probe> --subsystem <probe's> --level debug` ran its whole time (`stopReason: duration`), 119 records received, the probe's emit set kept.
+
+**A lost network path during input, over the probe.** For the probe to record where a held contact ends, the tool itself cut the phone's Wi‑Fi in one `gesture` while contact 0 stayed down in the probe: the probe's new `-ProbeSystemEdges YES` gives the screen edges back, so a second contact can open Control Centre over it. Three lessons came first:
+- Control Centre scrolls between its pages with the same drag that opens it: a swipe from the top edge to half the screen opened it and moved on to its second page. A swipe to 0.15 of the height opens page 1, twice of twice. laia-LLM took the page for unpredictable until the human owner pointed this out.
+- With the long swipe, the first tap meant for Wi‑Fi landed on the media tile and opened Music, and the second on the second page's layout; that run ended "Input stopped after cancellation or transport failure", with no network loss, and Wi‑Fi stayed on although laia-LLM first read the failure as the cut.
+- `tree` times out with Control Centre in front (`code: timeout`, "Accessibility socket deadline exceeded", in 6 s, on a newly opened connection too): each request has four seconds to be answered. Close Control Centre before reading the app.
+With a button for Wi‑Fi that the human owner added to page 1, the short swipe and a tap there switched Wi‑Fi off: the gesture failed after 16 s as `input-outcome-unknown` ("the Apple service barrier was not confirmed"), a `tap` afterwards was refused as `device-quarantined` since that moment, and the human owner turned Wi‑Fi on again. The probe then showed why the release point cannot be seen this way: both contacts ended `cancelled` 0.52 s into the gesture, contact 0 at its own place (0.500, 0.600), when Control Centre took the swipe. iOS cancels an app's touches when Control Centre opens over it, so a Wi‑Fi cut made through Control Centre ends the held contact long before the network goes.
+
+## Phone session of 2026-11-22, morning: the owed runs that need no person
+
+iPhone 13 mini (iOS 27.2.1), unlocked, on the network (`ownTunnelUnavailable`: Apple's MobileDevice framework did not list it, so accessibility went over Apple's tunnel, `serviceDirectory: opened` or `reused-saved-port`), the probe built at that morning's commits and installed with `build-run`. No Apple TV command was sent.
+
+| Check | Result |
+| --- | --- |
+| `console <probe> --seconds 10 -- -probeLogToken B1 -probeBulk 128` | The first attempt failed in `devicectl` ("process identifier of the launched application could not be determined"); the next ran. 133,349 and 133,165 bytes; each tail exactly 65,536 bytes, the stderr tail ending `end lines=2048`, the stdout tail with devicectl's `App terminated due to signal 2.`; lines end in `\r\n` (devicectl's terminal). `-probeBulk 4096`: `stopReason: byteLimit` |
+| `set-value` on the [SwiftUI form](../internals/probe-app.md#swiftui-form-probe) by identifier (`Año café`) and by label (`second`) | `acknowledged`, `valueMatches: true`; the bound value followed, one change each, as on a simulator |
+| `record … 60 --backend coredevice`, SIGINT after 12 s | Exit 130; "8.8 s movie of 153 source pictures kept … (partial)" on stderr; the file plays: H.264, 1136 × 2464, 154 frames, 8.84 s |
+| `frames --count 1000 --seconds 120` on the still SwiftUI form | `stopReason: count`, 1000 frames in 87.4 s, 173 MB, 1125 × 2436, no restart. Meanwhile, from a second process, `record`, `frames` and `tap` were each refused: "Device is controlled by another manzanero process (pid …, frames) … no input sent" |
+| `logs --seconds 590` for a group (bundle and process) at debug, filtered to the probe's subsystem | `stopReason: byteLimit` in under seven minutes: a group streams every process, and 256 MiB (750,900 records) arrived; 12 probe entries kept |
+| `logs --seconds 590 --pid <probe>` at debug, unfiltered | `stopReason: entryLimit` (2000) after about five minutes of typing and gestures in the probe, whose frameworks log at debug |
+| MCP `capture_logs`, `platform: physical`, `pid`, 20 s, with `press --id probe.log.emit` during it | `stopReason: duration`, the emit set at every level with the private value redacted, `processWatch: devicectl` |
+| MCP `press_element`, `by: label`, `text: ^Row 1`, `match: regex`, `index: 2`, on the list probe | Row 10 pressed (rows 1 and 10–19 match; 10 is the second), `probe.list.last` read `row-10` |
+| The staggered list (`-ProbeListStagger YES`) | Row 55 in 11 steps down (24 s), row 1 in 45 steps up (60 s), both pressed and recorded |
+| The probe's framed page (`-ProbeWebFrame YES`) | The page is the display-centre process, so no `--pid`. `press --label 'Frame button'`, `press --with-value 'Frame input'` then `type hola`, and `press --label 'Page button'`, read back from `Last:` by text recognition (`probe.web.last` is in the app's process, not the page's, so a `wait` there timed out): `web-frame-button`, `web-frame-field:hola`, `web-outer`. A first Page button press with the keyboard up was refused at the live-attribute guard |
+| System gestures as edge swipes | Up from the bottom edge (from y 0.999 and 1.0, 0.3 and 0.5 s) over Settings: Settings stayed, as on a simulator. Down from the top-right corner: Control Centre opened. Down from the top-left: Notification Centre opened. From the left edge in Settings › General: back to Settings (the app's own gesture). `button home` closed both centres |
+| Three contacts in a real recognizer | In the probe's text field after typing `uno dos`, a three-path `multi-drag` to the left undid ` dos` (`uno`), and one to the right redid it: iOS's text editing took three contacts as undo and redo |
+
+## The phone in landscape: keys, several contacts, frames and a recording
+
+2026-11-22, the iPhone 13 mini (iOS 27.2.1), the probe launched with `-ProbeAllowRotation YES` and the phone turned with `rotate landscape-left` (`tree`: `rot270`, 812 × 375), on the tool's own tunnel over the cable; landscape-right at the end.
+
+- **Keys.** `press --id probe.text.field`, `type "ab cd"` (`probe.text.value` read "ab cd"), then `key backspace`, `key left` twice and `key space`: the field read "ab  c", which is what those keys do. `key return` closed the keyboard.
+- **Several contacts.** `multi-tap` with three points at y 0.45 arrived as three contacts at (0.30008, 0.44978), (0.5, 0.44978) and (0.69992, 0.44978); with five points from x 0.2 to 0.8 at y 0.4, as five contacts within 0.0002 of each. `pinch 0.5 0.45 0.2 0.5 0.5` arrived as two contacts moving from 0.39984 and 0.60016 to 0.25 and 0.74507, 21 moves each, in 0.504 s. All in the probe's landscape interface coordinates.
+- **`frames` and `record --backend coredevice`.** Three frames and an 8-second movie (129 source pictures), both whole and both in the display's native portrait size: frames 1125 × 2436, the movie 1136 × 2464, with the landscape interface sideways in them. The tool does not turn them; a viewer must.
+
+The phone was turned back to portrait afterwards (`rot0`). Later the same day all four were repeated in landscape-right (`rot90`, 812 × 375) with the same results: the field read "ab  c"; three and five contacts arrived within 0.0002 of their points; the pinch went from 0.39984 and 0.60016 to 0.25 and 0.74507 in 23 moves; three 1125 × 2436 frames and an 8-second 1136 × 2464 movie (126 source pictures), the interface sideways the other way. Not shown: a held key, a recording across a rotation.
+
+## A cable pulled during a long press
+
+2026-11-22, the iPhone 13 mini (iOS 27.2.1), the probe's touch surface, the tool's own tunnel over the cable, the human owner at the phone. A run of `long-press 0.5 0.4 10` was started and the human owner pulled the cable a few seconds later. The first press failed 8 s in (exit 1): `input-outcome-unknown`, `inputSent: possible`, `retry: after-inspection`, "Input stopped after cancellation or transport failure; release was attempted for active contacts or keys". Nothing was repeated. Six seconds later, with the cable back, `readiness` answered and a `tap` was refused before sending: `device-quarantined`, naming the `long-press` and the moment of its failure. A `tree` (own tunnel, cable) read the probe: one gesture, one contact, `began` 1, `ended` 1, `cancelled` 0, `active` 0, the contact `ended` after 6.662753 s from (0.50044, 0.39984), with its end position `[0,0]`. `clear-quarantine` cleared the mark, and a `tap 0.5 0.4` then arrived and ended at its own point, (0.50044, 0.39984). The `[0,0]` end matches the killed owner of 2026-11-17. Not shown: a pull during other kinds of input.
+
+**A lost network path, the same night.** The cable out, the phone on Wi‑Fi (the tool's own tunnel was not up yet, `ownTunnelUnavailable: Apple's MobileDevice framework does not list the device`; input goes through Apple's input service either way). A first run of six 10-second `long-press` all completed, because Wi‑Fi stayed on. Then, at the human owner's request that the tool switch Wi‑Fi off itself, one `gesture` in Settings › Wi‑Fi did both: contact 1 tapped the Wi‑Fi switch at (0.825, 0.391) and lifted at 80 ms, contact 0 stayed down on the header card at (0.62, 0.23) and was sent again every 250 ms until 10 s. It failed 13 s after it started (exit 1): `input-outcome-unknown`, `inputSent: possible`, "Input was attempted, but the Apple service barrier was not confirmed. UI effect and release are unknown". With the cable back, a `tap` was refused as `device-quarantined` with `since` at the failure, and a screenshot showed Wi‑Fi off and Settings otherwise unchanged; Settings records no touches, so where contact 0 was released is not known. `clear-quarantine`, then `press --id wifiSettings.powerToggle` switched Wi‑Fi on and `wait --id wifiSettings.currentNetworkConnected --until visible` met its condition: the phone was back on its network. Not shown: a network loss that comes back within the gesture, the release point of a held contact after a network loss.
+
+## Phone session of 2026-11-21: the day's new commands, landscape and a recording
+
+On the iPhone 13 mini (iOS 27.2.1), the evening of 2026-11-21, at the human owner's word, with the probe app. The tool's own tunnel was not available ("Apple's MobileDevice framework does not list the device"), so accessibility ran over Apple's tunnel (`serviceDirectory: reused-saved-port`).
+
+- **`launch` with app arguments** failed at first: `devicectl` read `-ProbeList` as its own short options and its `-t` took `YES` ("The value 'YES' is invalid for '-t <seconds>'"). `console`'s `-ProbeTone YES` had passed only because it has no lowercase `t`. Both now put `--` before the bundle when the app has arguments, as `devicectl`'s help asks; then `launch … --relaunch --env PROBE_X=1 -- -ProbeList YES` opened the list screen.
+- **`--match regex`**: `press --label '^Row 4$' --match regex` was accepted and the probe read `row-4`.
+- **`terminate <bundle>`** ended the probe (no ProbeApp process afterwards); a second one said "is not running; nothing was terminated".
+- **`double-tap 0.5 0.3`**: the probe counted two gestures.
+- **Landscape** (the probe launched with `-ProbeAllowRotation YES`, the phone turned with `rotate landscape-left` and `landscape-right`): `tree` read `rot270` with 812 × 375 bounds; `press --id probe.text.field` was accepted in both turns and `set-value` wrote "landscape ok" into it, so the mapping of hit points to native portrait holds on the phone. `press --id probe.touch.reset` was refused in landscape at the hit check and accepted in portrait: in landscape its centre (406, 269) lies inside the frame of `probe.touch.last-gesture` (y 164 to 284), which answers the hit; a layout overlap of the probe, and the guard doing its job. `probe.log.emit` was refused as not visible: at y 400 it is below a 375-point screen. `rotate portrait` turned it back.
+- **`location 40.4168,-3.7038`** and **`location --clear`** succeeded. **`paste`** then **`clipboard`** read back "clip ñ 13m" exactly.
+- **`status-bar`** is refused by the phone: "The capability “Simulate Status Bar” is not supported by this device" (CoreDevice error 1001); the command now refuses a device before contacting it.
+- **`record … 8 --backend coredevice`** made an 8-second movie as before, with `recovery: {restarts: 0, gaps: [], lastPictureHeldFrom: null}` and the device's stop confirmed. Recovery itself (a stream taken away mid-recording) needs the human owner at the phone and did not run.
+- **Later the same evening, the small checks.** `open-url manzanero-probe://from-settings` with Settings in front brought the probe forward with the URL (`1 manzanero-probe://from-settings`) and no prompt: the "Open in Probe?" question had been answered on this phone before. A six-step `batch` (two waits, a press, `settings`, `clipboard`, `screenshot`) and an MCP session (`initialize`, then `get_ui_tree`, `read_settings`, `double_tap`, `press_element` with `match: contains`) all succeeded over Apple's tunnel with the phone off its cable, the network route. In landscape (the probe's list with `-ProbeAllowRotation YES`, `rotate landscape-left`): `screenshot` gave 2436 × 1125 pixels, `scroll --id probe.list.row.30 --search 30` found the row in 5 steps, and a `tap` at that row's centre from the tree made the probe read `row-30`, so touch maps the turned interface too. Not run: an action in flight when the cable is pulled, which needs the human owner at the phone.
+- **The cable pulled mid-run**, the human owner pulling it at about 15:06:05 and putting it back some 20 s later. A `wait` on the tool's own tunnel (`ownTunnelLink: cable`) lost its tunnel, was run once more as designed, found the tunnel gone ("Apple's MobileDevice framework does not list the device"), ran over Apple's tunnel instead and answered `timed-out` with the first attempt's error in `retriedAfter`; the three waits after it were back on the cable tunnel. A `record … 240 --backend coredevice` that had delivered 101 pictures failed instead of recovering: the restart first closes the lost session and needs its stop confirmed, and with the phone unreachable it was not ("could not confirm the end of a lost session, so it was not restarted: owned stop=false, stream absent=false"), so by the design's rule no second session was opened and the recording failed after 12 s, its pictures discarded. An earlier run of the same, at 15:00 to 15:02, showed nothing because the cable was pulled after it. After the recovery learnt to wait for the device and stop its lost stream by identifier (options A and B, [recovery](../internals/recording-recovery.md)), a pull 62 s into a run kept a 62.6-second movie as `partial` (before the stop by identifier existed), and a pull 27 s into the next one recovered: a 240-second movie, one restart, a 7.2-second gap, clean final stop.
+- **An action in flight when the cable is pulled**, later that evening (17:18 to 17:29, at `6b60bb8`), with the probe's list screen in front and the human owner at the phone. A loop relaunched the probe and ran `scroll --id probe.list.row.60 --search 15`, ten times, each search about 11 s and nearly all of it in flight. The human owner pulled the cable at the phone end twice; the Mac's kernel log gives the times (`0x05ac/12a8 (iPhone): hardware connection lost`):
+
+  | Cable out | Search in flight | The search after it |
+  | --- | --- | --- |
+  | 17:26:57.6, back at 17:27:17 | Failed once as `input-outcome-unknown`, "Accessibility socket deadline exceeded … stage=search … No automatic retry", subscription stop unconfirmed, route `own-tunnel`, `cable`; not run again | Over Apple's tunnel (`serviceDirectory: opened`, `ownTunnelUnavailable`: "Apple's MobileDevice framework does not list the device"), row 60 found; the next three back on the cable tunnel |
+  | 17:28:03.3, back at 17:28:19 | The same, at `stage=live-attributes` | Over Apple's tunnel (`reused-saved-port`), row 60 found; the next three back on the cable tunnel |
+
+  So a `scroll` whose tunnel ends under it fails once and is not repeated, as designed; Apple's connection to the phone read `connected (connectable)` afterwards. A first attempt at 17:18 pulled a cable at the Mac's end: the kernel log shows it was the iPad's (`0x05ac/12ab`), on the same Mac, which the tool sent nothing; the phone's tunnel was untouched. The `batch` across a change of link did not run: three batches of thirty steps (`wait`, `press`, `tree` on rows 1 to 10) all ran on the cable tunnel, 90 results of 90, with no pull during them.
+- **A search upward on this list takes four times the steps of one downward.** In the same loops, `scroll --id probe.list.row.1 --search 15 --toward up` from the bottom of the list failed six times of six with "selector not found after 15 search step(s)", while the search down to row 60 took 4 steps every time. On `manzanero-research-phone` the same pair failed the same way, and with `--search 60` the search up found row 1 in 16 steps. The table keeps rows below the screen in the tree and almost none above it, so a step upward moves the list three or four rows and a step downward about a screen. Give a search upward a larger budget.
+- **Later that evening (about 19:06), with nobody at the phone**, unlocked, the probe's list screen in front, everything on the tool's own tunnel over the cable. Searches in four directions, each `postcondition-verified`: down to row 60 in 4 steps, up to row 1 in 16 (`--search 30`), right to column 38 in 17 and left to column 2 in 17. `record … 8 --backend coredevice`, the first since the recording loop was moved behind `NativeRecordingLink`: `status: recorded`, 8 s, 133 source pictures, the device's stop confirmed and the stream gone, the tunnel assertion released, `recovery.restarts: 0`. And a still screen for a minute: `frames … --count 1000 --seconds 60` with no `--interval` saved every picture that arrived, 650 in 59.9 s, a median of 98 ms apart and at most 119 ms, none 250 ms or more (the probe's list, unchanged throughout; the display dimmed before the run). The same minute with `MANZANERO_KEEP_STREAM=1` kept 1390 packets, whose RTP timestamps are 0 in the first packets and do not read as a 90 kHz clock, so the gaps were taken from the pictures' arrival on the Mac instead.
+- **`frames` and a `batch` across a pulled cable**, about 22:00 that night, at `a9fe7e1` plus the error category below, with the human owner at the phone pulling its cable at the phone end; the Mac's kernel log gives the times. A first `frames` run of 90 s saw no pull (none was made during it). Then `frames … --count 1000 --seconds 120 --interval 250`: the cable out at 22:02:28.9, 7.5 s into the run, and back at 22:02:40.6. The run recovered: `recovery: {restarts: 1, gaps: [{atSeconds: 5.619, seconds: 6.866, reason: stream-ended}]}`, the offsets of the saved frames jump by 6.9 s there, 480 frames, `stopReason: duration`, the last session's stop acknowledged and its stream gone. Then three `batch` runs of thirty steps (`wait`, `press` and `tree` on rows 1 to 10): the first two ran whole on the cable tunnel (60 results of 60), and in the third the cable came out at 22:07:53.2 (back at 22:08:07.7) while step 11, `press --id probe.list.row.4`, was opening its connection: it failed before anything was sent ("Accessibility socket deadline exceeded … state=not-sent, stage=start", `inputSent: none`, `retry: safe`), the batch stopped there with `completedSteps: 10, failedStep: 11`, and steps 12 to 30 did not run; nothing was repeated. The phone was listed on the cable tunnel again afterwards. The failure's category read `unclassified`; the accessibility socket's own failures are classified since (a deadline is `timeout`, [errors](../guides/errors.md#unclassified-sites)).
+- **Device Hub taking the stream**, about 22:22 that night: a two-minute `record --backend coredevice` of the probe's list, and the human owner opening Device Hub's screen view of the phone. At 15.5 s the stream ended (`stream-ended`); the restart found the device still running a media session, which was Device Hub's, could not stop its own lost one by identifier (not acknowledged: the device had ended it), and so opened nothing and stopped nothing, as designed. The 15.5 seconds captured were kept (`status: partial`, 257 pictures). The tool does not take the screen back from another viewer. Repeated at 22:43 with the human owner watching Device Hub: the stream ended 3.2 s in, the tool kept those 3.2 s (`partial`, 58 pictures) and opened nothing, and Device Hub's view showed the phone live at once, with no freeze or flicker, stayed live, and controlled the phone.
+- **Safari on the phone** (Safari named for this check by the human owner), a `data:` page typed into its address bar in the phone's Spanish – ISO layout (heading "Ready", a field labelled Email, a Send button writing "Clicked " and the field's text into the heading). Unlike Chrome, the page's tree is not rooted at the browser's remote element. On the tool's own tunnel: the default `tree` was the page (process 7977; Safari 6891); `wait --label Send` met; `press --label Email` and `type 'phone ok'`, then `press --label Send`, and the heading read "Clicked phone ok"; `set-value --label Email` was acknowledged and changed nothing (`valueMatches: false`), as in Chrome; `press --id TabBarItemTitle --pid 6891`, Safari's own address bar by the browser's PID, was accepted.
+- **An interrupt during a recording.** A five-minute `record --backend coredevice` on the Apple TV 4K (the tvOS probe in front, video only) was stopped from the outside after three minutes, at the human owner's request. It printed nothing more, and the Apple TV kept streaming: `record` was not under the CLI's signal scope, so the interrupt ended the process before its stream was stopped. A one-frame `frames` run on the Apple TV replaced that session and stopped cleanly (owned stop acknowledged, stream absent). Since then an in-process recording is under the signal scope: on the phone, SIGINT eight seconds into a recording printed "Interrupted by SIGINT; stopping native recording", exited 130, and reported owned stop true, stream absent true and the tunnel released ([recording](../guides/recording.md#ownership-cleanup-and-publication)).
+- **Picture against sound**, about 22:50, the human owner at the phone: the iOS probe with `-ProbeTone YES` and its new flash (white during the first beep of each 1.6-second round, [probe](../internals/probe-app.md#tone-probe)), rebuilt and installed by `build-run`. The phone's volume was at its lowest and nothing was heard until the human owner raised it. `record … 60 --backend coredevice --audio`: a 60-second movie with a video and a sound track, 1033 source pictures. Measured on the Mac from the movie (each flash's rise in mean brightness against the rise of each round's first beep after 0.35 s of quiet), 19 pairs: the sound came before the picture by 192 ms at the median, and by more as the recording went on, about 96 ms over the first ten pairs and 390 ms over the last ten, across 59 s, some 5 ms a second. So the sound and the picture of a recording with `--audio` drift apart. The run also ended `partial`: the movie ran its full 60 s, but the final stop was not acknowledged although the stream was gone ("Owned media stop is unconfirmed"), and that receipt said `audio: false` although the movie has sound. The human owner then asked for the beeps to stop, and the probe was closed. The movie gave the cause: the picture's rounds were 1.59973 s apart, true to the probe's 1.6 s, and the sound's 1.57322 s, 1.7% short, so the sound track was compressed, not delayed. Each 480-sample piece was placed at its RTP timestamp over 48 000 in floating point, truncated to nanoseconds, and the movie writer skips a piece that starts before the previous one's end; replayed on the Mac, that timing put 104 pieces of 6000 (1.73%) a nanosecond early, and the sound after each skipped piece moved 10 ms earlier. Both times are whole-number arithmetic since (480 samples are exactly 10 ms), with a test of a minute of packets in which no piece starts early; the receipt of a kept recording now carries its sound, and an unconfirmed stop says whether the video or the sound went unnamed. Measured again at about 23:10 with the fix, the beeps and the flash, the human owner present: `record … 180 --backend coredevice --audio` gave rounds of 1.59990 s in the picture and 1.60014 s in the sound, so no drift, and the sound 15 to 87 ms after the picture (median 27 ms, 40 ms over the first ten pairs and 29 ms over the last ten). But the sound track held only 29.68 s of the 180 (2968 packets, none lost or refused): the device's sound stream ended about 30 s after it started, while the probe kept playing; the 60-second run before had beeps only in its first half too. The video stream gets an RTCP receiver report every 100 ms and the sound stream none, and a sender that hears nothing back for about 30 s ending its stream is ordinary RTP behaviour; that is the suspected cause, unconfirmed. It also explains the final stop: "video named: yes, sound named: no", the sound stream having ended already, with no stream left afterwards. The recordings with sound of 2026-11-20 were 8 to 60 s and were not checked for this. Both start requests ask for a 30-second timeout, and only the video was answered. The audio stream's start reply names its RTCP sender and receiver as the video's does; the tool now sends receiver reports for it too, on its own socket, on the video's 100 ms beat (best effort: a failure stops them, not the recording). Checked at about 23:35 with the beeps and the flash: `record … 75 --backend coredevice --audio` gave `status: recorded` with a confirmed stop, 75.11 s of sound (7511 packets, none lost) and 71 receiver reports sent for it; all 47 rounds paired, the sound 39 to 117 ms after the picture (median 53 ms; 63 ms over the first ten and 57 ms over the last ten), no drift. The probe was closed afterwards.
+- **`settings`**, at the human owner's word: the read (`settings` without options, `devicectl device info appearance`) gave light, Extra Small, increase contrast off, reduce motion off; `settings --appearance dark --text-size small --increase-contrast on` read back as dark, Small, contrast on; `settings --appearance light --text-size extra-small --increase-contrast off` read back exactly as before.
+
+## Phone session of 2026-11-20: a table row, a moving stream, open-url and logs
+
+**2026-11-20, from about 22:05 local time, at `d0c6209`** (the `logs` changes below on top of it), on the human owner's word for the iPhone 13 mini: iOS 27.2.1, unlocked, no passcode asked, portrait, on its cable. macOS 27.2.1, Xcode 27.2 (27B52). The probe app was built and installed again with `build-run` before the session. Every accessibility command ran on the tool's own tunnel (`serviceDirectory: own-tunnel`, `ownTunnelLink: cable`) unless said otherwise. Only the probe app was used.
+
+| Check | Observed |
+| --- | --- |
+| `press --id probe.list.row.5` on the probe's list screen (launched with `-ProbeList YES` through `devicectl device process launch … -- -ProbeList YES`) | Accepted, and the probe's label read "Last: row-5" in the next tree and on a screenshot. The first press of a plain `UITableViewCell` row on a phone; the guard of 2026-11-20 for a row's second object let it through |
+| `frames` (60 pictures, 200 ms apart, `MANZANERO_KEEP_STREAM=1`) and `scroll --id probe.list.row.55 --search 40` in one MCP session | The scroll ran while the stream did (4 steps, `postcondition-verified`) and its answer came first. A second process could not do the same: the `frames` lease refused its scroll, as designed. 435 packets. The saved frames show the list on rows 13–24, 25–36 and 49–60, each picture whole |
+| The kept stream, read on the Mac with `ffprobe` and decoded with `ffmpeg` | HEVC Main, 1136 × 2464, 283 pictures, one key frame at the start and no other picture near its size. Pictures 20, 120, 178 and 280 decoded by ffmpeg are whole, with nothing drawn on top of anything. So on this phone the stream does not use VideoToolbox's resolution adaptation, although the tool's offer still carries it for a phone's display: the iPhone's offer is left as it is |
+| `open-url 'manzanero-probe://check?n=1'` with the probe in front | `probe.url` read "1 manzanero-probe://check?n=1". No prompt: iOS did not ask, the probe being the app in front. The prompt case (opening the probe from another app) was not run |
+| `logs --seconds 15 --bundle <the probe> --level debug`, with `press --id probe.log.emit` twice from a second process | `--bundle` resolved to the probe's PID and executable. 180 records received (73 kB), 179 kept, all of that PID: 151 debug, 9 info, 15 default, 2 error, 3 fault. The probe's own subsystem had 12, six per press (default, info, debug, error, fault and a `<private>` line), with timestamps in UTC that matched the clock. One record did not parse; its cause was not kept, and the result now names the first failure (`firstParseFailure`). `devicectl`'s process table reached stderr; the queries now pass `--quiet` |
+| `logs --seconds 10 --process ProbeApp --subsystem <the probe's> --level debug`, one press | 61 records received, 6 kept, 55 filtered out, none failed to parse, stderr empty |
+| The same by `--bundle` with `MANZANERO_OWN_TUNNEL=0` | `serviceDirectory: opened`, Apple's tunnel: 61 received, the 6 lines of the press kept |
+| SIGINT eight seconds into a 30-second `logs` | Exit 130 within a second, no result on stdout |
+| `logs --seconds 30 --bundle <the probe>`, and `terminate` of the probe's PID six seconds in | The relay did **not** end the stream when the process ended: it stayed open and silent until the 30 seconds were up (`stopReason: duration`, no records). So ending a capture with its app needs a check of the tool's own |
+| A mistake before that run | A first try took the PID from a `grep` of `processes` and got the process listed before the probe's, 7265: its stream received nothing, and `terminate` was sent to that PID with its output filtered away, so what 7265 was and whether it ended are not known. It was not in the process list afterwards. The phone stayed awake with the probe in front and reported no probe crash. Take a PID from a parsed result, never from neighbouring lines |
+
+Later that night, with the processes chosen as one, a group or all (decision L) on `b9cc943` with the changes committed after it:
+
+| Check | Observed |
+| --- | --- |
+| `logs --all --seconds 30 --level debug` keeping nothing (`--match` with text no message has), the phone idle | 16,838 records, 5.9 MB: about 560 records and 200 kB a second. 142 did not parse, all of one shape: a record that ends after its message while its subsystem-size field holds a value (`0x9ba40000` in one from `locationd`). Parsed as a record without subsystem, as the reference does; a second run read 21,240 records with none failing |
+| `PidList` on the relay, read with a temporary test | On a fresh socket after the check-in: 433 PIDs. A second `PidList` on the same socket: the relay closed it. A fresh socket each time, while a stream ran on another: answered three times of three |
+| One process: `logs --seconds 60 --bundle <the probe>`, the probe terminated six seconds in, its PID checked against its executable first | `stopReason: processEnded` three seconds after the terminate, `processWatch: relay`, on the tool's own tunnel |
+| The same with `MANZANERO_OWN_TUNNEL=0` | `processEnded` one second after the terminate, `processWatch: devicectl`, `serviceDirectory: opened` |
+| A group, `--bundle <the probe> --process locationd --seconds 15 --level debug`, the probe not running and launched four seconds in | `deviceStream: every process`; 3,026 kept of 12,291 received, none failing to parse: 1,332 from `locationd` and 1,694 from the probe, from its first lines at launch; stopped at the default 1 MiB (`byteLimit`) |
+| On the project's simulator `manzanero-research-phone`, booted for it and shut down after | `--process SpringBoard --process backboardd`: the predicate joined them with `OR` and both processes' entries came back. `--all --match a`: `eventMessage CONTAINS "a"`, entries from many processes. Both stopped at 2,000 entries |
+
+Not shown: what a relaunch does to a stream, a stream of minutes, records with unusual fields, a second phone.
+
+## Phone session of 2026-11-17
+
+**2026-11-17, at `01988bf`**, the same iPhone 13 mini (unlocked, portrait, reached over `apple-network-rsd`), macOS 27.2.1, Xcode 27.2 (27B52), `devicectl` 651.32.
+**Recording and `frames` after the bridge became packet-only.**
+
+| Command | Observed |
+| --- | --- |
+| `record <new>.mp4 5 --backend coredevice` | Exit 0, `status: recorded`: 1136×2464 `avc1`, 5 s, 78 source frames, `frameDecoded: true`; every cleanup field confirmed. `rtcp.negotiatedFeedback: disabled`, 5 receiver reports sent, 5 sender reports observed |
+| `frames <dir> --count 10` | Exit 0: 10 JPEG files of 1125×2436, first frame after 549 ms, about 45 ms apart; the last frame showed the Home Screen as the screenshot did; cleanup acknowledged |
+
+This is the first live reading of `rtcp.negotiatedFeedback`. It was `disabled` in this one session, so a keyframe request (PLI/FIR) has nothing negotiated to ride on. That reading alone did not say the phone refused: the negotiated value needs both sides, and the stock offer does not ask. The [experiment that asked](media.md#an-offer-that-asks-for-rtcp-feedback) settled it the same night.
+
+**A hold whose sender is killed.** Probe app in front, counters reset.
+
+| Step | Observed |
+| --- | --- |
+| `long-press 0.5 0.5 8`; `tree` about 2 s in | `probe.touch.summary`: `began 1`, `active 1` |
+| `kill -KILL` of that process, then `tree` at once (within about a second) and 10 s later | Exit 137. Both reads: `active 0`, `began 1`, `ended 1`, `cancelled 0`. The gesture lasted 2.29 s and ended as `ended`, with its end position reported as `[0,0]`, where an ordinary tap ends where it began |
+| `tap 0.5 0.5` | Exit 1, `device-quarantined`, `inputSent: none`, naming `pid …, long-press`; the summary did not change. The `since` time in the message was the time of this refusal, about 20 s after the kill, not the time of the kill |
+| `clear-quarantine`, then `tap 0.5 0.5` | `status: cleared` with the reason; the tap was recorded as gesture 2 |
+
+So this phone ended the contact itself when the sending process died, as the simulator did. Not shown: a held key or button (the plan asked for them only if the contact stayed down), a lost cable or network path instead of a dead process, and an app's reaction to a release at `[0,0]`.
+
+**`set-value` outside the probe app.**
+
+| Field | Observed |
+| --- | --- |
+| Settings search field (a `UISearchBarTextField` inside SwiftUI's search bar host) | Not addressable: the node has neither label nor identifier, only the placeholder as its value. `--label Buscar` found no match; `--label Búsqueda` (the magnifier image) was refused with `precondition-changed`. Nothing was sent |
+| A web form in Chrome (username and password inputs) | `tree` failed twice with `transport-failed`, "snapshot root identity mismatch", and `set-value --label Username` failed the same way at its first snapshot. `tree --pid <Chrome>` returned 115 nodes that stop at `WKContentView`, with no element of the page; `set-value --pid <Chrome>` was refused because the display-centre process is a different one. Nothing was sent. Safari was not tried |
+| Settings › Wi‑Fi › Other network, `Nombre` (`UITextField`) | `set-value --id Nombre 'prueba ñ€ 日本 🙂'`: `acknowledged`, `valueMatches: true`, 24 bytes; a fresh tree and the screenshot showed the text |
+| The same sheet, `Contraseña` (secure `UITextField`) | `acknowledged` with `valueMatches: false`: 17 bytes requested, 42 read back. The tree value was 14 bullets for the 14 characters sent, and the sheet's join button became enabled. The sheet was then cancelled; no network was joined |
+
+A secure field takes the value but reads back as bullets, so `valueMatches` is false there even when the value arrived. No SwiftUI field with a label or identifier was tried. While navigating, one `press` whose selector had no match reported its subscription stop as unconfirmed: "Accessibility socket closed or reached EOF (stop exchange: 3 ms of 3000, 1 of 32 cleanup frames read)". That is the second such report and the first with the stop's timing. Chrome showed two first-run promotions, which were dismissed with "No, gracias" and "Saltar"; the test page was left open in a tab.
+
+**MCP against the phone, calls sent without waiting.** One stdio `manzanero mcp` session; `initialize`, `notifications/initialized` and seven `tools/call` requests written at once: `press_element probe.touch.reset`, then `tap` and `set_element_value probe.text.field` alternating three times, with different points and values.
+
+| Check | Observed |
+| --- | --- |
+| Answers | All seven `isError: false`, in the order sent |
+| Taps | Gestures 1 to 3 in the probe at (0.3, 0.2), (0.5, 0.3), (0.7, 0.4), in that order, about 2.7 s apart |
+| Values | `valueMatches: true` three times; `probe.text.value` ended as `tres 日本 🙂` (9 scalars, 16 bytes), the last value sent |
+
+**`console` with debug lines and a small bound.**
+
+| Command | Observed |
+| --- | --- |
+| `console <probe> --seconds 6 --os-log -- -probeLogToken S1` | The info, default, error and fault lines were mirrored; the debug line was not. The `.private` value arrived unredacted |
+| `console <probe> --seconds 30 --os-log --max-bytes 1024`, with `press --id probe.log.emit` eight times from a second process | Nine sets written. `stderrBytes: 4660`, `stderrTail` the last 1024 bytes ending with set 9, `truncated: true`; stdout (598 bytes) whole, with every flushed and unflushed line |
+
+Debug-level lines therefore do not come through physical `console`. An output above the 64 KiB default or the 1 MiB maximum was not produced: the probe has no bulk trigger.
+
+## Selector by value, detect-layout index, masked read-back and the display note
+
+**2026-11-17, night.** Built that evening and run on the same iPhone 17e simulator with the probe app, except the last row.
+
+| Command | Observed |
+| --- | --- |
+| `wait --with-value adios --timeout 3` | `condition-met`, selector `by: value`, one match |
+| `set-value --with-value adios 'por valor'` | `acknowledged`, `valueMatches: true`; the target was `probe.text.field` |
+| `press --with-value 'por valor'` | `accepted` |
+| `detect-layout --id probe.text.field --index 1` | Ran as without the index; the plan's selector carries `index: 1`, restore confirmed |
+| `detect-layout --id probe.text.field --index 2` | Refused, nothing sent: "The tree has 1 elements with identifier 'probe.text.field'; --index 2 is beyond them" |
+| Phone, asleep: `screenshot` | Succeeded as before, and the receipt now carries `displayPower: off` and a `displayNote` saying the image is probably black |
+
+Run on the iPhone 13 mini on 2026-11-22, with the human owner's word: the Settings search field, which has neither label nor identifier and only the placeholder "Buscar" as its value, was pressed with `press --with-value Buscar` (selector `by: value`) and `wait --with-value Buscar --until focused` met its condition; a screenshot showed the field focused with the keyboard up. The search was closed by a tap on its unlabelled close button (Escape did not close it). In Settings › Wi‑Fi › Otra…, `set-value --id Contraseña` with a 10-character dummy value was `acknowledged` with `valueMatches: null`, `readBack: masked`, `maskedLengthMatches: true` (30 UTF-8 bytes of bullets read back); the sheet was cancelled and the phone stayed on its network. Later that day, `press` on an element wider than the display ran too, with the probe's zooming web page (`-ProbeWebZoom YES`): the field, 271 points wide before, was focused by a press and iOS zoomed in until it was 361.2 points wide from x 56.0, its right edge 42 points past the 375-point display and its centre on it; a second `press --label "Web field" --index 2` in that state was `accepted` with that frame, and `type zoom` then put "zoom" in the field (screenshot, and the native label `Last: web-field:zoom`). Still unit tests only: a selector action with the PID of the process hosting the display-centre one, and the categories of errors that are not this tool's own.
+
+## Web content on the phone
+
+**2026-11-17, later the same day**, same phone and host, Chrome with public test pages. This follows the web form failure in the session above.
+
+**Cause.** With the failure made to say what it found, three reads in a row reported: asked for application pid 4802, and the snapshot's root was pid 3919 (Chrome), not an application element, class `AXRemoteElement`, with one child. The first read after the page loaded had selected Chrome itself and succeeded with 135 nodes ending at `WKContentView`; from the second read on, the display centre belonged to the content process. So the page's tree was arriving all along, under the browser's remote element, and the normalizer refused its root. It now accepts that shape ([web content](../guides/direct-accessibility.md#web-content)).
+
+| Command, after the change | Observed |
+| --- | --- |
+| `tree` on the login form page | Exit 0, `application.pid` the content process, 32 nodes: the remote element, `WKAccessibilityWebPageObject`, then the page's headings, text, both fields and the button, with frames |
+| `set-value --label Username tomsmith` | Refused as ambiguous, listing three matches (the HTML label, the field and the label's text); no web node carries an identifier. Nothing sent |
+| `wait --label '<icon> Login' --until visible`, then `press` with the same label | `condition-met`; press `accepted`, and the page reloaded with its "Your username is invalid!" banner. The label begins with a private-use icon character (U+F090), so `' Login'` alone has no match |
+| `tree` right after that reload | Chrome's own tree again (135 nodes): the first read after a page load selected the browser |
+| A search page: `tree` twice | Both selected the content process, 131 nodes; almost every link's label appears twice, on the link and on its text |
+| `set-value --label 'Buscar con DuckDuckGo' 'prueba ñ€ 日本'` on its search input | `acknowledged`, `valueMatches: false`: the input kept its placeholder. Web inputs report themselves settable but did not take the value |
+| `press` with that label, then `type --layout spanish-iso 'prueba ñ'` | The field took focus with the keyboard up; the tree read the input's value as `prueba ñ` and the screenshot showed it |
+
+**`--index`, added the same afternoon** ([guide](../guides/direct-accessibility.md#current-guarded-native-press)), on the login form again:
+
+| Command | Observed |
+| --- | --- |
+| `wait --label 'Login Page' --index 1` | `condition-met`; the receipt's selector carries `index: 1` |
+| `press --label Username` | Refused as before, the message now ending "or by its position in this list with --index" |
+| `press --label Username --index 2`, then `type --layout spanish-iso tomsmith` | `accepted` on the 343×33 field, the second of the three matches; the tree read the field's value as `tomsmith` |
+| `press --label Password --index 2` with the keyboard up | Refused, nothing sent: "target is not wholly inside the primary display". Focusing the first field had zoomed the page, and the Password field was 392 points wide on a 375-point display |
+| `scroll --label Password --index 2` | `nativeResult: true`, `postcondition-failed` (the target's visible state did not hold); the page moved |
+| `tap` at the Password field's frame from a fresh tree, `type` the page's published test password, `press` the Login button | The tree read 20 bullets in the field; the site answered "You logged into a secure area!" |
+
+Two earlier attempts in this run failed through the operator's own script, not the tool: one went on typing after the refused press, and one tapped at a frame read before the scroll had moved the page. Chrome's password manager showed a breach notice for the published test password, dismissed with "Entendido". `--index` has not been run on a simulator or through MCP on a device; unit tests cover both parsers. Later: `detect-layout --index` ran on a simulator, on a field without a duplicate ([record](#selector-by-value-detect-layout-index-masked-read-back-and-the-display-note)).
+
+Not shown: Safari, an app's own `WKWebView`, a page with frames, and whether the first read after a load always selects the browser. One of the two presses reported its subscription stop unconfirmed (3 ms, one cleanup frame), the third such report of the day among about thirty selector commands; the others, including failures, were acknowledged.
+
+## Direct physical input
+
+**2026-11-12 through 2026-11-14 — project-owned in-process Apple backends.**
+
+| Operation | Observed result | What remains unproven |
+| --- | --- | --- |
+| Home | Settings → Home in separate CLI/MCP checks; one later recording captured the transition | Every dispatch, other buttons, exact release |
+| Tap/drag | Opened Settings, scrolled lists and navigated after fresh observation | Generic hittability/delivery, rotations, all apps |
+| Long press | A 0.8-second Maps-icon hold opened its context menu through CLI/MCP | Universal timing threshold, failure release |
+| Two-contact movement | Spread/inward pinch visibly changed Maps zoom through CLI/MCP | General independent paths and all recognizers |
+| Timed schedules | Sampled swipe moved Home → App Library; repeated taps and a staggered two-contact spread zoomed Maps | Exact timestamps/individual lifts, broad contact patterns |
+| Multi-tap / larger multi-drag | Two-contact MCP tap changed Maps zoom; three/five-path calls completed dispatch/barriers | Independent three/five-contact recognition; four-contact effect |
+| ASCII typing | Mixed case, digits and shifted punctuation appeared in Settings search through CLI/MCP, then were cleared | Full layout/punctuation/field and maximum-length coverage |
+| Unicode paste / Backspace | Synthetic accented/emoji/CJK text inserted after separate explicit paste-prompt approval; Backspace removed the final character | Other app/permission/layout states; rollback or release on failure |
+
+Maps first-run preparation included explicit temporary permission/onboarding choices during testing. The tool does not automatically approve such prompts. Paste left the clipboard replaced with synthetic text.
+
+Material negative results remain relevant:
+
+- Some taps at visible General text and one Home call had no visible effect despite successful receipts.
+- Scrolling and choosing a new target from a fresh image led to later successful navigation. The cause of the earlier misses was not isolated; an overlay was not proved.
+- A three-contact attempt opened a place card rather than establishing its intended spread.
+- Larger-contact screenshots did not prove independent tracking of every contact.
+
+The project added a readiness barrier before ordinary button down events after mixed outcomes. Later Home checks succeeded, but that does not prove general reliability.
+
+Key direct checkpoints: `5131483`, `98b5db5`, `0250200`, `49aa19a`, `1496281`, `f623d5b`, `6e9be0b`, `4f38e85`, `fb8c29c`, `3dbf7f2`, `1db8c86`, `e8c609f`. Contracts and limits are in [physical input](../guides/native-input.md), [multitouch](../guides/multitouch.md), [sequences](../guides/gesture-sequences.md) and [typing](../guides/physical-typing.md).
+
+## Input cancellation and process shutdown
+
+Local injected clocks/sinks verify full prevalidation, stop-before-future-events, release at last attempted positions, key/modifier release ordering, pre-cancelled no-send behavior and no duplicate release after balanced completion. A real Swift task cancelled during a long keyboard gap interrupted the synchronous scheduler. These establish attempted host ordering, not delivered contacts.
+
+Scoped live iPhone checks cancelled nine-second holds/gestures after about two seconds. Follow-up readiness responses arrived before the uncancelled operation could finish. Screenshots were measured separately because Apple capture latency could hide early cancellation; one initial combined timing check failed and was retained as a failed timing check.
+
+Owned CLI SIGINT/SIGTERM and MCP EOF/SIGINT/SIGTERM hold tests exited normally with 130/143 or EOF 0 after early interruption, without a late normal success response. Context-menu images established that some hold occurred, not exact delivered duration or release.
+
+The MCP registry closes admissions, cancels and drains owned tasks. Local tests cover late admission, repeated shutdown, pending elicitation and the 30-second grace/force-exit path. Force-exit expiry itself was not demonstrated on a live device.
+
+Checkpoints: `63f1c27`, `b34ae14`, `181d699`, `9087b03`. SIGKILL, crashes, cable loss, blocked synchronous calls, interrupted setup, cross-process ownership and quarantine after uncertain release remain unresolved. Text/clipboard changes are not rolled back.
+
+## Quarantine after an uncertain release
+
+**2026-11-17**, `manzanero-research-duo-fold` (iPhone Duo, iOS 27.2, folded), headless; host macOS 27.2.1, Xcode 27.2. Settings in front, then the [probe app](../internals/probe-app.md). No physical device was contacted. Behaviour: [quarantine](../guides/native-input.md#quarantine-after-an-uncertain-release).
+
+| Command | Observed |
+| --- | --- |
+| `long-press 0.5 0.5 8`, SIGINT after 2 s; then `tap 0.5 0.5` | Exit 130 with the interruption diagnostic; the tap was `dispatched`: an interrupted input releases and leaves no mark |
+| `long-press 0.5 0.5 8`, SIGKILL after 2 s; then `tap`, `key escape` | Exit 137; both refused: `code: device-quarantined`, `inputSent: none`, `retry: after-action`, `action: clear-quarantine`, naming `the previous owner (pid …, long-press) exited without releasing the device` and the time |
+| `tree`, `screenshot` while quarantined | 103 labels; exit 0: observations and captures still run |
+| `clear-quarantine`, then `tap`, then `clear-quarantine` again | `status: cleared` with the reason; `dispatched`; `status: not-quarantined`, `reason: null` |
+| Probe app in front: `long-press 0.5 0.5 8`, SIGKILL after 2 s, then `tree` about 10 s later | `probe.touch.summary`: `began 1`, `ended 1`, `cancelled 0`, `active 0`: the simulator ended the contact itself after the sending process died |
+| `clear-quarantine` as the first command after a kill, in the first version | `not-quarantined`, because only a new owner looked for the dead owner's note; the next input would then have been refused. `clear-quarantine` now looks for it too (unit-tested; in the live repeat the mark had already been written by a refused input) |
+
+Not shown: anything on a phone, including whether it keeps a contact down after its connection closes; a failure that the bridge reports as an unknown outcome (only injected in tests); an MCP server killed mid-input.
+
+## MCP calls sent without waiting
+
+**2026-11-16**, `iPhone 17e` simulator (iOS 27.2) with Settings in front; macOS 27.2.1 (26B131), Xcode 27.2 (27B52), Swift 6.4.2, MCP Swift SDK 0.12.1. Each session was a fresh `manzanero mcp` process driven by a script that wrote JSON-RPC lines to its stdin and read its stdout; the same script ran against the binary before and after the change ([contract](../guides/mcp.md#calls-sent-without-waiting)).
+
+| Sessions | Before | After |
+| --- | --- | --- |
+| `initialize`, `notifications/initialized` and one `tools/call` written at once, without waiting for the `initialize` answer: `list_keyboard_layouts` ×10, `list_displays` ×15, `doctor` ×10 | 7 of 35 answered (0, 5 and 2); the rest got no response at all within 5–20 s | 35 of 35 answered |
+| The same with the `initialize` answer awaited first (`list_keyboard_layouts` ×10, `list_displays` ×15 and ×5, `doctor` ×1) | 26 of 26 answered | 5 of 5 answered |
+| `long_press` (1.5 s), `tap`, `get_ui_tree`, `tap` written at once to the simulator; correct when every call succeeded, the three mutations were answered in the order sent and the tree after the tap sent before it | 19 of 30 correct; in 11 a later call finished first, such as the second `tap` before the first (`[1, 3, 4, 2]`) or the first `tap` before the long press (`[2, 1, 3, 4]`) | 30 of 30 correct |
+
+Cause of the missing answers: the SDK starts each request in a task of its own, so a call could reach its strict initialization check before the `initialize` handler had recorded the session; the SDK discards that rejection instead of answering it. Clients that await the `initialize` answer never met it, which is why a pause after initialization hid it; the earlier session [fed from a file](simulators.md#the-new-tools-over-mcp) did not wait. Cause of the order: the same per-request tasks. Local tests now cover both through a raw in-memory client: requests written behind a held `initialize` are answered, and with a fake command service, per-device order, observations that wait for earlier mutations, an earlier wait that does not hold up a later tap, cancellation of a waiting and of a running call, a capture that lets later input run, a pending handoff that releases its device, and shutdown of waiting calls. With the ordering disabled, four of those tests failed. Pipelined `fold_device` on the Duo and pipelined calls to a physical device were not run.
+
+## Physical accessibility and screen understanding
+
+## Current native route
+
+**2026-11-13/14 — Apple Network/RemoteXPC plus raw AX DTX.**
+
+Diagnostic, CLI and real MCP captured 106 Settings nodes through explicit-PID and omitted-PID selection. A fresh screenshot matched the tree's logical geometry; MCP `get_screen` returned the native tree plus PNG.
+
+The normalizer and guards have local coverage for bounded iterative decoding, node/depth limits, foreign references, target/status mismatches, opaque-token handling and non-atomic root rechecks. An unrelated type-11 notification with non-finite data motivated routing by bounded metadata before expanding matching responses.
+
+A CLI identifier press navigated General → Información; a real MCP label press navigated back. Separate images verified those effects. The normal receipt still reports native acceptance rather than generic UI effect.
+
+A CLI scroll moved a Settings row from outside/near the bottom into view. A later real MCP already-visible case returned native false with unchanged geometry and a passing visibility/hit postcondition. Subscription disable acknowledgement was unconfirmed in that MCP call, while tunnel release was acknowledged. Useful result data did not become cleanup proof.
+
+Checkpoints: `dc85a7f`, `3e286f4`, `ded174a`, `86f0f57`. Broader apps, overlays, rotated/multiple displays, secure content, stable reusable handles and interruption recovery remain incomplete. See [native AX](../guides/direct-accessibility.md).
+
+## Earlier transport/decoder failures
+
+CoreDevice named AX sockets failed before subscription with error 4000, later exposing underlying POSIX 83 (`EDEVERR`). Raw RSD lookup/browse returned zero services even when Apple's inventory advertised AX. Apple `remotectl netcat` also failed before a DTX frame.
+
+One early directory response succeeded, but later connected-FD/control attempts returned `Connection invalid`. Retaining an acknowledged tunnel assertion and copying service mode/version flags did not repair them. Generic TLS-renegotiation logs and differing Apple-tool entitlements did not establish a cause or justify changing phone settings.
+
+Installed caller inspection later identified the unstarted-Network/mode-2 directory bootstrap, which succeeded. Earlier failed modes remain failed diagnostics, not fallbacks. See [transport](../internals/transport.md) and [protocol provenance](../internals/accessibility-protocol.md).
+
+A synthetic deeply nested archive reproduced stack overflow during development; bounded iterative traversal replaced recursive expansion. DTX object/error kind mapping and low-byte auxiliary-tag interpretation were corrected against independent fixtures/references. Parser success alone did not establish a live tree.
+
+## Screenshots and OCR
+
+Awake/unlocked physical PNG capture succeeded at 1125×2436. Initial black captures preceded confirmed wake/unlock; their exact cause was not isolated. An earlier OCR attempt failed with `Failed to create CVPixelBuffer`.
+
+Direct Vision OCR later recognized visible Spanish Settings labels with visually checked normalized bounds. One OCR-guided navigation opened Display & Brightness. Coordinate misses listed above show why text regions cannot be treated as hittable selectors.
+
+The 120-second cooperative OCR deadline, cancellation draining and retained-image fallback have local tests. It is not a hard native cancellation bound. See [screen inspection](../guides/screen-understanding.md).
+
+## Keyboard layouts on the phone
+
+**2026-11-16, at `8d0ec20`**, iPhone 13 mini (iOS 27.2.1, wired), macOS 27.2.1, Xcode 27.2 (27B52), the probe app's text field. No hardware keyboard has been attached to this phone and its hardware-keyboard setting was not changed or looked at; its interface language is Spanish. Before each run the field was emptied with `set-value … x` and `key backspace`; the result is the probe's own readout.
+
+| Command | Requested | Read back |
+| --- | --- | --- |
+| `type` (default `us`) | `Ab9!z;[ ~"<>? mañana café über ß €` | ``Ab9!zñ`>¨;:_ ma nana caf€e. uber ∫ ˝``: wrong from the first punctuation on |
+| `type --layout spanish-iso` | `Año Ñandú ¿Qué? ¡Sí! €5 ç <º> @# à ü` | The same text exactly (dead acute, grave and diaeresis; Shift; Option) |
+| `type --layout spanish-iso` | `Ab9!z;[ ~"<>? mañana café über` | The same text exactly |
+| `type --layout latin-american` | `<>≤ \|°¬` | `<>≤ ºª\`: the phone is not on that layout, as expected |
+
+What this shows:
+
+- **This phone applies the Spanish – ISO layout to key events**, although nobody chose it; it probably follows the phone's language. The default `us` is therefore wrong on it for most punctuation. Letters, digits and `!` are the same in both layouts, which is why the earlier US-only checks in Settings search looked right.
+- Shift, Option and dead keys work on a phone, and the key left of Z (`<`, `>`, `≤`) arrived, so the phone uses the ISO keyboard type like the simulator.
+- A wrong layout name types wrong text with exit 0, as documented; the receipt says `deviceLayout: not-read`.
+
+Not covered: changing the phone's layout in Settings (and whether that section exists without a keyboard attached), any layout other than Spanish – ISO, other phones, and MCP `type_text` with a layout against the phone.
+
+## A web view embedded in native content
+
+**2026-11-25, evening**, the iOS probe's new `-ProbeWebEmbedded YES` screen: a label at the top, a native button at the screen's centre and a 220-point `WKWebView` along the bottom, as many apps embed one, so the app and not the page holds the display centre. On `manzanero-research-phone` (iOS 27.2) and on the iPhone 13 mini (iOS 27.2.1, the tool's own tunnel on the cable).
+
+| Step | Observed |
+| --- | --- |
+| `tree`, simulator and phone | The app's native elements and the web view as one opaque element. The first read on the simulator had no page yet; the second, and the first on the phone, had the web view's remote element naming the page's process (`externalProcessReference: true`) |
+| Simulator: `press --label "Top button" --pid <page>`, `press --label "Web field" --pid <page> --index 2` and `type hola` | Each accepted (`explicit-pid-shown-by-frontmost-or-centre-hit`); the probe read `web-top`, then `web-field:hola` |
+| Simulator: `scroll --label "Bottom button" --pid <page> --search 30`, then `press` | First `postcondition-failed` and a refused press: the keyboard the field had raised covered the whole web view. After `press --label Done` (the keyboard's bar, in the app's tree, not the page's): `postcondition-verified`, the press accepted, the probe read `web-bottom` |
+| Simulator and phone: `press --id probe.web.native` | Accepted; the probe read `native` |
+| Phone: `tree --pid <page>` | The page's tree, the "Top button" in it |
+| Phone: `press --label "Top button" --pid <page>` | Refused before anything was sent: "requested PID differs from display-centre process and does not host it". On a phone `--pid` may name only the display-centre process or the one that hosts it, and an embedded page is neither |
+
+So on a simulator an embedded page was read and acted on like any page, and on a phone it could be read and not acted on: the simulator's wider `--pid` rule (a process one of the foreground app's remote elements shows, with a frame) was the human owner's decision of 2026-11-21 for simulators only.
+
+**Later that evening the human owner extended that rule to phones and iPads** (not an Apple TV). On the iPhone 13 mini, the probe relaunched on the same screen: `press --label "Top button" --pid <page>` accepted with `selection: explicit-pid-shown-by-centre-hit-test` (`web-top`); `press --label "Web field" --pid <page> --index 2` and `type hola` (`web-field:hola`); `press --label Done` to close the keyboard; `scroll --label "Bottom button" --pid <page> --search 30` `postcondition-verified` and its press accepted (`web-bottom`); `press --id probe.web.native` (`native`). Every action on the page went through the same guards as before, the hit test at the target's centre included.
+
+## A second iPhone: the iPhone 17 Pro Max, inside the probe
+
+**2026-11-25, afternoon**, the iPhone 17 Pro Max (iOS 27.2.1) on its cable, named by the human owner for the second-iPhone run under the iPad's privacy rule: the iOS probe installed by `build-run` with the signing already on the Mac (no registration needed), every step inside the probe, captures deleted after reading, the probe uninstalled after the run. Accessibility went over the tool's own tunnel (`serviceDirectory: own-tunnel`, `ownTunnelLink: cable`).
+
+| Step | Observed |
+| --- | --- |
+| `test:probe-touch --repeat 5` (the built-in plan of 14 actions: taps at three points, a long press, a swipe, a drag, a pinch, two- to five-contact taps, a three-path drag and two gesture sequences), with the 200 ms input drain | 70 of 70 delivered, each with its contact count and the right number down at once; start positions within 0.0001 of the plan and hold times within −0.004 to +0.015 s; the probe counted 145 contacts began and 145 ended, none cancelled or unmatched, nothing dropped from its log; 380 s |
+| `press --id probe.text.field`, `type " hello 17"`, `set-value --id probe.text.field "Año ¿qué?"` | `set-value` gave the field exactly `Año ¿qué?`, and typing after it gave `Año ¿qué? hello 17` |
+| `screenshot` | 1320 × 2868, `blankImage: false`, the probe whole |
+| `record … 5 --backend coredevice`, before a fix | Failed at the first picture: the stream negotiated 1328 × 2880 and coded 1328 × 2896. 2880 rows are already on a 32-pixel boundary, and the decoder accepted only padding up to that boundary |
+| The same after the fix (a larger coded size is accepted when it is whole 16-pixel blocks and at most 32 pixels more, `NativeHEVCDecoder.acceptsCodedDimensions`) | `status: recorded`, 86 source pictures in 5 s, a movie of 1328 × 2896 showing the probe whole with nothing stray at the bottom |
+| `batch` `[["hold","0.3","0.6"],["tap","0.7","0.6"],["release"]]` | Completed; the probe's last gesture was two contacts, the held one at (0.300, 0.600) for 0.436 s and the tap at (0.700, 0.600) for 0.081 s inside it |
+
+So the 200 ms input drain chosen on the iPhone 13 mini delivers every planned touch on a second, newer phone too, and every command family tried there works inside the probe once the recording accepts this phone's coded size.
+
+## First run on a physical iPad: the iPad mini (6th generation)
+
+**2026-11-24, evening**, an iPad mini (6th generation) (iPadOS 27.2.1), on its cable, with the human owner's word for each step: the device has top privacy restrictions, so everything ran inside the probe app, every capture was deleted after reading, and nothing else on it is recorded here.
+
+| Step | Observed |
+| --- | --- |
+| `details`, `readiness`, `devicectl device info displays` | Developer mode on, display on, no passcode required. The panel is mounted natively landscape: `nativeOrientation: rot270`, `currentOrientation: rot90`, bounds 2266 × 1488 pixels while held in portrait |
+| `tree` | Refused before reading anything: "Invalid, ambiguous or unsupported primary display geometry", since accessibility took every panel as natively portrait. Fixed the same day: the interface's turn is the sum of the two orientations, as touch already took it, and a sideways panel's bounds are read the other way round |
+| `tree` of the probe after the fix | On the tool's own tunnel over the cable (`ownTunnelLink: cable`); display 744 × 1133 points, `rot0`; the probe's elements with their frames |
+| `press --id probe.touch.reset` | Accepted: the hit-test mapping is right |
+| `test:probe-touch` (`--no-pull`, readouts only) | All 14 actions of the built-in plan delivered: taps, a long press, a swipe, a drag, a pinch, two to five simultaneous contacts, sequences; worst start error 0.0003 of the screen |
+| A four-path `multi-drag` | iPadOS cancelled all four contacts after 0.095 s, as on the iPad simulators |
+| `type 'Hola iPad 123'`, `set-value 'añadido ñ €'` in the probe's field | Both exact |
+| The probe relaunched with `-ProbeAllowRotation YES`, `rotate landscape-left` | `tree`: 1133 × 744 points, `rot270`; `press --id probe.touch.reset` accepted; a tap at (0.25, 0.4) recorded at (0.250, 0.400) |
+| `record` 5 s, `frames --count 1` (deleted at once) | 94 frames, no restart; the frame 2266 × 1488, not black |
+| `rotate portrait`, the probe closed | |
+
+The probe app, put there by an install interrupted before the human owner set the rule of asking first, was uninstalled afterwards at the human owner's request; the app list no longer has it.
+
+## Biometrics on the phone: no type to control
+
+**2026-11-24, 19:45**, the iPhone 13 mini (iOS 27.2.1), on the human owner's word, unlocked, with no Face ID enrolled.
+
+| Step | Observed |
+| --- | --- |
+| `settings --biometrics state` | devicectl: "WARNING: Device does not support any biometrics" on stderr; `outcome: success`, `biometrics: []` |
+| `settings --biometrics on`, once | "Device does not support any biometrics, nothing to do" on stderr, yet `outcome: success` and `enabled: true` in the JSON: a reader of the result alone would believe Face ID had been enabled. Fixed the same day: an empty `biometrics` list makes the result say `biometricsSupported: false`, `changed: false` and why (`biometricsNote`) |
+| `settings --biometrics off`, `state`, with the fix | `changed: false` and `biometricsSupported: false` with the note; nothing on the phone changed |
+
+So `devicectl device settings biometrics` controls no biometric type on this phone, although it has Face ID hardware: the enrolment it switches is a simulator's (and perhaps an internal device's), and a real prompt on a phone needs a face enrolled by a person. No prompt was raised and nothing was put back, since nothing had changed.
+
+## StandBy on the phone, refused by the device
+
+**2026-11-24, 19:25**, the iPhone 13 mini (iOS 27.2.1), on its cable and charging.
+
+| Step | Observed |
+| --- | --- |
+| `button lock`, then `wake --no-dismiss` | `awake-locked`: the lock screen, display on |
+| `settings --standby show --standby-seconds 10` | Refused by `devicectl`: "The capability 'StandBy' is not supported by this device" (CoreDevice error 1001, `CapabilityFeatureIdentifier = com.apple.coredevice.feature.standby`); the phone's `details` list no such capability |
+| `button home` afterwards | The receipt's `lockNote`: a passcode is required. The phone has one set, so locking it left it locked until the human owner unlocked it by hand |
+
+So `settings --standby` does not apply to this phone; a device whose capabilities include `com.apple.coredevice.feature.standby` is needed to see it work. Before locking a phone, read `readiness`'s `passcodeRequired` and the lock state: the tool does not enter passcodes.
+
+## Phone session of 2026-11-24: handles, the cost of a tree, symbols and VoiceOver
+
+**2026-11-24, morning**, the iPhone 13 mini (iOS 27.2.1) on its cable, display on and unlocked, the probe in front; every accessibility command ran on the tool's own tunnel (`serviceDirectory: own-tunnel`), on the human owner's word to go on with the owed phone checks.
+
+| Step | Observed |
+| --- | --- |
+| Two `tree` reads | The same 14 handles in both |
+| `press --handle <reset button>` | Accepted, `by: handle`; the probe's session changed from `2b29b2dddced17f5` to `8e7c92be603a45a8` |
+| `launch --relaunch`, then `press --handle` with the old handle | Refused, `ambiguous-or-missing-target`, `inputSent: none` |
+| `wait --handle <new> --until visible`, `wait --handle <old> --until gone` | `condition-met`, `visible` and `absent` |
+| `set-value --handle <text field> "handle ok"` | Acknowledged; `probe.text.value` read `"text":"handle ok"` |
+| Three `tree` reads timed, with stage timings added for the run and removed after | 2.6 to 3.8 s each: opening (identity query, tunnel, accessibility connection) 0.43 to 0.49 s, the subscription 0.30 to 0.52 s, the snapshot 0.09 to 0.35 s, the unsubscription under 0.01 s, and about 1 to 1.5 s for the rest of the work, the two display queries and the foreground checks; one `devicectl` query 0.2 to 0.25 s |
+| `build-run … --configuration Release --build-timeout 900` | Built, installed and launched the probe; one progress line, "build-run: 10 s, 9 steps, now SwiftCompile ProbeApp-dependencies-1.json", which named a dependency file instead of the source (fixed the same day: a source file's name is preferred) |
+| `console … -- -probeCrash trap`, then `last-crash --symbols <the build's .dSYM>` | The first read found nothing: the device wrote the report a few seconds later. The second found it (`SIGTRAP`), matched the dSYM's UUID to the `ProbeApp` image, resolved 2 frames, `symbolicated: true`. The report itself already named both frames (a closure and a thunk), since the Release build is not stripped, and `atos` gave no file or line for them (`<compiler-generated>:0`): on this crash `--symbols` added nothing a person could use. A stripped build (an archive) is where it would |
+| `settings --voiceover on`, `tree`, `settings --voiceover off`, `tree` | Each answered success; the Home Screen's tree (the probe had crashed) read 166 nodes with VoiceOver on and 158 after. A first switch-on left VoiceOver's "Gestos de VoiceOver" explanation on the screen, dismissed with `press --label Aceptar`, and then its "VoiceOver quiere enviarte notificaciones" permission prompt, answered `press --label "No permitir"` on the human owner's choice; the Home Screen was clean afterwards |
+
+So for durable sessions a kept accessibility session would spare a tree the connection and the subscription, about 0.5 to 0.7 s of 2.6 to 3.8 s, a fifth.

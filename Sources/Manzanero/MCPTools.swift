@@ -313,7 +313,7 @@ enum MCPTools {
     /// A simulator's display for captures (screenshot, get_screen, record_screen).
     static let displayField = MCPField(name: "display", description: "Simulator only: the display to capture, by name (LCD-1), device name (primary-1) or screen ID (3) from list_displays. Default: the display the interface is on (the primary one, or LCD-1 while an iPhone Duo is unfolded). get_screen describes any other display by OCR only.", required: false)
 
-    /// Displays, the Apple TV remote and the Digital Crown (docs/other-families.md).
+    /// Displays, the Apple TV remote and the Digital Crown (docs/guides/apple-watch.md).
     static let otherFamilies: [MCPToolDefinition] = [
         .init(name: "list_displays", description: "Simulator only: list a booted simulator's displays from its display information (dtdeviceinfod): screen ID, name, device name, type, pixel and point size, backlight state, active flag, current orientation, whether it is primary and whether it can be captured. An iPhone Duo lists two integrated displays (LCD, primary; LCD-1). interfaceDisplay is the one trees, waits, actions, touch and default captures follow: the primary display, or the one awake integrated display when that is another one (LCD-1 while the Duo is unfolded). Captures take display to choose another. On a foldable simulator, hinge gives one angle sample and a posture (closed, partially-open, flat) that manzanero derives from it. Read-only.", fields: [device], readOnly: true) {
             $0.command(["displays"], platform: "simulator")
@@ -350,7 +350,7 @@ enum MCPTools {
         },
     ]
 
-    /// `logs`, `console` and `last-crash` (docs/app-logs.md).
+    /// `logs`, `console` and `last-crash` (docs/guides/app-logs.md).
     static let appDiagnostics: [MCPToolDefinition] = [
         .init(name: "capture_logs", description: "A finite capture of one app's unified-log (os_log/Logger) entries. Simulator (the default platform): Apple's log tool inside a booted simulator (simctl spawn … log stream|show --style ndjson). Physical: the device's log relay, streamed from now, so seconds (up to 600) is the only time selection; entries come at every level, debug included, and are filtered on the Mac; one process (pid, or a single bundle_id or process matching one running process) is streamed until it ends (stopReason processEnded); a group or all streams every process and keeps the selected ones, a bundle by its app's folder, so an app launched meanwhile is included; stopReason can also be closed (the device ended the stream); the result says the route (serviceDirectory own-tunnel or opened). Give exactly one time selection: seconds (1...60, stream from now), last_seconds (1...3600, persisted entries; debug entries are not persisted, so capture debug live) or start [end] (ISO-8601). Give the processes as exactly one of: pid; bundle_id, bundle_ids, process and processes together (a group; a bundle matched by its installed .app path, which survives relaunches); or all true. Optional subsystem/subsystems and category/categories (any of them; a category needs a subsystem), match (text the message contains) and level default|info|debug (default: default). Bounded by max_entries (default 2000, at most 10000) and max_bytes (default 1 MiB, at most 8 MiB); stopReason says duration, complete, entryLimit or byteLimit, and truncated says whether entries were dropped. The tool builds the predicate; no raw predicate is accepted. Optional output writes every kept entry as NDJSON to a new host file and returns only the newest 50 inline. Captured messages can contain private data in clear text.", fields: [
             .init(name: "platform", description: "simulator (default) or physical.", required: false, choices: ["physical", "simulator"]),
@@ -469,7 +469,7 @@ enum MCPTools {
         }
     }
 
-    /// `{"error": {code, message, inputSent, retry, action}}`; see docs/errors.md.
+    /// `{"error": {code, message, inputSent, retry, action}}`; see docs/guides/errors.md.
     static func errorContent(_ error: any Error) -> Value {
         let fields = CommandFailure.classify(error).fields.mapValues { $0.map(Value.string) ?? .null }
         return .object(["error": .object(fields)])

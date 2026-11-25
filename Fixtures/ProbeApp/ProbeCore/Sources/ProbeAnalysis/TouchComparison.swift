@@ -111,7 +111,7 @@ public enum IdentityStatus: String, Codable, Sendable {
 
 /// Compares sent actions with what the probe recorded. Pure: no clocks, files or processes.
 ///
-/// Matching rules (also in docs/probe-touch-runner.md):
+/// Matching rules (also in docs/internals/probe-touch-runner.md):
 /// 1. Windows. Consecutive readbacks bound a `seq` window `(before.events, after.events]` in one
 ///    session. Actions without their own readback share the window that the next readback closes.
 ///    Host and device clocks are never compared.

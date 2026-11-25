@@ -213,7 +213,7 @@ struct ManzaneroCLI: ParsableCommand {
 
         Exit status: 0 success, 1 failure, 64 usage error, 124 wait timeout, 130/143 interrupted. \
         --error-format json (or MANZANERO_ERROR_FORMAT=json) prints a failure as one JSON object on \
-        stderr. See docs/errors.md.
+        stderr. See docs/guides/errors.md.
         """,
         version: "manzanero \(manzaneroVersion)",
         groupedSubcommands: [

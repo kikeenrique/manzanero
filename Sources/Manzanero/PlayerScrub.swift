@@ -2,7 +2,7 @@ import Foundation
 
 /// `scrub --to <time>`: Apple's player on an Apple TV moved to a time, as a
 /// person does it, each step read back from the player itself
-/// (docs/other-families.md#seeking-in-apples-player).
+/// (docs/guides/apple-tv.md#seeking-in-apples-player).
 ///
 /// Measured on a tvOS simulator and on the Apple TV 4K (2026-11-23 and
 /// 2026-11-24): `play-pause` pauses and shows the controls; a swipe while

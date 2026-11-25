@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Manzanero
 
-/// The scenarios of docs/recording-recovery.md, on the recovery bookkeeping
+/// The scenarios of docs/internals/recording-recovery.md, on the recovery bookkeeping
 /// the native recording loop consults. Times are nanoseconds from an origin.
 struct RecordingRecoveryTests {
     let second: UInt64 = 1_000_000_000

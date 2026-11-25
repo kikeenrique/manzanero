@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The SwiftUI form probe (docs/probe-app.md#swiftui-form-probe): shown
+/// The SwiftUI form probe (docs/internals/probe-app.md#swiftui-form-probe): shown
 /// instead of the touch surface when the app is launched with
 /// `-ProbeSwiftUI YES`. A SwiftUI `TextField` with a label and an identifier,
 /// and a text that shows the value bound to it, so `set-value` and `type`

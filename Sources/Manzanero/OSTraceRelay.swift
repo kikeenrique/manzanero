@@ -3,7 +3,7 @@ import Foundation
 
 /// The device's log relay, `com.apple.os_trace_relay.shim.remote`: a lockdown
 /// shim service, a plain TCP socket with no TLS, behind the device's service
-/// directory (docs/app-logs.md#physical-devices).
+/// directory (docs/guides/app-logs.md#physical-devices).
 ///
 /// The framing follows the idevice reference (MIT; `os_trace_relay.rs` and
 /// `rsd_checkin` in `lib.rs`, crediting pymobiledevice3): property lists

@@ -2,7 +2,7 @@ import AVFoundation
 import os
 import SwiftUI
 
-/// The tvOS probe's tone (docs/probe-app.md#a-tone): launched with
+/// The tvOS probe's tone (docs/internals/probe-app.md#a-tone): launched with
 /// `-ProbeTone YES`, it plays four rising beeps over and over while it is in
 /// front, a sound with no DRM, so that a recording with sound on an Apple TV
 /// has something known to hold. The same beeps as the iOS probe's tone, made

@@ -5,14 +5,14 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     /// One recording model per process, created at launch: a fresh launch always
     /// starts a new session, and a scene reconnect within the process does not.
     let model = ProbeModel()
-    /// The log probe (docs/probe-app.md#log-probe), independent of the touch probe.
+    /// The log probe (docs/internals/probe-app.md#log-probe), independent of the touch probe.
     let logProbe = LogProbeEmitter()
-    /// The permission probe (docs/probe-app.md#permission-probe).
+    /// The permission probe (docs/internals/probe-app.md#permission-probe).
     let permissionProbe = PermissionProbeRequester()
     let biometricProbe = BiometricProbeRequester()
-    /// The URL probe (docs/probe-app.md#url-probe).
+    /// The URL probe (docs/internals/probe-app.md#url-probe).
     let urlProbe = URLProbeReceiver()
-    /// The tone probe (docs/probe-app.md#tone-probe), silent unless asked for.
+    /// The tone probe (docs/internals/probe-app.md#tone-probe), silent unless asked for.
     let toneProbe = ToneProbePlayer()
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {

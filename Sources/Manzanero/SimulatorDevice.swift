@@ -82,7 +82,7 @@ enum SimulatorDevice {
 /// devicectl JSON shape: orientation, awake state and the unique identifier
 /// that names its Universal HID touchscreen. Reading it sends no input.
 ///
-/// Measured on iPhone and iPad simulators (docs/simulator-input.md): the
+/// Measured on iPhone and iPad simulators (docs/guides/simulator-input.md): the
 /// digitizer and Universal HID take portrait-native coordinates, as on a
 /// phone, while accessibility frames and the app's touches are in the current
 /// interface. So touch maps current-interface coordinates with the physical

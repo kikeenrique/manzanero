@@ -237,8 +237,8 @@ public struct PlanValidation: Sendable, Equatable {
 }
 
 extension TouchPlan {
-    /// Checks the plan against Manzanero's documented input limits (docs/native-input.md,
-    /// docs/multitouch.md, docs/gesture-sequences.md) and the probe's layout, before any device contact.
+    /// Checks the plan against Manzanero's documented input limits (docs/guides/native-input.md,
+    /// docs/guides/multitouch.md, docs/guides/gesture-sequences.md) and the probe's layout, before any device contact.
     public func validate() -> PlanValidation {
         var result = PlanValidation()
         if v != Self.formatVersion { result.errors.append("plan format v\(v) is not supported; expected v\(Self.formatVersion)") }

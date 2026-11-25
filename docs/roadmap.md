@@ -2,7 +2,7 @@
 
 The goal is a Swift CLI with broad Apple-device inspection and control, plus an optional MCP server that shares the same operations. iPhone, iPad, Apple Watch, Apple TV and iPhone Duo are in scope; physical controls and the observe → act → inspect loop come first.
 
-This page lists only what is still open. What works where is in [status](status.md), what was observed on a device is in [verification](verification.md), and what the human owner decided, with the items closed on purpose, is in [decisions](decisions.md). An item leaves this page when its result is recorded in verification; nothing here is a record.
+This page lists only what is still open. What works where is in [status](status.md), what was observed on a device is in [verification](verification/readme.md), and what the human owner decided, with the items closed on purpose, is in [decisions](decisions.md). An item leaves this page when its result is recorded in verification; nothing here is a record.
 
 ## Next, in the order suggested
 
@@ -11,26 +11,26 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
 1. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
 2. **Waiting for something outside this repository.**
    - The `.xcappdata` export: it waits for a sample that Xcode's Devices window downloads from a phone (the human owner's step), whose `AppDataInfo.plist` keys the export then copies. No binary of Xcode 27.2, CoreDevice or `devicectl` names the format, and one written by guess could be refused by Xcode.
-   - A press at a point of the first-generation Siri Remote's touch surface: it needs a touch held on the touch-pad service while select is pressed, two connections at once, and waits for a case that needs it ([remote touch surface](other-families.md#remote-touch-surface)).
+   - A press at a point of the first-generation Siri Remote's touch surface: it needs a touch held on the touch-pad service while select is pressed, two connections at once, and waits for a case that needs it ([remote touch surface](guides/apple-tv.md#remote-touch-surface)).
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime.
    - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
-3. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](errors.md#unclassified-sites)).
+3. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
 
 ## Hardware runs owed
 
-Results go in [verification](verification.md), and an item is removed from here once it is recorded there.
+Results go in [verification](verification/readme.md), and an item is removed from here once it is recorded there.
 
 On the iPhone 13 mini:
 
 - A recording of several minutes with sound (the longest so far is 75 s).
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
-- The tool's own tunnel ([state](transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
+- The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
 - Web content: count how often the first read after a page load selects the browser instead of the page.
 
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
 
 - The tool's own pairing over a session of hours (thirty minutes is the longest so far).
-- Through the accessibility shim: the cursor put on an element with `deviceInspectorFocusOnElement:`, a press of a row inside a list, a screen other than the probe's, and why one walk of ten entered the lists ([record](verification.md#the-inspectors-cursor-the-whole-hierarchy-and-a-press-through-the-shim)).
+- Through the accessibility shim: the cursor put on an element with `deviceInspectorFocusOnElement:`, a press of a row inside a list, a screen other than the probe's, and why one walk of ten entered the lists ([record](verification/transport.md#the-inspectors-cursor-the-whole-hierarchy-and-a-press-through-the-shim)).
 
 On other devices, each only when the human owner names it:
 
@@ -86,11 +86,11 @@ Each is recorded with its reason in [decisions](decisions.md).
 
 ## Delivery
 
-Betas are published as prereleases on [GitHub](https://github.com/kikeenrique/manzanero/releases) and install with `brew install kikeenrique/tap/manzanero`, whose formula lives in the tap's own repository. A release is one command, `mise run release <version>`, from the human owner's terminal ([releasing](releasing.md#publish-a-beta)); it runs the identifier check, the secrets scan and the archive check itself, needs no documentation change, and its notes on GitHub say what it carries.
+Betas are published as prereleases on [GitHub](https://github.com/kikeenrique/manzanero/releases) and install with `brew install kikeenrique/tap/manzanero`, whose formula lives in the tap's own repository. A release is one command, `mise run release <version>`, from the human owner's terminal ([releasing](contributing/releasing.md#publish-a-beta)); it runs the identifier check, the secrets scan and the archive check itself, needs no documentation change, and its notes on GitHub say what it carries.
 
 ## Architecture constraints
 
-Device operations communicate with Apple frameworks/APIs from this project's code or Apple executables. Non-Apple device helpers remain blocked. Use maintained general-purpose libraries where useful, and preserve attribution for implementation references ([dependencies](dependencies.md)).
+Device operations communicate with Apple frameworks/APIs from this project's code or Apple executables. Non-Apple device helpers remain blocked. Use maintained general-purpose libraries where useful, and preserve attribution for implementation references ([dependencies](internals/dependencies.md)).
 
 Keep private interfaces behind backend boundaries. Avoid automatic replay of input or a fallback that changes the operation's semantics. Surface native acceptance, observed effect and cleanup as separate facts.
 

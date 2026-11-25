@@ -853,7 +853,7 @@ actor CommandService {
 
     /// `detect-layout`: the lease is held for the whole detection; each step
     /// is an existing operation (tree read, guarded set-value, keyboard
-    /// schedule), run on this service's queue (docs/physical-typing.md).
+    /// schedule), run on this service's queue (docs/guides/physical-typing.md).
     private func executeLayoutDetection(_ command: LayoutDetectionCommand, dryRun: Bool) async throws -> CommandOutput {
         let probe = try LayoutProbe.installed()
         if dryRun { return try json(command.plan(probe)) }
@@ -982,7 +982,7 @@ actor CommandService {
     static let observationOperations = ["readiness", "details", "apps", "processes", "screen", "screenshot", "files", "pull", "reports", "report", ProfileCommand.listOperation, "clipboard", DeviceSettings.readOperation, DeviceSettings.biometricsReadOperation]
         + nativeObservations + AppDiagnosticsCommand.observations + ["displays", SimulatorHinge.angleOperation]
 
-    /// `logs`, `console` and `last-crash` (docs/app-logs.md). The handoff
+    /// `logs`, `console` and `last-crash` (docs/guides/app-logs.md). The handoff
     /// pause has already applied to `console`; none of them takes a lease.
     private func executeDiagnostics(_ command: AppDiagnosticsCommand, dryRun: Bool) async throws -> CommandOutput {
         let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)

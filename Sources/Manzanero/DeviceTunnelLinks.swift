@@ -3,7 +3,7 @@ import Foundation
 
 /// Which devices a tunnel of the tool's own can be opened to right now, for
 /// `devices`: the entries Apple's usbmuxd lists, by cable or by network
-/// (docs/transport.md#a-tunnel-of-the-tools-own), and the devices the tool
+/// (docs/internals/transport.md#a-tunnel-of-the-tools-own), and the devices the tool
 /// has a pairing of its own with (`manzanero pair`, an Apple TV), which
 /// usbmuxd never lists. Any other device is reached over Apple's tunnel.
 enum DeviceTunnelLinks {

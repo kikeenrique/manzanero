@@ -1,6 +1,6 @@
 // A tunnel of the tool's own to a device on its cable or on the network,
 // opened with Apple's private MobileDevice framework
-// (docs/transport.md#a-tunnel-of-the-tools-own).
+// (docs/internals/transport.md#a-tunnel-of-the-tools-own).
 #import <Foundation/Foundation.h>
 #import <Network/Network.h>
 #include <arpa/inet.h>

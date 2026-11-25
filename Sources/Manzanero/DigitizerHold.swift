@@ -5,7 +5,7 @@ import Synchronization
 /// `hold <x> <y>` and `release`: batch steps that keep one contact down on a
 /// physical device's touchscreen while the steps between them run, so each
 /// later step can act on a fresh look instead of a precomputed coordinate
-/// (docs/gesture-sequences.md#holding-a-contact-across-steps).
+/// (docs/guides/gesture-sequences.md#holding-a-contact-across-steps).
 ///
 /// The held contact is contact 0 of one live Universal HID stream
 /// (`ADCPerformLiveDigitizerReports`): one connection for the whole hold,

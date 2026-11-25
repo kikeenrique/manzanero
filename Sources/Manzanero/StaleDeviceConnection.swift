@@ -1,7 +1,7 @@
 import Foundation
 
 /// Names the state in which every `devicectl` query to a connected device
-/// times out while input still arrives (docs/other-families.md#a-physical-apple-tv).
+/// times out while input still arrives (docs/guides/apple-tv.md#a-physical-apple-tv).
 ///
 /// The accessibility route opens its own connection to the device's service
 /// directory, and the device then resets the one the Mac's `remoted` holds.

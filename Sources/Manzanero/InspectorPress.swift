@@ -2,7 +2,7 @@ import Foundation
 
 /// The audit server Apple's Accessibility Inspector talks to, reached
 /// through `AccessibilityShim`: its requests over DTX, each written as
-/// Apple's own client writes it (docs/verification.md#the-inspectors-cursor-the-whole-hierarchy-and-a-press-through-the-shim).
+/// Apple's own client writes it (docs/verification/transport.md#the-inspectors-cursor-the-whole-hierarchy-and-a-press-through-the-shim).
 /// Typed objects travel as `{ObjectType, Value}` dictionaries; a number, a
 /// flag and a null go plain. Never add a request here whose form was not
 /// read from Apple's client: a guessed one aborted a device's `axauditd`.

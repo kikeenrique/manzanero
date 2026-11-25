@@ -7,7 +7,7 @@
 #USAGE flag "--restart" help="Discard what an earlier run kept and start again from signing"
 # Signing and notarization are the only release steps on this Mac: CI builds,
 # tests, packages and leaves a draft prerelease; this task replaces the
-# draft's assets with the signed ones and publishes it (docs/releasing.md).
+# draft's assets with the signed ones and publishes it (docs/contributing/releasing.md).
 # Needs, from the human owner's own terminal:
 # - MANZANERO_SIGN_IDENTITY: the Developer ID Application certificate's SHA-1
 #   hash or full name, in the untracked .env.local;

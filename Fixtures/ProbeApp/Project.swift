@@ -5,7 +5,7 @@ import ProjectDescription
 // into tmp/probe-app/generated/ and generates there, so no Xcode project or
 // Derived/ output is written next to the tracked sources. The task sets
 // TUIST_PROBE_APP_FIXTURE to the fixture directory relative to that copy;
-// without it, paths resolve next to this manifest. See docs/probe-app.md.
+// without it, paths resolve next to this manifest. See docs/internals/probe-app.md.
 
 let fixture = Environment.probeAppFixture.getString(default: ".")
 
@@ -87,7 +87,7 @@ let project = Project(
             sources: [.glob(.relativeToManifest("\(fixture)/UITests/**/*.swift"))],
             dependencies: [.target(name: "ProbeApp")]
         ),
-        // The tvOS probe (docs/probe-app.md#tvos-probe): its own sources and
+        // The tvOS probe (docs/internals/probe-app.md#tvos-probe): its own sources and
         // no dependency on ProbeCore.
         .target(
             name: "ProbeTV",
@@ -116,7 +116,7 @@ let project = Project(
                 .release(name: "Release", xcconfig: tvSigningConfig),
             ])
         ),
-        // The watchOS probe (docs/probe-app.md#watchos-probe): a standalone
+        // The watchOS probe (docs/internals/probe-app.md#watchos-probe): a standalone
         // watch app with its own sources, so checks on a watch run inside an
         // app of this project's and show nothing of the wearer's.
         .target(

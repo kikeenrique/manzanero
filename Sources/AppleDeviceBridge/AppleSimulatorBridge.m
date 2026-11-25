@@ -13,7 +13,7 @@
 // CoreSimulator's SimServiceContext/SimDeviceSet/SimDevice/SimDeviceType.
 // Every class and selector is resolved at run time and checked before use; the
 // same names are listed in AppleInterfaceAvailability.m for doctor.
-// Research and evidence: docs/simulator-input-research.md, docs/simulator-input.md.
+// Research and evidence: docs/archive/simulator-input-research.md, docs/guides/simulator-input.md.
 
 static NSString *const ADCCoreSimulatorPath = @"/Library/Developer/PrivateFrameworks/CoreSimulator.framework/CoreSimulator";
 static NSString *const ADCAccessibilityTranslationPath =
@@ -185,7 +185,7 @@ int ADCSimulatorAXExchange(void *owner, const uint8_t *request, size_t length, d
         // container hit that selects the foreground process (a point over an
         // empty area returns its container instead of failing), 0 for element
         // hits, where type 2 can answer with an outer container instead of the
-        // element (observed on iPhone Duo and Apple TV; docs/simulator-input.md).
+        // element (observed on iPhone Duo and Apple TV; docs/guides/simulator-input.md).
         if (shouldCancel && shouldCancel()) return ADCSimulatorFail(error, capacity, @"Simulator accessibility request cancelled before sending.");
         ADCSimulatorReply *reply = [ADCSimulatorReply new];
         void (^completion)(id) = ^(id response) {
@@ -228,7 +228,7 @@ typedef void (*ADCEnableSimulatorToHost)(xpc_connection_t);
 /// it is cancelled. The guest barrier confirms that dtuhidd dequeued the
 /// events, not that the guest delivered them; IDB's DTUHID transport (MIT,
 /// Meta Platforms, as vendored by AXe) measured 380 ms for a tap to arrive
-/// before disconnect. See docs/simulator-input.md for this project's check.
+/// before disconnect. See docs/guides/simulator-input.md for this project's check.
 static const uint64_t ADCSimulatorDrainNanoseconds = 380 * NSEC_PER_MSEC;
 
 static int ADCSimulatorFailAfterInput(char *error, size_t capacity, NSString *message) {
@@ -435,7 +435,7 @@ int ADCSimulatorPressRemoteButton(void *owner, uint64_t page, uint64_t usage, un
     // Back/Menu), Play/Pause (0xCD) and the watch's side button (0x95, as
     // DeviceKit's watch chrome names it). Page 0xFF01, usage 0x200: the
     // Apple Watch Ultra's Action button (the watch6 chrome's
-    // left-side-button); docs/other-families.md.
+    // left-side-button); docs/guides/apple-tv.md.
     BOOL consumer = page == 12 && (usage == 0x40 || usage == 0x46 || usage == 0xCD || usage == 0x95);
     BOOL action = page == 0xFF01 && usage == 0x200;
     // Up to three seconds: a long press on the remote (remote --hold).
@@ -491,7 +491,7 @@ int ADCSimulatorRotateCrown(void *owner, const double *deltas, size_t count, uin
 
 // MARK: - Hinge (iPhone Duo)
 
-/// The event Device Hub's hinge control sends (docs/duo-fold-research.md):
+/// The event Device Hub's hinge control sends (docs/archive/duo-fold-research.md):
 /// vendor-defined usage page 0xFF61, usage 0x5B, version 0, and a binary
 /// IOCFSerialize of {source: "hinge-slider-control", type: "range", value}.
 static xpc_object_t ADCHingeEvent(double degrees) {
@@ -737,7 +737,7 @@ int ADCSimulatorDisplayInfo(void *owner, void (^sink)(const uint8_t *, size_t), 
 // MARK: - Hinge angle (iPhone Duo)
 
 /// {value, unit: {symbol, converter: {coefficient, constant}}}, the shape
-/// Foundation's Measurement decodes from (docs/duo-fold-research.md).
+/// Foundation's Measurement decodes from (docs/archive/duo-fold-research.md).
 static xpc_object_t ADCDegrees(double value) {
     xpc_object_t measurement = xpc_dictionary_create_empty(), unit = xpc_dictionary_create_empty(), converter = xpc_dictionary_create_empty();
     xpc_dictionary_set_double(converter, "coefficient", 1.0);
