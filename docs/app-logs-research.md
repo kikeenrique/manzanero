@@ -136,7 +136,7 @@ C2 and C3 are the same feature with different time directions. C1 overlaps C2 wh
 
 #### P-E. Crash reports (C4)
 
-- **Today.** `physical <UDID> reports [dir]` lists and `report <remote> <local>` downloads from `devicectl … --domain-type systemCrashLogs` (`Sources/Manzanero/ReportCommand.swift`). Listing is live-verified; download is not. Parsing, filtering and symbolication are missing (`docs/feature-status.md`).
+- **Today.** `physical <UDID> reports [dir]` lists and `report <remote> <local>` downloads from `devicectl … --domain-type systemCrashLogs` (`Sources/Manzanero/ReportCommand.swift`). Listing is live-verified; download is not. Parsing, filtering and symbolication are missing (`docs/status.md`).
 - **Needed.** List, filter names by process prefix and modification time ≥ `since`, download the newest match into a tool-owned directory, then parse it with the same `.ips` parser as S-D (platform 2) [I]. Symbolicate app frames with `atos` and the dSYM from the Build & Run products when available.
 - **Native alternative.** `com.apple.crashreportcopymobile.shim.remote` (AFC over the shim) [S] is unnecessary while devicectl's domain works.
 

@@ -122,4 +122,4 @@ The Duo profile declares two integrated displays, `LCD` (screen 1, `primary`, 13
 5. **tvOS focus in the tree and the touch surface** (medium). **Focus done:** attribute 19 marks the focused node and `wait --until focused` reads attribute 28 ([other families](other-families.md#focus-in-the-tree-and-in-waits)). **Touch surface not built:** the legacy `universalhid` feature can create a virtual HID service, but its reply cannot carry the service ID and the remote's usages and report layout are unknown ([what was tried](other-families.md#remote-touch-surface)). Since 2026-11-18 swipes are built on `createService` of the same daemon.
 6. **Duo fold** (unknown): needs the owner to fold the device once in Xcode's device window while logs are captured. **Done without the owner:** a route was found ([fold research](duo-fold-research.md)), and `fold`, `unfold` and `hinge` are built ([other families](other-families.md#fold-iphone-duo)).
 
-`docs/feature-status.md` and `docs/verification.md` were not updated; nothing here changes shipped behaviour.
+`docs/status.md` and `docs/verification.md` were not updated; nothing here changes shipped behaviour.

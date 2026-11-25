@@ -14,7 +14,7 @@ This distinction matters because the project replaced several helper-backed path
 - Start with [README](../readme.md), [beta setup](beta-testing.md) and [readiness](readiness.md).
 - Use focused guides for [input](native-input.md), [typing](physical-typing.md), [screens](screen-understanding.md), [AX](direct-accessibility.md), [recording](recording.md), [Build & Run](build-run.md), [app logs](app-logs.md), [simulators](simulator-input.md), [other families](other-families.md), [errors](errors.md) and [MCP](mcp.md).
 - Maintain the project using [dependencies](dependencies.md), [tasks](development-tasks.md), [releasing](releasing.md) and the [roadmap](roadmap.md).
-- Three pages track progress and must agree: [feature status](feature-status.md) (inventory), the [roadmap](roadmap.md) (achieved and pending) and the [live check plan](live-check-plan.md) (hardware runs still owed). [Verification](verification.md) is the dated record they rest on.
+- [Status](status.md) says what works where and its limits, the [roadmap](roadmap.md) what is still open, and [decisions](decisions.md) what the human owner decided. [Verification](verification.md) is the dated record they rest on.
 - Consult [verification](verification.md), [transport](transport.md) and [AX wire contracts](accessibility-protocol.md) for evidence/design detail. Research notes (`*-research.md`, [keyboard layouts](keyboard-layouts.md)) and the [argument parser proposal](cli-argument-parser-proposal.md) are historical records with a status line at the top.
 
 ## Corrections made in the readability pass

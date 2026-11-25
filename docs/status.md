@@ -1,6 +1,8 @@
 # Status at a glance
 
-One table of what works where, for a reader who wants the answer before the detail. It is a summary of [feature status](feature-status.md), which has the limits, and of [verification](verification.md), which has the evidence; when they disagree, they are right and this page is stale. Last brought up to date on the afternoon of 2026-11-25. Which release carries a change is in the release notes on [GitHub](https://github.com/kikeenrique/manzanero/releases).
+One table of what works where, for a reader who wants the answer before the detail, with the limits that matter under it. [Verification](verification.md) has the evidence: when the two disagree, verification is right and this page is stale. The work still open is in the [roadmap](roadmap.md), and which release carries a change is in the release notes on [GitHub](https://github.com/kikeenrique/manzanero/releases).
+
+The tool runs on an Apple silicon Mac with macOS 26.6 or later and Xcode 27 or later.
 
 ## How to read it
 
@@ -60,116 +62,65 @@ A route is the way a command reaches the device. Most commands have one. Accessi
 
 A result says which accessibility route a command took: `serviceDirectory: own-tunnel` is route 1, `opened`, `reused-port` or `reused-saved-port` are route 2, and `route: inspector` is route 3. A press on an Apple TV that passed a route by says why: `ownTunnelUnavailable` for route 1 and `inspectorUnavailable` for route 3.
 
-## What is open, in order
+## What is open
 
-The same order as the roadmap's [next list](roadmap.md#next-in-the-order-suggested).
-
-1. **Apple TV, only if it happens again**: error 25004 on `wake`; a `wake` that waits for the HID service; services that stop answering while awake (collect logs first).
-2. **Waiting on something outside**: the `.xcappdata` export, for a sample from Xcode's Devices window; a press at a point of the first-generation remote's touch surface, for a case that needs it; the Duo simulator's Home Screen tree, on the next iOS runtime; a real `profile remove`, the next time Apple's watchOS logging profile is installed. Unclassified failures get a category as each is met. Durable sessions and the input drain under load are put off by the human owner's decision.
+The [roadmap](roadmap.md#next-in-the-order-suggested) is the list. In short: on the Apple TV, a few faults to diagnose only if they happen again; four items waiting for something outside the repository (an `.xcappdata` sample, a case for a press on the first-generation remote's surface, the next iOS runtime for the Duo simulator's Home Screen, the next install of Apple's watchOS logging profile); and the [hardware runs owed](roadmap.md#hardware-runs-owed).
 
 A release is one command, `mise run release <version>`, whenever the human owner chooses; its binaries are signed with the Developer ID and notarized on the human owner's Mac ([releasing](releasing.md#publish-a-beta)).
 
-## Done on the night of 2026-11-25
+## Limits that matter
 
-- **Every build checked under the hardened runtime**: `check:hardened` runs a build with the hardened runtime a release is signed with and fails when `doctor` cannot load a private interface; CI runs it on every commit and `release:notarize` on the signed binary before it publishes, with a test that keeps `doctor`'s table complete ([releasing](releasing.md#the-hardened-runtime)).
-- **No evidence in the binary's own texts**: help, MCP descriptions and results say what a command does and its limits, not where it was seen working, and a test keeps it so; the tester guide shipped in each archive was brought up to date.
-- **The Duo simulator**: its unfolded inner display is always `rot90`; its Home Screen tree is still empty on its runtime; two of its open items closed.
+What a command does not do, or does with a caveat, wherever it runs. The guides have the detail.
 
-## Done on 2026-11-25
+Finding and preparing:
 
-- **An app's embedded web view**: a small web view inside native content, the probe's `-ProbeWebEmbedded YES`, is read and acted on by `--pid <page>` on a simulator and, since the human owner extended that rule to phones and iPads, on the iPhone 13 mini ([record](verification.md#a-web-view-embedded-in-native-content)).
+- The physical inventory may include simulators. `readiness` reports the display and the passcode state; it does not verify UI Automation or that the interface is unlocked now.
+- `wake` on a phone with a passcode stops at the lock screen (`awake-locked`) without pressing Home. Input is gated on the display being on, not on the lock: an awake lock screen takes input, and the receipt says so (`passcodeRequired`, `lockNote`).
+- Any command can switch a sleeping Apple TV and its television on.
 
-- **`profile list` and `profile remove`** (MCP `list_profiles`, `remove_profile`) over `devicectl device profile`; listed on the iPhone 13 mini, and a missing identifier refused with nothing removed ([record](verification.md#profile-list-and-profile-remove)).
+Input and text:
 
-- **Upright landscape pictures**: `frames` and `record` turn each picture into the interface's orientation, as `screenshot` already did, seen in both landscapes on the iPhone 13 mini ([record](verification.md#upright-pictures-in-landscape)). The iOS probe turns with the device by default; `-ProbeAllowRotation NO` keeps it portrait.
+- A receipt says what was sent, not what the interface did. After an input with an unknown outcome the device is [quarantined](native-input.md#quarantine-after-an-uncertain-release) on the Mac; nothing is released on the device, and the lease is host-side too.
+- A phone's keyboard layout cannot be read (`deviceLayout: not-read`): name it, or use `detect-layout`. Text the named layout cannot produce is refused in favour of `set-value` ([typing](physical-typing.md)).
+- `set-value` is acknowledged by a web input and does not change it: press the field and `type`. A secure field reads back as bullets (`readBack: masked`). `paste` replaces the clipboard.
+- An iPhone has no system recognizer for four or five contacts; iPadOS cancels four moving contacts. Opening Control Centre cancels the app's contacts, a held one too.
+- System gestures (Home, the app switcher, back) have no touch route: Home is `button home` ([presets](gesture-sequences.md#presets)).
+- On an Apple Watch keyboard events do not arrive: `key` and `detect-layout` are refused, `type` taps the on-screen keys (no accents), and on a simulator `set-value` changes a field's text without the app's bound value.
+- On an Apple TV touch is refused, a held Home is refused, and seeking in Apple's player is `scrub`.
 
-- **The iPhone Duo's commands beyond the probe**, on the human owner's word: `paste` (after the app's paste prompt), `settings` read, `apps`, `reports list`, `button lock`, and `wake`, which stops at the lock screen when the passcode is needed ([record](verification.md#the-iphone-duos-commands-beyond-the-probe)). Every command family has now run on the physical Duo.
+Accessibility:
 
-- **A second iPhone**: the iPhone 17 Pro Max, inside the probe under the iPad's privacy rule: the touch plan 70 of 70 with the 200 ms drain, typing, `set-value`, a screenshot, a `batch` with a held contact, and a recording once the decoder accepted this phone's coded size ([record](verification.md#a-second-iphone-the-iphone-17-pro-max-inside-the-probe)).
+- Snapshot identifiers are local to one snapshot; a node's `handle` is the reusable one ([handles](direct-accessibility.md#tree-output-and-consistency)).
+- With a web page in front the tree is the page alone; the browser's own controls are reached by `--pid` ([web content](direct-accessibility.md#web-content)).
+- An element with neither label nor identifier is selected by its current value (`--with-value`); one with no value either cannot be selected. Elements that share a label are told apart with `--index`.
+- A label wait on a row whose label includes its value matches the hidden inner text: use the identifier.
+- A permission prompt has no command of its own: `press --label '^Allow' --match regex` answers it ([recipe](direct-accessibility.md#current-native-tree-route)), and nothing notices a prompt by itself.
+- Control Centre's snapshots are slow on a phone (8 to 20 s), and `tree` of the app times out while Control Centre is in front.
+- An Apple TV's accessibility commands need `manzanero pair`; without it only `press` works, by the Inspector's cursor (the routes above).
+- The iPhone Duo simulator's Home Screen tree is empty; other simulators' Home Screen trees take about 12 s.
 
-- **`reboot`** for devices and simulators (MCP `reboot_device`): `devicectl` and `simctl`'s own reboot; run on an iPhone simulator and on the iPhone 17 Pro Max, back in 60 s. A device that refuses a request because it is locked now says so, with nothing done.
+Pictures, video and sound:
 
-- **Why a watch's `logs` is empty**: the watch sends nothing for one process or for all, for a minute, and nothing to Apple's Console either; Apple's staff and documentation say logging is off on watchOS without Apple's logging profile ([sources](app-logs.md#an-apple-watch)), and the result now says so. With the profile installed, a minute of every process arrived, the probe's presses among them.
+- OCR regions are not guaranteed to be hittable.
+- A sleeping phone answers a screenshot with a black picture and no error (`displayPower`, `displayNote`); a black picture from an awake device says why when the tool can tell (`blankImage`, `playerOnScreen`).
+- `record`'s default `devicectl` backend fails on the test phone (error 1001): use `--backend coredevice`. With the macOS firewall on, the executable needs an allow rule.
+- A lost stream is restarted, up to three times, into one movie with its gaps listed; the devices negotiate no RTCP feedback, so there is no keyframe request ([recovery](recording-recovery.md)).
+- Protected audio is left out of a recording's sound, and an app may mute its own player while the screen is captured.
+- The iPhone Duo's inner display is recorded at about half its resolution, as the device sends it.
 
-- **The first physical iPhone Duo**, folded and unfolded, inside the probe: its displays match the simulator's (unfolded, the outer one stays primary and off and the interface is on the inner one). Readiness, trees, presses, touch and holds (each display's own touchscreen), typing, screenshots and recording follow the display in use, after fixes to each; every other command family that stays in the probe works. A touch receipt now says when the display changed during the input, and `last-crash` no longer prints the device's whole report listing.
+Apps, files and output:
 
-- **The physical Apple Watch's remaining commands**, inside the probe: `crown` scrolls a list one row per event; `button side` and `button action` built for a real watch and run there; `screenshot`; `record` and `frames` after H.264 was added (the watch's video is H.264 with its parameters in a sample description, not HEVC); `console`, `last-crash`, `reports`, `files`, `batch`, `handoff --until` and MCP. `logs` receives nothing from the watch (the reason was found later that day, above), and the watch refuses `settings`.
+- `files` lists one level and pulls or pushes single files: no `.xcappdata` export and no whole-container replacement. Saved reports cannot be deleted.
+- Physical `logs` is a stream from now, at most 600 seconds; the device's stored log is not read. `console` mirrors info and above, so `logs` is the only way to debug-level lines from a device. An Apple Watch sends nothing until Apple's watchOS logging profile is installed ([app logs](app-logs.md#an-apple-watch)).
+- `build-run`'s device registration, CoreDevice UUID resolution and cancellation are unverified.
+- `settings` does not expose `audio` or `reset`; `status-bar` is refused on a device; a watch refuses `settings`.
+- Simulator `wake` and `paste` are refused.
 
-## Done on 2026-11-24
+Interface:
 
-- **The phone's last checks**: StandBy and biometrics do not apply to the iPhone 13 mini; `--symbols` on a stripped build after a fix for an archive's `dSYMs` folder.
-- **Watch `type` and `crown`**: built for a real watch and run there inside the watchOS probe; both probes were uninstalled from the iPad and the watch afterwards.
-- **First physical Apple Watch**: a watchOS probe of the project's own; inside it tree, press, tap (after a fix), scroll, `type` and `crown` (both built that night for a physical watch) work on the watch.
-- **First physical iPad** (an iPad mini (6th generation), inside the probe only): accessibility after a fix for its landscape-native panel, the touch plan whole, typing, both orientations, a recording; iPadOS cancels a four-path drag on hardware too.
-- **Apple TV sound**: a recording with sound recovered across a pulled Ethernet cable, the gap written as silence; the tvOS probe has a tone (`-ProbeTone YES`); recorded with `--audio`, the beeps came through whole, while Apple's Music app, playing aloud, gave a silent track: protected audio is left out of the device's sound stream.
-- **Apple TV, afternoon**: `remote sleep` worked with the device in Spanish; with the tool's host removed on the device, accessibility commands are refused with the reason and `pair` restores it; the pairing held across a restart of the device and through MCP sessions of ten and thirty minutes; `remote sleep` worked from a screen saver; `wake` woke it after 12 minutes asleep (no 25004 this time). Before that the awake device's services had stopped answering until the restart.
-- **A protected picture without DRM**: the tvOS probe's `-ProbeVideoProtected YES` shows its silent movie in a layer that prevents capture; a simulator ignores that in screenshots and recordings, so the Apple TV is where a black capture is checked.
-- **Face ID on a simulator**: `settings --biometrics on|off|state`, and on a simulator `match|nomatch` for the prompt on screen; the iOS probe raises a real Face ID prompt, which was answered, failed, and its alert cancelled by identifier.
-- **Black frames**: `frames` marks and counts entirely black frames in its receipt.
-- **On the iPhone**: element handles, a tree's cost measured (a kept session would save a fifth; not to be built for now), `--symbols` on a Release build's crash, VoiceOver on and off.
-- **Seeking by command**: `scrub --to <time|percent>` (MCP `scrub_video`) pauses Apple's player, swipes its preview to the time and commits; it reached its goals on a simulator, on the Apple TV and in a third-party streaming app's player over FairPlay video.
-- **On the Apple TV**: `wake` and `readiness`'s `asleep`, `--report-focus`, seeking as on the simulator; over a layer that prevents capture the screenshot was black but `frames` and `record` showed it whole; under FairPlay video (a third-party streaming app) both were black while it played, and `frames` gave a flat green while it was paused.
+- MCP is stdio only: no HTTP, no durable sessions, no activity view. The host controls approvals.
+- `pair` is not an MCP tool and not a batch step. `hid-info`, a live raw `ax-snapshot`, `pair wifi` and `--pairing-file` are no longer commands; `decode-ax-archive` still decodes a saved archive.
 
-## Done on 2026-11-23
+## How to read progress
 
-- **Releases from one task**: `mise run release <version>` scans for secrets and this Mac's identifiers, sets the version, pushes `main` and the tag together, waits for CI's draft (or builds it on the Mac with `release:ci`), then signs it with the Developer ID, notarizes and publishes it; a rerun continues where it stopped.
-- **Signed and notarized**: the first such beta went out that day; the signed binary needs no entitlement on a simulator or the phone.
-- **The tap's code moved out**: the formula belongs to the tap's own repository.
-- **A second Mac**: the human owner installed the tool on another Mac, and it works there.
-- **Apple TV wake** (run on the device on 2026-11-24): `wake` does what `remote wake` does, which now waits for a slow HID service before its one press, and `readiness` says whether the Apple TV is asleep.
-- **The focus after a remote press**: `remote --report-focus` adds the focused element to the receipt; run on an Apple TV simulator.
-- **A black screenshot says so**: a device screenshot's receipt has `blankImage`, and on an Apple TV a note that the screen is black or protected video is on screen, with `playerOnScreen` from one tree.
-- **Seeking, measured**: the tvOS probe plays a silent video in Apple's player; on a simulator a swipe while paused moves a preview that `select` commits, and a held arrow scans until `play-pause`.
-
-## Done later on 2026-11-22
-
-- **Apple TV, no person needed**: the pairing still held two days on; three quiet minutes recorded with sound, nothing lost; the remote's swipes last 0.4 s by default, since shorter ones seldom moved the focus.
-- **A contact held across steps**: `batch` steps `hold` and `release` keep one finger down on a device while the steps between run; on the iPhone, Control Centre's flashlight was switched on and off by identifier during a hold. Accessibility reads may now take longer (40 s a snapshot, 120 s a session), since Control Centre answers slowly.
-- **The phone checks with the human owner**: another viewer ends a recording with its reason; sound after a restart was seven seconds early, fixed and measured in step; a full ten-minute log stream; a Wi‑Fi cut over the probe, whose release point cannot be seen because Control Centre cancels the app's touches.
-- **The phone checks with no person**: `console` above its default bound, a SwiftUI field, an interrupted recording's movie, 1000 frames with a second process refused, MCP `index` and `capture_logs`, rows that share no edge, a page with frames, edge gestures, three-finger undo and redo, long log streams.
-- **Simulators**: touch steps in a `batch`; the Duo's fold waits up to 20 s after a boot; presses in Settings on the Duo's inner display again, with `--index`; searches of rows that share no edge (three fixes); `set-value` in a SwiftUI field; watch typing in any keyboard language.
-
-## Done on 2026-11-22
-
-- **Recording, the two choices**: an interrupted recording keeps its movie as partial (exit 130/143, the path on stderr); another viewer taking the screen ends a recording with `stopCause: another-viewer`, with no wait.
-- **Web pages**: an app's own web view inset from the screen's corner, and `scroll` on a page, work on the phone and a simulator (the iOS probe's new web screen), after two fixes; a field zoomed past the display's edge is pressed on the phone.
-- **Sound in recording recovery**: a recording with `--audio` restarts after a lost stream, its sound stream started again; seen once on the phone across a pulled cable.
-- **The phone checks owed**: keys, several contacts, `frames` and recording in both landscapes; `--with-value` on the Settings search field; a secure field's masked receipt; a cable pulled and a Wi‑Fi path lost during input, both ending in quarantine (the phone released a held contact at the screen's corner, `[0,0]`).
-
-## Done on the night of 2026-11-21
-
-- **The iPhone cable checks**: an action in flight fails once and is not repeated; a `batch` stops at the step in flight; `frames` and `record` recover across a pulled cable.
-- **Recording**: `frames` recovers as `record` does; an interrupt stops the device's stream; a still Apple TV screen no longer restarts a recording; Device Hub taking the screen ends a recording as `partial` and is left alone.
-- **Sound**: in step with the picture and to the end of the recording (two faults fixed: a 1.7% drift and a stream that ended after 30 s); the iOS probe flashes with its beeps to measure it.
-- **Web pages**: Safari on the phone works by label; on a simulator a Safari page is acted on with `--pid <page>`.
-- **Smaller**: `devices` shows paired devices (`ownTunnel: paired`); the watch types its symbols page; searches run in four directions on the phone; iPadOS's four-contact cancel is a limit of iPadOS; the accessibility socket's failures have error categories.
-
-## Done later on 2026-11-21
-
-- **New commands**: `launch` options and `terminate` by bundle, `--match contains|regex` for selectors, `rotate`, `settings`, `location`, `status-bar`, `clipboard`, `double-tap`, `create-simulator`. All ran on simulators, and on the iPhone all that apply to a phone (`status-bar` is refused there).
-- **A phone in landscape**: accessibility, a tap and a screenshot work on the iPhone.
-- **Recording recovery**: a recording on the iPhone survived a pulled cable as one movie with the gap listed; one that cannot recover keeps what it captured.
-- **Watch typing**: `type` taps the watch's on-screen keyboard (simulator).
-- **A completeness run** on iPad, iPhone Duo and Apple Watch simulators filled most of their columns above, with three fixes (Duo letterboxed press, watch list search, `detect-layout` refused on a watch).
-- **On the iPhone too**: `batch` and an MCP session over the network, and a `wait` that survived a pulled cable.
-- **Apple TV**: the `press` order (the tool's paired tunnel, then the Inspector's cursor) and `logs` ran on the device; the dead pairing was removed; Apple's tunnel is no longer used for an Apple TV, after it left the connection stale once more.
-
-## Done on 2026-11-21
-
-- **v0.1.0-beta.2** published and in the Homebrew tap: one Apple silicon archive with everything below and since 2026-11-18.
-- **`press` on an Apple TV** goes by the tool's own tunnel first, then the Inspector's cursor (both run on the device on 2026-11-21); Apple's tunnel is no longer used for an Apple TV.
-- **`logs` on a device**: entries at every level, debug included, from the device's log relay, of one process (until it ends), a group or every process, with filters; checked on the iPhone on both routes.
-- **On the iPhone**: a plain table row pressed; a moving screen streamed whole, so the phone does not need the Apple TV's video fix; `open-url` against the probe.
-
-## Done on 2026-11-20
-
-- **Apple TV, video**: `record` and `frames` work. The tool was offering the Apple TV a feature its decoder cannot follow; without it the picture is right.
-- **Apple TV, the remote's swipes**: all four work on the device, and a swipe's length and duration can be chosen there too.
-- **Apple TV, sleep and wake**: `remote sleep` and `remote wake`, each one command that looks before it presses; sleep presses Power Off by accessibility, in any language and with any app in front.
-- **Apple TV, accessibility with no side effect**: `manzanero pair` pairs the tool itself with the Apple TV, and `tree`, `wait`, `scroll`, `set-value` and every press then go over a tunnel of the tool's own.
-- **`open-url` on the Apple TV**, against a URL scheme both probes now have.
-- **Sound in a recording**: `record --backend coredevice --audio`, on the iPhone and the Apple TV.
-- **Apple TV, a minute of a moving screen** recorded whole, and the movie no longer has black rows at the bottom.
-- **Apple TV, `press` without the side effect**: by Apple's Inspector cursor, with the focus left where it was.
-- **Plain table rows** can be pressed, found with a new list screen in the iOS probe on a new phone simulator.
-- **Two tests that failed under load** are fixed.
+Ask three separate questions: is there an executable route, has that route been checked on this hardware, and does it recover from interruption and failure? A feature can answer yes to the first two and still be unsuitable for unattended use. "Works" always means a scoped result on the devices named above, not a general reliability guarantee; accepting an identifier or passing a build does not establish support for a new family. No percentage is assigned, because counting commands would hide differences in scope and evidence.
