@@ -482,9 +482,12 @@ struct SimulatorInputTests {
         #expect(schedule.map(\.nanoseconds) == (0..<6).map { UInt64($0) * 10_000_000 })
         #expect(typed["insertionVerified"] as? Bool == false && typed["layout"] as? String == "us")
         #expect(typed["characterCount"] as? Int == 2 && typed["sampleCount"] as? Int == 6)
-        // hw=Automatic is left to iOS and reported, not resolved.
+        // hw=Automatic is left to iOS and reported as such, not resolved and
+        // not worded as a fault; it says what settles it.
         let check = try #require(typed["deviceLayout"] as? [String: Any])
-        #expect(check["status"] as? String == "not-checked" && check["inputMode"] as? String == "en_US@sw=QWERTY;hw=Automatic")
+        #expect(check["status"] as? String == "automatic" && check["inputMode"] as? String == "en_US@sw=QWERTY;hw=Automatic")
+        let reason = try #require(check["reason"] as? String)
+        #expect(reason.contains("not a fault") && reason.contains("detect-layout") && !reason.contains("right only if"))
         #expect(sent.preferenceReads == 1)
     }
 

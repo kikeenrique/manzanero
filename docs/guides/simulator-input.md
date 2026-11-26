@@ -50,7 +50,7 @@ On 2026-11-21 that service was reached through `devicectl device pasteboard copy
 
 - `xcrun simctl spawn <UUID> defaults export com.apple.keyboard.preferences -` (about half a second), then the current input mode (`KeyboardLastUsed`, else the first of `KeyboardsCurrentAndNext`), such as `es_ES@sw=QWERTY-Spanish;hw=Spanish - ISO`.
 - An explicit `hw=` naming another layout is refused with `usage` and nothing sent; the message names the simulator's layout and the `--layout` that would match. A matching one gives `deviceLayout.status: matches`.
-- `hw=Automatic` (the default: a fresh simulator is `en_US@sw=QWERTY;hw=Automatic` and types US), a layout macOS does not ship, or a failed read gives `status: not-checked` with the reason; iOS's resolution of `Automatic` is not predicted.
+- `hw=Automatic` (the default: a fresh simulator is `en_US@sw=QWERTY;hw=Automatic` and types US) gives `status: automatic`, which is information, not a fault: the setting names no layout to compare with. iOS's resolution of `Automatic` is not predicted, because the runtime's own tables gave the wrong answer for one mode (`es_419` typed US, [background](../archive/keyboard-layouts.md)); a guess could hide a real mismatch. A layout macOS does not ship, or a failed read, gives `status: not-checked` with the reason.
 - An app that was running when the setting changed kept its old layout until it was relaunched; the receipt's `note` says so.
 
 With `hw=Automatic`, [`detect-layout`](physical-typing.md#finding-the-layout-detect-layout) finds what the simulator actually applies by typing a probe into a field; with an explicit layout it reports whether the setting agrees.

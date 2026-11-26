@@ -239,8 +239,9 @@ extension ManzaneroCLI {
             dead key is accepted, plus tab and newline; the first one it cannot produce refuses the whole text before \
             anything is sent. List layout names with `manzanero keyboard-layouts`.
 
-            A simulator's layout setting is read first: a different explicit layout is refused, and an automatic one is \
-            reported as not checked. A physical device's layout cannot be read; the receipt says so. For text no layout \
+            A simulator's layout setting is read first: a different explicit layout is refused, and an automatic one \
+            (hw=Automatic, the default) is reported as automatic, which is not a fault; detect-layout finds what it \
+            resolves to. A physical device's layout cannot be read; the receipt says so. For text no layout \
             types, use set-value, which replaces a named element's whole value, or paste (physical), which replaces the \
             clipboard.
 

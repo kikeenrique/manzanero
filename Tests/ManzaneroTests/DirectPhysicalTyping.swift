@@ -278,5 +278,10 @@ struct DirectPhysicalTypingTests {
         #expect(unmatched["status"] as? String == "not-checked" && unmatched["deviceLayout"] as? String == "Martian")
         let empty = try DeviceKeyboardLayout.simulator(.success(Data()), layout: french, sources: [])
         #expect(empty["status"] as? String == "not-checked")
+        // hw=Automatic with any requested layout: reported, never refused or matched.
+        let automatic = try PropertyListSerialization.data(fromPropertyList: ["KeyboardLastUsed": "de_DE@sw=QWERTZ-German;hw=Automatic"], format: .xml, options: 0)
+        let left = try DeviceKeyboardLayout.simulator(.success(automatic), layout: french, sources: KeyboardLayout.available())
+        #expect(left["status"] as? String == "automatic" && left["deviceLayout"] == nil)
+        #expect((left["reason"] as? String)?.contains("compare with \(french.source.name)") == true)
     }
 }

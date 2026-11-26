@@ -324,7 +324,7 @@ struct KeyboardLayout: Sendable {
 /// before typing. A physical device's cannot be read. A simulator's is the
 /// `hw=` part of its current input mode in `com.apple.keyboard.preferences`:
 /// an explicit layout other than the requested one is refused, and
-/// `hw=Automatic`, which iOS resolves itself, is reported as not checked.
+/// `hw=Automatic`, which iOS resolves itself, is reported as `automatic`.
 enum DeviceKeyboardLayout {
     static let preferencesDomain = "com.apple.keyboard.preferences"
     static let relaunchNote = "An app that is already running can keep the layout it had at launch; relaunch it after changing the setting."
@@ -340,7 +340,7 @@ enum DeviceKeyboardLayout {
     }
 
     static func simulatorPlan(_ layout: KeyboardLayout) -> String {
-        "Before input, read the simulator's current input mode (xcrun simctl spawn <UUID> defaults export \(preferencesDomain) -). A hw= layout other than \(layout.source.name) is refused with nothing sent; hw=Automatic, a layout macOS does not ship, or a failed read is reported as not checked."
+        "Before input, read the simulator's current input mode (xcrun simctl spawn <UUID> defaults export \(preferencesDomain) -). A hw= layout other than \(layout.source.name) is refused with nothing sent; hw=Automatic is reported as automatic, and a layout macOS does not ship or a failed read as not checked."
     }
 
     /// The input mode of an exported preferences plist: `KeyboardLastUsed`,
@@ -391,9 +391,14 @@ enum DeviceKeyboardLayout {
         guard let mode = inputMode(plist) else {
             return ["status": "not-checked", "reason": "The simulator records no current input mode; the text is right only if its hardware layout is \(layout.source.name).", "note": relaunchNote]
         }
+        // hw=Automatic, a simulator's default, names no layout: iOS picks one
+        // for the input mode's language, in a way the runtime's own tables
+        // did not predict for every mode (es_419 typed US), so it is not
+        // guessed here. It is information, not a fault.
         guard let hardware = hardwareLayout(mode), hardware.caseInsensitiveCompare("Automatic") != .orderedSame else {
-            return ["status": "not-checked", "inputMode": mode,
-                    "reason": "The current input mode leaves the hardware layout to iOS (hw=Automatic), which is not resolved here; the text is right only if iOS chose \(layout.source.name).", "note": relaunchNote]
+            return ["status": "automatic", "inputMode": mode,
+                    "reason": "The input mode leaves the hardware layout to iOS (hw=Automatic, the simulator's default), so the setting names no layout to compare with \(layout.source.name). This is not a fault. If the text arrives otherwise than typed, detect-layout on a text field finds the layout the app applies.",
+                    "note": relaunchNote]
         }
         guard let device = KeyboardLayout.match(hardware, in: sources()) else {
             return ["status": "not-checked", "inputMode": mode, "deviceLayout": hardware,

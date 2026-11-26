@@ -472,3 +472,8 @@ Not reproduced here: the report's own screen (a system sheet over a map, as far 
 ## drag without a duration, 2026-11-26
 
 **2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2, 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, the iOS probe's touch surface. After the duration became optional: `drag 0.3 0.45 0.7 0.45` was received as one contact from (0.300, 0.450) to (0.700, 0.450) lasting 0.501 s with 28 moves, and `drag 0.3 0.45 0.7 0.45 2` as the same path lasting 2.002 s, as before. The `--dry-run` plan of the first shows the operands with `0.5` added.
+
+
+## type's layout report on a default simulator, 2026-11-26
+
+**2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2, 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, the probe's SwiftUI form, the simulator's keyboard preferences untouched (`en_US@sw=QWERTY;hw=Automatic`) and its simulated hardware keyboard off. After the receipt's wording changed: `type 'hello 9'` into the pressed field gave `deviceLayout.status: automatic`, with the reason that the setting names no layout to compare with `us`, that this is not a fault, and that `detect-layout` finds the layout the app applies; the bound value read `hello 9`. Resolving `Automatic` was not attempted: the runtime's tables had predicted German and Spanish – ISO but not the multilingual `es_419` mode, which typed US ([typing on simulators](#keyboard-layouts-on-the-simulator)).

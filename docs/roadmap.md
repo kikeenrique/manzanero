@@ -16,12 +16,6 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
 3. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
 
-### From a session that drove a SwiftUI app on a simulator, 2026-11-26
-
-An agent in another project used the installed beta against an iPhone simulator (iOS 27.2), on a SwiftUI app with a panel resting at a low detent over a map, and reported these. Its first three (a press refused, `visible: false`, a wait that timed out) were reproduced with the probe's sheet screen and are recorded ([record](verification/simulators.md#a-swiftui-panel-over-a-map-2026-11-26)); what is left of them is under [questions still open](#questions-still-open).
-
-6. **`type` on a default simulator notes that the hardware layout is left to iOS** (`hw=Automatic`) although the text arrives as typed.
-
 ## Hardware runs owed
 
 Results go in [verification](verification/readme.md), and an item is removed from here once it is recorded there.
