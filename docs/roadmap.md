@@ -65,7 +65,11 @@ If every query to a connected device times out, read the state of Apple's device
 
 ## Not built
 
-- User-facing live mirroring.
+- `mirror`: a page served on the loopback address, with a one-time token, where a person watches a device's screen and clicks, drags and types in it. The pieces exist (the stream behind `frames`, `tap`, `key`, and the live contact stream behind `hold` for a drag that follows the mouse); the page and the mapping from mouse to contacts do not. It would hold the device's lease, so an agent in another process is refused input meanwhile, and it takes the screen from a running recording.
+- `battery`, or the same fields in `details`: level, charging state and storage. What `devicectl` reports has not been read.
+- Web view inspection: Safari's tabs and an app's inspectable web views, by the Web Inspector's route. Today a page is read and acted on through accessibility only. Research first.
+- `views`: the view hierarchy of the developer's own debug build, with classes, frames, constraints and a picture per layer, through a scripted debugger attach (`lldb`'s `device` commands on a device). The first step is an attach, one expression and a clean detach on a simulator.
+- A hardware-keyboard setting for a physical device, built on the keyboard service the device creates on request ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)). Worth building only if a device is found that shows its software keyboard under the tool.
 - Noticing a permission, Face ID or purchase prompt without being told to watch for it. A caller asks: `handoff --until gone` on the prompt's button.
 - Release on the device after an input whose outcome is unknown. Quarantine is host-side only and sends the device nothing.
 - A complete assertion system.
