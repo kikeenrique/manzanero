@@ -78,8 +78,11 @@ struct SimulatorInput: Sendable, Equatable {
                 throw CommandFailure.usage("Simulator long-press requires normalized x/y in 0...1 and duration 0.1...10 seconds.")
             }
             operands = [x, y, seconds].map { String($0) }
-        case "tap", "swipe", "drag", "key":
+        case "tap", "swipe", "drag":
             try PhysicalInputOperands.validate(operation, operands, subject: "Simulator")
+        case "key":
+            try PhysicalInputOperands.validate(operation, operands, subject: "Simulator")
+            operands = try DirectPhysicalKeyboard.Combination(operands, subject: "Simulator").operands
         case "pinch", "multi-drag", "multi-tap":
             try PhysicalInputOperands.validate(operation, operands, subject: "Simulator")
             if DirectPhysicalGesture.handles(probe) {
@@ -195,7 +198,7 @@ struct SimulatorInput: Sendable, Equatable {
                 plan["holdMilliseconds"] = operands[0] == "lock" ? 400 : 80
             case "key":
                 service = "com.apple.coredevice.feature.remote.hid.keyboard"
-                plan["usage"] = DirectPhysicalKeyboard.usages[operands[0]]
+                plan.merge(try DirectPhysicalKeyboard.Combination(operands, subject: "Simulator").fields) { $1 }
             default:
                 service = "com.apple.coredevice.feature.remote.hid.keyboard"
                 let (text, layout) = try DirectPhysicalTyping.request(operands, subject: "Simulator")

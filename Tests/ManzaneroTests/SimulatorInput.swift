@@ -431,7 +431,9 @@ struct SimulatorInputTests {
         let invalid: [([String], String)] = [
             (["button", "power"], "Supported simulator buttons: home, lock, volume-up, volume-down, and side and action on an Apple Watch; no input sent."),
             (["button"], "Supported simulator buttons: home, lock, volume-up, volume-down, and side and action on an Apple Watch; no input sent."),
-            (["key", "f1"], "Unknown simulator keyboard key. See --help."),
+            (["key", "f13"], "Unknown simulator keyboard key. See --help."),
+            (["key", "a", "hyper"], "--modifier is command, shift, option or control, each at most once; no input sent."),
+            (["key", "a", "shift", "shift"], "--modifier is command, shift, option or control, each at most once; no input sent."),
             (["type", "a→b"], "The us keyboard layout cannot type '→' (U+2192), character 2 of the text: only characters that layout produces with Shift, Option or one dead key can be typed. For other text use set-value with --id or --label, which replaces a named element's whole value without the keyboard. No input sent."),
             (["type", String(repeating: "a", count: 513)], "Typing requires 1...512 characters; no input sent."),
             (["type", "a", "b"], "Unknown keyboard layout 'b'. List the available names with `manzanero keyboard-layouts`; no input sent."),
@@ -453,6 +455,19 @@ struct SimulatorInputTests {
         #expect(sent.buttons.map(\.usage) == [64, 48, 233, 234] && sent.buttons.map(\.hold) == [80_000, 400_000, 80_000, 80_000])
         #expect(home["backend"] as? String == "coresimulator-dtuhid" && home["button"] as? String == "home")
         #expect(home["status"] as? String == "dispatched" && home["verified"] as? Bool == false && home["releaseVerified"] as? Bool == false)
+    }
+
+    @Test func aKeyWithModifiersIsOneKeyboardSchedule() async throws {
+        let sent = Sent()
+        let service = Self.service(sent)
+        let key = try Self.json(await service.run(["key", "a", "--modifier", "command", "--simulator", Self.uuid]))
+        #expect(sent.keys.isEmpty && sent.keyboards.count == 1)
+        #expect(sent.keyboards.first?.map(\.usage) == [227, 4, 4, 227] && sent.keyboards.first?.map(\.state) == [1, 1, 2, 2])
+        #expect(key["route"] as? String == "keyboard-schedule" && key["modifiers"] as? [String] == ["command"])
+        _ = try await service.run(["key", "delete-forward", "--simulator", Self.uuid])
+        #expect(sent.keyboards.last?.map(\.usage) == [76, 76])
+        let plan = try Self.json(await service.run(["key", "f5", "--modifier", "shift", "--simulator", Self.uuid], dryRun: true))
+        #expect(plan["usage"] as? Int == 62 && plan["sampleCount"] as? Int == 4)
     }
 
     @Test func keysAndTypingUseThePhysicalTable() async throws {

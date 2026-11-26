@@ -60,6 +60,8 @@ struct CoreDeviceInput: Sendable, Equatable {
             operands = [x, y, seconds].map { String($0) }
         } else {
             try PhysicalInputOperands.validate(operation, operands)
+            // Modifiers in one order, whichever order they were given in.
+            if operation == "key" { operands = try DirectPhysicalKeyboard.Combination(operands).operands }
         }
         return Self(device: device, operation: operation, operands: operands)
     }

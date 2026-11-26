@@ -628,7 +628,13 @@ actor CommandService {
                         "crown": DigitalCrown.describe(units, events: events),
                         "execution": "Read the device's details; only if they say it is an Apple Watch, send the steps to its hid.scroll service in process. No helper executable or automatic replay."])
                 }
-                guard (["button", "key"] + DirectPhysicalTouch.operations).contains(native.operation) else {
+                if native.operation == "key" {
+                    var plan = try DirectPhysicalKeyboard.Combination(native.operands).fields
+                    plan.merge(["backend": "coredevice-direct", "identityArguments": identity.arguments, "operation": "key", "operands": native.operands,
+                                "execution": "In-process Apple Indigo keyboard at the current focus: one key press (80 ms), or with modifiers or another key one keyboard schedule (modifiers down, the key, modifiers up), with release on stop and transport barriers; no helper executable or automatic replay."]) { $1 }
+                    return try json(plan)
+                }
+                guard (["button"] + DirectPhysicalTouch.operations).contains(native.operation) else {
                     throw CommandFailure.unsupported("Unsupported native physical operation: \(native.operation).")
                 }
                 return try json(["backend": "coredevice-direct", "identityArguments": identity.arguments,

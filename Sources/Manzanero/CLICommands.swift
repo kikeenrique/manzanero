@@ -203,12 +203,27 @@ extension ManzaneroCLI {
     }
 
     struct Key: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "key", abstract: "Press one named key at the current focus.", discussion: receiptCaveat)
+        static let configuration = CommandConfiguration(commandName: "key", abstract: "Press one named key, alone or with modifiers, at the current focus.",
+            discussion: """
+            Keys: return, escape, backspace, tab, space, up, down, left, right, delete-forward, home, end, page-up, \
+            page-down, the letters a...z, the digits 0...9, minus, equal, left-bracket, right-bracket, backslash, \
+            semicolon, quote, grave, comma, period, slash, and f1...f12. A letter, digit or punctuation name is a key \
+            by its place on a US keyboard, not a character: the device's hardware-keyboard layout says what it types \
+            (for text use type). --modifier holds command, shift, option or control around the key (repeatable), as \
+            in key a --modifier command for Command-A; what a combination does is the app's and the system's \
+            business. Without modifiers the nine original keys are one press held 80 ms; anything else is one \
+            keyboard schedule: modifiers down, the key held 80 ms, modifiers up. Keyboard events do not reach \
+            watchOS: an Apple Watch simulator refuses key. \(receiptCaveat)
+            """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
-        @Argument(help: ArgumentHelp("return, escape, backspace, tab, space, up, down, left or right.", valueName: "key"),
-                  completion: .list(["return", "escape", "backspace", "tab", "space", "up", "down", "left", "right"])) var name: String
-        func request(_ target: Target) throws -> CommandRequest { try .input(target, "key", [name]) }
+        @Argument(help: ArgumentHelp("The key's name (see the discussion), such as return, a, 7, f5 or page-down.", valueName: "key"),
+                  completion: .list(DirectPhysicalKeyboard.keyNames)) var name: String
+        @Option(help: ArgumentHelp("A modifier held around the key: command, shift, option or control; repeatable.", valueName: "modifier"),
+                completion: .list(DirectPhysicalKeyboard.modifierNames)) var modifier: [String] = []
+        func request(_ target: Target) throws -> CommandRequest {
+            try .input(target, "key", [name.lowercased()] + modifier.map { $0.lowercased() })
+        }
     }
 
     struct TypeText: TargetedCommand {

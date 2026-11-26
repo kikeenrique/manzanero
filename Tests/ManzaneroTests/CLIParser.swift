@@ -34,6 +34,8 @@ struct CLIParserTests {
         (["gesture", gesture, "--device", device], ["physical", device, "gesture", gesture]),
         (["button", "home", "--simulator", simulator], ["simulator", simulator, "button", "home"]),
         (["key", "return", "--device", device], ["physical", device, "key", "return"]),
+        (["key", "A", "--modifier", "command", "--modifier", "shift", "--simulator", simulator], ["simulator", simulator, "key", "a", "shift", "command"]),
+        (["key", "f5", "--modifier", "Control", "--device", device], ["physical", device, "key", "f5", "control"]),
         (["type", "Hello", "--device", device], ["physical", device, "type", "Hello", "us"]),
         (["type", "--layout", "Spanish - ISO", "año", "--simulator", simulator], ["simulator", simulator, "type", "año", "spanish-iso"]),
         (["detect-layout", "--id", "probe.text.field", "--device", device], ["physical", device, "detect-layout", "--id", "probe.text.field"]),

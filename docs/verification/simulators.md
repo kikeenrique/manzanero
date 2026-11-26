@@ -312,3 +312,17 @@ The selector, duplicate-match rule and press guards in `DirectAccessibilityActio
 ## The new tools over MCP
 
 **2026-11-16**, a real stdio `manzanero mcp` session fed from a file, against the three simulators at once: `list_displays` (Duo), `press_remote play-pause` (TV probe), `rotate_crown 200` (watch probe) and `screenshot` with `display: LCD` (Duo). All four answered `isError: false`; over six sessions the probes counted every Play/Pause and moved the crown value by exactly 1.0 per call, and the PNG was written. When the first `tools/call` followed `notifications/initialized` with no pause, it sometimes got no response at all (in about half of eight such sessions, each time a `list_displays` call; the same `list_displays` alone also answered in one run and not in another, and two sessions starting with `inspect_device` answered). With a one-second pause after initialization three sessions in a row answered every call. This looked like a startup race in the MCP session, not in these tools; it was one, and is fixed ([MCP calls sent without waiting](iphone.md#mcp-calls-sent-without-waiting)).
+
+## Key combinations and the new keys on a simulator
+
+**2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52), macOS 27.2.1; the iOS probe launched with `-ProbeSwiftUI YES`, its field pressed by accessibility so the software keyboard was up. The field's value and the probe's bound value, read from the tree, are the ground truth.
+
+| Step | Observed |
+| --- | --- |
+| `type 'hello world'`, then `key a --modifier command`, then `type X` | Receipt `route: keyboard-schedule`, `modifiers: [command]`, `sampleCount: 4`; the field and the bound value read `X`: Command-A selected the whole text and the typed letter replaced it |
+| `key b --modifier shift`, `key 7`, `key minus` | `XB7-`: Shift-B typed a capital, the digit and the minus key their US characters |
+| `key home`, `key delete-forward`, `key backspace` | `XB7`: Home did not move the caret in this single-line field (delete-forward at the end deleted nothing; backspace took the minus) |
+| `key left`, `key delete-forward` | `XB`: delete-forward removed the character after the caret |
+| `key left --modifier command`, `key f5`, `key period` | `.XB`: Command-Left moved the caret to the start, F5 changed nothing visible, the period went in at the start |
+| `key f13`, `key a --modifier hyper` | Refused before any input (`usage`) |
+

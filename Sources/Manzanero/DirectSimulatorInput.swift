@@ -103,13 +103,16 @@ enum DirectSimulatorInput {
             try environment.button(input.device, usage, name == "lock" ? 400_000 : 80_000)
             result["button"] = name
         case "key":
-            guard input.operands.count == 1, let name = input.operands.first, let usage = DirectPhysicalKeyboard.usages[name] else {
-                throw CommandFailure.usage("Unsupported simulator keyboard key; no input sent.")
-            }
+            let combination: DirectPhysicalKeyboard.Combination
+            do { combination = try DirectPhysicalKeyboard.Combination(input.operands, subject: "Simulator") }
+            catch { throw CommandFailure.usage("Unsupported simulator keyboard key; no input sent.") }
             try Task.checkCancellation()
-            try environment.key(input.device, usage)
-            result["key"] = name
-            result["usage"] = usage
+            if combination.isSinglePress {
+                try environment.key(input.device, combination.usage)
+            } else {
+                try environment.keyboard(input.device, combination.samples)
+            }
+            result.merge(combination.fields) { $1 }
         case "remote":
             let (name, route, hold) = try AppleTVRemote.parse(input.operands)
             try Task.checkCancellation()

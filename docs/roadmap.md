@@ -26,6 +26,7 @@ On the iPhone 13 mini:
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
 - Web content: count how often the first read after a page load selects the browser instead of the page.
+- `key` with `--modifier` and the keys added on 2026-11-26 (letters, digits, punctuation, F1–F12, the navigation block): Command-A in the probe's field, and one function key, over the device's own keyboard schedule.
 
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
 

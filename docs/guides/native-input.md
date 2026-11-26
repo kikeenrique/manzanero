@@ -59,7 +59,28 @@ Single-contact touch and two-contact movement use Indigo digitizer events. Timed
 
 ## Direct named keyboard keys
 
-Supported names are `return`, `escape`, `backspace`, `tab`, `space`, `up`, `down`, `left` and `right`. Keys act at the current focus and do not change the clipboard. On the iPhone 13 mini, twelve separate `key backspace` calls removed twelve letters and two separate `key space` calls arrived; other keys and fields have scoped or no evidence.
+```sh
+manzanero key backspace --device <UDID>
+manzanero key a --modifier command --simulator <UUID>          # Command-A
+manzanero key left --modifier command --modifier shift --device <UDID>
+manzanero key f5 --device <UDID>
+```
+
+`key <key> [--modifier command|shift|option|control]…` presses one key at the current focus, alone or with modifiers held around it. The names are:
+
+| Group | Names | HID usages |
+| --- | --- | --- |
+| The original nine | `return`, `escape`, `backspace`, `tab`, `space`, `up`, `down`, `left`, `right` | 40–44, 79–82 |
+| Navigation | `home`, `page-up`, `delete-forward`, `end`, `page-down` | 74–78 |
+| Letters and digits | `a`…`z`, `0`…`9` | 4–39 |
+| Punctuation | `minus`, `equal`, `left-bracket`, `right-bracket`, `backslash`, `semicolon`, `quote`, `grave`, `comma`, `period`, `slash` | 45–56 (not 50) |
+| Function keys | `f1`…`f12` | 58–69 |
+
+A letter, digit or punctuation name is a key by its place on a US keyboard, not a character: the device's own hardware-keyboard layout decides what it types, so `key a` on a French layout types `q`. For text, use [`type`](physical-typing.md). Names and modifiers are case-insensitive on the command line. Modifiers are the left-hand Control, Option, Shift and Command keys (usages 224–227), each at most once, and the receipt lists them in that order whatever order they were given in.
+
+The nine original keys without a modifier go as before: one down/up pair held 80 ms (`ADCPressKeyboardKey`), with `route: single-press` in the receipt. Every other key, and any key with a modifier, goes as one keyboard schedule, the one `type` uses (`ADCPerformKeyboard`, on a simulator its dtuhidd keyboard service): the modifiers down 10 ms apart, the key down, the key up 80 ms later, the modifiers up in reverse order 10 ms apart; `route: keyboard-schedule`, with `sampleCount`. The C boundary checks the schedule's usages (now also F1–F12, the navigation block and Left Control), its order and its balance, and releases what is still down when the schedule is cancelled. What a combination does is the app's and the system's choice; the receipt reports what was sent. Keys act at the current focus and do not change the clipboard. Keyboard events do not reach watchOS: an Apple Watch simulator refuses `key` before any input.
+
+MCP `press_key` takes the same names in `key` and the modifiers as a `modifiers` array of strings. `key` works as a [batch](gesture-sequences.md) step.
 
 For a string, use [typing in a named keyboard layout](physical-typing.md). For Unicode text, use `set-value`, which replaces a named element's value through accessibility ([physical typing](physical-typing.md)), or the clipboard operation below.
 

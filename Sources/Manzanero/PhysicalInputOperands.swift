@@ -61,10 +61,8 @@ enum PhysicalInputOperands {
                 throw CommandFailure.usage("Supported physical buttons: home, lock, volume-up, volume-down, and side and action on an Apple Watch.")
             }
         case "key":
-            try require(1)
-            guard ["return", "escape", "backspace", "tab", "space", "up", "down", "left", "right"].contains(operands[0]) else {
-                throw CommandFailure.usage("Unknown \(subject.lowercased()) keyboard key. See --help.")
-            }
+            guard (1...5).contains(operands.count) else { throw CommandFailure.usage("key expects one key and up to four modifiers. See --help.") }
+            _ = try DirectPhysicalKeyboard.Combination(operands, subject: subject)
         default:
             throw CommandFailure.unsupported("Unsupported native input operation.")
         }
