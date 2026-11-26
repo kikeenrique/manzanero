@@ -20,7 +20,7 @@ The app is a test fixture. It is not part of the `manzanero` product and has no 
 | `Fixtures/ProbeApp/App/` | UIKit app: scene setup, touch surface, accessibility elements, drawing, log probe emitter, text probe, permission probe |
 | `Fixtures/ProbeApp/UITests/` | XCUITest checks of the recording path in the simulator |
 
-Requirements: iOS 18.0 or later, iPhone or iPad (full screen through `UIRequiresFullScreen`; Xcode 27.2's test runs warn that the key "will soon be ignored", so a later iPadOS may window the probe). Portrait only, unless launched with the argument `-ProbeAllowRotation YES` (for example `xcrun simctl launch <UUID> <bundle-id> -ProbeAllowRotation YES`), which lets the interface follow the device into landscape for rotation measurements; positions stay normalized to the current interface. `-ProbeSystemEdges YES` gives the touch surface's screen edges back to the system: without it the probe keeps them (a system edge gesture then needs a second swipe), with it one swipe from the top-right corner opens Control Centre over the probe while a contact the probe records stays down; opening Control Centre cancels the probe's contacts (iPhone 13 mini, 2026-11-22, [record](../verification/iphone.md#phone-session-of-2026-11-22-afternoon-with-the-human-owner-at-the-phone)). The other launch options choose a screen or a probe: `-ProbeList YES` and `-ProbeListStagger YES` ([list](#list-probe)), `-ProbeSwiftUI YES` ([SwiftUI form](#swiftui-form-probe)), `-ProbeWeb YES`, `-ProbeWebZoom YES` and `-ProbeWebFrame YES` ([web](#web-probe)), `-ProbeTone YES` ([tone](#tone-probe)), and `-probeLogToken`, `-probeCrash` and `-probeBulk` ([log](#log-probe)). Swift 6 language mode with complete strict concurrency. Built and tested with Xcode 27.2 and Tuist 4.214.0.
+Requirements: iOS 18.0 or later, iPhone or iPad (full screen through `UIRequiresFullScreen`; Xcode 27.2's test runs warn that the key "will soon be ignored", so a later iPadOS may window the probe). Portrait only, unless launched with the argument `-ProbeAllowRotation YES` (for example `xcrun simctl launch <UUID> <bundle-id> -ProbeAllowRotation YES`), which lets the interface follow the device into landscape for rotation measurements; positions stay normalized to the current interface. `-ProbeSystemEdges YES` gives the touch surface's screen edges back to the system: without it the probe keeps them (a system edge gesture then needs a second swipe), with it one swipe from the top-right corner opens Control Centre over the probe while a contact the probe records stays down; opening Control Centre cancels the probe's contacts (iPhone 13 mini, 2026-11-22, [record](../verification/iphone.md#phone-session-of-2026-11-22-afternoon-with-the-human-owner-at-the-phone)). The other launch options choose a screen or a probe: `-ProbeList YES` and `-ProbeListStagger YES` ([list](#list-probe)), `-ProbeSwiftUI YES` ([SwiftUI form](#swiftui-form-probe)), `-ProbeSheet YES` with `-ProbeSheetOverlay YES` and `-ProbeSheetMap YES` ([sheet](#sheet-probe)), `-ProbeWeb YES`, `-ProbeWebZoom YES` and `-ProbeWebFrame YES` ([web](#web-probe)), `-ProbeTone YES` ([tone](#tone-probe)), and `-probeLogToken`, `-probeCrash` and `-probeBulk` ([log](#log-probe)). Swift 6 language mode with complete strict concurrency. Built and tested with Xcode 27.2 and Tuist 4.214.0.
 
 ## Generate, test and build
 
@@ -405,6 +405,25 @@ manzanero wait --id probe.swiftui.bound --until value --value 'Año café' --sim
 ```
 
 Run on `manzanero-research-phone` and on the iPhone 13 mini on 2026-11-22: `set-value` by identifier and by label changed the bound value, one change each ([simulator](../verification/simulators.md#simulator-closing-runs-of-2026-11-22), [phone](../verification/iphone.md#phone-session-of-2026-11-22-morning-the-owed-runs-that-need-no-person)).
+
+## Sheet probe
+
+Launched with `-ProbeSheet YES`, the iOS probe shows content with a bottom panel over it (`App/ProbeSheet.swift`), as an app's panel over a map is built: by default a SwiftUI sheet resting at a 300-point detent (`presentationDetents`, background interaction enabled up to that detent, not dismissable), over a plain tinted background. `-ProbeSheetOverlay YES` draws the same panel as a custom overlay at the bottom of a `ZStack` instead of a system sheet, and `-ProbeSheetMap YES` puts a MapKit `Map` of a fixed region behind either (no location is asked for).
+
+| Identifier | Element | Notes |
+| --- | --- | --- |
+| `probe.sheet.button` | Button "Open details", in the panel | Each press adds one to `probe.sheet.presses` |
+| `probe.sheet.presses` | `Presses: <n>` | Its value is the count |
+| `probe.sheet.tick` | `Tick <n>`, the first row of the panel's `List` | Turns over every 20 seconds by itself, as a relative time does, for `wait --label` |
+| `probe.sheet.advance` | Button "Advance", beside the tick | Turns the tick over at once |
+| `probe.sheet.row.<n>` | `Row <n>`, rows 1 to 20 of the `List` | The first three or four are on screen at the resting detent |
+| `probe.sheet.covered` | Button "Covered button (<n>)", behind the panel | Covered by the panel's list: a press by accessibility should be refused; the count says whether it was activated |
+| `probe.sheet.background` | "Content behind the panel" | Plain background only |
+
+```sh
+xcrun simctl launch <simulator-UUID> com.lemambo.manzanero.probeapp -ProbeSheet YES -ProbeSheetOverlay YES -ProbeSheetMap YES
+manzanero tree --simulator <simulator-UUID>
+```
 
 ## Web probe
 

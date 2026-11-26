@@ -37,11 +37,14 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene, let model else { return }
         let window = UIWindow(windowScene: windowScene)
         // `-ProbeList YES` shows the list probe in place of the touch surface,
-        // `-ProbeWeb YES` the web probe, `-ProbeSwiftUI YES` the SwiftUI form.
+        // `-ProbeWeb YES` the web probe, `-ProbeSwiftUI YES` the SwiftUI form,
+        // `-ProbeSheet YES` the sheet probe.
         let lists = ProbeListViewController.isRequested || ProbeWebViewController.isRequested || ProbeSwiftUIForm.isRequested
+            || ProbeSheet.isRequested
         window.rootViewController = ProbeListViewController.isRequested ? ProbeListViewController()
             : ProbeWebViewController.isRequested ? ProbeWebViewController()
-            : ProbeSwiftUIForm.isRequested ? ProbeSwiftUIForm.controller() : ProbeViewController(model: model)
+            : ProbeSwiftUIForm.isRequested ? ProbeSwiftUIForm.controller()
+            : ProbeSheet.isRequested ? ProbeSheet.controller() : ProbeViewController(model: model)
         window.makeKeyAndVisible()
         self.window = window
         (UIApplication.shared.delegate as? AppDelegate)?.toneProbe.attach(to: window)
