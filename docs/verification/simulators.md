@@ -462,3 +462,8 @@ So the fault needs both a custom overlay and the map behind it, and touches what
 | System sheet: `press --id probe.sheet.covered` | Refused; the message names `Row 2` (`probe.sheet.row.2`) as what accessibility answers at its centre |
 
 Not reproduced here: the report's own screen (a system sheet over a map, as far as its description goes), which this probe's system sheet over a map did not misread. Not tried: a `ScrollView` instead of a `List` in the panel, other map content, an iPad simulator, and any physical device; the physical route reads the same attributes and makes the same hit test ([guide](../guides/direct-accessibility.md#when-accessibility-says-not-visible)), so the same app would presumably read the same way on a phone.
+
+
+## A wait longer than a minute, 2026-11-26
+
+**2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2, 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, the probe's sheet screen as a system sheet. After `wait --timeout` was raised from 60 to 600 seconds: `wait --label 'Tick 4' --timeout 120`, started at `Tick 0` with the label turning over every 20 s, was met after 83.0 s and 114 polls in one session (exit 0). Not run: a wait of the full ten minutes, and any wait over a minute on a physical device.

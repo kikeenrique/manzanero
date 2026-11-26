@@ -210,10 +210,12 @@ Options may come in any order. `--id`, `--label`, `--with-value` and `--value` t
 
 | Option | Range | Default |
 | --- | --- | --- |
-| `--timeout` | 0...60 seconds; 0 checks once | 10 |
+| `--timeout` | 0...600 seconds; 0 checks once | 10 |
 | `--interval` | 0.25...5 seconds | 0.5 |
 
 The loop polls, stops if the condition is met, stops if the deadline has passed, and otherwise sleeps until the next interval or the deadline, whichever comes first. A poll therefore always runs at or after the deadline unless one poll overran it. The number of polls is also capped at `timeout/interval + 2`.
+
+The cap was 60 s until 2026-11-26, which was short for a label that turns over once a minute. Nothing below the wait needs it: the session's budgets grow with the poll bound (below), each request keeps its own short deadline, and an MCP call has no time limit of its own. Ten minutes is the cap now. A longer watch is a loop of waits, which is what `handoff --until` does with a 3-second wait every 2 seconds; a wait holds its accessibility session, and on a physical device Apple's tunnel or the tool's own, for its whole length.
 
 ### Selection while waiting
 

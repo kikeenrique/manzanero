@@ -37,7 +37,12 @@ struct AccessibilityWait {
     static let operations = AccessibilitySelector.operations("wait")
     static let optionNames: Set<String> = ["--until", "--value", "--timeout", "--interval", AccessibilitySelector.indexOption, AccessibilitySelector.matchOption]
     static let conditionNames = ["visible", "gone", "enabled", "disabled", "value", "focused", "present"]
-    static let timeoutRange: ClosedRange<Double> = 0...60
+    /// Ten minutes. Nothing below the wait sets a shorter bound: the
+    /// session's lifetime, frame and byte budgets scale with the poll bound
+    /// (`sessionLimits`), each request keeps its own short deadline, and an
+    /// MCP call has no time limit of its own. Longer waits are a loop of
+    /// waits, as `handoff --until` makes.
+    static let timeoutRange: ClosedRange<Double> = 0...600
     static let intervalRange: ClosedRange<Double> = 0.25...5
     static let defaultTimeout = 10.0
     static let defaultInterval = 0.5
@@ -64,7 +69,7 @@ struct AccessibilityWait {
               callbackBytes: max(40 * 1024 * 1024, 4 * 1024 * 1024 * maximumPolls))
     }
 
-    private static let usage = "Native AX wait usage: wait (--id <identifier> | --label <label> | --with-value <value>) [--pid <positive-pid>] [--match exact|contains|regex] [--index <position 1...512>] [--until visible|gone|enabled|disabled|value|focused|present] [--value <exact-text>] [--timeout <seconds 0...60, default 10>] [--interval <seconds 0.25...5, default 0.5>]."
+    private static let usage = "Native AX wait usage: wait (--id <identifier> | --label <label> | --with-value <value>) [--pid <positive-pid>] [--match exact|contains|regex] [--index <position 1...512>] [--until visible|gone|enabled|disabled|value|focused|present] [--value <exact-text>] [--timeout <seconds 0...600, default 10>] [--interval <seconds 0.25...5, default 0.5>]."
 
     init(_ input: CoreDeviceInput) throws {
         guard Self.operations.contains(input.operation), !input.operands.isEmpty else { throw Self.invalid("") }

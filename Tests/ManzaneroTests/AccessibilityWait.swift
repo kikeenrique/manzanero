@@ -538,7 +538,7 @@ struct AccessibilityWaitTests {
         let invalid: [[String]] = [
             [], ["0", "x"], ["-1", "x"], ["2147483648", "x"], ["42", "x", "extra"], [""], ["a\0b"], [String(repeating: "a", count: 4097)],
             ["x", "--until"], ["x", "--until", "soon"], ["x", "--until", "gone", "--until", "gone"], ["x", "--until", "value"],
-            ["x", "--until", "gone", "--value", "v"], ["x", "--value", ""], ["x", "--timeout", "61"], ["x", "--timeout", "-1"],
+            ["x", "--until", "gone", "--value", "v"], ["x", "--value", ""], ["x", "--timeout", "600.5"], ["x", "--timeout", "-1"],
             ["x", "--timeout", "nan"], ["x", "--timeout", "inf"], ["x", "--interval", "0.1"], ["x", "--interval", "6"],
             ["x", "--timeout", "1", "--timeout", "2"], ["x", "--timeout", "1", "stray"], ["42", "--until", "--until", "gone"]
         ]
@@ -554,6 +554,22 @@ struct AccessibilityWaitTests {
         let limits = try Self.wait(["x", "--timeout", "60", "--interval", "0.25"]).sessionLimits
         #expect(limits.lifetime == .seconds(90) && limits.frames == 64 + 16 * 242 && limits.callbackBytes == 242 * 4 * 1024 * 1024)
         #expect(try Self.wait(["x", "--timeout", "0"]).sessionLimits.callbackBytes == 40 * 1024 * 1024)
+        // Ten minutes, the longest wait: the budgets still scale per poll.
+        let longest = try Self.wait(["x", "--timeout", "600", "--interval", "0.25"])
+        #expect(longest.timeoutMilliseconds == 600_000 && longest.maximumPolls == 2402)
+        #expect(longest.sessionLimits.lifetime == .seconds(630) && longest.sessionLimits.frames == 64 + 16 * 2402)
+    }
+
+    /// A wait that outlives one session's first minutes runs on virtual time
+    /// to its ten-minute deadline in the same session.
+    @Test func aTenMinuteWaitPollsToItsDeadlineInOneSession() async throws {
+        let late = try await run(["fixture.target", "--timeout", "600", "--interval", "5"]) { poll in
+            Screen(elements: poll < 100 ? [] : [Element()])
+        }
+        #expect(late.json?["status"] as? String == "condition-met" && late.json?["polls"] as? Int == 100)
+        #expect(late.json?["elapsedSeconds"] as? Double == 495 && late.wire.disables == 1)
+        let never = try await run(["fixture.target", "--timeout", "600", "--interval", "5"]) { _ in Screen() }
+        #expect(never.json?["status"] as? String == "timed-out" && never.json?["elapsedSeconds"] as? Double == 600)
     }
 
     @Test func cliParsingSignalsAndDryRunNeverQueryADevice() async throws {

@@ -349,7 +349,7 @@ extension ManzaneroCLI {
         @Option(help: ArgumentHelp("visible, gone, enabled, disabled, value, focused or present.", valueName: "condition"),
                 completion: .list(AccessibilityWait.conditionNames)) var until: String?
         @Option(parsing: .unconditional, help: ArgumentHelp("Exact expected value, for --until value.", valueName: "text")) var value: String?
-        @Option(help: ArgumentHelp("Seconds, 0...60 (default 10).", valueName: "seconds")) var timeout: String?
+        @Option(help: ArgumentHelp("Seconds, 0...600 (default 10).", valueName: "seconds")) var timeout: String?
         @Option(help: ArgumentHelp("Seconds between polls, 0.25...5 (default 0.5).", valueName: "seconds")) var interval: String?
         /// AccessibilityWait reads the options after the selector, by name.
         func request(_ target: Target) throws -> CommandRequest {

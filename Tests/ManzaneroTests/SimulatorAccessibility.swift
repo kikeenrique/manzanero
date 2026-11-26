@@ -572,7 +572,7 @@ struct SimulatorAccessibilityTests {
             let input = try SimulatorInput(device: Self.uuid, operation: args[0], operands: Array(args.dropFirst()))
             #expect(input.operation == args[0] && input.operands == Array(args.dropFirst()))
         }
-        for invalid in [["press-id"], ["press-id", "0", "x"], ["scroll-label", ""], ["wait-id", "x", "--timeout", "99"], ["wait-id", "x", "--bogus", "1"]] {
+        for invalid in [["press-id"], ["press-id", "0", "x"], ["scroll-label", ""], ["wait-id", "x", "--timeout", "601"], ["wait-id", "x", "--bogus", "1"]] {
             let failure = try #require(throws: CommandFailure.self) {
                 try SimulatorInput(device: Self.uuid, operation: invalid[0], operands: Array(invalid.dropFirst()))
             }

@@ -20,7 +20,6 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
 
 An agent in another project used the installed beta against an iPhone simulator (iOS 27.2), on a SwiftUI app with a panel resting at a low detent over a map, and reported these. Its first three (a press refused, `visible: false`, a wait that timed out) were reproduced with the probe's sheet screen and are recorded ([record](verification/simulators.md#a-swiftui-panel-over-a-map-2026-11-26)); what is left of them is under [questions still open](#questions-still-open).
 
-4. **`wait --timeout` stops at 60 s**, short for a label that changes once a minute.
 5. **`drag` needs a duration its overview does not mention**: the first call failed with "Missing expected argument '<seconds>'".
 6. **`type` on a default simulator notes that the hardware layout is left to iOS** (`hw=Automatic`) although the text arrives as typed.
 
@@ -35,6 +34,7 @@ On the iPhone 13 mini:
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
 - Web content: count how often the first read after a page load selects the browser instead of the page.
 - The probe's sheet screen ([probe](internals/probe-app.md#sheet-probe)), as a system sheet and as an overlay over the map: whether the phone's accessibility misreads the list and the covered button as the simulator's does, the refusal's centre description, `wait`'s `timeoutDetail` and `--until present`.
+- A `wait` of several minutes (the cap is 600 s since 2026-11-26), on the tool's own tunnel and over Apple's.
 - With a keyboard service held (`KeyboardServiceProbeTests`), which makes Settings offer its Hardware Keyboard page ([record](verification/iphone.md#hardware-keyboard-layouts-on-the-phone-with-a-keyboard-service-held)): the keyboard type row (ANSI, ISO, JIS) against the thirteen layouts where the tables differ, and whether a chosen layout holds after the service is gone. Three layouts typed and were detected as chosen on 2026-11-26. Changing the setting needs the human owner's word each time.
 
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
