@@ -24,6 +24,16 @@ indirect enum AccessibilityArchiveValue: Sendable, Equatable {
         }
     }
 
+    /// A string, or the text of an archived (attributed) string object: live
+    /// label attributes arrive as NSMutableAttributedString.
+    static func plainText(_ value: Self) -> String? {
+        switch value {
+        case .string(let text): return text
+        case .object(_, let fields): return (fields["NSString"] ?? fields["NS.string"]).flatMap(plainText)
+        default: return nil
+        }
+    }
+
     var dictionaryKey: String? {
         switch self {
         case .string(let value): return value

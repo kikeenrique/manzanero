@@ -431,3 +431,34 @@ The simulator was left with the state off, as found. Not tried: an iPad simulato
 So the slider takes hold of the contact once it has moved about 10 points and keeps that distance to it. With the lead-in as one jump, the hold fell at the far point on some drags and on the way back on others; in small steps it falls at the same place. A contact that ends where it began is the one unsteady case, and a long drag adds about as much again.
 
 **`slider` rebuilt on that**: a lead-in of 16 points in 2-point steps, a first drag that aims short by 10 points, later ones by what the last drag of their kind added (a correction may end behind its own start), and no drag that ends within 4 points of where it began. Sixteen targets in a row, each from the last: 70, 0, 100, 30, 50, 90, 10, 65, 33, 67, 5, 95, 48, 52, 97, 3. All `reached` within the default tolerance of 2 (eleven of them within 1), seven in one drag and nine in two.
+
+
+## A SwiftUI panel over a map, 2026-11-26
+
+**2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2, 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, the iOS probe's [sheet screen](../internals/probe-app.md#sheet-probe). An agent in another project had reported, from a SwiftUI app whose bottom panel rests at a low detent over a map, that `press --id` refused a button that a `tap` at its centre opened, that `tree` gave it `visible: false`, and that a `wait --label` timed out while the label was on the screen.
+
+**Which ingredient matters.** The panel was tried four ways, with `tree`, `press`, `wait` and a direct reading of the live attributes and of accessibility's hit test at each element's centre (an opt-in test against the simulator's session, not kept):
+
+| Panel | Behind it | Panel's `List` rows, tick, "Advance" | "Open details" (in the panel, outside the list) | Button covered by the panel |
+| --- | --- | --- | --- | --- |
+| System sheet at a 300-point detent | Plain background | `visible: true`; `press --id probe.sheet.advance` accepted and the tick turned over | Visible; `press` accepted, `Presses: 1` | `visible: false`; `press` refused, the hit at its centre answered `Row 2` |
+| System sheet | MapKit `Map` | Visible | Visible | Not visible; the map's points of interest under the sheet not visible either |
+| Custom overlay at the bottom of a `ZStack` | Plain background | Visible | Visible | Not visible |
+| Custom overlay | MapKit `Map` | **`visible: false`**, live attribute 32 false too; the hit test at each centre answered the map (`MKBasicMapView`'s `VKMapView`, label "Map", frame 0,0 402x874) | Visible, hit answered itself | **`visible: true`**, and the hit at its centre answered the button itself |
+
+So the fault needs both a custom overlay and the map behind it, and touches what is inside the panel's `List` (a UIKit collection view hosted by SwiftUI), not the panel's other content. Accessibility then places the map over the list and the covered button over both: its visibility and its hit test agree with each other and disagree with the screen. A screenshot showed the list drawn over the map, and real touches went by what is drawn: two `tap`s at the centre of "Advance" turned the tick from 1 to 3.
+
+**What the tool did with it**, before the change: `press --id probe.sheet.advance` refused at stage `live-attributes` with the message reported ("target enabled/visible state is unavailable, changed or unsuitable"); a `wait` for the tick's label never met `visible`; and `press --id probe.sheet.covered` was **accepted** and activated the covered button (`Covered button (1)`), because every guard read it as a visible element whose centre answers itself.
+
+**After the change** (refusals that say which check failed and what the centre answers; `wait`'s `timeoutDetail` and `--until present`):
+
+| Step | Observed |
+| --- | --- |
+| `press --id probe.sheet.advance`, overlay and map | Refused, nothing sent: "accessibility reports the element not visible (snapshot and live visibility attributes false); 1 element matched the selector. Accessibility's hit test at its centre answers another element (label 'Map', frame 0,0 402x874), which accessibility places over this one. …" |
+| `wait --id probe.sheet.row.1 --timeout 3` | Exit 124; `timeoutDetail`: "1 element matched the selector (1 path in the tree); the condition was not met: not-visible. … answers another element (label 'Map', frame 0,0 402x874) … --until present waits for the element whatever accessibility says of its visibility." |
+| `wait --label 'Tick <n+1>' --until present --timeout 30` | Met after 13.4 s, when the probe's timer turned the label over |
+| `press --id probe.sheet.covered`, overlay and map | Still accepted, and it activated the covered button: nothing in accessibility's answers tells it from a visible button |
+| System sheet, plain background: `press --id probe.sheet.button`, `press --id probe.sheet.advance`, `wait --label 'Tick <n+1>'` (default `visible`) | Accepted (`Presses: 1`; tick 1 to 2), and met after 17.3 s |
+| System sheet: `press --id probe.sheet.covered` | Refused; the message names `Row 2` (`probe.sheet.row.2`) as what accessibility answers at its centre |
+
+Not reproduced here: the report's own screen (a system sheet over a map, as far as its description goes), which this probe's system sheet over a map did not misread. Not tried: a `ScrollView` instead of a `List` in the panel, other map content, an iPad simulator, and any physical device; the physical route reads the same attributes and makes the same hit test ([guide](../guides/direct-accessibility.md#when-accessibility-says-not-visible)), so the same app would presumably read the same way on a phone.

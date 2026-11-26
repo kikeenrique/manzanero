@@ -90,6 +90,18 @@ Only then is one type-7/action-5 request submitted with a fresh token. No coordi
 
 Native true returns `status: accepted`, `nativeAccepted: true` and `effectVerified: false`. Inspect a fresh image/tree afterward. Errors preserve whether the action was not sent, submitted, refused or accepted, together with stage/cleanup uncertainty.
 
+A refusal at the live-state guard (stage `live-attributes`) says which check failed (not enabled, an attribute unavailable, visibility changed between the snapshot and the live read, or reported not visible) and how many elements matched the selector. For an element reported not visible it also reads, once, what accessibility's hit test answers at the element's centre, by label, identifier and frame; a refusal at the hit guard names the element the hit answered the same way. `press`, `scroll` and `set-value` share these guards and these messages; nothing is sent in either case.
+
+### When accessibility says not visible
+
+The visibility a tree reports is the app's own accessibility answer (snapshot attribute 2025, live attribute 32), not something the tool computes, and the hit test that `press` makes is the same accessibility model's. Both can be wrong together. On an iOS 27.2 simulator a SwiftUI `List` inside a panel drawn over a MapKit `Map` (a custom overlay at the bottom of a `ZStack`) was drawn and took real taps, while accessibility reported its rows and the button in it not visible and answered a hit test at their centres with the map; a button drawn under the panel was reported visible, and its own centre answered with itself ([record](../verification/simulators.md#a-swiftui-panel-over-a-map-2026-11-26)). The same panel as a system sheet, or without the map, read correctly. The probe's sheet screen reproduces it (`-ProbeSheet YES -ProbeSheetOverlay YES -ProbeSheetMap YES`, [probe](../internals/probe-app.md#sheet-probe)).
+
+So the guards cannot tell such content from a covered element, and they are not loosened: `press`, `scroll` and `set-value` refuse it, and the refusal says what the hit test answered (`… answers another element (label 'Map', frame 0,0 402x874), which accessibility places over this one`). What to do instead:
+
+- To act on it, look at a fresh screenshot and, if the element is in front, `tap` its frame's centre: a real touch goes by what is drawn.
+- To wait for it, `wait --until present`: exactly one matching element in the tree, whatever its visibility.
+- The opposite fault is not caught either: an element accessibility wrongly reports visible, whose centre answers itself, passes every guard. In that probe screen `press` activated the button under the panel. Look at a screenshot before pressing in a screen built like this.
+
 ## Current native scroll-to-visible
 
 ```sh
@@ -190,8 +202,9 @@ The wait polls inside one AX session until a condition holds or the timeout expi
 | `enabled` / `disabled` | `visible`, plus the live enabled attribute (27) is true / false. |
 | `value` | `visible`, plus the snapshot value is exactly the `--value` string. `--value` alone implies `--until value`. |
 | `focused` | `visible`, plus the live focused attribute (28) is true. Accepted on every platform; checked on an Apple TV simulator and on one physical Apple TV 4K, where focus moves with `remote`. |
+| `present` | Exactly one matching identity exists in the selected process, whatever its visibility; no live attribute is read. For content accessibility reports not visible although it is drawn ([above](#when-accessibility-says-not-visible)). |
 
-Visibility is the native snapshot attribute, not hittability or pixel evidence. A missing visibility or enabled attribute never satisfies a condition, including `gone`. Non-string values never match `--value`.
+Visibility is the native snapshot attribute, not hittability or pixel evidence. A missing visibility or enabled attribute never satisfies a condition other than `present`, including `gone`. Non-string values never match `--value`.
 
 Options may come in any order. `--id`, `--label`, `--with-value` and `--value` take the next argument as their value even when it begins with `-`; attach a value that spells a global option with `=`, as for press. With `--pid`, the selector cannot be exactly `--until`, `--value`, `--timeout` or `--interval`: the wait reads its options after the selector by name.
 
@@ -221,9 +234,9 @@ Several distinct matching identities do not satisfy `visible`, `enabled`, `disab
 | Validation, transport or session failure, display change | exit 1, diagnostic on stderr | `isError: true` |
 | SIGINT / SIGTERM, MCP cancellation or EOF | 130 / 143 after cleanup | request cancelled |
 
-Both structured outcomes include `conditionMet`, `polls`, `elapsedSeconds`, `selector`, `condition`, `application`, `processesObserved`, the last poll's `observation` (`pid`, `reason`, `detail`, `matchCount`, `matchPaths`, `foreignProcessMatches`, `element`), `cleanup` and `connectionCleanup`. `element` gives the identifier, label, value, hint, frame (logical points), traits, visible and live `enabled` of the unique match, or null. A timeout also gives `timeoutReason`. Reasons include `no-match`, `ambiguous`, `not-visible`, `visibility-unknown`, `value-differs`, `not-enabled`, `still-enabled`, `enabled-unknown`, `live-visibility-differs`, `still-visible`, `foreign-process` and `selection-changed`.
+Both structured outcomes include `conditionMet`, `polls`, `elapsedSeconds`, `selector`, `condition`, `application`, `processesObserved`, the last poll's `observation` (`pid`, `reason`, `detail`, `matchCount`, `matchPaths`, `foreignProcessMatches`, `element`), `cleanup` and `connectionCleanup`. `element` gives the identifier, label, value, hint, frame (logical points), traits, visible and live `enabled` of the unique match, or null. A timeout also gives `timeoutReason` and `timeoutDetail`, one sentence saying how many elements matched, in how many paths, and why the condition was not met (`1 element matched the selector (1 path in the tree); the condition was not met: not-visible. The element is present but not visible.`). When the last poll's element was reported not visible, the wait reads once what accessibility's hit test answers at its centre, adds it to `timeoutDetail` and to the element as `atCentre`, and names `--until present`. Reasons include `no-match`, `ambiguous`, `not-visible`, `visibility-unknown`, `value-differs`, `not-enabled`, `still-enabled`, `enabled-unknown`, `live-visibility-differs`, `still-visible`, `foreign-process` and `selection-changed`.
 
-Failures name the stage (`display`, `start`, `select-process`, `application`, `snapshot`, `live-attributes`, `selection-recheck`, `interval`, `display-recheck`), the poll count, the elapsed time, the last observation and the subscription cleanup. Tunnel assertion release is appended as for other native AX operations. Oversized or malformed snapshots fail rather than match a partial tree. Cancellation, whether during a poll or between polls, runs the same subscription disable and tunnel release and writes a diagnostic to stderr. The CLI wait is covered by the physical-input signal scope.
+Failures name the stage (`display`, `start`, `select-process`, `application`, `snapshot`, `live-attributes`, `selection-recheck`, `interval`, `centre-hit`, `display-recheck`), the poll count, the elapsed time, the last observation and the subscription cleanup. Tunnel assertion release is appended as for other native AX operations. Oversized or malformed snapshots fail rather than match a partial tree. Cancellation, whether during a poll or between polls, runs the same subscription disable and tunnel release and writes a diagnostic to stderr. The CLI wait is covered by the physical-input signal scope.
 
 ### One session, budgets and the service queue
 

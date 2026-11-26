@@ -28,7 +28,7 @@ manzanero handoff 'Sign in' --until visible --id home.title --simulator <UUID>
 | --- | --- | --- |
 | `unlocked` | The display is on and no passcode is required | Physical |
 | `paired` | CoreDevice reports connected and paired | Physical |
-| `visible`, `gone`, `enabled`, `disabled`, `value`, `focused` | [`wait`](direct-accessibility.md#bounded-wait-for-a-selector-condition)'s condition holds for the element `--id`, `--label` or `--with-value` names (`--index` and `--value` as there) | Both |
+| `visible`, `gone`, `enabled`, `disabled`, `value`, `focused`, `present` | [`wait`](direct-accessibility.md#bounded-wait-for-a-selector-condition)'s condition holds for the element `--id`, `--label` or `--with-value` names (`--index` and `--value` as there) | Both |
 
 How it runs:
 

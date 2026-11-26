@@ -643,6 +643,59 @@ struct SimulatorAccessibilityTests {
             throws: { "\($0)".contains("another native element") }
     }
 
+    /// A SwiftUI list in a panel over a map: accessibility reports the row not
+    /// visible and answers its centre with the map (the sheet probe with
+    /// -ProbeSheetOverlay and -ProbeSheetMap, iOS 27.2 simulator). The press
+    /// is still refused with nothing sent, and the refusal says how many
+    /// elements matched and what accessibility puts at the centre.
+    @Test func aHiddenTargetIsRefusedWithWhatItsCentreAnswers() async throws {
+        let fixture = SimulatorAXFixture()
+        fixture.elements = [.init(identifier: "probe.sheet.advance", label: "Advance", visible: false)]
+        fixture.hitHandle = 77
+        fixture.hitHandleIdentifier = ""
+        fixture.hitHandleLabel = "Map"
+        let failure = try #require(await #expect(throws: CommandFailure.self) {
+            _ = try await Self.service(fixture, leases: Self.usableLeases()).run(["press", "--id", "probe.sheet.advance", "--simulator", Self.uuid])
+        })
+        #expect(failure.code == .preconditionChanged && failure.inputSent == .none && !fixture.kinds.contains(7))
+        #expect(failure.description.contains("accessibility reports the element not visible"))
+        #expect(failure.description.contains("1 element matched the selector"))
+        #expect(failure.description.contains("answers another element (label 'Map'"))
+        #expect(failure.description.contains("a tap at its centre sends a real touch"))
+        // The hit test answering the element itself is said as such, and the
+        // element is still refused: visibility is not overruled by the hit.
+        let itself = SimulatorAXFixture()
+        itself.elements = [.init(identifier: "probe.sheet.advance", label: "Advance", visible: false)]
+        let refused = try #require(await #expect(throws: CommandFailure.self) {
+            _ = try await Self.service(itself, leases: Self.usableLeases()).run(["press", "--id", "probe.sheet.advance", "--simulator", Self.uuid])
+        })
+        #expect(refused.description.contains("answers the element itself") && !itself.kinds.contains(7))
+    }
+
+    @Test(arguments: [
+        (Bool?.some(true), Bool?.some(true), Bool?.some(true), true, String?.none),
+        (true, true, false, true, "not enabled"),
+        (true, true, nil, true, "enabled attribute is unavailable"),
+        (true, nil, true, true, "visibility attribute is unavailable"),
+        (false, true, true, true, "changed between the snapshot (false) and the live read (true)"),
+        (false, false, true, true, "reports the element not visible"),
+        (false, false, true, false, nil),
+    ])
+    func liveStateRefusalsSayWhichCheckFailed(_ snapshot: Bool?, _ live: Bool?, _ enabled: Bool?, _ requireVisible: Bool, _ expected: String?) {
+        let reason = DirectAccessibilityAction.stateRefusal(snapshotVisible: snapshot, liveVisible: live, enabled: enabled, requireVisible: requireVisible)
+        if let expected { #expect(reason?.contains(expected) == true) } else { #expect(reason == nil) }
+    }
+
+    @Test func archivedAttributedLabelsReadAsPlainText() {
+        let attributed = AccessibilityArchiveValue.object(className: "NSMutableAttributedString",
+            fields: ["NSString": .object(className: "NSMutableString", fields: ["NS.string": .string("Map")])])
+        #expect(AccessibilityArchiveValue.plainText(attributed) == "Map")
+        #expect(AccessibilityArchiveValue.plainText(.string("Row")) == "Row" && AccessibilityArchiveValue.plainText(.signed(1)) == nil)
+        let described = DirectAccessibilityAction.describeHit(.dictionary(["3": attributed, "25": .string("map.view"),
+            "21": .object(className: "NSValue", fields: ["NS.rectval": .string("{{0, 0}, {402, 874}}")])]), pid: 9, targetPid: 8)
+        #expect(described == "label 'Map', identifier 'map.view', frame 0,0 402x874, process 9")
+    }
+
     /// An element may reach past an edge of the display (a field on a zoomed
     /// web page: 392 points on a 375-point display). Its centre must be on
     /// the display and hit the element itself.

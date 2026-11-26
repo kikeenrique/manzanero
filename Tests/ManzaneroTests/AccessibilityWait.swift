@@ -249,6 +249,45 @@ struct AccessibilityWaitTests {
         #expect(try AccessibilityWait.output(JSONSerialization.data(withJSONObject: json)).exitCode == AccessibilityWait.timeoutExitCode)
     }
 
+    /// A timeout says how many elements matched and why the condition was not
+    /// met; for an element reported not visible, one hit test says what
+    /// accessibility puts at its centre, and `present` is named.
+    @Test func timeoutSaysHowManyMatchedAndWhyNoneMetTheCondition() async throws {
+        let hidden = try await run(["fixture.target", "--timeout", "1"]) { _ in Screen(elements: [Element(visible: false)]) }
+        let json = try #require(hidden.json)
+        let detail = try #require(json["timeoutDetail"] as? String)
+        #expect(json["status"] as? String == "timed-out")
+        #expect(detail.hasPrefix("1 element matched the selector (1 path in the tree); the condition was not met: not-visible."))
+        #expect(detail.contains("answers another element") && detail.contains("--until present"))
+        #expect((hidden.element?["atCentre"] as? String)?.contains("answers another element") == true)
+        // The hit comes after the polls, once, and is followed only by reads.
+        #expect(hidden.wire.kinds.filter { $0 == 6 }.count == (json["polls"] as? Int ?? 0) + 1 && !hidden.wire.kinds.contains(7))
+        let none = try await run(["fixture.target", "--timeout", "0"]) { _ in Screen() }
+        #expect((none.json?["timeoutDetail"] as? String)?.hasPrefix("0 elements matched the selector (0 paths in the tree); the condition was not met: no-match.") == true)
+        let noneDetail = try #require(none.json?["timeoutDetail"] as? String)
+        #expect(!noneDetail.contains("--until present"))
+        let met = try await run(["fixture.target"]) { _ in Screen(elements: [Element()]) }
+        #expect(met.json?["timeoutDetail"] == nil)
+    }
+
+    /// `present`: one matching element in the tree, whatever accessibility
+    /// says of its visibility; no live attributes are read for it.
+    @Test func presentIsMetWhateverTheVisibility() async throws {
+        for visible in [Bool?.some(false), true, nil] {
+            let run = try await run(["fixture.target", "--until", "present"]) { _ in Screen(elements: [Element(visible: visible)]) }
+            #expect(run.json?["status"] as? String == "condition-met" && run.observation?["reason"] as? String == "present")
+            #expect((run.json?["condition"] as? [String: Any])?["until"] as? String == "present")
+            #expect(!run.wire.kinds.contains(5))
+        }
+        let absent = try await run(["fixture.target", "--until", "present", "--timeout", "0"]) { _ in Screen() }
+        #expect(absent.observation?["reason"] as? String == "no-match")
+        let ambiguous = try await run(["fixture.target", "--until", "present", "--timeout", "0"]) { _ in
+            Screen(elements: [Element(id: 2, visible: false), Element(id: 3, visible: false)])
+        }
+        #expect(ambiguous.observation?["reason"] as? String == "ambiguous")
+        #expect(throws: CommandFailure.self) { try Self.wait(["fixture.target", "--until", "present", "--value", "x"]) }
+    }
+
     @Test func zeroTimeoutChecksExactlyOnce() async throws {
         let run = try await run(["fixture.target", "--timeout", "0"]) { _ in Screen() }
         #expect(run.json?["polls"] as? Int == 1 && run.json?["status"] as? String == "timed-out")

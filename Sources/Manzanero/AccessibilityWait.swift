@@ -16,6 +16,10 @@ struct AccessibilityWait {
         /// `visible`, and the live focused attribute (28) is true: the
         /// Apple TV focus (docs/guides/apple-tv.md).
         case focused
+        /// Exactly one matching identity in the snapshot, whatever its
+        /// visibility: for a label read where accessibility misreports what
+        /// is drawn (docs/guides/direct-accessibility.md#when-accessibility-says-not-visible).
+        case present
 
         var name: String {
             switch self {
@@ -25,13 +29,14 @@ struct AccessibilityWait {
             case .disabled: "disabled"
             case .value: "value"
             case .focused: "focused"
+            case .present: "present"
             }
         }
     }
 
     static let operations = AccessibilitySelector.operations("wait")
     static let optionNames: Set<String> = ["--until", "--value", "--timeout", "--interval", AccessibilitySelector.indexOption, AccessibilitySelector.matchOption]
-    static let conditionNames = ["visible", "gone", "enabled", "disabled", "value", "focused"]
+    static let conditionNames = ["visible", "gone", "enabled", "disabled", "value", "focused", "present"]
     static let timeoutRange: ClosedRange<Double> = 0...60
     static let intervalRange: ClosedRange<Double> = 0.25...5
     static let defaultTimeout = 10.0
@@ -59,7 +64,7 @@ struct AccessibilityWait {
               callbackBytes: max(40 * 1024 * 1024, 4 * 1024 * 1024 * maximumPolls))
     }
 
-    private static let usage = "Native AX wait usage: wait (--id <identifier> | --label <label> | --with-value <value>) [--pid <positive-pid>] [--match exact|contains|regex] [--index <position 1...512>] [--until visible|gone|enabled|disabled|value|focused] [--value <exact-text>] [--timeout <seconds 0...60, default 10>] [--interval <seconds 0.25...5, default 0.5>]."
+    private static let usage = "Native AX wait usage: wait (--id <identifier> | --label <label> | --with-value <value>) [--pid <positive-pid>] [--match exact|contains|regex] [--index <position 1...512>] [--until visible|gone|enabled|disabled|value|focused|present] [--value <exact-text>] [--timeout <seconds 0...60, default 10>] [--interval <seconds 0.25...5, default 0.5>]."
 
     init(_ input: CoreDeviceInput) throws {
         guard Self.operations.contains(input.operation), !input.operands.isEmpty else { throw Self.invalid("") }
@@ -92,7 +97,7 @@ struct AccessibilityWait {
             }
             switch name {
             case "--until":
-                guard until == nil, Self.conditionNames.contains(argument) else { throw Self.invalid("--until must appear once, as visible, gone, enabled, disabled, value or focused.") }
+                guard until == nil, Self.conditionNames.contains(argument) else { throw Self.invalid("--until must appear once, as visible, gone, enabled, disabled, value, focused or present.") }
                 until = argument
             case "--value":
                 guard value == nil, (1...4096).contains(argument.utf8.count), !argument.contains("\0") else {
@@ -124,6 +129,7 @@ struct AccessibilityWait {
         case ("gone", nil): condition = .gone
         case ("enabled", nil): condition = .enabled
         case ("focused", nil): condition = .focused
+        case ("present", nil): condition = .present
         default: condition = .disabled
         }
         timeoutMilliseconds = Int64(((timeout ?? Self.defaultTimeout) * 1000).rounded())
@@ -167,6 +173,15 @@ struct AccessibilityWait {
         var matchPaths = 0
         var foreignMatches = 0
         var element: [String: Any]?
+        /// The one element the condition was evaluated on, when there was one.
+        var target: AccessibilitySnapshot.Node?
+
+        /// One sentence for a timeout: how many elements matched and why the
+        /// condition was not met.
+        var summary: String {
+            let matched = "\(matchCount) element\(matchCount == 1 ? "" : "s") matched the selector"
+            return "\(matched) (\(matchPaths) path\(matchPaths == 1 ? "" : "s") in the tree); the condition was not met: \(reason). \(detail)"
+        }
 
         var json: [String: Any] {
             var value: [String: Any] = ["pid": Int(pid), "conditionMet": met, "reason": reason, "detail": detail,
@@ -220,7 +235,27 @@ struct AccessibilityWait {
                 try await clock.sleep(until: min(now.advanced(by: interval), deadline), tolerance: nil)
             }
             let elapsed = start.duration(to: clock.now)
-            guard let last else { throw failure("no observation was made", .internal) }
+            guard var last else { throw failure("no observation was made", .internal) }
+            var timeoutDetail: String?
+            if !last.met {
+                timeoutDetail = last.summary
+                // One read-only hit at an element reported not visible says
+                // what accessibility puts over it; a failure only drops it.
+                if ["not-visible", "live-visibility-differs"].contains(last.reason), selectedDisplay?.focusDriven != true,
+                   let target = last.target, let frame = target.frame, frame.width > 0, frame.height > 0 {
+                    stage = "centre-hit"
+                    do {
+                        let centre = try DirectAccessibilityAction.centreDescription(target, frame: frame, session: session)
+                        last.element?["atCentre"] = centre.text
+                        timeoutDetail? += " \(centre.text)"
+                    } catch {
+                        if error is CancellationError || Task.isCancelled { throw CancellationError() }
+                    }
+                }
+                if ["not-visible", "live-visibility-differs", "visibility-unknown"].contains(last.reason) {
+                    timeoutDetail? += " --until present waits for the element whatever accessibility says of its visibility."
+                }
+            }
             var displayRecheck: String?
             if let selectedDisplay {
                 stage = "display-recheck"
@@ -259,6 +294,7 @@ struct AccessibilityWait {
             if !last.met {
                 result["timeoutReason"] = polls >= maximumPolls && elapsed < timeout
                     ? "poll bound reached before the deadline" : "deadline reached"
+                result["timeoutDetail"] = timeoutDetail
             }
             return try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
         } catch {
@@ -400,6 +436,13 @@ struct AccessibilityWait {
             return observation
         }
         let node = candidates[0].node
+        observation.target = node
+        if condition == .present {
+            observation.met = true
+            observation.reason = "present"
+            observation.detail = "Exactly one matching element is in the tree (visible: \(node.visible.map(String.init) ?? "unknown"))."
+            return observation
+        }
         guard let visible = node.visible else {
             observation.reason = "visibility-unknown"; observation.detail = "The element has no visibility attribute."
             return observation

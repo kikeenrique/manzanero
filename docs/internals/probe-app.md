@@ -425,6 +425,8 @@ xcrun simctl launch <simulator-UUID> com.lemambo.manzanero.probeapp -ProbeSheet 
 manzanero tree --simulator <simulator-UUID>
 ```
 
+With the overlay and the map together, accessibility misreports the panel's list (rows not visible, hit tests answered by the map) and the covered button (visible); with either alone, or as a system sheet, it reads correctly ([accessibility guide](../guides/direct-accessibility.md#when-accessibility-says-not-visible), [record](../verification/simulators.md#a-swiftui-panel-over-a-map-2026-11-26)).
+
 ## Web probe
 
 Launched with `-ProbeWeb YES`, the iOS probe shows an app's own `WKWebView` in place of the touch surface (`App/ProbeWebViewController.swift`), inset 40 points from the safe area on every side and below a native label, so it does not start at the screen's corner. The page is local HTML that does not zoom: a "Top button", a field labelled "Web field" (its HTML label and the input share that label, so a selector needs `--index 2` for the input), a 1400-point spacer and a "Bottom button" below the web view's height, for `scroll`.

@@ -76,12 +76,12 @@ struct DirectAccessibilitySetValue {
             stage = "first-snapshot"
             let first = try guards.resolve(session.snapshot(root), root: root)
             stage = "second-snapshot"
-            let target = try guards.resolve(session.snapshot(root), root: root)
+            let (target, matches) = try guards.resolveCounting(session.snapshot(root), root: root)
             guard guards.sameIdentity(first.token, target.token) else {
                 throw guards.failure("selector identity changed between snapshots", .preconditionChanged)
             }
             stage = "live-attributes"
-            let before = try guards.liveState(target, session: session, requireVisible: true)
+            let before = try guards.checkedLiveState(target, matches: matches, session: session, requireVisible: true, geometry: geometry)
             stage = "settable"
             guard try session.isSettable(target.token) else {
                 throw guards.failure("the target does not report a settable value (request type 3, attribute 53); nothing was sent. Select the text field itself, not its label or container", .targetUnresolved)

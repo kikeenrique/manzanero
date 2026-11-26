@@ -114,6 +114,12 @@ struct DirectAccessibilityAction {
     var selector: AccessibilitySelector { AccessibilitySelector(by: by, text: text, index: index, match: match) }
 
     func resolve(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token) throws -> AccessibilitySnapshot.Node {
+        try resolveCounting(snapshot, root: root).node
+    }
+
+    /// `resolve`, and how many distinct elements matched the selector, for
+    /// refusals that say so.
+    func resolveCounting(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token) throws -> (node: AccessibilitySnapshot.Node, matches: Int) {
         // One entry per distinct element; repeated paths must agree.
         var distinct: [AccessibilitySelector.Match] = []
         for match in try selector.matches(snapshot, root: root, failure: { failure($0, .transportFailed) }) {
@@ -137,9 +143,9 @@ struct DirectAccessibilityAction {
             guard index <= distinct.count else {
                 throw failure("selector index \(index) is beyond the \(distinct.count) matching element(s): \(Self.describe(distinct.map(\.node)))", .targetUnresolved)
             }
-            return distinct[index - 1].node
+            return (distinct[index - 1].node, distinct.count)
         }
-        if distinct.count == 1 { return first.node }
+        if distinct.count == 1 { return (first.node, 1) }
         // A list row and the text inside it often share one label, with only the
         // row visible (observed in Settings). When exactly one match is visible
         // and every other is explicitly hidden, the visible one is the target.
@@ -148,7 +154,7 @@ struct DirectAccessibilityAction {
         guard shown.count == 1, distinct.allSatisfy({ $0.node.visible != nil }) else {
             throw failure("selector has multiple distinct or inconsistent matches: \(Self.describe(distinct.map(\.node)))", .targetUnresolved)
         }
-        return shown[0].node
+        return (shown[0].node, distinct.count)
     }
 
     /// Looks forward for a target the tree does not hold yet. A list that
@@ -338,10 +344,10 @@ struct DirectAccessibilityAction {
             stage = "first-snapshot"
             let first = try resolve(session.snapshot(root), root: root)
             stage = "second-snapshot"
-            let target = try resolve(session.snapshot(root), root: root)
+            let (target, matches) = try resolveCounting(session.snapshot(root), root: root)
             guard sameIdentity(first.token, target.token) else { throw failure("selector identity changed between snapshots", .preconditionChanged) }
             stage = "live-attributes"
-            let before = try liveState(target, session: session, requireVisible: action == .press)
+            let before = try checkedLiveState(target, matches: matches, session: session, requireVisible: action == .press, geometry: geometry)
             if action == .press {
                 stage = "target-hit"
                 try verifyHit(target, frame: before.frame, geometry: geometry, session: session, root: root)
@@ -384,7 +390,7 @@ struct DirectAccessibilityAction {
                         if next.frame == afterTarget.frame && next.visible == afterTarget.visible { break }
                     }
                     guard sameIdentity(afterTarget.token, target.token) else { throw failure("target identity changed after scroll", .preconditionChanged) }
-                    let after = try liveState(afterTarget, session: session, requireVisible: true)
+                    let after = try checkedLiveState(afterTarget, matches: matches, session: session, requireVisible: true, geometry: geometry)
                     try verifyHit(afterTarget, frame: after.frame, geometry: geometry, session: session, root: root)
                     try verifySelection(root, centre: selected.pid, geometry: geometry, session: session, display: display)
                     result["after"] = after.json
@@ -420,12 +426,15 @@ struct DirectAccessibilityAction {
     func liveState(_ target: AccessibilitySnapshot.Node, session: any AccessibilityExchange,
                            requireVisible: Bool) throws -> (frame: AccessibilitySnapshot.Frame, json: [String: Any]) {
         let live = try session.attributes([21, 25, 27, 32], of: target.token)
-        guard case .dictionary(let fields) = live,
-              fields["27"].flatMap(AccessibilityResponse.booleanResult) == true,
-              let visible = fields["32"].flatMap(AccessibilityResponse.booleanResult),
-              target.visible == visible, !requireVisible || visible else {
-            throw failure("target enabled/visible state is unavailable, changed or unsuitable", .preconditionChanged)
+        guard case .dictionary(let fields) = live else {
+            throw failure("target enabled/visible state is unavailable: the live attributes are not a dictionary", .preconditionChanged)
         }
+        let enabled = fields["27"].flatMap(AccessibilityResponse.booleanResult)
+        let liveVisible = fields["32"].flatMap(AccessibilityResponse.booleanResult)
+        if let reason = Self.stateRefusal(snapshotVisible: target.visible, liveVisible: liveVisible, enabled: enabled, requireVisible: requireVisible) {
+            throw failure("target enabled/visible state is unsuitable: \(reason)", .preconditionChanged)
+        }
+        let visible = liveVisible ?? false
         if let identifier = target.identifier {
             guard case .string(let identifier) = identifier, fields["25"] == .string(identifier) else { throw failure("live identifier differs", .preconditionChanged) }
         }
@@ -438,6 +447,74 @@ struct DirectAccessibilityAction {
         json["enabled"] = true
         json["visible"] = visible
         return (frame, json)
+    }
+
+    /// Why live state refuses a target, or nil when it is suitable: enabled,
+    /// a live visibility that agrees with the snapshot, and visible when the
+    /// operation needs it. The same rule as before, said precisely.
+    static func stateRefusal(snapshotVisible: Bool?, liveVisible: Bool?, enabled: Bool?, requireVisible: Bool) -> String? {
+        guard let enabled else { return "the live enabled attribute is unavailable" }
+        guard enabled else { return "the element is not enabled" }
+        guard let liveVisible else { return "the live visibility attribute is unavailable" }
+        guard snapshotVisible == liveVisible else {
+            return "its visibility changed between the snapshot (\(snapshotVisible.map(String.init) ?? "absent")) and the live read (\(liveVisible))"
+        }
+        guard !requireVisible || liveVisible else {
+            return "accessibility reports the element not visible (snapshot and live visibility attributes false)"
+        }
+        return nil
+    }
+
+    /// `liveState` for the first guard of an action, with a refusal that
+    /// says how many elements matched and, for an element accessibility
+    /// reports not visible, what its hit test answers at the element's
+    /// centre. The extra reads are made only after a refusal, only read,
+    /// and never change the outcome.
+    func checkedLiveState(_ target: AccessibilitySnapshot.Node, matches: Int, session: any AccessibilityExchange,
+                          requireVisible: Bool, geometry: AccessibilityDisplay) throws -> (frame: AccessibilitySnapshot.Frame, json: [String: Any]) {
+        do {
+            return try liveState(target, session: session, requireVisible: requireVisible)
+        } catch let refusal as CommandFailure {
+            var reason = refusal.description.hasSuffix(".") ? String(refusal.description.dropLast()) : refusal.description
+            reason += "; \(matches) element\(matches == 1 ? "" : "s") matched the selector."
+            if target.visible == false, !geometry.focusDriven, let frame = target.frame, frame.width > 0, frame.height > 0,
+               let centre = try? Self.centreDescription(target, frame: frame, session: session) {
+                reason += " \(centre.text)"
+                if !centre.itself {
+                    reason += " A covered element reads the same way, so nothing is sent; if a fresh screenshot shows this element in front, a tap at its centre sends a real touch."
+                }
+            }
+            throw CommandFailure(refusal.code, reason, inputSent: refusal.inputSent)
+        }
+    }
+
+    /// One read-only hit test at a target's centre, described for a refusal:
+    /// the element itself, or another element by label, identifier and
+    /// frame. Accessibility can place a hosted view (a map) over the content
+    /// drawn in front of it; this is what makes that readable.
+    static func centreDescription(_ target: AccessibilitySnapshot.Node, frame: AccessibilitySnapshot.Frame,
+                                  session: any AccessibilityExchange) throws -> (itself: Bool, text: String) {
+        let hit = try session.hit(x: frame.x + frame.width / 2, y: frame.y + frame.height / 2)
+        if hit.pid == target.token.pid && hit.objectID == target.token.objectID {
+            return (true, "Accessibility's hit test at its centre answers the element itself.")
+        }
+        let other = describeHit(try session.attributes([3, 21, 25], of: hit), pid: hit.pid, targetPid: target.token.pid)
+        return (false, "Accessibility's hit test at its centre answers another element (\(other)), which accessibility places over this one.")
+    }
+
+    /// Label, identifier and frame of a hit's live attributes, for messages.
+    static func describeHit(_ attributes: AccessibilityArchiveValue, pid: Int32, targetPid: Int32) -> String {
+        guard case .dictionary(let fields) = attributes else { return "attributes unavailable" }
+        var parts: [String] = []
+        if let label = fields["3"].flatMap(AccessibilityArchiveValue.plainText), !label.isEmpty { parts.append("label '\(label.prefix(120))'") }
+        if let identifier = fields["25"].flatMap(AccessibilityArchiveValue.plainText), !identifier.isEmpty {
+            parts.append("identifier '\(identifier.prefix(120))'")
+        }
+        if let value = fields["21"], let frame = try? AccessibilitySnapshot.rectangle(value) {
+            parts.append("frame \(Int(frame.x.rounded())),\(Int(frame.y.rounded())) \(Int(frame.width.rounded()))x\(Int(frame.height.rounded()))")
+        }
+        if pid != targetPid { parts.append("process \(pid)") }
+        return parts.isEmpty ? "no label, identifier or frame" : parts.joined(separator: ", ")
     }
 
     func verifyHit(_ target: AccessibilitySnapshot.Node, frame: AccessibilitySnapshot.Frame,
@@ -478,7 +555,8 @@ struct DirectAccessibilityAction {
         }
         let hit = try session.hit(x: x + offset.dx, y: y + offset.dy)
         guard try sameIdentity(hit, target.token) || sameElement(hit, as: target, frame: frame, session: session) else {
-            throw failure("target centre hit is another native element", .targetUnresolved)
+            let other = (try? session.attributes([3, 21, 25], of: hit)).map { Self.describeHit($0, pid: hit.pid, targetPid: target.token.pid) }
+            throw failure("target centre hit is another native element\(other.map { " (\($0))" } ?? "")", .targetUnresolved)
         }
     }
 

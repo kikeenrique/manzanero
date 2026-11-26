@@ -18,11 +18,8 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
 
 ### From a session that drove a SwiftUI app on a simulator, 2026-11-26
 
-An agent in another project used the installed beta against an iPhone simulator (iOS 27.2), on a SwiftUI app with a panel resting at a low detent over a map, and reported these. None has been reproduced here yet.
+An agent in another project used the installed beta against an iPhone simulator (iOS 27.2), on a SwiftUI app with a panel resting at a low detent over a map, and reported these. Its first three (a press refused, `visible: false`, a wait that timed out) were reproduced with the probe's sheet screen and are recorded ([record](verification/simulators.md#a-swiftui-panel-over-a-map-2026-11-26)); what is left of them is under [questions still open](#questions-still-open).
 
-1. **`press --id` refuses a SwiftUI button that is on screen and takes a tap.** "target enabled/visible state is unavailable, changed or unsuitable", `state=not-sent`, `stage=live-attributes`; a `tap` at the centre of the same frame worked.
-2. **`tree` says `visible: false` for that element**, whose frame lies inside the screen and which is drawn (`attributeSource: native-snapshot`, a `SwiftUI.AccessibilityNode`). Probably the cause of items 1 and 3. To reproduce, the iOS probe needs a screen of this kind: a SwiftUI sheet at a low detent with a button and a list in it.
-3. **`wait --label` timed out while the label was on screen**, presumably because the element counts as not visible. Whatever the cause, a timeout should say how many elements matched the selector without meeting the condition.
 4. **`wait --timeout` stops at 60 s**, short for a label that changes once a minute.
 5. **`drag` needs a duration its overview does not mention**: the first call failed with "Missing expected argument '<seconds>'".
 6. **`type` on a default simulator notes that the hardware layout is left to iOS** (`hw=Automatic`) although the text arrives as typed.
@@ -37,6 +34,7 @@ On the iPhone 13 mini:
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
 - Web content: count how often the first read after a page load selects the browser instead of the page.
+- The probe's sheet screen ([probe](internals/probe-app.md#sheet-probe)), as a system sheet and as an overlay over the map: whether the phone's accessibility misreads the list and the covered button as the simulator's does, the refusal's centre description, `wait`'s `timeoutDetail` and `--until present`.
 - With a keyboard service held (`KeyboardServiceProbeTests`), which makes Settings offer its Hardware Keyboard page ([record](verification/iphone.md#hardware-keyboard-layouts-on-the-phone-with-a-keyboard-service-held)): the keyboard type row (ANSI, ISO, JIS) against the thirteen layouts where the tables differ, and whether a chosen layout holds after the service is gone. Three layouts typed and were detected as chosen on 2026-11-26. Changing the setting needs the human owner's word each time.
 
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
@@ -68,6 +66,7 @@ If every query to a connected device times out, read the state of Apple's device
 - Why did observation alone switch a sleeping Apple TV on, once?
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
 - A simulated hardware keyboard on an iPad simulator is untried.
+- Where accessibility misreads what is drawn (a SwiftUI list in a custom panel over a map, [guide](guides/direct-accessibility.md#when-accessibility-says-not-visible)), `press` refuses what is in front and accepts a button under it, because the guards can only read accessibility's own answers. Whether the tool should offer more there (a press that taps the frame's centre when the caller says so, or a check against the picture) is the human owner's decision; nothing of the kind is built. The report's own screen, a system sheet over a map as described, read correctly in the probe: which other ingredient it had is unknown.
 
 ## Not built
 
