@@ -326,3 +326,20 @@ The selector, duplicate-match rule and press guards in `DirectAccessibilityActio
 | `key left --modifier command`, `key f5`, `key period` | `.XB`: Command-Left moved the caret to the start, F5 changed nothing visible, the period went in at the start |
 | `key f13`, `key a --modifier hyper` | Refused before any input (`usage`) |
 
+## Dismissing the software keyboard on a simulator
+
+**2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52), macOS 27.2.1, looking for what a `hide-keyboard` command could send. Whether the keyboard was up was read from the foreground app's tree, where the simulator's keyboard is part of the app's own hierarchy: a `UIRemoteKeyboardWindow` with a `UIInputSetHostView` (328 points high at y 546), `UIKeyboardLayoutStar` and 32 visible key elements (`UIAccessibilityElementKBKey`, with identifiers such as `shift`, `delete`, `space`, `Return`); with the keyboard down the tree had none of them. A focused text field's traits also carry one more bit (2097152) while it is being edited. Screenshots matched each reading.
+
+| Field | Sent | Keyboard afterwards |
+| --- | --- | --- |
+| The iOS probe's SwiftUI field (`-ProbeSwiftUI YES`), empty, pressed by accessibility | `key escape` | Still up |
+| The same | `key return` | Gone (single-line SwiftUI field; the field kept its value) |
+| Settings' search field, empty, pressed by `--with-value Search` | `key return` | Still up: the keyboard's search key is disabled while the field is empty |
+| The same | `key escape` | Still up |
+| The same | `swipe` down over the suggestions list | Still up |
+| The same | `swipe` down from the keyboard's prediction bar | Still up |
+| The same | `tap` on the empty area between the list and the field | Still up |
+| The same | `press --label close` (the search's own close button) | Gone, and the search closed |
+
+Hardware-keyboard events did not hide the software keyboard either: it stayed up after each key. So the one generic key that dismissed it, Return, also submits a single-line field and would put a newline into a multi-line one, and in an empty search field it does nothing. No command was built: `hide-keyboard` is listed as not built in the [roadmap](../roadmap.md#not-built).
+
