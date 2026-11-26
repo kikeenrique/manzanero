@@ -135,6 +135,27 @@ After native true or false, one read-only observation re-resolves the target and
 
 The latter is a structured result with exit zero: callers must inspect the status. `nativeResult`, `before`/`after` and postcondition remain separate. Native false can describe an already-visible target. These AX checks are not independent pixel verification; `verified` remains false.
 
+## Filling a field: `fill`
+
+```sh
+manzanero fill --id <identifier> 'Año café 🚀' --simulator <UUID>
+manzanero fill --keys --label 'User name' --layout spanish-iso 'mañana' --device <UDID>
+manzanero fill --with-value Search 'Wi-Fi' --keys --device <UDID>
+```
+
+`fill (--id|--label|--with-value|--handle) [--pid] [--match] [--index] [--keys [--layout <name>]] <text>` is one command for what otherwise takes three or four: press the field, empty it, enter the text, read it back. It selects as `press` does and runs existing operations, each as it would alone, with its own guards, lease and quarantine; another process can therefore act between two of them.
+
+Two routes, and the caller chooses:
+
+- **set-value** (the default): one [`set-value`](simulator-input.md#unicode-text-set-value) replaces the whole value and reads it back. Any Unicode text up to 65536 UTF-8 bytes, no keyboard layout, no autocorrection, nothing typed at a caret; it reaches a SwiftUI field's binding on iOS. An element that does not report its value settable is refused with nothing sent, and the message points to `--keys`.
+- **keys** (`--keys`): `press` the element (it takes the focus), `key a --modifier command` (select all), [`type`](physical-typing.md) the text in `--layout` (default `us`), a 300 ms pause, then a fresh `tree` of the pressed element's application, read by the element's [handle](#tree-output-and-consistency) from the press's receipt, so a `--with-value` selector still finds the field after its value changed. The app receives real key events, so fields that act on each keystroke, and web inputs, which acknowledge `set-value` without changing ([web content](#web-content)), take it this way. The text must be one the layout types (1...512 characters), checked before anything is sent.
+
+Neither route falls back to the other: a press and typing on an element that is not a text field would type into whatever has the focus, and after input nothing is tried again. A failure after the press is reported with `inputSent: possible`.
+
+The receipt has `route`, `steps` (each step's own receipt), `readBack` and `status`: `filled` (exit 0) when the field reads the text, `mismatch` (exit 1) when it reads otherwise (`readBackValue` on the keys route, a `note` on the set-value route), `unconfirmed` (exit 1) when it could not be read (`readBack: not-read` or `not-found`; a press by the Accessibility Inspector's cursor on an Apple TV names no handle). A secure field reads back as one bullet per character: `readBack: masked` with `maskedLengthMatches`, and `valueMatches` null; a matching length counts as filled. On the keys route Command-A selects all in UIKit and SwiftUI fields; a field that ignores it gets the text added to what it held, which the read-back shows as a mismatch.
+
+Refused on an Apple Watch, where keyboard events do not arrive and `set-value` does not reach the app's binding. `fill` works as a [batch](gesture-sequences.md) step. MCP: `fill_element` (`by`, `text`, `match`, `index`, `pid`, `value`, `keys`, `layout`); `mismatch` and `unconfirmed` are answers there, not tool errors.
+
 ## Bounded wait for a selector condition
 
 ```sh

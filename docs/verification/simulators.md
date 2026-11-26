@@ -343,3 +343,17 @@ The selector, duplicate-match rule and press guards in `DirectAccessibilityActio
 
 Hardware-keyboard events did not hide the software keyboard either: it stayed up after each key. So the one generic key that dismissed it, Return, also submits a single-line field and would put a newline into a multi-line one, and in an empty search field it does nothing. No command was built: `hide-keyboard` is listed as not built in the [roadmap](../roadmap.md#not-built).
 
+## fill on a simulator
+
+**2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52), macOS 27.2.1. The field's value, and in the probe its bound value, read from a fresh tree after each command, are the ground truth.
+
+| Field | Command | Observed |
+| --- | --- | --- |
+| The iOS probe's SwiftUI field (`-ProbeSwiftUI YES`), empty | `fill --id probe.swiftui.field 'Año café 🚀'` | `route: set-value`, `status: filled`, exit 0; field and bound value `Año café 🚀`, one change |
+| The same field, holding that text | `fill --keys --id probe.swiftui.field 'hello there'` | Steps press `accepted`, select-all and type `dispatched`; read back by handle, `valueMatches: true`, `filled`; field and bound value `hello there` |
+| The same | `fill --keys --label 'Probe name' 'ñ→'` | Refused before any input: the us layout cannot type `→` |
+| The probe's bound-value text (not a field) | `fill --id probe.swiftui.bound x` | Refused at the settable check, nothing sent, with the hint to `--keys`; the field unchanged |
+| Settings' search field showing `Wi` | `fill --keys --with-value Wi Wi-Fi` | `filled`: the handle read back `Wi-Fi` although the value selector no longer matched; the search's own close button then closed it |
+
+One `fill --keys --with-value Search` sent right after relaunching Settings, which reopened on another page, failed at the press with nothing sent (no match).
+

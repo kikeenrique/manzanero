@@ -63,7 +63,7 @@ Physical touch coordinates are normalized `0...1`, with the origin at the top le
 | What works where, in one table | [Status at a glance](docs/status.md) |
 | Buttons, tap, swipe, drag, long press, keys and key combinations (`key a --modifier command`) | [Physical input](docs/guides/native-input.md), [keys](docs/guides/native-input.md#direct-named-keyboard-keys); `double-tap` is a [preset](docs/guides/gesture-sequences.md#presets) |
 | Pinch or coordinated contacts | [Multitouch](docs/guides/multitouch.md), [timed sequences](docs/guides/gesture-sequences.md) |
-| Text entry | [Typing in a named keyboard layout](docs/guides/physical-typing.md) ([layout research](docs/archive/keyboard-layouts.md), [finding the device's layout](docs/guides/physical-typing.md#finding-the-layout-detect-layout)), [Unicode text by set-value](docs/guides/simulator-input.md#unicode-text-set-value), [Unicode paste](docs/guides/native-input.md#direct-unicode-paste) |
+| Text entry | [Typing in a named keyboard layout](docs/guides/physical-typing.md) ([layout research](docs/archive/keyboard-layouts.md), [finding the device's layout](docs/guides/physical-typing.md#finding-the-layout-detect-layout)), [Unicode text by set-value](docs/guides/simulator-input.md#unicode-text-set-value), [Unicode paste](docs/guides/native-input.md#direct-unicode-paste), [filling a field and reading it back](docs/guides/direct-accessibility.md#filling-a-field-fill) (`fill`) |
 | Screen, hierarchy, OCR | [Screen inspection](docs/guides/screen-understanding.md), [accessibility](docs/guides/direct-accessibility.md) |
 | Accessibility press or scroll by identifier, label or current value (`--with-value`), exact or by part or pattern (`--match contains\|regex`), and choosing among elements that share one (`--index`) | [Selector actions](docs/guides/direct-accessibility.md#current-guarded-native-press) |
 | Rotation, appearance and text size, a simulated location, status bar overrides, reading the clipboard | [Device settings](docs/guides/device-settings.md) |
@@ -128,7 +128,7 @@ Configure your host to launch the executable by absolute path with argument `mcp
 }
 ```
 
-Host configuration formats vary. Set a suitable working directory: relative files and temporary artifacts are created there. The host controls approvals; the server has no approval UI of its own. The server has 55 tools; see [MCP tools and lifecycle](docs/guides/mcp.md).
+Host configuration formats vary. Set a suitable working directory: relative files and temporary artifacts are created there. The host controls approvals; the server has no approval UI of its own. The server has 56 tools; see [MCP tools and lifecycle](docs/guides/mcp.md).
 
 ## Limits that matter
 

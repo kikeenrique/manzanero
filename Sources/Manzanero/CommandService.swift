@@ -136,6 +136,28 @@ actor CommandService {
             })
             return CommandOutput(data: try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]),
                                  exitCode: result["status"] as? String == "reached" ? 0 : 1)
+        case .fill(let fill):
+            if dryRun {
+                var plans: [String: Any] = [:]
+                let steps: [(String, CommandRequest?)] = [("set-value", fill.setValue), ("press", fill.press), ("select-all", fill.selectAll), ("type", fill.type)]
+                for (name, step) in steps {
+                    guard let step else { continue }
+                    plans[name] = FillCommand.object(try await perform(step, dryRun: true, allowInteractive: false, handoffConfirmation: nil).data)
+                }
+                return try json(fill.plan(plans))
+            }
+            try checkHandoffPause(request)
+            let target = fill.target
+            let lookup = simulator.lookup, details = readinessQuery
+            return try await fill.run(FillCommand.Steps(
+                perform: { try await self.perform($0, dryRun: false, allowInteractive: false, handoffConfirmation: nil) },
+                settle: { try await Task.sleep(for: FillCommand.settle) },
+                isAppleWatch: {
+                    do {
+                        return target.platform == .simulator ? try lookup(target.identifier).isAppleWatch
+                            : AppleTVRemote.deviceType(try details(target.identifier)) == "appleWatch"
+                    } catch let failure as CommandFailure { throw failure.noInputSent() }
+                }))
         case .reportingFocus(let press, let tree):
             let pressed = try await perform(press, dryRun: dryRun, allowInteractive: allowInteractive, handoffConfirmation: handoffConfirmation)
             if dryRun {

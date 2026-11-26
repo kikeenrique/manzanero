@@ -121,6 +121,9 @@ func summary(_ request: CommandRequest) -> [String] {
         return summary(press) + [RemoteFocusReport.flag]
     case .scrub(let scrub):
         return [scrub.target.platform.rawValue, scrub.target.identifier, ScrubCommand.operation]
+    case .fill(let fill):
+        return [fill.target.platform.rawValue, fill.target.identifier, FillCommand.operation, "--\(fill.selector["by"] ?? "")", fill.selector["text"] ?? "", fill.text]
+            + flag("--keys", fill.keysOnly)
     }
 }
 

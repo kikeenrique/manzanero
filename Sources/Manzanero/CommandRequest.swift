@@ -47,6 +47,8 @@ enum CommandRequest: Sendable, Equatable {
     indirect case reportingFocus(press: CommandRequest, tree: CommandRequest)
     /// `scrub --to <time>`: Apple's player moved to a time (`PlayerScrub`).
     case scrub(ScrubCommand)
+    /// `fill`: a field pressed, emptied, given text and read back (`FillCommand`).
+    indirect case fill(FillCommand)
 }
 
 /// A wrapped Apple tool invocation and the operation it implements.
@@ -118,6 +120,7 @@ extension CommandRequest {
         case .release(let target): (target.platform.rawValue, target.identifier, HoldStep.releaseOperation)
         case .reportingFocus(let press, _): press.addressed
         case .scrub(let scrub): (scrub.target.platform.rawValue, scrub.target.identifier, ScrubCommand.operation)
+        case .fill(let fill): (fill.target.platform.rawValue, fill.target.identifier, FillCommand.operation)
         case .decodeArchive, .ocr, .devices, .createSimulator, .doctor, .keyboardLayouts: nil
         }
     }
@@ -152,6 +155,7 @@ extension CommandRequest {
         case .batch(let batch): batch.requests.contains { $0.signalContext != nil } ? "batch" : nil
         case .reportingFocus(let press, _): press.signalContext
         case .scrub(let scrub): scrub.target.platform == .simulator ? "simulator input" : "physical input"
+        case .fill(let fill): fill.target.platform == .simulator ? "simulator input" : "physical input"
         default: nil
         }
     }

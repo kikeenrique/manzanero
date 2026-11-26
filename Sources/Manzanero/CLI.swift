@@ -221,7 +221,7 @@ struct ManzaneroCLI: ParsableCommand {
                 Tap.self, LongPress.self, Swipe.self, Drag.self, Pinch.self, MultiTap.self, MultiDrag.self,
                 Gesture.self, DoubleTap.self, Hold.self, Release.self, Button.self, Key.self, TypeText.self, DetectLayout.self, Paste.self, Wake.self, Remote.self, Scrub.self, Crown.self,
                 Fold.self, Unfold.self, Hinge.self]),
-            CommandGroup(name: "Accessibility", subcommands: [Tree.self, Press.self, Scroll.self, Wait.self, SetValue.self]),
+            CommandGroup(name: "Accessibility", subcommands: [Tree.self, Press.self, Scroll.self, Wait.self, SetValue.self, Fill.self]),
             CommandGroup(name: "Screen", subcommands: [Screenshot.self, Screen.self, Record.self, Frames.self, Displays.self]),
             CommandGroup(name: "Apps and files", subcommands: [
                 Apps.self, Launch.self, Terminate.self, Install.self, Uninstall.self, OpenURL.self,

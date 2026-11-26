@@ -25,7 +25,7 @@ Stdout contains newline-delimited JSON-RPC only. Diagnostics go to stderr. The h
 
 ## Tool catalog
 
-`tools/list` is the exact schema reference: 55 tools, enumerated operations and no unknown parameters. A listed tool does not imply that every platform combination is available.
+`tools/list` is the exact schema reference: 56 tools, enumerated operations and no unknown parameters. A listed tool does not imply that every platform combination is available.
 
 | Tools | Current purpose |
 | --- | --- |
@@ -36,6 +36,7 @@ Stdout contains newline-delimited JSON-RPC only. Diagnostics go to stderr. The h
 | `list_displays` | A simulator's displays: screen ID, name, size, backlight, active and primary state, the display the interface is on, and on a foldable simulator the hinge angle with a derived posture ([other families](iphone-duo.md#displays-iphone-duo)); read-only |
 | `press_element`, `scroll_to_element` | [Fresh exact AX selectors](direct-accessibility.md), guarded native press/scroll, physical or simulator. These two, `set_element_value` and `wait_for_element` take `by: identifier`, `label` or `value` (the element's exact current value, for one with neither) an optional `match` (`exact`, the default, `contains` or `regex`; [selectors that are not exact](direct-accessibility.md#current-guarded-native-press)) and an optional `index` to choose among several matches by position; `detect_keyboard_layout` takes `index` too. `scroll_to_element` takes `search` to look forward for a row [the tree does not hold yet](direct-accessibility.md#searching-a-list-that-loads-its-rows---search), and `toward` (`down`, `up`, `left`, `right`) for the way it moves |
 | `set_element_value` | [Unicode entry by AX set-value](simulator-input.md#unicode-text-set-value): replaces one settable element's whole value, with the press guards, on a physical device (the default) or a simulator |
+| `fill_element` | [One text field filled and read back](direct-accessibility.md#filling-a-field-fill): set-value by default, or `keys: true` to press, select all with Command-A and type in `layout`; returns `route`, the steps' results, `readBack` and `status` (`filled`, `mismatch`, `unconfirmed`) |
 | `wait_for_element` | [Read-only bounded wait](direct-accessibility.md#bounded-wait-for-a-selector-condition) until an exact selector is visible, gone, enabled, disabled, has an exact value or ([Apple TV](apple-tv.md#focus-in-the-tree-and-in-waits)) has focus, within one AX session. A timeout over MCP was checked on the iPhone 13 mini and the met case on simulators; the CLI wait is verified on that phone. |
 | `decode_accessibility_archive` | Offline data-only archive inspection |
 | `record_screen` | [Finite MP4 recording](recording.md) to a new host path; optional `display` on a simulator; `audio: true` with `recording_backend: coredevice` for the device's [sound](recording.md#sound) |

@@ -371,6 +371,31 @@ extension ManzaneroCLI {
         }
     }
 
+    struct Fill: TargetedCommand {
+        static let configuration = CommandConfiguration(commandName: FillCommand.operation, abstract: "Press a text field, empty it, enter text and read it back.",
+            discussion: """
+            By default one set-value replaces the element's whole value (any Unicode text, no keyboard, the press \
+            guards) and reads it back; an element that does not report its value settable is refused with nothing \
+            sent. --keys goes by the keyboard instead, for a field that ignores set-value (a web input) or acts only \
+            on real key events: press the element, Command-A to select all, type the text in --layout (default us), \
+            then read the element back from a fresh tree by its handle; the text must be one the layout types. \
+            Neither route falls back to the other. The receipt says the route, each step's receipt and the read-back: \
+            status filled (exit 0), mismatch (exit 1; the field reads otherwise, as a web input does after set-value) \
+            or unconfirmed (exit 1; not read). A secure field reads back as one bullet per character, compared by \
+            length only. Each step takes the device as it would alone, so another process can act between them. \
+            Refused on an Apple Watch. Works as a batch step. \(receiptCaveat)
+            """)
+        @OptionGroup var target: TargetOptions
+        @OptionGroup var common: CommonOptions
+        @OptionGroup var selector: SelectorOptions
+        @Flag(help: "Press, select all and type, instead of set-value.") var keys = false
+        @Option(help: ArgumentHelp("With --keys: the device's keyboard layout (default us; see keyboard-layouts).", valueName: "name")) var layout: String?
+        @Argument(help: "The text, 1...65536 UTF-8 bytes without NUL (1...512 characters with --keys); put -- before text that begins with '-'.") var text: String
+        func request(_ target: Target) throws -> CommandRequest {
+            .fill(try FillCommand(target, selector: selector, text: text, keys: keys, layout: layout))
+        }
+    }
+
     // MARK: Screen
 
     struct Screenshot: TargetedCommand {
