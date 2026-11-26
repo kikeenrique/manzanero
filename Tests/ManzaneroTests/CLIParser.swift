@@ -27,6 +27,9 @@ struct CLIParserTests {
         (["long-press", "0.5", "0.5", "1.2", "--device", device], ["physical", device, "long-press", "0.5", "0.5", "1.2"]),
         (["swipe", "0.5", "0.8", "0.5", "0.2", "0.3", "--simulator", simulator], ["simulator", simulator, "swipe", "0.5", "0.8", "0.5", "0.2", "0.3"]),
         (["drag", "0.5", "0.8", "0.5", "0.2", "0.3", "--device", device], ["physical", device, "drag", "0.5", "0.8", "0.5", "0.2", "0.3"]),
+        // The duration is optional: 0.5 s when it is left out.
+        (["drag", "0.5", "0.8", "0.5", "0.2", "--device", device], ["physical", device, "drag", "0.5", "0.8", "0.5", "0.2", "0.5"]),
+        (["swipe", "0.5", "0.8", "0.5", "0.2", "--simulator", simulator], ["simulator", simulator, "swipe", "0.5", "0.8", "0.5", "0.2", "0.5"]),
         (["pinch", "0.5", "0.5", "0.2", "0.6", "0.5", "--device", device], ["physical", device, "pinch", "0.5", "0.5", "0.2", "0.6", "0.5"]),
         (["multi-tap", "0.3", "0.4", "0.6", "0.4", "--simulator", simulator], ["simulator", simulator, "multi-tap", "0.3", "0.4", "0.6", "0.4"]),
         (["multi-drag", "0.5", "0.3", "0.6", "0.3", "0.4", "0.7", "0.6", "0.7", "0.4", "--device", device],

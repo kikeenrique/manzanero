@@ -12,7 +12,7 @@ manzanero set-value (--id <identifier> | --label <label> | --with-value <value>)
 manzanero wait (--id <identifier> | --label <label> | --with-value <value>) [--pid <pid>] [--until …] [--value …] [--timeout …] [--interval …] --simulator <UUID>
 manzanero tap <x> <y> --simulator <UUID>
 manzanero long-press <x> <y> <seconds> --simulator <UUID>
-manzanero swipe|drag <x1> <y1> <x2> <y2> <seconds> --simulator <UUID>
+manzanero swipe|drag <x1> <y1> <x2> <y2> [<seconds>, default 0.5] --simulator <UUID>
 manzanero pinch <center-x> <center-y> <start-span> <end-span> <seconds> --simulator <UUID>
 manzanero multi-drag <seconds> <x1> <y1> <x2> <y2> ... --simulator <UUID>   # two to five paths
 manzanero multi-tap <x1> <y1> <x2> <y2> ... --simulator <UUID>                # two to five contacts

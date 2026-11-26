@@ -182,6 +182,9 @@ struct MCPToolsTests {
         ("wait_for_element", ["platform": Value.string("simulator"), "by": "label", "text": "General", "timeout_seconds": 2], ["wait-label", "General", "--timeout", "2"]),
         ("tap", ["platform": Value.string("simulator"), "x": 0.5, "y": 0.25], ["tap", "0.5", "0.25"]),
         ("drag", ["platform": Value.string("simulator"), "x1": 0.3, "y1": 0.5, "x2": 0.7, "y2": 0.5, "seconds": 0.5], ["drag", "0.3", "0.5", "0.7", "0.5", "0.5"]),
+        ("drag", ["platform": Value.string("simulator"), "x1": 0.3, "y1": 0.5, "x2": 0.7, "y2": 0.5, "seconds": 2], ["drag", "0.3", "0.5", "0.7", "0.5", "2"]),
+        // Without seconds the CLI's default duration applies.
+        ("drag", ["platform": Value.string("simulator"), "x1": 0.3, "y1": 0.5, "x2": 0.7, "y2": 0.5], ["drag", "0.3", "0.5", "0.7", "0.5", "0.5"]),
         ("long_press", ["platform": Value.string("simulator"), "x": 0.5, "y": 0.5, "seconds": 0.8], ["long-press", "0.5", "0.5", "0.8"]),
         ("press_button", ["platform": Value.string("simulator"), "button": "home"], ["button", "home"]),
         ("press_key", ["platform": Value.string("simulator"), "key": "backspace"], ["key", "backspace"]),

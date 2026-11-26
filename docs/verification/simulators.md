@@ -467,3 +467,8 @@ Not reproduced here: the report's own screen (a system sheet over a map, as far 
 ## A wait longer than a minute, 2026-11-26
 
 **2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2, 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, the probe's sheet screen as a system sheet. After `wait --timeout` was raised from 60 to 600 seconds: `wait --label 'Tick 4' --timeout 120`, started at `Tick 0` with the label turning over every 20 s, was met after 83.0 s and 114 polls in one session (exit 0). Not run: a wait of the full ten minutes, and any wait over a minute on a physical device.
+
+
+## drag without a duration, 2026-11-26
+
+**2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2, 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, the iOS probe's touch surface. After the duration became optional: `drag 0.3 0.45 0.7 0.45` was received as one contact from (0.300, 0.450) to (0.700, 0.450) lasting 0.501 s with 28 moves, and `drag 0.3 0.45 0.7 0.45 2` as the same path lasting 2.002 s, as before. The `--dry-run` plan of the first shows the operands with `0.5` added.

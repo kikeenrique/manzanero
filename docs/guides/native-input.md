@@ -12,7 +12,7 @@ manzanero long-press 0.5 0.5 0.8 --device <UDID>
 manzanero key backspace --device <UDID>
 ```
 
-`drag` and `swipe` use the same point-to-point movement. Coordinates are normalized `0...1` in the current interface, origin at the top left. Movement duration is `0.03...10` seconds; a stationary long press accepts `0.1...10` seconds. Put `--` before operands that begin with `-` (`tap --device <UDID> -- -0.1 0.5` reaches the coordinate check instead of being read as an option).
+`drag` and `swipe` use the same point-to-point movement. Coordinates are normalized `0...1` in the current interface, origin at the top left. Movement duration, the last operand (`drag <x1> <y1> <x2> <y2> [<seconds>]`), is `0.03...10` seconds and 0.5 when left out (MCP `drag`'s `seconds` likewise); a short one flicks and a long one drags. A stationary long press accepts `0.1...10` seconds. Put `--` before operands that begin with `-` (`tap --device <UDID> -- -0.1 0.5` reaches the coordinate check instead of being read as an option).
 
 The direct backend is the only physical backend; there is no backend option. Pairing files are not accepted. A failed action is not replayed through another backend.
 

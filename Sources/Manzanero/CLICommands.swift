@@ -7,6 +7,10 @@ import ArgumentParser
 
 private let receiptCaveat = "A receipt reports what was sent, not what the app did; inspect the screen afterward."
 private let coordinateNote = "Coordinates are normalized 0...1 from the top left of the current interface."
+/// `swipe` and `drag`'s duration when none is given: a deliberate drag,
+/// slow enough for a list or a slider to follow it. MCP `drag` uses it too.
+let defaultPathSeconds = "0.5"
+private let pathNote = "The contact goes down at x1 y1, moves to x2 y2 in the given seconds (0.03...10, default \(defaultPathSeconds)) and is lifted; a short duration flicks, a long one drags."
 
 extension ManzaneroCLI {
     // MARK: Touch and keys
@@ -38,13 +42,13 @@ extension ManzaneroCLI {
         @Argument(help: "Normalized start y.") var y1: String
         @Argument(help: "Normalized end x.") var x2: String
         @Argument(help: "Normalized end y.") var y2: String
-        @Argument(help: "Duration, 0.03...10 seconds.") var seconds: String
-        var values: [String] { [x1, y1, x2, y2, seconds] }
+        @Argument(help: "Duration of the movement, 0.03...10 seconds (default \(defaultPathSeconds)).") var seconds: String?
+        var values: [String] { [x1, y1, x2, y2, seconds ?? defaultPathSeconds] }
     }
 
     struct Swipe: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "swipe", abstract: "Move one contact in a straight line (same as drag).",
-                                                        discussion: "\(coordinateNote) \(receiptCaveat)")
+        static let configuration = CommandConfiguration(commandName: "swipe", abstract: "Move one contact in a straight line over an optional duration (same as drag).",
+                                                        discussion: "\(pathNote) \(coordinateNote) \(receiptCaveat)")
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @OptionGroup var path: PathOperands
@@ -52,8 +56,8 @@ extension ManzaneroCLI {
     }
 
     struct Drag: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "drag", abstract: "Move one contact in a straight line (same as swipe).",
-                                                        discussion: "\(coordinateNote) \(receiptCaveat)")
+        static let configuration = CommandConfiguration(commandName: "drag", abstract: "Move one contact in a straight line over an optional duration (same as swipe).",
+                                                        discussion: "\(pathNote) \(coordinateNote) \(receiptCaveat)")
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @OptionGroup var path: PathOperands
