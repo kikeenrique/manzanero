@@ -70,7 +70,7 @@ If every query to a connected device times out, read the state of Apple's device
 - Deleting a saved report, and replacing a whole app container.
 - A click of the Apple TV remote's touch surface (item 2 of the next list).
 - Accented letters in `type` on an Apple Watch: their long-press row is not in the keyboard's tree.
-- `hide-keyboard`: nothing the tool can send dismissed an iPhone's software keyboard in every field tried. Return did in a single-line SwiftUI field and did not in Settings' empty search field, where Escape, a tap beside the field and swipes on the list and on the keyboard did not either; only the app's own close button did ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)). It waits for a dependable route: an iPad keyboard's own dismiss key is untried, and an accessibility escape action would need its request read from Apple's frameworks first, not guessed.
+- `hide-keyboard`: nothing the tool can send dismissed an iPhone's software keyboard in every field tried. Return did in a single-line SwiftUI field and did not in Settings' empty search field, where Escape, a tap beside the field and swipes on the list and on the keyboard did not either; only the app's own close button did ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)). On a simulator a simulated hardware keyboard hides it dependably, in every field tried, until it is switched off ([record](verification/simulators.md#a-simulated-hardware-keyboard-hides-the-software-keyboard)), so it is a state to build as a simulator setting rather than an action.
 
 ## Not to be built, by decision
 

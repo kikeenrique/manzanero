@@ -381,3 +381,29 @@ Drags, measured before the command was written: a `drag` of about ten points tha
 
 Earlier builds of the loop are not recorded as results: one that scaled corrections by the drags' ratio oscillated (80 from 100: 72, 84, 76), one that aimed short by the mean surplus stopped outside a tolerance of 1 (80 from 45: 89, 86, 82), and one that used the cell's frame for a stepped slider missed the thumb (`not-moved`). During these runs the text size was changed by a drag to Extra Extra Large and then to Medium, and set back to Large by the last `slider` above.
 
+## A simulated hardware keyboard hides the software keyboard
+
+**2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52), macOS 27.2.1. The human owner's proposal after the [dismissal search](#dismissing-the-software-keyboard-on-a-simulator): make the simulator count a hardware keyboard as attached, as Device Hub's per-simulator "Simulate Hardware Keyboard" switch does. Answer: **yes**, the software keyboard is hidden while the state is on, in every field tried, and comes back when it is switched off.
+
+**The call and its argument**, read from the binaries before any call. `-[SimDevice setHardwareKeyboardEnabled:keyboardType:error:]` (CoreSimulator) sends the BOOL and the byte through the simulator's host-support MIG interface (`host_support_mig_keyboard_set_enabled`) to `CoreSimulatorBridge` in the simulator, which calls GraphicsServices' `GSEventSetHardwareKeyboardAttachedWithCountryCodeAndType(enabled, 0, keyboardType)` on its main queue (country code 0). The same GraphicsServices call is made by the simulator's `SimulatorHID.framework` when an Indigo keyboard message carries keyboard type 204, 205 or 206, passing the type minus 204; so the byte takes 0, 1 or 2, which are IOKit's HID standard keyboard types `kIOHIDStandardTypeANSI`, `ISO` and `JIS` (`IOHIDKeys.h`). That reading is inferred from the code paths; on the simulator 0, 1 and 2 each hid the keyboard alike. CoreSimulator has no matching getter (its only keyboard selectors are this one and `setKeyboardLanguage:error:`), and no other binary searched (Xcode 27.2's shared frameworks, Device Hub, the developer private frameworks) names the selector, so how Device Hub's switch (DeviceKit's `simulateHardwareKeyboard`) reaches the simulator was not established. While the simulator is shut down the call fails: "Unable to lookup in current state: Shutdown" (`SimError` 405).
+
+The keyboard was read from the foreground app's tree: the keyboard host (`UIInputSetHostView`), `UIKeyboardLayoutStar` and the 38 key elements (`UIAccessibilityElementKBKey`) stay in the tree in both states, so what tells them apart is their frame and `visible`. Screenshots matched each reading.
+
+| Step | Observed |
+| --- | --- |
+| Default state, the iOS probe's SwiftUI field (`-ProbeSwiftUI YES`) pressed | Keyboard up: host at y 546, 328 points high, 32 of 38 keys visible; the field carries the editing trait bit |
+| The call with `YES`, type 0, the field still focused | Within 1.5 s the keyboard left the screen: host and layout below the 874-point screen (y 874 and 918), every key `visible: false`, the input assistant bar off screen too. The field kept focus (editing bit, caret drawn). Nothing else was left on the screen: no accessory bar, no shortcuts bar |
+| `type hello` | `dispatched`; the field and its bound value read `hello`, keyboard still hidden |
+| `set-value --id probe.swiftui.field 'Año café'` | `acknowledged`; field and bound value `Año café` |
+| The probe relaunched, the field pressed again | Editing bit set, keyboard host off screen, no key visible |
+| Settings' search field pressed | Focused with its caret, the search bar stayed at the bottom of the screen where it sits with no keyboard; host off screen, no key visible. `type Hardware` entered the text ("No Results") |
+| Settings › General › Keyboard | A **Hardware Keyboard** row under Keyboards, which is absent in the default state |
+| The probe's SwiftUI field: `fill --keys … 'hello there'`, `fill … 'Año'` | `filled` both times (routes `keys` and `set-value`), `valueMatches: true` |
+| `detect-layout --id probe.text.field` (the reference field) | `arrived` `` [`o\'#q=z^;5 ``, the US group of layouts, as in the default state. In the SwiftUI field it read smart quotes (`’`) and listed layouts only after undoing them, which is that field's autocorrection, not the setting |
+| The simulator shut down and booted again | Off: the field pressed after the boot showed the software keyboard (32 keys visible). The state does not survive a reboot |
+| The call with `YES`, type 1, the field focused; then `NO` | Keyboard hidden; with `NO` it came back in the still focused field (32 keys visible, screenshot) |
+| The same with type 2, then `NO` | The same |
+| With the state off, Settings relaunched | No Hardware Keyboard row; the search field pressed showed the keyboard (32 keys visible) |
+
+The simulator was left with the state off, as found. Not tried: an iPad simulator (whose keyboard and Hardware Keyboard settings differ), a multi-line field, a web field, and the keyboard's language with the state on (Settings' Hardware Keyboard page was not opened).
+
