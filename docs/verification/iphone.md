@@ -650,3 +650,18 @@ So for durable sessions a kept accessibility session would spare a tree the conn
 So iOS counts that service as an attached hardware keyboard for as long as the connection that created it stays open, and takes it away with the connection. The row was not opened, and no key was sent through the new service. No report was written on the phone during the run (`reports list` afterwards).
 
 What this leaves: a `hide-keyboard` for a device has nothing to hide on this phone as the tool finds it; and the hardware-keyboard layout checks that were closed for want of an attached keyboard have a way to be run, with a held keyboard service standing in for one.
+
+## Hardware keyboard layouts on the phone, with a keyboard service held
+
+**2026-11-26**, the same iPhone 13 mini (iOS 27.2.1, in Spanish), macOS 27.2.1, Xcode 27.2 (27B52), on the human owner's word for the one setting changed. This is the check closed on 2026-11-25 for want of an attached keyboard ([decision](../decisions.md#closed-by-triage-2026-11-25)). `KeyboardServiceProbeTests` held its keyboard service for nine minutes, which keeps Settings' Hardware Keyboard row on screen ([above](#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)); every step was a `press` by identifier, a `tree` before and after.
+
+**The page** (Settings › General › Keyboard › Hardware Keyboard): a keyboard type row (identifier `Tipo de teclado`, value ANSI), a modifier keys row, one row per keyboard language of the phone (`es_ES`, `en_GB`), each on its automatic layout, and three switches (`HWKeyboardAutocapitalization`, `HWKeyboardAutocorrection`, `HWKeyboardPeriodShortcut`). A language's page lists layouts whose identifiers are the layouts' own names (`Automatic`, `Spanish - ISO`, `Spanish`, `Latin American`, `ABC`, `ABC-AZERTY`, `ABC-QWERTZ`, `US Extended`, `Austrian`, `Belgian` and more, six pages); the chosen one has the selected trait.
+
+| Spanish's layout | Command, in the probe's text field | Result |
+| --- | --- | --- |
+| `ABC` | `detect-layout --id probe.text.field` | `ambiguous` among the ten layouts that type the probe's keys as ABC does (`abc`, `us`, `us-extended`, `australian` and others); arrived ``[`o\'#q=z^;5`` |
+| `ABC` | `type 'Hello; [x] q/-= @#' --layout us` | The field held exactly that text, 18 scalars |
+| `Austrian` | `detect-layout` | `ambiguous` among `abc-qwertz`, `austrian` and `german`; arrived `ü<o#ä§q´y&ö5` |
+| `Automatic` again | `detect-layout` | `detected`, `spanish-iso`, as before the change |
+
+So the layout chosen there is the one the phone applies to the keys this tool sends, although the row is only offered while a keyboard counts as attached; `type --layout` and `detect-layout` agree with it for the three layouts tried. The setting was put back to `Automatic` and read back selected. Not tried: the keyboard type row (ANSI, and what its other values do to the thirteen layouts where the tables differ), the other language, and whether the chosen layout holds once the service is gone and the row with it (the last `detect-layout` ran while it was still held).

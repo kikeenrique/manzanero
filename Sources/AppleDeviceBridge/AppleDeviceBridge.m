@@ -1346,7 +1346,7 @@ int ADCProbeKeyboardService(const char *uuid, const char *version, int create, u
                             char *report, size_t reportCapacity, char *error, size_t capacity) {
     @autoreleasepool {
         if (report && reportCapacity) report[0] = 0;
-        if (!uuid || !version || ![[NSUUID alloc] initWithUUIDString:[NSString stringWithUTF8String:uuid]] || holdSeconds > 120)
+        if (!uuid || !version || ![[NSUUID alloc] initWithUUIDString:[NSString stringWithUTF8String:uuid]] || holdSeconds > 900)
             return ADCFail(error, capacity, @"Invalid keyboard service probe request.");
         if (ADCPrepareCoreDevice(error, capacity)) return 1;
         ADCCreate createConnection = dlsym(RTLD_DEFAULT, "xpc_remote_connection_create_with_connected_fd");
