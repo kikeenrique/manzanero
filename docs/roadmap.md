@@ -15,6 +15,8 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime.
    - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
 3. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
+4. **An opt-in press where accessibility misreads the screen** (the human owner's decision of 2026-11-27): a flag on `press` that taps the centre of the element's frame when the caller says so, for content that accessibility reports hidden although it is drawn in front ([guide](guides/direct-accessibility.md#when-accessibility-says-not-visible)). A plain `press` keeps its guards unchanged.
+5. **The first step toward `views`** (decided the same day): attach `lldb` to the probe on the research simulator, evaluate one expression and detach cleanly, to see whether a scripted attach is dependable enough to build on.
 
 ## Hardware runs owed
 
@@ -59,14 +61,13 @@ If every query to a connected device times out, read the state of Apple's device
 - Why did observation alone switch a sleeping Apple TV on, once?
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
 - A simulated hardware keyboard on an iPad simulator is untried.
-- Where accessibility misreads what is drawn (a SwiftUI list in a custom panel over a map, [guide](guides/direct-accessibility.md#when-accessibility-says-not-visible)), `press` refuses what is in front and accepts a button under it, because the guards can only read accessibility's own answers. Whether the tool should offer more there (a press that taps the frame's centre when the caller says so, or a check against the picture) is the human owner's decision; nothing of the kind is built. The report's own screen, a system sheet over a map as described, read correctly in the probe: which other ingredient it had is unknown.
 
 ## Not built
 
-- `mirror`: a page served on the loopback address, with a one-time token, where a person watches a device's screen and clicks, drags and types in it. The pieces exist (the stream behind `frames`, `tap`, `key`, and the live contact stream behind `hold` for a drag that follows the mouse); the page and the mapping from mouse to contacts do not. It would hold the device's lease, so an agent in another process is refused input meanwhile, and it takes the screen from a running recording.
+- `mirror` (a task, not the next one, by the human owner's decision of 2026-11-27): a page served on the loopback address, with a one-time token, where a person watches a device's screen and clicks, drags and types in it. The pieces exist (the stream behind `frames`, `tap`, `key`, and the live contact stream behind `hold` for a drag that follows the mouse); the page and the mapping from mouse to contacts do not. It would hold the device's lease, so an agent in another process is refused input meanwhile, and it takes the screen from a running recording.
 - `battery`, or the same fields in `details`: level, charging state and storage. What `devicectl` reports has not been read.
 - Web view inspection: Safari's tabs and an app's inspectable web views, by the Web Inspector's route. Today a page is read and acted on through accessibility only. Research first.
-- `views`: the view hierarchy of the developer's own debug build, with classes, frames, constraints and a picture per layer, through a scripted debugger attach (`lldb`'s `device` commands on a device). The first step is an attach, one expression and a clean detach on a simulator.
+- `views` (its first step is item 5 of the next list): the view hierarchy of the developer's own debug build, with classes, frames, constraints and a picture per layer, through a scripted debugger attach (`lldb`'s `device` commands on a device). The first step is an attach, one expression and a clean detach on a simulator.
 - A hardware-keyboard setting for a physical device, built on the keyboard service the device creates on request ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)). The iPhone 13 mini does show its software keyboard under the tool, in the probe's SwiftUI field and in a web input ([record](verification/iphone.md#key-fill-slider-and-frames---stdout-on-the-phone)); whether a held service hides it there is untried.
 - Noticing a permission, Face ID or purchase prompt without being told to watch for it. A caller asks: `handoff --until gone` on the prompt's button.
 - Release on the device after an input whose outcome is unknown. Quarantine is host-side only and sends the device nothing.
@@ -92,6 +93,7 @@ Each is recorded with its reason in [decisions](decisions.md).
 - Simulator `wake` and `paste`.
 - A stapled notarization ticket, which a bare executable cannot hold.
 - Anything for the Apple TV HD paired with the same Mac.
+- To be looked at again later, by the human owner's word of 2026-11-27: the permission-alert helper, the system gestures as commands, and volume, Wi‑Fi and Bluetooth. Until then the three stay as above.
 - The items [closed by triage on 2026-11-25](decisions.md#closed-by-triage-2026-11-25): reopen one only if it happens again or new equipment arrives.
 
 ## Delivery

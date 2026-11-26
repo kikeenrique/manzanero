@@ -166,6 +166,20 @@ The human owner confirmed on 2026-11-25 that these lower-priority items are clos
 | The centre-hit fallback on the Duo simulator's inner display | A path for a simulator that reports no frontmost application; never provoked, and unit-tested |
 | A letterboxed app whose window is not centred on the Duo's inner display | Never seen: iOS centres a portrait-only app's window there |
 
+## Owner decisions, 2026-11-26 and 2026-11-27
+
+| Question | Decision | What came of it |
+| --- | --- | --- |
+| The documentation's shape (2026-11-26) | Delete the lists of what was done; use subfolders | `docs/` has `guides/`, `internals/`, `contributing/`, `verification/` and `archive/`, one status page and a roadmap of open work only ([rule](contributing/documentation.md)) |
+| Hiding a device's keyboard by standing in for an external keyboard (2026-11-26) | Try it on a simulator, then on the iPhone 13 mini | `settings --hardware-keyboard` for simulators; on the phone a keyboard service created on request makes iOS count a keyboard as attached ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)) |
+| Changing the phone's hardware-keyboard layout for a check (2026-11-26) | Allowed for that run | Three layouts typed and were detected as chosen, and the setting was put back ([record](verification/iphone.md#hardware-keyboard-layouts-on-the-phone-with-a-keyboard-service-held)); each later change needs the human owner's word again |
+| A press where accessibility reports a drawn element hidden (2026-11-27) | Build it, as an explicit flag only | In the [roadmap](roadmap.md#next-in-the-order-suggested); a plain `press` keeps its guards |
+| A reply to the session that reported the six problems (2026-11-27) | None | Not sent |
+| `mirror`, a page to watch and drive a device (2026-11-27) | A task, not the next one | Listed under the roadmap's [not built](roadmap.md#not-built) |
+| The first experiment toward `views` (2026-11-27) | Run it | In the [roadmap](roadmap.md#next-in-the-order-suggested) |
+| System gesture commands, a permission-alert command, and volume, Wi‑Fi and Bluetooth (2026-11-27) | Later | They stay not built until looked at again |
+| Pushing and releasing (2026-11-27) | Not yet | The commits since 2026-11-25 stay local |
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. Nothing else is waiting.
