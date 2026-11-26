@@ -52,6 +52,9 @@ struct BatchCommand: Sendable, Equatable {
             }
             if case .batch = request { throw CommandFailure.usage("batch step \(number): a batch cannot hold another batch. Nothing was run.") }
             if case .pair = request { throw CommandFailure.usage("batch step \(number): pair waits for a PIN and runs on its own, not inside a batch. Nothing was run.") }
+            if case .frames(let frames) = request, frames.standardOutput {
+                throw CommandFailure.usage("batch step \(number): frames --stdout writes pictures to standard output, which carries the batch's receipt; save them to a directory instead. Nothing was run.")
+            }
             if case .handoff = request { throw CommandFailure.usage("batch step \(number): handoff waits for a person and runs on its own, not inside a batch. Nothing was run.") }
             guard let addressed = request.addressed, addressed.device == target.identifier, addressed.platform == target.platform.rawValue else {
                 throw CommandFailure.usage("batch step \(number) (\(step[0])) does not act on the batch's device. Nothing was run.")

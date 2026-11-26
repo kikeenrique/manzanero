@@ -168,6 +168,50 @@ struct FramesCommandTests {
         }
     }
 
+    @Test func standardOutputIsAModeOfItsOwnWithNoDirectory() async throws {
+        guard case .frames(let piped) = try request(["frames", "--stdout", "--seconds", "5", "--device", Self.device]) else { Issue.record("not frames"); return }
+        #expect(piped.standardOutput && piped.count == FramesCommand.maximumCount && piped.seconds == 5)
+        #expect(CommandRequest.frames(piped).signalContext == "frame capture")
+        for arguments in [["frames", "tmp/f", "--stdout"], ["frames", "--stdout", "--overwrite"], ["frames"]] {
+            let failure = try #require(throws: CommandFailure.self) { try request(arguments + ["--device", Self.device]) }
+            #expect(failure.code == .usage && failure.inputSent == .none)
+        }
+        try piped.prepareDirectory() // writes nothing
+        #expect(!FileManager.default.fileExists(atPath: "-"))
+        let service = CommandService(readinessQuery: { _ in Issue.record("Dry run queried device"); return Data() })
+        let plan = try #require(try JSONSerialization.jsonObject(with: await service.run(["frames", "--stdout", "--device", Self.device], dryRun: true).data) as? [String: Any])
+        #expect(plan["output"] as? String == "stdout" && plan["format"] as? String == FramesCommand.streamFormat && plan["receipt"] as? String == "stderr")
+        #expect(plan["directory"] == nil && plan["files"] == nil)
+        // Its pictures would land in the batch's receipt.
+        let batch = try #require(throws: CommandFailure.self) {
+            try BatchCommand(target: Target(platform: .physical, identifier: Self.device), steps: [["frames", "--stdout"]])
+        }
+        #expect(batch.description.contains("--stdout"))
+    }
+
+    @Test func standardOutputPicturesGoToTheWriterAndTheReceiptGivesTheirOffsets() throws {
+        var command = command(URL(fileURLWithPath: "-"), count: 3)
+        command.standardOutput = true
+        final class Collected: @unchecked Sendable { var data = Data(); var fail = false }
+        let collected = Collected()
+        var run = FrameRun(command: command, started: 0)
+        run.write = { picture in
+            if collected.fail { throw CocoaError(.fileWriteUnknown) }
+            collected.data += picture
+        }
+        let first = try Self.jpeg(shade: 10), second = try Self.jpeg(width: 20, height: 20, shade: 200)
+        #expect(try run.save(first, at: 0) == nil && run.save(second, at: 100 * Self.ms) == nil)
+        #expect(collected.data == first + second)
+        try run.writeIndex(status: "captured", stopReason: .count) // no file
+        let summary = run.summary(status: "captured", stopReason: .count)
+        let frames = try #require(summary["frames"] as? [[String: Any]])
+        #expect(frames.map { $0["streamOffset"] as? Int } == [0, first.count] && frames.map { $0["frame"] as? Int } == [1, 2])
+        #expect(summary["output"] as? String == "stdout" && summary["directory"] == nil && summary["lastFrame"] == nil)
+        collected.fail = true
+        #expect(try run.save(first, at: 200 * Self.ms) == .outputClosed)
+        #expect(run.entries.count == 2 && run.summary(status: "captured", stopReason: .outputClosed)["outputError"] is String)
+    }
+
     @Test func savedFramesAreCroppedToTheDisplayWhenTheStreamHoldsIt() {
         let phone = DirectTouchDisplay(portraitPoints: 1125, height: 2436, scale: 3)
         #expect(FramesCommand.visibleSize(display: phone, stream: (1136, 2448)) == (1125, 2436))

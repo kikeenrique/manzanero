@@ -28,6 +28,7 @@ On the iPhone 13 mini:
 - Web content: count how often the first read after a page load selects the browser instead of the page.
 - `key` with `--modifier` and the keys added on 2026-11-26 (letters, digits, punctuation, F1–F12, the navigation block): Command-A in the probe's field, and one function key, over the device's own keyboard schedule.
 - `fill` by both routes in the probe's fields, and `fill --keys` in a web input of the probe's web view (`-ProbeWeb YES`), where `set-value` does not take.
+- `frames --stdout` piped into a reader (ffplay or ffmpeg with `-f mjpeg -i -`), and a reader closed mid-run, which must end with `stopReason: output-closed` and the stream stopped.
 - `slider` on the probe's SwiftUI slider (`-ProbeSwiftUI YES`, a probe built after 2026-11-26): whether a drag's surplus over its plan is the same on a device's touchscreen as on the simulator.
 
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):

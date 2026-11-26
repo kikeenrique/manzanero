@@ -31,6 +31,11 @@ do {
         result = try await CommandService().execute(request, dryRun: invocation.dryRun, allowInteractive: true)
     }
     if result.data.isEmpty, result.exitCode != 0 { exit(result.exitCode) }
+    if result.receiptOnStandardError {
+        // Standard output carried a stream (frames --stdout); nothing more goes there.
+        FileHandle.standardError.write(result.data + Data("\n".utf8))
+        exit(result.exitCode)
+    }
     FileHandle.standardOutput.write(result.data)
     if result.data.last != 10 { print() }
     // Lines for a person, after the machine-readable output so that they

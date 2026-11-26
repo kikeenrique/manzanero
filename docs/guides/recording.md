@@ -122,6 +122,23 @@ manzanero frames tmp/shots --seconds 5 --interval 500 --device <UDID>
 - **Interruption.** SIGINT or SIGTERM (CLI, exit 130/143) and MCP cancellation stop the stream with the same owned cleanup as a recording, keep the frames already written, mark `frames.json` `interrupted`, and print a one-line summary with the frame count and cleanup on stderr. MCP `capture_frames` returns the last frame inline, shaped by the usual `image_*` options.
 - **Ownership.** It takes the device lease and the in-process stream reservation that native recording uses, so a second process's input or capture is refused while it runs, and a pending handoff pauses it. It sends no input.
 
+### To standard output: `--stdout`
+
+```sh
+manzanero frames --stdout --seconds 60 --interval 100 --device <UDID> | ffplay -f mjpeg -i -
+manzanero frames --stdout --count 300 --device <UDID> | ffmpeg -f mjpeg -i - -c:v libx264 tmp/screen.mp4
+manzanero frames --stdout --count 5 --device <UDID> > tmp/five.mjpeg 2> tmp/five.json
+```
+
+`frames --stdout` takes no directory and writes no file: each saved frame's JPEG bytes go to standard output as soon as the frame is encoded, one after another with nothing between them. That is a Motion-JPEG elementary stream (`format: concatenated-jpeg`), the simplest form a reader takes: ffmpeg and ffplay read it with `-f mjpeg -i -` (or `-f image2pipe -i -`), and any reader can split it at each JPEG start-of-image marker (`FF D8`). The pictures carry no timestamps; the receipt has them.
+
+Standard output carries the pictures and nothing else. The receipt goes to standard error when the run ends, as JSON with the same fields as above, except that each frame has `frame` (its number), `streamOffset` (where its bytes start in the stream) and `bytes` instead of a `file`, and there is no `directory`, `index` or `lastFrame`; `output: stdout` and `format` say where the pictures went. Failures and the interrupt summary go to standard error as usual. The black-frame check reads saved files, so a `--stdout` receipt has no `blank` marks. `MANZANERO_KEEP_STREAM` keeps nothing in this mode.
+
+- **Standard output must be a pipe or a file.** A terminal is refused before the device is contacted.
+- **A reader that goes away** (closing the pipe, as `head -c` does) ends the run with `stopReason: output-closed` and `outputError`; the tool ignores SIGPIPE in this mode, so the stream on the device is still stopped and checked as for any other end. The frame being written may be cut short in the stream.
+- **The same limits**: `--count`, `--seconds`, `--interval` and the 1 GiB budget. With `--seconds` alone a run stops at 1000 frames.
+- **Not as a batch step**, whose receipt is standard output, and **not over MCP**, whose standard output is the protocol: `capture_frames` saves to a directory.
+
 While the stream runs, iOS shows its screen-sharing indicator in the status bar, which replaces the clock in later frames and lingered in a `screenshot` taken just after a run. The home indicator and rounded corners do not appear in the stream.
 
 `frames` with no interval took 2.4 s for 10 frames on the iPhone 13 mini against about 0.7 s for one `screenshot`, but 1.8 s for a single frame: the tunnel, identity and display queries (about 0.75 s) and the stream start (about 0.5 s to the first frame) come first. From about three images on, `frames` is the quicker way.

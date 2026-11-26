@@ -6,6 +6,9 @@ struct CommandOutput: Sendable {
     /// Lines for a person, which the CLI prints on stderr after the output;
     /// the same facts are in `data`.
     var note: String?
+    /// `frames --stdout`: standard output already carried the pictures, so
+    /// the CLI prints `data`, the receipt, on standard error.
+    var receiptOnStandardError = false
 }
 
 /// CLI and MCP share validation, backend selection, and execution. Synchronous
@@ -874,11 +877,14 @@ actor CommandService {
     /// lease is held for the whole stream, as for a native recording.
     private func executeFrames(_ frames: FramesCommand) async throws -> CommandOutput {
         do {
+            if frames.standardOutput, isatty(STDOUT_FILENO) != 0 {
+                throw CommandFailure.usage("frames --stdout writes JPEG bytes: send standard output to a pipe or a file, not a terminal. Nothing was contacted.")
+            }
             try frames.prepareDirectory()
             try preflight(frames.device, operation: "capture frames")
             let lease = try leases.acquire(device: CoreDeviceInput.resolve(readinessQuery(frames.device), requested: frames.device), operation: "frames")
             defer { lease.release() }
-            return CommandOutput(data: try await NativeFrameCapture.execute(frames, runner: runner))
+            return CommandOutput(data: try await NativeFrameCapture.execute(frames, runner: runner), receiptOnStandardError: frames.standardOutput)
         } catch let failure as CommandFailure {
             // Frame capture sends no input, so none of its failures can have.
             throw failure.noInputSent()

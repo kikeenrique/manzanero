@@ -70,7 +70,7 @@ Physical touch coordinates are normalized `0...1`, with the origin at the top le
 | Rotation, appearance and text size, a simulated location, status bar overrides, reading the clipboard | [Device settings](docs/guides/device-settings.md) |
 | Launching an app with arguments, environment, language or locale; terminating it by bundle identifier | `manzanero launch --help`, `manzanero terminate --help` |
 | Reading and pressing a web page | [Web content](docs/guides/direct-accessibility.md#web-content) |
-| Video, with the device's sound if asked (`--audio`), or many screenshots in a row | [Recording](docs/guides/recording.md), [sound](docs/guides/recording.md#sound), [frames](docs/guides/recording.md#frames-repeated-screenshots-from-one-stream), [recovery after a lost stream](docs/internals/recording-recovery.md) |
+| Video, with the device's sound if asked (`--audio`), or many screenshots in a row | [Recording](docs/guides/recording.md), [sound](docs/guides/recording.md#sound), [frames](docs/guides/recording.md#frames-repeated-screenshots-from-one-stream) (to files, or `--stdout` for a pipe), [recovery after a lost stream](docs/internals/recording-recovery.md) |
 | Build, install and launch an iOS app | [Build & Run](docs/guides/build-run.md) |
 | A step that needs a person (unlock, pairing, a permission prompt) | [Human handoff](docs/guides/handoff.md): `handoff --until` watches the device and ends by itself |
 | Several commands in one call | [`batch`](docs/guides/mcp.md#several-steps-in-one-call-run_batch): up to 30 steps in order, stopped at the first failure; on a device or a simulator, [`hold` and `release`](docs/guides/gesture-sequences.md#holding-a-contact-across-steps) keep a contact down across steps |

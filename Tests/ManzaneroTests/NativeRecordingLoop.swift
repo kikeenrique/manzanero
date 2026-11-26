@@ -242,6 +242,54 @@ import Testing
         }
     }
 
+    /// What `frames --stdout` wrote, collected in memory; `closeAfter`
+    /// pictures later every write fails, as a closed pipe does.
+    final class Output: @unchecked Sendable {
+        var data = Data()
+        var writes = 0
+        var closeAfter = Int.max
+        func write(_ picture: Data) throws {
+            guard writes < closeAfter else { throw CocoaError(.fileWriteUnknown) }
+            writes += 1
+            data += picture
+        }
+    }
+
+    @Test func framesToStandardOutputConcatenateThePicturesAndWriteNoFile() async throws {
+        let device = Device()
+        let output = Output()
+        var command = FramesCommand(device: "00008110-000A11112222801E", directory: URL(fileURLWithPath: "-"), count: 5, seconds: nil,
+                                    intervalMilliseconds: 0, overwrite: false)
+        command.standardOutput = true
+        let result = try await NativeFrameCapture.capture(command, displayID: 1, link: device.link(), write: { try output.write($0) }) { _, _ in (4, 2) }
+        let receipt = result.json
+        #expect(receipt["status"] as? String == "captured" && receipt["stopReason"] as? String == "count")
+        #expect(receipt["output"] as? String == "stdout" && receipt["format"] as? String == FramesCommand.streamFormat)
+        #expect(receipt["directory"] == nil && receipt["index"] == nil && receipt["lastFrame"] == nil)
+        let frames = try #require(receipt["frames"] as? [[String: Any]])
+        #expect(frames.count == 5 && output.writes == 5 && output.data.count == receipt["totalBytes"] as? Int)
+        // Each picture starts where the receipt says, with a JPEG start-of-image marker.
+        for frame in frames {
+            let start = try #require(frame["streamOffset"] as? Int)
+            #expect(output.data[start] == 0xFF && output.data[start + 1] == 0xD8 && frame["file"] == nil)
+        }
+        #expect(device.sessions.count == 1 && device.sessions.allSatisfy(\.closed))
+        #expect(!FileManager.default.fileExists(atPath: "-"))
+    }
+
+    @Test func aClosedReaderEndsAStandardOutputRunAndTheStreamIsStopped() async throws {
+        let device = Device()
+        let output = Output()
+        output.closeAfter = 2
+        var command = FramesCommand(device: "00008110-000A11112222801E", directory: URL(fileURLWithPath: "-"), count: 50, seconds: nil,
+                                    intervalMilliseconds: 0, overwrite: false)
+        command.standardOutput = true
+        let result = try await NativeFrameCapture.capture(command, displayID: 1, link: device.link(), write: { try output.write($0) }) { _, _ in (4, 2) }
+        #expect(result.json["stopReason"] as? String == "output-closed" && result.json["frameCount"] as? Int == 2)
+        #expect(result.json["outputError"] is String)
+        #expect(device.sessions.count == 1 && device.sessions.allSatisfy(\.closed))
+    }
+
     @Test func framesRestartsAStreamThatEndsAndRecordsTheGapInItsIndex() async throws {
         let device = Device()
         device.plans = [{ $0.endsAfter = 4 * Self.second }]

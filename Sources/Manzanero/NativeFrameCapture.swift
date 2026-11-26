@@ -16,6 +16,9 @@ import Foundation
 
     static func execute(_ command: FramesCommand, runner: ToolRunner) async throws -> Data {
         let begun = DispatchTime.now().uptimeNanoseconds
+        // A reader that closes the pipe must end the run, not the process:
+        // the stream on the device still has to be stopped.
+        if command.standardOutput { signal(SIGPIPE, SIG_IGN) }
         let (link, reserved, display) = try NativeRecordingLink.device(command.device, operation: "frames", runner: runner)
         defer { _ = link.release() }
         try await NativeRecordingSessions.shared.begin(reserved)
@@ -30,7 +33,7 @@ import Foundation
             result.stream["pictureTurn"] = display.pictureTurn
             result.json["stream"] = result.stream
             result.json["setupMilliseconds"] = FrameRun.decimal(Double(result.started - begun) / 1_000_000)
-            let receipt = ScreenshotBlank.annotateFrames(result.json, directory: command.directory)
+            let receipt = command.standardOutput ? result.json : ScreenshotBlank.annotateFrames(result.json, directory: command.directory)
             return try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys])
         } catch {
             await NativeRecordingSessions.shared.end(reserved)
@@ -42,14 +45,17 @@ import Foundation
     /// clock through `link`. Returns the receipt without the display's
     /// rotation and the setup time, which `execute` adds.
     static func capture(_ command: FramesCommand, displayID: Int64, link: NativeRecordingLink, turn: Int = 0,
+                        write: (@Sendable (Data) throws -> Void)? = nil,
                         crop: (Int, Int) -> (width: Int, height: Int)) async throws
         -> (json: [String: Any], stream: [String: Any], started: UInt64)
     {
         let media = NativeStreamSessions(link: link, displayID: displayID)
         var run = FrameRun(command: command, started: link.now())
+        if let write { run.write = write }
+        let location = command.standardOutput ? "standard output" : command.directory.path
         var packets = 0, units = 0
         // The stream as it arrived, kept beside the frames when asked for.
-        var dump: NativeStreamDump? = NativeStreamDump.requested ? NativeStreamDump() : nil
+        var dump: NativeStreamDump? = NativeStreamDump.requested && !command.standardOutput ? NativeStreamDump() : nil
         defer { try? dump?.write(to: command.directory) }
         // Bounded as a recording is: a run without --seconds counts as the
         // longest one, for the rule that no restart begins near the end.
@@ -126,7 +132,7 @@ import Foundation
             guard let cleanup, cleanup.stopAcknowledged || media.absenceByCount, cleanup.ownedStreamAbsent, release.confirmed else {
                 try? run.writeIndex(status: "cleanup-unconfirmed", stopReason: reason, recovery: recovery)
                 throw CommandFailure(.transportFailed,
-                    "Frame capture cleanup unconfirmed after \(run.entries.count) frames in \(command.directory.path): owned stop=\(cleanup?.stopAcknowledged ?? false), stream absent=\(cleanup?.ownedStreamAbsent ?? false), tunnel release=\(release.status). \(cleanup?.diagnostic ?? "")",
+                    "Frame capture cleanup unconfirmed after \(run.entries.count) frames to \(location): owned stop=\(cleanup?.stopAcknowledged ?? false), stream absent=\(cleanup?.ownedStreamAbsent ?? false), tunnel release=\(release.status). \(cleanup?.diagnostic ?? "")",
                     inputSent: .none)
             }
             try run.writeIndex(status: "captured", stopReason: reason, recovery: recovery)
@@ -143,7 +149,7 @@ import Foundation
             let release = link.release()
             let interrupted = error is CancellationError || Task.isCancelled
             try? run.writeIndex(status: interrupted ? "interrupted" : "failed", stopReason: interrupted ? .interrupted : nil, recovery: recovery)
-            var detail = "\(run.entries.count) frames written to \(command.directory.path) (index \(FramesCommand.indexName)). Stream: packets=\(packets), access units=\(units). Cleanup: start attempted=\(cleanup?.startAttempted ?? false), owned stop=\(cleanup?.stopAcknowledged ?? false), stream absent=\(cleanup?.ownedStreamAbsent ?? false), tunnel release=\(release.status). \(cleanup?.diagnostic ?? "")"
+            var detail = "\(run.entries.count) frames written to \(location)\(command.standardOutput ? "" : " (index \(FramesCommand.indexName))"). Stream: packets=\(packets), access units=\(units). Cleanup: start attempted=\(cleanup?.startAttempted ?? false), owned stop=\(cleanup?.stopAcknowledged ?? false), stream absent=\(cleanup?.ownedStreamAbsent ?? false), tunnel release=\(release.status). \(cleanup?.diagnostic ?? "")"
             if interrupted {
                 FileHandle.standardError.write(Data("Frame capture interrupted: \(detail)\n".utf8))
                 throw CancellationError()

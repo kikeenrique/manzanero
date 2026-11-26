@@ -523,10 +523,19 @@ extension ManzaneroCLI {
             stop with no restart left ends with stopReason stream-stalled. SIGINT or SIGTERM stops the stream, keeps \
             the frames saved so far and writes the index. Frames are in the display's native orientation. Simulators: \
             use screenshot.
+
+            --stdout writes the pictures to standard output instead, for a viewer or a pipe, and no file: each saved \
+            frame's JPEG bytes, one after another with nothing between them (\(FramesCommand.streamFormat), which \
+            ffmpeg reads with -f mjpeg -i - or -f image2pipe -i -). Standard output carries nothing else; the receipt \
+            (the same fields, with each frame's streamOffset and bytes instead of a file) goes to standard error at \
+            the end, and so do messages. Standard output must not be a terminal. A reader that closes the pipe ends \
+            the run with stopReason output-closed, and the stream is stopped as usual. Not as a batch step, and not \
+            over MCP, whose standard output is the protocol.
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
-        @Argument(help: "Directory for the frames and the index.", completion: .directory) var directory: String
+        @Argument(help: "Directory for the frames and the index (not with --stdout).", completion: .directory) var directory: String?
+        @Flag(help: "Write the JPEG pictures, concatenated, to standard output, and the receipt to standard error.") var stdout = false
         @Option(help: ArgumentHelp("Frames to save, 1...\(FramesCommand.maximumCount) (default \(FramesCommand.defaultCount), or \(FramesCommand.maximumCount) with --seconds alone).", valueName: "n")) var count: String?
         @Option(help: ArgumentHelp("Stop this long after the first frame, 0.5...300 seconds.", valueName: "seconds")) var seconds: String?
         @Option(help: ArgumentHelp("Save one frame per this many milliseconds, 0...60000 (default 0: every frame, at most 30 per second).", valueName: "ms")) var interval: String?
@@ -536,7 +545,7 @@ extension ManzaneroCLI {
                 throw CommandFailure.unsupported("frames reads a physical device's video stream; for a simulator use screenshot. No device was contacted.")
             }
             return .frames(try FramesCommand(device: target.identifier, directory: directory, count: count, seconds: seconds,
-                                             interval: interval, overwrite: overwrite))
+                                             interval: interval, overwrite: overwrite, standardOutput: stdout))
         }
     }
 
