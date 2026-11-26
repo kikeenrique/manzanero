@@ -81,10 +81,13 @@ extension NativeVideoEncoder: NativeRecordingSink {}
         let input = CoreDeviceInput(device: device, operation: operation, operands: [])
         let details = try runner.run(input.identityPlan().arguments, timeout: 20)
         let identity = try DirectPhysicalInput.identity(input, query: { _ in details })
-        var assertion = try NativeTunnelAssertion(device: device, details: details)
+        // The assertion and the endpoint address the device by its hardware
+        // UDID, whatever the caller named it by.
+        let udid = try CoreDeviceInput.hardwareUDID(details)
+        var assertion = try NativeTunnelAssertion(device: udid, details: details)
         do {
             let inventory = try runner.run(["devicectl", "list", "devices", "--timeout", "15", "--json-output", "-", "--quiet"])
-            var endpoint = try NativeMediaEndpoint.resolve(details: details, inventory: inventory, requested: device)
+            var endpoint = try NativeMediaEndpoint.resolve(details: details, inventory: inventory, requested: udid)
             let display = try DirectTouchDisplay(
                 runner.run(AccessibilityDisplay.plan(device: identity.uuid).arguments, timeout: 15), capture: true)
             let link = NativeRecordingLink(
@@ -95,9 +98,9 @@ extension NativeVideoEncoder: NativeRecordingSink {}
                 relink: {
                     let fresh = try runner.run(input.identityPlan().arguments, timeout: 20)
                     assertion.close()
-                    assertion = try NativeTunnelAssertion(device: device, details: fresh)
+                    assertion = try NativeTunnelAssertion(device: udid, details: fresh)
                     endpoint = try NativeMediaEndpoint.resolve(details: fresh, inventory: runner.run([
-                        "devicectl", "list", "devices", "--timeout", "15", "--json-output", "-", "--quiet"]), requested: device)
+                        "devicectl", "list", "devices", "--timeout", "15", "--json-output", "-", "--quiet"]), requested: udid)
                 },
                 release: { assertion.close() },
                 now: { DispatchTime.now().uptimeNanoseconds },

@@ -26,6 +26,14 @@ struct CoreDeviceInputTests {
         }
     }
 
+    /// The media route addresses a device by its hardware UDID, whatever
+    /// the caller named it by: the UDID comes from the device's details.
+    @Test func readsTheHardwareUDIDFromDetails() throws {
+        #expect(try CoreDeviceInput.hardwareUDID(details()) == udid)
+        let failure = try #require(throws: CommandFailure.self) { try CoreDeviceInput.hardwareUDID(details(hardware: "a name, not an identifier")) }
+        #expect(failure.inputSent == .none)
+    }
+
     @Test func rejectsMismatchedIdentity() throws {
         #expect(try CoreDeviceInput.resolve(details(), requested: udid) == uuid)
         #expect(throws: CommandFailure.self) { try CoreDeviceInput.resolve(details(), requested: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE") }

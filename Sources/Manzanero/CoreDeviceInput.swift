@@ -91,6 +91,19 @@ struct CoreDeviceInput: Sendable, Equatable {
         return uuid.uuidString
     }
 
+    /// The hardware UDID in fresh CoreDevice details, for the routes that
+    /// address a device by it (the tunnel assertion, the media endpoint)
+    /// when the caller named the device by its name or CoreDevice UUID.
+    static func hardwareUDID(_ details: Data) throws -> String {
+        guard let root = try JSONSerialization.jsonObject(with: details) as? [String: Any],
+              let properties = (root["result"] as? [String: Any])?["properties"] as? [String: Any],
+              let udid = (properties["hardware"] as? [String: Any])?["udid"] as? String,
+              udid.range(of: "^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}|[0-9A-Fa-f]{40})$", options: .regularExpression) != nil else {
+            throw CommandFailure(.deviceNotReady, "CoreDevice details did not give the device's hardware UDID; no connection started.", inputSent: .none)
+        }
+        return udid
+    }
+
     func clipboardPlan(_ resolved: String) -> DeviceCommand {
         DeviceCommand(arguments: ["devicectl", "device", "pasteboard", "copy", "--device", resolved, "--timeout", "30", "--quiet", "--json-output", "-"], jsonOutput: true)
     }
