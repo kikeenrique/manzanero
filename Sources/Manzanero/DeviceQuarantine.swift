@@ -17,7 +17,8 @@ enum DeviceQuarantine {
     /// Whether a failed `operation` can have left something held.
     static func canLeaveInputHeld(_ operation: String) -> Bool {
         !(operation.hasPrefix("press-") || operation.hasPrefix("scroll-") || DirectAccessibilitySetValue.operations.contains(operation)
-            || CommandService.nativeObservations.contains(operation) || SimulatorHinge.operations.contains(operation))
+            || CommandService.nativeObservations.contains(operation) || SimulatorHinge.operations.contains(operation)
+            || operation == SimulatorHardwareKeyboard.operation)
     }
 
     /// Marks `device` when `error` says an input's outcome is unknown.

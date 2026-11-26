@@ -1003,6 +1003,9 @@ actor CommandService {
         if SimulatorHinge.operations.contains(simulator.operation) {
             return CommandOutput(data: try SimulatorHinge.execute(simulator, info: info, environment: self.simulator))
         }
+        if simulator.operation == SimulatorHardwareKeyboard.operation {
+            return CommandOutput(data: try SimulatorHardwareKeyboard.execute(simulator, info: info, environment: self.simulator))
+        }
         if SimulatorInput.inputOperations.contains(simulator.operation) {
             do {
                 return CommandOutput(data: try DirectSimulatorInput.execute(simulator, info: info, environment: self.simulator))

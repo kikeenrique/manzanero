@@ -59,6 +59,7 @@ If every query to a connected device times out, read the state of Apple's device
 - What makes the Mac's connection to the Apple TV go stale, and why does `remoted` not reconnect? It has not been reproduced since Apple's tunnel was taken out of an Apple TV's routes.
 - Why did observation alone switch a sleeping Apple TV on, once?
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
+- Can a physical device be made to count a keyboard as attached, so that its software keyboard stays away? Untried, and not to be run without the human owner's word: whether the device's HID daemon (the `universalhidservice`) creates a keyboard service on request, as it creates a touch-pad service for the Apple TV remote's swipes (`createService`), and whether iOS then counts that service as an attached keyboard. Also untried: a simulated hardware keyboard on an iPad simulator.
 
 ## Not built
 
@@ -70,7 +71,7 @@ If every query to a connected device times out, read the state of Apple's device
 - Deleting a saved report, and replacing a whole app container.
 - A click of the Apple TV remote's touch surface (item 2 of the next list).
 - Accented letters in `type` on an Apple Watch: their long-press row is not in the keyboard's tree.
-- `hide-keyboard`: nothing the tool can send dismissed an iPhone's software keyboard in every field tried. Return did in a single-line SwiftUI field and did not in Settings' empty search field, where Escape, a tap beside the field and swipes on the list and on the keyboard did not either; only the app's own close button did ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)). On a simulator a simulated hardware keyboard hides it dependably, in every field tried, until it is switched off ([record](verification/simulators.md#a-simulated-hardware-keyboard-hides-the-software-keyboard)), so it is a state to build as a simulator setting rather than an action.
+- `hide-keyboard` as an action: nothing the tool can send dismissed an iPhone's software keyboard in every field tried ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)). A simulator has a state instead, `settings --hardware-keyboard on`, which keeps the software keyboard away until it is switched off ([guide](guides/device-settings.md#a-simulated-hardware-keyboard)). A physical device has no route (see the open questions).
 
 ## Not to be built, by decision
 

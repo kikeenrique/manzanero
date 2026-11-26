@@ -389,6 +389,16 @@ int ADCSimulatorSetHingeAngle(void *owner, double degrees, ADCInputShouldStop sh
 /// sample, then cancels the connection, which ends the stream. Read-only.
 int ADCSimulatorReadHingeAngle(void *owner, double timeoutSeconds, ADCInputShouldStop shouldCancel,
                                void (^sink)(const uint8_t *, size_t), char *error, size_t errorCapacity);
+/// Whether the simulator counts a hardware keyboard as attached:
+/// -[SimDevice setHardwareKeyboardEnabled:keyboardType:error:], which the
+/// simulator's CoreSimulatorBridge turns into GraphicsServices'
+/// GSEventSetHardwareKeyboardAttachedWithCountryCodeAndType(enabled, 0, type).
+/// `keyboardType` is the HID standard keyboard type: 0 ANSI, 1 ISO, 2 JIS.
+/// While attached, iOS shows no software keyboard. The state lasts until it
+/// is switched off or the simulator shuts down. Booted simulators only.
+/// Zero; ADCInputOutcomeUnknown when the call was made and failed; another
+/// non-zero status when nothing was sent.
+int ADCSimulatorSetHardwareKeyboard(void *owner, int enabled, uint8_t keyboardType, char *error, size_t errorCapacity);
 /// Host-only availability of the dynamically resolved Apple interfaces, grouped
 /// by capability. Loads the listed frameworks with the operations' own flags and
 /// looks up symbols, classes and selectors; never calls a resolved function,

@@ -405,5 +405,7 @@ The keyboard was read from the foreground app's tree: the keyboard host (`UIInpu
 | The same with type 2, then `NO` | The same |
 | With the state off, Settings relaunched | No Hardware Keyboard row; the search field pressed showed the keyboard (32 keys visible) |
 
+The same day, after `settings --hardware-keyboard` was built on this call: with the probe's SwiftUI field focused and the keyboard up, `settings --hardware-keyboard on` answered `status: set` (exit 0) and the keyboard left the screen (no key visible); `type abc` filled the field and its bound value; `settings --hardware-keyboard off` answered `set` and the keyboard came back in the still focused field (32 keys visible, screenshot). `doctor` listed `simulator-hardware-keyboard` as available.
+
 The simulator was left with the state off, as found. Not tried: an iPad simulator (whose keyboard and Hardware Keyboard settings differ), a multi-line field, a web field, and the keyboard's language with the state on (Settings' Hardware Keyboard page was not opened).
 

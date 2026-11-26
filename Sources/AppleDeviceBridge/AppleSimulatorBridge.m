@@ -734,6 +734,29 @@ int ADCSimulatorDisplayInfo(void *owner, void (^sink)(const uint8_t *, size_t), 
     }
 }
 
+// MARK: - Hardware keyboard
+
+int ADCSimulatorSetHardwareKeyboard(void *owner, int enabled, uint8_t keyboardType, char *error, size_t capacity) {
+    @autoreleasepool {
+        if (!owner) return ADCSimulatorFail(error, capacity, @"Simulator device is not open.");
+        if (keyboardType > 2) return ADCSimulatorFail(error, capacity, @"Invalid keyboard type; it must be 0 (ANSI), 1 (ISO) or 2 (JIS). Nothing was sent.");
+        if (ADCPrepareCoreSimulator(0, error, capacity)) return 1;
+        if (!ADCClassResponds("SimDevice", @[@"setHardwareKeyboardEnabled:keyboardType:error:"], @[]))
+            return ADCSimulatorFail(error, capacity, @"CoreSimulator lacks -[SimDevice setHardwareKeyboardEnabled:keyboardType:error:]; nothing was sent.");
+        ADCSimulatorOwner *lifetime = (__bridge ADCSimulatorOwner *)owner;
+        ADCSimulatorInfo info;
+        if (ADCReadDevice(lifetime.device, &info, error, capacity)) return 1;
+        if (!info.booted) return ADCSimulatorFail(error, capacity, [NSString stringWithFormat:@"The simulator is %s, not Booted; nothing was sent.", info.state]);
+        NSError *failure = nil;
+        BOOL done = ((BOOL (*)(id, SEL, BOOL, unsigned char, NSError **))objc_msgSend)(lifetime.device,
+            NSSelectorFromString(@"setHardwareKeyboardEnabled:keyboardType:error:"), enabled ? YES : NO, keyboardType, &failure);
+        if (done) return 0;
+        ADCSimulatorFail(error, capacity, [NSString stringWithFormat:@"CoreSimulator could not change the hardware keyboard: %@",
+                                                    failure.localizedDescription ?: @"no detail"]);
+        return ADCInputOutcomeUnknown;
+    }
+}
+
 // MARK: - Hinge angle (iPhone Duo)
 
 /// {value, unit: {symbol, converter: {coefficient, constant}}}, the shape

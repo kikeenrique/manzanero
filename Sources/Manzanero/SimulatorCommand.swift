@@ -21,7 +21,9 @@ struct SimulatorInput: Sendable, Equatable {
     static let inputOperations = touchOperations + gestureOperations + ["button", "key", "type"] + familyOperations
     /// Apple TV, Apple Watch and iPhone Duo controls (docs/guides/apple-watch.md).
     static let familyOperations = ["remote", "crown"] + SimulatorHinge.operations
-    static let operations = accessibilityOperations + inputOperations
+    static let operations = accessibilityOperations + inputOperations + stateOperations
+    /// Simulator states that stay until changed back (`settings --hardware-keyboard`).
+    static let stateOperations = [SimulatorHardwareKeyboard.operation]
     /// Operations that exist for physical devices but not yet for simulators.
     static let unimplemented = ["paste", "wake"]
 
@@ -111,6 +113,8 @@ struct SimulatorInput: Sendable, Equatable {
             operands = [String(try SimulatorHinge.degrees(operands[0]))]
         case SimulatorHinge.angleOperation:
             guard operands.isEmpty else { throw CommandFailure.usage(SimulatorHinge.usage) }
+        case SimulatorHardwareKeyboard.operation:
+            operands = try SimulatorHardwareKeyboard.validated(operands)
         case "type":
             operands = try DirectPhysicalTyping.operands(operands, subject: "Simulator")
         default:
@@ -175,6 +179,8 @@ struct SimulatorInput: Sendable, Equatable {
             plan["execution"] = "Read the simulator's display information (dtdeviceinfod) twice around planning: awake primary display and its orientation, which rotates the coordinates into the portrait-native digitizer as on a phone. Then in-process host XPC to the simulator's dtuhidd (com.apple.coredevice.feature.remote.hid.digitizer): readiness barrier, the physical Indigo digitizer schedule\(samples.first?.second == nil ? "" : " with both contacts in each event (pointOne, pointTwo)"), release on stop, completion barrier and a short drain before disconnect. When the interface is on another display than the primary one (an unfolded iPhone Duo's LCD-1, which Indigo digitizer events do not reach), the same samples go as Universal HID complete-state reports to that display's touchscreen instead. No helper executable or automatic replay."
         } else if SimulatorHinge.operations.contains(operation) {
             plan.merge(SimulatorHinge.plan(self)) { $1 }
+        } else if operation == SimulatorHardwareKeyboard.operation {
+            plan.merge(SimulatorHardwareKeyboard.plan(self)) { $1 }
         } else if Self.inputOperations.contains(operation) {
             plan["backend"] = DirectSimulatorInput.backend
             plan["operands"] = operands
@@ -248,6 +254,8 @@ struct SimulatorEnvironment: Sendable {
     var hinge: @Sendable (String, Double) throws -> Void = SimulatorHinge.set
     /// One hinge-angle sample as JSON (read-only).
     var hingeAngle: @Sendable (String) throws -> Data = SimulatorHinge.readAngle
+    /// Whether the simulator counts a hardware keyboard as attached.
+    var hardwareKeyboard: @Sendable (String, Bool) throws -> Void = SimulatorHardwareKeyboard.set
     /// Waits between display reads (fold and unfold); cancellation ends it.
     /// It blocks the command service's own thread, as timed input does, so no
     /// other command of this service runs between the event and the check.

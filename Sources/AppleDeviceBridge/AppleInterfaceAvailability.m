@@ -167,6 +167,12 @@ static const ADCRequirementSpec ADCSimulatorHinge[] = {
     ADC_FILE("/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/Resources/Platforms/iphoneos/Library/LaunchDaemons/com.apple.coredevice.dtuhidd.plist"),
     ADC_FILE("/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/Resources/Platforms/iphoneos/Library/LaunchDaemons/com.apple.coredevice.dtdeviceinfod.plist"),
 };
+// Simulator settings --hardware-keyboard: CoreSimulator's own call, which the
+// simulator's CoreSimulatorBridge turns into GraphicsServices' attach call.
+static const ADCRequirementSpec ADCSimulatorHardwareKeyboard[] = {
+    ADC_CORESIMULATOR_DEVICE,
+    ADC_METHOD("SimDevice", "setHardwareKeyboardEnabled:keyboardType:error:"),
+};
 // Simulator tree, press/scroll by id or label and waits: archived
 // AXPTranslatorRequest objects through -[SimDevice sendAccessibilityRequestAsync:...].
 static const ADCRequirementSpec ADCSimulatorAccessibility[] = {
@@ -244,6 +250,8 @@ static const ADCCapabilitySpec ADCCapabilities[] = {
       ADCSimulatorInput, ADC_COUNT(ADCSimulatorInput) },
     { "simulator-hinge", "iPhone Duo simulator fold, unfold and hinge through host XPC to dtuhidd's vendor-defined HID service, confirmed with display information from dtdeviceinfod; the hinge angle from its monitormotion stream", 0, 1,
       ADCSimulatorHinge, ADC_COUNT(ADCSimulatorHinge) },
+    { "simulator-hardware-keyboard", "Simulator settings --hardware-keyboard: whether the simulator counts a hardware keyboard as attached, through CoreSimulator's setHardwareKeyboardEnabled:keyboardType:error:", 0, 1,
+      ADCSimulatorHardwareKeyboard, ADC_COUNT(ADCSimulatorHardwareKeyboard) },
     { "simulator-accessibility", "Simulator accessibility (tree, press/scroll/set-value by exact selector, waits) through CoreSimulator AXPTranslator requests", 0, 1,
       ADCSimulatorAccessibility, ADC_COUNT(ADCSimulatorAccessibility) },
     { "keyed-archive-uid", "Reading keyed-archive UID values in AX archives and decode-ax-archive", 0, 1,

@@ -633,8 +633,8 @@ extension ManzaneroCLI {
     }
 
     struct Settings: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "settings", abstract: "Read, or set, appearance, text size, contrast, reduced motion, VoiceOver, StandBy or biometric enrolment.",
-            discussion: "Without options it reads the current values (devicectl device info appearance: userInterfaceStyle, textSize, increaseContrast, reduceMotion and others), read-only, so a change can be put back as it was. With options it changes them: \(settingsCaveat) An accessibility text size also turns Larger Accessibility Sizes on.")
+        static let configuration = CommandConfiguration(commandName: "settings", abstract: "Read, or set, appearance, text size, contrast, reduced motion, VoiceOver, StandBy, biometric enrolment or a simulator's hardware keyboard.",
+            discussion: "Without options it reads the current values (devicectl device info appearance: userInterfaceStyle, textSize, increaseContrast, reduceMotion and others), read-only, so a change can be put back as it was. With options it changes them: \(settingsCaveat) An accessibility text size also turns Larger Accessibility Sizes on. --hardware-keyboard is not devicectl but CoreSimulator's own call, for a booted simulator only; a physical device is refused before it is contacted.")
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Option(help: ArgumentHelp("light or dark.", valueName: "style")) var appearance: String?
@@ -647,11 +647,17 @@ extension ManzaneroCLI {
         @Option(help: ArgumentHelp("With --standby show: keep StandBy up this long, 1...600 seconds, and wait for it.", valueName: "seconds")) var standbySeconds: String?
         @Option(help: ArgumentHelp("on or off enrols or removes Face ID (Touch ID) biometrics, so an app's biometric prompt can appear; state reads the enrolment, read-only; match or nomatch answers the prompt on a simulator's screen with a matching or a non-matching face (simulators only). Alone, in a call of its own.", valueName: "state"),
                 completion: .list(["on", "off", "state", "match", "nomatch"])) var biometrics: String?
+        @Option(help: ArgumentHelp("on or off, simulators only: the simulator counts a hardware keyboard as attached, so iOS shows no software keyboard and an app lays itself out as if none were on screen; type, set-value and fill still enter text. It stays on until switched off or the simulator shuts down, and cannot be read back. Alone, in a call of its own.", valueName: "state"),
+                completion: .list(SimulatorHardwareKeyboard.states)) var hardwareKeyboard: String?
         func request(_ target: Target) throws -> CommandRequest {
             let own = [("--voiceover", voiceover), ("--standby", standby), ("--standby-seconds", standbySeconds), ("--biometrics", biometrics)]
                 .flatMap { name, value in value.map { [name, $0] } ?? [] }
             let appearancePairs = [("--appearance", appearance), ("--text-size", textSize), ("--increase-contrast", increaseContrast), ("--reduce-motion", reduceMotion)]
                 .flatMap { name, value in value.map { [name, $0] } ?? [] }
+            if let hardwareKeyboard {
+                guard own.isEmpty, appearancePairs.isEmpty else { throw CommandFailure.usage(SimulatorHardwareKeyboard.usage) }
+                return try SimulatorHardwareKeyboard.request(target, hardwareKeyboard)
+            }
             if !own.isEmpty, !appearancePairs.isEmpty {
                 throw CommandFailure.usage("settings takes --voiceover, --standby or --biometrics alone, in a call of its own: each is a devicectl subcommand of its own.")
             }

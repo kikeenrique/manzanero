@@ -5,6 +5,7 @@ Five commands that change or read a target's state through Apple's `devicectl`, 
 ```sh
 manzanero rotate landscape-left --simulator <UUID>          # portrait, portrait-upside-down, landscape-left, landscape-right
 manzanero settings --appearance dark --text-size accessibility-large --increase-contrast on --reduce-motion off --simulator <UUID>
+manzanero settings --hardware-keyboard on --simulator <UUID>   # simulators only; off puts it back
 manzanero location 40.4168,-3.7038 --simulator <UUID>
 manzanero location --simulator <UUID> -- -33.8688,151.2093  # a coordinate that begins with '-' goes after --
 manzanero location --clear --simulator <UUID>
@@ -23,11 +24,25 @@ MCP: `device_settings` (`operation`: `rotate`, `settings`, `location`, `status-b
 | `settings --voiceover on\|off` | `device settings voiceover --enable` / `--disable` | Alone, in a call of its own (since 2026-11-23). VoiceOver changes how every touch is taken, so turn it off again after a check |
 | `settings --standby show\|hide` | `device settings standby --show` / `--hide` | Alone, in a call of its own (since 2026-11-23); `--standby-seconds 1…600` with `show` keeps StandBy up that long and waits (devicectl's own timeout is set 30 s longer). Apple presents StandBy only from the lock screen |
 | `settings --biometrics on\|off\|state` | `device settings biometrics --enable` / `--disable` / no switch | Alone, in a call of its own (since 2026-11-24). `on` enrols Face ID (or Touch ID), so an app's biometric prompt can appear, for example to be answered by a person in a `handoff`; `off` removes it; `state` reads each type and whether it is enabled, read-only (MCP `read_settings` with `biometrics: true`). On a simulator only, `match` and `nomatch` answer the prompt on its screen with a matching or a non-matching face (or finger): `simctl spawn <UUID> notifyutil -p com.apple.BiometricKit_Sim.fingerTouch.<outcome> -p com.apple.BiometricKit_Sim.pearl.<outcome>`, the notifications the simulator's BiometricKit listens for; a device is refused, since its sensor takes only a real face. A failed match leaves Face ID's own alert, in `LocalAuthenticationUIService`'s tree with identifiers that do not depend on the language: `com.apple.localauthentication.ax.authentication.button.cancel` and `….button.try-again`, pressed with `--pid` of that process |
+| `settings --hardware-keyboard on\|off` | Not devicectl: CoreSimulator's own call | Simulators only, alone in a call of its own (since 2026-11-26); a device is refused before it is contacted. See [below](#a-simulated-hardware-keyboard). MCP `device_settings` with `hardware_keyboard` |
 | `location` | `device simulate location coordinate` / `clear` | Decimal degrees, latitude −90…90 and longitude −180…180 |
 | `status-bar` | `device simulate statusBar override` / `clear`, simulators only: the iPhone 13 mini answered that the capability is not supported, so a device is refused before it is contacted | `--time` (text), `--battery-level 0…100`, `--battery-state draining\|charging\|charged`, `--wifi-bars 1…3`, `--cellular-bars 1…5` (each also sets its mode to active), `--data-network` (hide, wifi, hotspot, 1x, GPRS, Edge, UMTS, 4G, LTE, LTEA, LTEPlus, 5G, 5GPlus, 5GUWB, 5GUC) |
 | `clipboard` | `device pasteboard paste` | The first item's text, at most 1 MiB, with `contentType` and `bytes`; `empty: true` when there is nothing. devicectl writes the text to its stdout and its JSON to a file of the run, which is deleted afterwards |
 
 Every command has a `--dry-run` plan, the invocation above, and each value is checked before any device is contacted. On a device, each first checks Developer Mode as `launch` does.
+
+## A simulated hardware keyboard
+
+`settings --hardware-keyboard on` makes a booted simulator count a hardware keyboard as attached, as Device Hub's per-simulator "Simulate Hardware Keyboard" switch does, and `off` detaches it. While it is on, iOS shows no software keyboard: a field that already has focus loses its keyboard and keeps focus, and a field focused later gets none. Nothing takes its place on the screen.
+
+- What changes for the app: it lays itself out as if no keyboard were on screen (Settings' search bar stays at the bottom of the screen, for example), so a check of keyboard avoidance, or of a layout that moves above the keyboard, sees other behaviour with it on. Turn it off for such a check.
+- What does not: `type`, `set-value`, `fill` (by either route) and `detect-layout` work as before (`key` was not tried with it on); the keyboard layout stays the simulator's own (`hw=` in its input mode).
+- Settings › General › Keyboard lists a Hardware Keyboard page while it is on.
+- It stays on until `off` or until the simulator shuts down; a reboot starts with it off. CoreSimulator has no call that reads it, so the result says `stateReadable: false`; with it on, a focused field's keyboard elements are in the tree but below the screen and not `visible`.
+- The call is `-[SimDevice setHardwareKeyboardEnabled:keyboardType:error:]`; the simulator's CoreSimulatorBridge turns it into GraphicsServices' attach call, with the byte as the HID standard keyboard type (0 ANSI, 1 ISO, 2 JIS). The tool sends 0. `doctor` lists it as `simulator-hardware-keyboard`.
+- A physical device is refused before it is contacted: no known interface makes a device count a keyboard as attached. An iPad simulator was not tried.
+
+Observed on an iPhone simulator ([record](../verification/simulators.md#a-simulated-hardware-keyboard-hides-the-software-keyboard)).
 
 ## Observed on the simulator
 
