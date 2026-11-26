@@ -15,7 +15,6 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime.
    - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
 3. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
-4. **`slider`'s corrections on a device.** On the iPhone 13 mini a long drag went 6 to 8 points beyond its plan and a short one 2, so shortening a correction by the last drag's surplus left the drag after every long one with no travel (it moved the value 0 or 4 points), and a run to 10 used all four drags ([record](verification/iphone.md#key-fill-slider-and-frames---stdout-on-the-phone)). A model that fits both the device and the simulator's steady nine points is needed, tried on both, with the scripted slider in `SliderCommandTests` taught the device's numbers.
 
 ## Hardware runs owed
 

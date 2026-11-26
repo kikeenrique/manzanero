@@ -717,3 +717,26 @@ Against the [simulator](simulators.md#sliders-on-a-simulator) (long drags 9 to 1
 **`frames --stdout`** is recorded in [media](media.md#frames---stdout-on-the-phone). It needs the hardware UDID, as every native media command does: with the phone's name it was refused before any connection ("Provide an explicit hardware UDID").
 
 The phone was left with the probe in front on its default screen, relaunched without options. Screenshots were deleted after reading.
+
+## `slider` after the lead-in in small steps, and `frames` by name
+
+**2026-11-26**, the iPhone 13 mini (iOS 27.2.1) on its cable, macOS 27.2.1, Xcode 27.2 (27B52), in the probe (`-ProbeSwiftUI YES`), on the human owner's word to fix the two findings of the run [above](#key-fill-slider-and-frames---stdout-on-the-phone). What the drag was changed to, and why, is in the [simulator record](simulators.md#sliders-after-the-lead-in-in-small-steps).
+
+| Target, from | Drags: before → after (finger's travel in percentage points) | Status |
+| --- | --- | --- |
+| 70, from 25 | 25 → 73 (+41.6); 73 → 70 (+1.4, behind the thumb) | `reached` 70 |
+| 0, from 70 | 70 → 0, past the end | `reached` 0 |
+| 100, from 0 | 0 → 100, past the end | `reached` 100 |
+| 30, from 100 | 100 → 26 (−66.6); 26 → 31 (+1.4) | `reached` 31 |
+| 50, from 31 | 31 → 49 (+15.6) | `reached` 49 |
+| 90, from 49 | 49 → 92 (+37.6) | `reached` 92 |
+| 10, from 92 | 92 → 5 (−78.6); 5 → 10 (+1.6) | `reached` 10 |
+| 65, from 10 | 10 → 68 (+51.6); 68 → 66 (+1.4, behind the thumb) | `reached` 66 |
+| 33, from 66 | 66 → 30 (−29.6); 30 → 33 (−1.4, behind the thumb) | `reached` 33 |
+| 5, from 33 | 33 → 3 (−24.6) | `reached` 3 |
+| 95, from 3 | 3 → 100 (+88.6); 100 → 95 (−1.6) | `reached` 95 |
+| 52, from 95 | 95 → 49 (−39.6); 49 → 52 (−1.4, behind the thumb) | `reached` 52 |
+
+Twelve targets, all reached within the default tolerance of 2, five in one drag and seven in two, where the run above took up to four and sent drags that planned no travel. A short correction added about 3.5 points on this phone (10 points of its 296) and a long drag about 6.
+
+**`frames` by the device's name.** `frames <directory> --count 2 --device <name>` captured two pictures, `stopReason: count`, where the run above was refused for want of a hardware UDID: `record` and `frames` now read the UDID from the device's details, as the accessibility commands do.

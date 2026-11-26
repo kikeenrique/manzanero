@@ -409,3 +409,25 @@ The same day, after `settings --hardware-keyboard` was built on this call: with 
 
 The simulator was left with the state off, as found. Not tried: an iPad simulator (whose keyboard and Hardware Keyboard settings differ), a multi-line field, a web field, and the keyboard's language with the state on (Settings' Hardware Keyboard page was not opened).
 
+
+## Sliders after the lead-in in small steps
+
+**2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52), macOS 27.2.1, the probe's SwiftUI slider (`-ProbeSwiftUI YES`, 323 points of travel for the thumb's centre). The slider's corrections had been found wasteful on a phone ([record](iphone.md#key-fill-slider-and-frames---stdout-on-the-phone)), and a first fix (long and short drags' surpluses kept apart) still left two of fourteen targets unreached here: a correction that planned half a point of travel moved the value 7.
+
+**What a drag's shape does**, measured with `gesture` sequences from 50%, two or three times each, as the thumb's movement beyond the finger's own travel:
+
+| Lead-in | Travel planned | Beyond the finger's travel |
+| --- | --- | --- |
+| One jump of 24 points away and back (as built) | 120 points | 16 to 17 points |
+| The same | 15 points | 8 points, and once 21 |
+| The same, with 300 ms at rest before lifting | 120, 15 | The same: the pause changes nothing |
+| None | 120 points, 30 points | 3 to 4 points short, 12 points short |
+| 16 points away and back in 2-point steps every 20 ms | 15 points | 9.5, 9.5, 9.5 |
+| The same, 24 and 12 points | 15 points | 9.5 to 9.9; 7.9 to 9.5 |
+| The same, 16 points | 8 points backward | 9.6 to 11.9 |
+| The same | 120 points | 17 to 20.5 |
+| The same | None | 11, 18, 20 |
+
+So the slider takes hold of the contact once it has moved about 10 points and keeps that distance to it. With the lead-in as one jump, the hold fell at the far point on some drags and on the way back on others; in small steps it falls at the same place. A contact that ends where it began is the one unsteady case, and a long drag adds about as much again.
+
+**`slider` rebuilt on that**: a lead-in of 16 points in 2-point steps, a first drag that aims short by 10 points, later ones by what the last drag of their kind added (a correction may end behind its own start), and no drag that ends within 4 points of where it began. Sixteen targets in a row, each from the last: 70, 0, 100, 30, 50, 90, 10, 65, 33, 67, 5, 95, 48, 52, 97, 3. All `reached` within the default tolerance of 2 (eleven of them within 1), seven in one drag and nine in two.

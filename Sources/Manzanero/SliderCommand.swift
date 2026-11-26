@@ -149,27 +149,55 @@ struct SliderCommand: Sendable, Equatable {
         return frame.x + inset + max(0, min(100, percent)) / 100 * (frame.width - 2 * inset)
     }
 
-    /// How far the contact first moves away from the target, in points.
-    static let leadIn = 24.0
-    static let leadInMilliseconds = 120
+    /// A drag over at least this many percentage points is a long one,
+    /// whose surplus is measured apart from a short correction's.
+    static let longDragPercent = 25.0
+
+    /// How far the contact first moves away from the target, in points, in
+    /// steps of `leadInStep` points every `leadInStepMilliseconds`.
+    static let leadIn = 16.0
+    static let leadInStep = 2.0
+    static let leadInStepMilliseconds = 20
     static let frameMilliseconds = 30
+    /// What a drag moves the thumb beyond the finger's own travel, in
+    /// points, before any drag has been measured: a slider takes hold of
+    /// the contact once it has moved about this far, during the lead-in
+    /// away from the target, and keeps that distance to it afterwards.
+    static let grabOffset = 10.0
+    /// The least the contact's end point differs from its start, in points:
+    /// a contact that came back to where it began moved the thumb by
+    /// anything between 11 and 20 points.
+    static let leastTravel = 4.0
 
     /// One contact as a gesture sequence: down on the thumb, a lead-in of
-    /// `leadIn` points away from the target and back (a slider took no move
-    /// of about ten points that started straight from rest), then the move
-    /// to the end point in steps of 30 ms over `dragSeconds`, then up.
+    /// `leadIn` points away from the target and back in small steps, then
+    /// the move to the end point in steps of 30 ms over `dragSeconds`, then
+    /// up. The lead-in is what makes the slider take the contact (it took
+    /// no move of about ten points that started straight from rest), and
+    /// its small steps are what make the point where it takes hold the same
+    /// every time: as one jump of 24 points and back, the slider took hold
+    /// at the far point on some drags and on the way back on others, and
+    /// the thumb ended 8 or 24 points beyond the finger's travel.
     /// `toward` is the target's side: +1 right, -1 left. Normalized coordinates.
     static func path(from: Double, to: Double, toward: Double, y: Double, interface: (width: Double, height: Double))
         -> (sequence: String, from: Double, to: Double, y: Double)
     {
         func normal(_ x: Double) -> Double { min(max(x / interface.width, 0), 1) }
-        let away = -toward * leadIn
-        let back = min(max(from + away, 1), interface.width - 1)
         let ny = min(max(y / interface.height, 0), 1)
-        var frames: [(Int, Double?)] = [(0, normal(from)), (leadInMilliseconds, normal(back)), (2 * leadInMilliseconds, normal(from))]
+        var frames: [(Int, Double?)] = [(0, normal(from))]
+        let leadSteps = Int(leadIn / leadInStep)
+        for step in 1...leadSteps {
+            let x = from - toward * leadIn * Double(step) / Double(leadSteps)
+            frames.append((step * leadInStepMilliseconds, normal(min(max(x, 1), interface.width - 1))))
+        }
+        for step in 1...leadSteps {
+            let x = from - toward * leadIn * Double(leadSteps - step) / Double(leadSteps)
+            frames.append(((leadSteps + step) * leadInStepMilliseconds, normal(min(max(x, 1), interface.width - 1))))
+        }
+        let start = 2 * leadSteps * leadInStepMilliseconds
         let steps = max(1, Int(dragSeconds * 1000) / frameMilliseconds)
         for step in 1...steps {
-            frames.append((2 * leadInMilliseconds + step * frameMilliseconds, normal(from + (to - from) * Double(step) / Double(steps))))
+            frames.append((start + step * frameMilliseconds, normal(from + (to - from) * Double(step) / Double(steps))))
         }
         frames.append(((frames.last?.0 ?? 0) + frameMilliseconds, nil))
         let json = frames.map { time, x in
@@ -196,11 +224,16 @@ struct SliderCommand: Sendable, Equatable {
             "tolerancePercent": tolerance, "route": "drag",
             "setValue": "not used: system sliders acknowledged it without changing their value"]
         var current = start, reading = first
-        // Measured on a simulator: a drag moved the value by what it planned
-        // plus a surplus toward the target, about nine points for a long drag
-        // and four to six for a short correction. Each drag's surplus is
-        // measured and the next one aims short by the last one.
-        var surpluses: [Double] = []
+        // The thumb ends where the finger does plus the distance at which
+        // the slider took hold of it, toward the target: about ten points
+        // for a short drag, steadily, and nearer twenty for a long one,
+        // measured on a simulator. Each kind's surplus is measured apart
+        // (a long drag's says nothing about a correction's) and the next
+        // drag of that kind aims short by it, ending behind its own start
+        // when the distance left is less than the surplus. For a
+        // correction the smaller of the last two is used, so one drag that
+        // went further does not skew the next.
+        var longSurplus: Double?, shortSurpluses: [Double] = []
         var drags: [[String: Any]] = []
         var status = abs(current - percent) <= tolerance ? "already-there" : "not-reached"
         do {
@@ -208,9 +241,14 @@ struct SliderCommand: Sendable, Equatable {
                 let frame = reading.frame
                 let usable = frame.width - 2 * min(Self.thumbInset, frame.width / 4)
                 let toward: Double = percent >= current ? 1 : -1
-                let surplus = surpluses.last ?? 0
+                let remaining = percent - current
+                let long = abs(remaining) >= Self.longDragPercent
+                let prior = Self.grabOffset / usable * 100
+                let surplus = long ? (longSurplus ?? prior) : (shortSurpluses.suffix(2).min() ?? prior)
                 let from = Self.thumbX(current, frame: frame)
-                var planned = percent - current - toward * surplus
+                let least = Self.leastTravel / usable * 100
+                var planned = remaining - toward * surplus
+                if abs(planned) < least { planned = (planned < 0 ? -1 : 1) * least }
                 // Past the ends, so the thumb stops at them.
                 if percent <= 0 || percent >= 100 { planned = (percent - current) + toward * Self.thumbInset / usable * 100 }
                 let to = min(max(from + planned / 100 * usable, frame.x - Self.thumbInset), frame.x + frame.width + Self.thumbInset)
@@ -233,9 +271,10 @@ struct SliderCommand: Sendable, Equatable {
                     if drags.count == 1 { status = "not-moved"; break }
                     // A correction shorter than a stepped slider's step
                     // moves nothing: aim the next one at the target itself.
-                    surpluses.append(0)
+                    if long { longSurplus = 0 } else { shortSurpluses.append(0) }
                 } else {
-                    surpluses.append(toward * (moved - (to - from) / usable * 100))
+                    let measured = toward * (moved - (to - from) / usable * 100)
+                    if long { longSurplus = measured } else { shortSurpluses.append(measured) }
                 }
             }
         } catch let failure as CommandFailure where !drags.isEmpty || failure.inputSent != .none {
@@ -253,6 +292,6 @@ struct SliderCommand: Sendable, Equatable {
         ["operation": Self.operation, "platform": target.platform.rawValue, "device": target.identifier, "selector": selector.json,
          "pid": pid.map { Int($0) as Any } ?? NSNull(), "requestedPercent": percent, "tolerancePercent": tolerance, "route": "drag",
          "maximumDrags": Self.maximumDrags, "dragSeconds": NSDecimalNumber(string: String(Self.dragSeconds)),
-         "execution": "Read a tree; the element must match once, carry the adjustable trait, be wider than tall and report its value as a percentage. Put one contact on the thumb's centre for the current value, move it \(Self.leadIn) points away from the target and back, then to the target's point in \(Self.dragSeconds) s (one gesture sequence, a frame every \(Self.frameMilliseconds) ms), both points computed from the frame with the thumb's half width (\(Self.thumbInset) points) inside each end; wait, read the element again by its handle; correct at most \(Self.maximumDrags - 1) more times, aiming short by the surplus the last drag moved beyond what it planned. Stops when within the tolerance, when a drag moved nothing, or after \(Self.maximumDrags) drags. No set-value. Nothing is queried by this dry run."]
+         "execution": "Read a tree; the element must match once, carry the adjustable trait, be wider than tall and report its value as a percentage. Put one contact on the thumb's centre for the current value, move it \(Self.leadIn) points away from the target and back in small steps, then to the target's point in \(Self.dragSeconds) s (one gesture sequence, a frame every \(Self.frameMilliseconds) ms), both points computed from the frame with the thumb's half width (\(Self.thumbInset) points) inside each end; wait, read the element again by its handle; correct at most \(Self.maximumDrags - 1) more times, aiming short by the surplus the last drag of its kind (long, or a short correction) moved beyond what it planned. Stops when within the tolerance, when a drag moved nothing, or after \(Self.maximumDrags) drags. No set-value. Nothing is queried by this dry run."]
     }
 }

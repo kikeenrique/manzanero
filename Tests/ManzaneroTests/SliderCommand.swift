@@ -72,18 +72,26 @@ struct SliderCommandTests {
         _ = sequence
         let frames = try #require((try JSONSerialization.jsonObject(with: Data(path.sequence.utf8)) as? [String: Any])?["frames"] as? [[String: Any]])
         let xs = frames.compactMap { (($0["touches"] as? [[String: Any]])?.first?["x"] as? NSNumber)?.doubleValue }
-        #expect(abs(xs[0] - from / 402) < 0.0001 && xs[1] < xs[0] && abs(xs[2] - xs[0]) < 0.0001)
+        // Eight small steps away from the target and eight back, then the drag.
+        #expect(abs(xs[0] - from / 402) < 0.0001 && xs[1] < xs[0] && abs(xs[1] - xs[0]) * 402 < 2.01)
+        #expect(abs(xs[8] - (from - 16) / 402) < 0.0001 && abs(xs[16] - xs[0]) < 0.0001)
         #expect(abs((xs.last ?? 0) - 300 / 402) < 0.0001 && (frames.last?["touches"] as? [Any])?.isEmpty == true)
     }
 
-    /// A slider that moves by what the finger planned plus a surplus toward
-    /// the target, as one did on a simulator.
+    /// A slider that takes hold of the contact during the lead-in and ends
+    /// where the finger does plus a surplus toward the target: `surplus`
+    /// percentage points for a drag of 25 points or more and `shortSurplus`
+    /// for a shorter one, as measured on a simulator (about 6 and 3).
     final class Scripted: @unchecked Sendable {
         var value: Double
         let surplus: Double
+        let shortSurplus: Double
         var gestures = 0
+        var travels: [Double] = []
         var frozen = false
-        init(value: Double, surplus: Double) { self.value = value; self.surplus = surplus }
+        init(value: Double, surplus: Double, shortSurplus: Double? = nil) {
+            self.value = value; self.surplus = surplus; self.shortSurplus = shortSurplus ?? surplus
+        }
 
         func steps() -> SliderCommand.Steps {
             SliderCommand.Steps(perform: { request in
@@ -93,7 +101,11 @@ struct SliderCommandTests {
                     let frames = ((try JSONSerialization.jsonObject(with: Data(input.operands[0].utf8)) as? [String: Any])?["frames"] as? [[String: Any]]) ?? []
                     let xs = frames.compactMap { (($0["touches"] as? [[String: Any]])?.first?["x"] as? NSNumber)?.doubleValue }
                     let planned = ((xs.last ?? 0) - xs[0]) * 402 / 323 * 100
-                    if !self.frozen { self.value = min(max(self.value + planned + (planned >= 0 ? self.surplus : -self.surplus), 0), 100).rounded() }
+                    // The lead-in goes away from the target.
+                    let toward: Double = xs[1] < xs[0] ? 1 : -1
+                    self.travels.append(planned)
+                    let extra = abs(planned) >= 25 ? self.surplus : self.shortSurplus
+                    if !self.frozen { self.value = min(max(self.value + planned + toward * extra, 0), 100).rounded() }
                     return CommandOutput(data: Data("{}".utf8))
                 }
                 return CommandOutput(data: SliderCommandTests.tree([SliderCommandTests.node("\(Int(self.value))%")]))
@@ -101,13 +113,31 @@ struct SliderCommandTests {
         }
     }
 
-    @Test func correctsBySurplusUntilWithinTolerance() async throws {
-        let scripted = Scripted(value: 25, surplus: 9)
-        let output = try await Self.slider(["--id", "level", "70", "--simulator", Self.simulator]).run(scripted.steps())
+    /// Long and short surpluses as measured, and some that are not: every
+    /// target is reached within the tolerance, a correction after a long
+    /// drag included, and no drag ends where it began (one that did moved
+    /// the thumb by anything between 11 and 20 points on a simulator).
+    @Test(arguments: [(6.0, 3.0), (3.0, 3.0), (9.0, 5.0), (7.0, 2.0), (4.0, 6.0)])
+    func reachesTheTargetWhateverTheSurpluses(long: Double, short: Double) async throws {
+        for (start, target) in [(25.0, "70"), (100.0, "30"), (92.0, "10"), (12.0, "65"), (50.0, "55"), (9.0, "5"), (91.0, "95")] {
+            let scripted = Scripted(value: start, surplus: long, shortSurplus: short)
+            let output = try await Self.slider(["--id", "level", target, "--simulator", Self.simulator]).run(scripted.steps())
+            let receipt = try #require(try JSONSerialization.jsonObject(with: output.data) as? [String: Any])
+            #expect(receipt["status"] as? String == "reached" && output.exitCode == 0, "\(start) to \(target): \(scripted.travels)")
+            #expect(abs(scripted.value - (Double(target) ?? 0)) <= 2 && scripted.gestures <= 3, "\(start) to \(target): \(scripted.travels)")
+            #expect(scripted.travels.allSatisfy { abs($0) >= 1 }, "a drag ended where it began: \(scripted.travels)")
+            #expect((receipt["drags"] as? [Any])?.count == scripted.gestures && receipt["route"] as? String == "drag")
+        }
+    }
+
+    /// With the surplus a simulator showed, a correction that has less to
+    /// go than the surplus ends behind its own start.
+    @Test func aCorrectionShorterThanTheSurplusEndsBehindItsStart() async throws {
+        let scripted = Scripted(value: 50, surplus: 6, shortSurplus: 3)
+        let output = try await Self.slider(["--id", "level", "52", "--tolerance", "0.5", "--simulator", Self.simulator]).run(scripted.steps())
         let receipt = try #require(try JSONSerialization.jsonObject(with: output.data) as? [String: Any])
-        #expect(receipt["status"] as? String == "reached" && output.exitCode == 0)
-        #expect(abs(scripted.value - 70) <= 2 && (receipt["drags"] as? [Any])?.count == scripted.gestures && scripted.gestures <= SliderCommand.maximumDrags)
-        #expect(receipt["startPercent"] as? Double == 25 && receipt["route"] as? String == "drag")
+        #expect(receipt["status"] as? String == "reached" && scripted.value == 52 && scripted.gestures == 1)
+        #expect((scripted.travels.first ?? 0) < 0 && receipt["startPercent"] as? Double == 50)
     }
 
     @Test func sendsNothingWhenAlreadyThereAndStopsWhenTheThumbIsNotCaught() async throws {
