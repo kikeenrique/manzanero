@@ -651,6 +651,8 @@ So iOS counts that service as an attached hardware keyboard for as long as the c
 
 What this leaves: a `hide-keyboard` for a device has nothing to hide on this phone as the tool finds it; and the hardware-keyboard layout checks that were closed for want of an attached keyboard have a way to be run, with a held keyboard service standing in for one.
 
+Later: the probe's UIKit field has an empty input view on purpose ([probe](../internals/probe-app.md)), so it never shows a software keyboard on any device; the same evening the phone showed its software keyboard in the probe's SwiftUI field and in a web input ([record](#key-fill-slider-and-frames---stdout-on-the-phone)).
+
 ## Hardware keyboard layouts on the phone, with a keyboard service held
 
 **2026-11-26**, the same iPhone 13 mini (iOS 27.2.1, in Spanish), macOS 27.2.1, Xcode 27.2 (27B52), on the human owner's word for the one setting changed. This is the check closed on 2026-11-25 for want of an attached keyboard ([decision](../decisions.md#closed-by-triage-2026-11-25)). `KeyboardServiceProbeTests` held its keyboard service for nine minutes, which keeps Settings' Hardware Keyboard row on screen ([above](#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)); every step was a `press` by identifier, a `tree` before and after.
@@ -665,3 +667,53 @@ What this leaves: a `hide-keyboard` for a device has nothing to hide on this pho
 | `Automatic` again | `detect-layout` | `detected`, `spanish-iso`, as before the change |
 
 So the layout chosen there is the one the phone applies to the keys this tool sends, although the row is only offered while a keyboard counts as attached; `type --layout` and `detect-layout` agree with it for the three layouts tried. The setting was put back to `Automatic` and read back selected. Not tried: the keyboard type row (ANSI, and what its other values do to the thirteen layouts where the tables differ), the other language, and whether the chosen layout holds once the service is gone and the row with it (the last `detect-layout` ran while it was still held).
+
+## `key`, `fill`, `slider` and `frames --stdout` on the phone
+
+**2026-11-26, from about 19:25 local time, at `3880b4a`**, on the human owner's word for the iPhone 13 mini: iOS 27.2.1 (24B156), on its cable, display on, unlocked, no passcode asked (`readiness`), the phone in Spanish. macOS 27.2.1 (26B131), Xcode 27.2 (27B52). The probe was regenerated and installed with `build-run` before the runs, and a `tree` of its SwiftUI form showed `probe.swiftui.slider`. Only the probe was used. Every accessibility command ran on the tool's own tunnel (`serviceDirectory: own-tunnel`, `ownTunnelLink: cable`). `detect-layout --id probe.text.field` answered `detected`, `spanish-iso`, so text was typed with `--layout spanish-iso`. Each step was read back from a fresh `tree` (the probe's `probe.text.value` readout, or the SwiftUI form's `probe.swiftui.bound`, `probe.swiftui.changes` and `probe.swiftui.level`), with a screenshot where the screen mattered.
+
+**`key`**, in the probe's text field, focused and empty:
+
+| Step | Receipt | Observed |
+| --- | --- | --- |
+| `type 'hola mundo' --layout spanish-iso` | `dispatched` | The field held `hola mundo` |
+| `key a --modifier command` | `route: keyboard-schedule`, `sampleCount: 4`, usage 4 | The text unchanged; the screenshot showed all of it selected, with both selection handles |
+| `type x` | `dispatched` | The field held `x`: the typed character replaced the whole selection |
+| `key b --modifier shift` | `keyboard-schedule` | `xB` |
+| `key left`, then `key delete-forward` | `single-press`; `keyboard-schedule`, usage 76 | `x`: the character after the caret was deleted |
+| `key f5` | `keyboard-schedule`, usage 62 | Nothing: the field, its edit count and the screen were as before |
+
+**`fill`**:
+
+| Field | Command | Observed |
+| --- | --- | --- |
+| The probe's UIKit field (`probe.text.field`, holding `x`) | `fill --id probe.text.field 'Año café 🍏'` | `route: set-value`, `status: filled`; the readout `Año café 🍏`, 10 scalars, 15 UTF-8 bytes |
+| The same | `fill --keys --layout spanish-iso … 'Hola, ¿qué tal? ñ 42'` | `route: keys` (press `accepted`, Command-A, `type`), `filled`; the readout exactly that text, so the earlier text was replaced and `é` came through its dead key |
+| The same | `fill --keys --layout spanish-iso … 'manzana 🍏'` | Refused before any step, exit 64: spanish-iso cannot type U+1F34F, "No input sent"; the field's edit count unchanged |
+| The probe's reset button | `fill --id probe.touch.reset 'nada'` | Refused, exit 1: "the target does not report a settable value … nothing was sent", `state=not-sent`; the touch summary's counters and session unchanged |
+| The SwiftUI field (`-ProbeSwiftUI YES`, `probe.swiftui.field`) | `fill --id probe.swiftui.field 'Niño ünico €'` | `set-value`, `filled`; the bound value `Niño ünico €`, one change |
+| The same | `fill --keys --layout spanish-iso … 'Camión @ 7'` | `keys`, `filled`; the bound value `Camión @ 7`, the change count from 1 to 12 |
+| The probe's web input (`-ProbeWeb YES`, `--label "Web field" --index 2`) | `fill … 'web uno'` | `set-value` `acknowledged`, then `status: mismatch`, exit 1: the input kept its placeholder `Type here`, and the note named `fill --keys`; nothing retried |
+| The same | `fill --keys --layout spanish-iso … 'web dos ñ'` | `keys`, `filled`, `valueMatches: true`; the page itself sent `web-field:web dos ñ` to the native label |
+| The same, holding that text | `fill --keys … 'tres'` | `filled`; the input and the page's message `tres`, so Command-A selected the input's text in the page too |
+
+**The software keyboard.** In the UIKit field it never appeared, as the probe intends (that field has an empty input view). After the `fill --keys` runs the phone's Spanish software keyboard was on the screen, under the SwiftUI field and under the web input, while the keys this tool sends went on arriving. So this phone does show its software keyboard under the tool; the earlier [finding](#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide) of none was the probe's field, not the phone.
+
+**`slider`** on the SwiftUI slider (`probe.swiftui.slider`), with the software keyboard up below it. The slider's frame was 327 points wide from x 24 on a 375-point interface, so the tool's track for the thumb's centre was 296 points (15.5 in from each end). "Planned" is the finger's travel over that track in percent, "moved" what the value did; the surplus is how much further the value went in the drag's own direction.
+
+| Target, from | Drags: before → after (planned, surplus) | Status, accessibility value, the app's value |
+| --- | --- | --- |
+| 70, from 25 | 25 → 76 (+45, +6); 76 → 76 (0); 76 → 68 (−6, +2) | `reached` 68 |
+| 0, from 68 | 68 → 0, past the end | `reached` 0; 0.0 |
+| 100, from 0 | 0 → 100, past the end | `reached` 100; 100.0 |
+| 30, from 100 | 100 → 22 (−70, +8); 22 → 22 (0); 22 → 32 (+8, +2) | `reached` 32; 32.0 |
+| 50, from 32 | 32 → 51 (+18, +1) | `reached` 51; 51.4 |
+| 90, from 51 | 51 → 96 (+39, +6); 96 → 92 (0, moved 4 toward the target) | `reached` 92; 92.1 |
+| 10, from 92 | 92 → 2 (−82, +8); 2 → 6 (0, moved 4 toward it); 6 → 6 (0); 6 → 12 (+4, +2) | `reached` 12 in the fourth and last drag; 12.5 |
+| 65, from 12 | 12 → 72 (+53, +7); 72 → 68 (0, moved 4 toward it); 68 → 66 (+1, away from the target; moved −2) | `reached` 66; 65.7 |
+
+Against the [simulator](simulators.md#sliders-on-a-simulator) (long drags 9 to 10 points beyond their plan, short corrections 4 to 6): on the phone a long drag went 6 to 8 points beyond (1 for an 18-point drag) and a short one 2. Every target was reached within the default tolerance of 2, in one to four drags. But the correction model behaves differently here: it shortens a correction by the surplus of the drag before, and a long drag's surplus about equals the overshoot it left, so in all five runs that needed a correction after a long drag the next drag planned no travel at all: a contact down on the thumb, the 24-point lead-in away and back, and up. The six such drags (one more in the run to 10) moved the value 0 points three times and 4 points toward the target three times, and once the drag after one of them, shortened by those 4, aimed a point away from the target. A run therefore takes a drag more than it needs, and a target can run out of drags (10 used all four). Not fixed: capping the shortening (at half the remaining distance, say) would end the empty drags here, but it breaks the steady nine-point surplus the simulator showed and the unit tests model, so the fix is not clear from these runs; it is open in the [roadmap](../roadmap.md).
+
+**`frames --stdout`** is recorded in [media](media.md#frames---stdout-on-the-phone). It needs the hardware UDID, as every native media command does: with the phone's name it was refused before any connection ("Provide an explicit hardware UDID").
+
+The phone was left with the probe in front on its default screen, relaunched without options. Screenshots were deleted after reading.

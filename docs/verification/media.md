@@ -246,3 +246,16 @@ So after a restart the Apple TV's picture runs about 0.1 s, some three frames, l
 So a recording does not silence the Apple TV's own output (the human owner's question): the music went on aloud while the stream carried digital silence. Either Apple Music's protected audio is left out of the system audio the device streams, as FairPlay video is left out of its pictures, or the Apple TV's sound stream has never carried sound: every earlier Apple TV recording with `--audio` was made with nothing playing. The phone's stream carried the iOS probe's tone. Toggle a player only after reading its state: a blind `play-pause` started the music instead of pausing it.
 
 The same afternoon the tvOS probe got the iOS probe's tone ([a tone](../internals/probe-app.md#a-tone)), a sound with no DRM. Built onto the device with `build-run`, relaunched with `-ProbeTone YES` (`probe.tv.tone` read `playing`), with the human owner listening in the room at the volume as it was: a 20-second `record … --backend coredevice --audio` took 2009 sound packets, none lost, and the track held the beeps from start to end, at an RMS level of about 7940 and peaks of 16644 in every four-second stretch (the probe plays at half of full scale). The probe was closed at once. So the Apple TV's sound stream carries what the device plays, and Apple Music's audio, which is protected, is left out of it, as FairPlay video is left out of the device's pictures.
+
+## `frames --stdout` on the phone
+
+**2026-11-26, about 19:36 local time, at `3880b4a`**, the iPhone 13 mini (iOS 27.2.1, 24B156) on its cable, unlocked, the probe in front on its default screen (still); macOS 27.2.1, Xcode 27.2 (27B52), ffmpeg from Homebrew on the Mac. Standard output was the pictures and standard error the receipt, each sent to its own place.
+
+| Command | Reader | Observed |
+| --- | --- | --- |
+| `frames --stdout --count 30 --device <UDID>` | `ffmpeg -f mjpeg -i - -f null -` | Both ended with exit 0. ffmpeg decoded 30 pictures of 1125 × 2436 from the pipe. Receipt: `output: stdout`, `format: concatenated-jpeg`, `frameCount: 30`, `stopReason: count`, `status: captured`, first frame after 1.06 s, 56.8 ms between frames on average, 4 956 000 bytes, no restart or gap; cleanup `ownedStopAcknowledged: true`, `ownedStreamAbsent: true` |
+| `frames --stdout --count 10` | `wc -c` | 1 648 204 bytes read, the receipt's `totalBytes` to the byte |
+| `frames --stdout --seconds 60` | `head -c 600000`, which closes the pipe after 600 000 bytes | The run ended about 2 s after it started instead of 60: `stopReason: output-closed`, `outputError` naming the broken pipe (POSIX 32), `status: captured`, exit 0. `frameCount: 4`, `totalBytes: 656018` (the four frames that went into the pipe before the reader closed it); cleanup `ownedStopAcknowledged: true`, `ownedStreamAbsent: true` |
+| Next, `frames --stdout --count 3` and a `screenshot` | `wc -c` | The new stream started normally, first frame after 0.49 s, 492 088 bytes, `stopReason: count`; the screenshot was not blank. So the stream ended by the closed reader was stopped on the device |
+
+With the phone's name instead of `<UDID>` the command was refused before any connection, as the native media route requires the hardware UDID ([recording](../guides/recording.md)).

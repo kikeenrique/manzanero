@@ -15,6 +15,7 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime.
    - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
 3. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
+4. **`slider`'s corrections on a device.** On the iPhone 13 mini a long drag went 6 to 8 points beyond its plan and a short one 2, so shortening a correction by the last drag's surplus left the drag after every long one with no travel (it moved the value 0 or 4 points), and a run to 10 used all four drags ([record](verification/iphone.md#key-fill-slider-and-frames---stdout-on-the-phone)). A model that fits both the device and the simulator's steady nine points is needed, tried on both, with the scripted slider in `SliderCommandTests` taught the device's numbers.
 
 ## Hardware runs owed
 
@@ -27,10 +28,6 @@ On the iPhone 13 mini:
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
 - Web content: count how often the first read after a page load selects the browser instead of the page.
 - With a keyboard service held (`KeyboardServiceProbeTests`), which makes Settings offer its Hardware Keyboard page ([record](verification/iphone.md#hardware-keyboard-layouts-on-the-phone-with-a-keyboard-service-held)): the keyboard type row (ANSI, ISO, JIS) against the thirteen layouts where the tables differ, and whether a chosen layout holds after the service is gone. Three layouts typed and were detected as chosen on 2026-11-26. Changing the setting needs the human owner's word each time.
-- `key` with `--modifier` and the keys added on 2026-11-26 (letters, digits, punctuation, F1–F12, the navigation block): Command-A in the probe's field, and one function key, over the device's own keyboard schedule.
-- `fill` by both routes in the probe's fields, and `fill --keys` in a web input of the probe's web view (`-ProbeWeb YES`), where `set-value` does not take.
-- `frames --stdout` piped into a reader (ffplay or ffmpeg with `-f mjpeg -i -`), and a reader closed mid-run, which must end with `stopReason: output-closed` and the stream stopped.
-- `slider` on the probe's SwiftUI slider (`-ProbeSwiftUI YES`, a probe built after 2026-11-26): whether a drag's surplus over its plan is the same on a device's touchscreen as on the simulator.
 
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
 
@@ -60,7 +57,6 @@ If every query to a connected device times out, read the state of Apple's device
 - What makes the Mac's connection to the Apple TV go stale, and why does `remoted` not reconnect? It has not been reproduced since Apple's tunnel was taken out of an Apple TV's routes.
 - Why did observation alone switch a sleeping Apple TV on, once?
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
-- Why does the iPhone 13 mini show no software keyboard when a field takes the focus, with no hardware keyboard counted as attached ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide))? Whether that is the device's answer to Apple's own `CoreDevice keyboard` service, and whether it holds after a restart of the phone and on other devices, is not known.
 - A simulated hardware keyboard on an iPad simulator is untried.
 
 ## Not built
@@ -69,7 +65,7 @@ If every query to a connected device times out, read the state of Apple's device
 - `battery`, or the same fields in `details`: level, charging state and storage. What `devicectl` reports has not been read.
 - Web view inspection: Safari's tabs and an app's inspectable web views, by the Web Inspector's route. Today a page is read and acted on through accessibility only. Research first.
 - `views`: the view hierarchy of the developer's own debug build, with classes, frames, constraints and a picture per layer, through a scripted debugger attach (`lldb`'s `device` commands on a device). The first step is an attach, one expression and a clean detach on a simulator.
-- A hardware-keyboard setting for a physical device, built on the keyboard service the device creates on request ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)). Worth building only if a device is found that shows its software keyboard under the tool.
+- A hardware-keyboard setting for a physical device, built on the keyboard service the device creates on request ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)). The iPhone 13 mini does show its software keyboard under the tool, in the probe's SwiftUI field and in a web input ([record](verification/iphone.md#key-fill-slider-and-frames---stdout-on-the-phone)); whether a held service hides it there is untried.
 - Noticing a permission, Face ID or purchase prompt without being told to watch for it. A caller asks: `handoff --until gone` on the prompt's button.
 - Release on the device after an input whose outcome is unknown. Quarantine is host-side only and sends the device nothing.
 - A complete assertion system.
@@ -77,7 +73,7 @@ If every query to a connected device times out, read the state of Apple's device
 - Deleting a saved report, and replacing a whole app container.
 - A click of the Apple TV remote's touch surface (item 2 of the next list).
 - Accented letters in `type` on an Apple Watch: their long-press row is not in the keyboard's tree.
-- `hide-keyboard` as an action: nothing the tool can send dismissed an iPhone's software keyboard in every field tried ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)). A simulator has a state instead, `settings --hardware-keyboard on`, which keeps the software keyboard away until it is switched off ([guide](guides/device-settings.md#a-simulated-hardware-keyboard)). On the iPhone 13 mini there was no software keyboard to hide (see the open questions), and a keyboard service the device creates on request makes iOS count a hardware keyboard as attached while its connection is held ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)); no command is built on it.
+- `hide-keyboard` as an action: nothing the tool can send dismissed an iPhone's software keyboard in every field tried ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)). A simulator has a state instead, `settings --hardware-keyboard on`, which keeps the software keyboard away until it is switched off ([guide](guides/device-settings.md#a-simulated-hardware-keyboard)). The iPhone 13 mini shows its software keyboard in the probe's SwiftUI field and in a web input (the probe's UIKit field has none by design), and a keyboard service the device creates on request makes iOS count a hardware keyboard as attached while its connection is held ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)); no command is built on it.
 
 ## Not to be built, by decision
 
