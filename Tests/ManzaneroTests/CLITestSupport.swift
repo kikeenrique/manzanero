@@ -124,6 +124,8 @@ func summary(_ request: CommandRequest) -> [String] {
     case .fill(let fill):
         return [fill.target.platform.rawValue, fill.target.identifier, FillCommand.operation, "--\(fill.selector["by"] ?? "")", fill.selector["text"] ?? "", fill.text]
             + flag("--keys", fill.keysOnly)
+    case .slider(let slider):
+        return [slider.target.platform.rawValue, slider.target.identifier, SliderCommand.operation, slider.selector.text, String(slider.percent)]
     }
 }
 

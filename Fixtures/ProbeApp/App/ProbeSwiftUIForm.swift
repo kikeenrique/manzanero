@@ -11,12 +11,15 @@ enum ProbeSwiftUIForm {
     static let fieldIdentifier = "probe.swiftui.field"
     static let boundIdentifier = "probe.swiftui.bound"
     static let changesIdentifier = "probe.swiftui.changes"
+    static let sliderIdentifier = "probe.swiftui.slider"
+    static let levelIdentifier = "probe.swiftui.level"
 
     @MainActor static func controller() -> UIViewController { UIHostingController(rootView: FormView()) }
 
     struct FormView: View {
         @State private var text = ""
         @State private var changes = 0
+        @State private var level = 25.0
 
         var body: some View {
             VStack(alignment: .leading, spacing: 16) {
@@ -35,6 +38,14 @@ enum ProbeSwiftUIForm {
                 Text("Changes: \(changes)")
                     .accessibilityIdentifier(ProbeSwiftUIForm.changesIdentifier)
                     .accessibilityValue(String(changes))
+                // A continuous slider and the value the app holds, for
+                // `slider`: accessibility reports the slider as a percentage.
+                Slider(value: $level, in: 0...100)
+                    .accessibilityLabel("Probe level")
+                    .accessibilityIdentifier(ProbeSwiftUIForm.sliderIdentifier)
+                Text("Level: \(Int(level.rounded()))")
+                    .accessibilityIdentifier(ProbeSwiftUIForm.levelIdentifier)
+                    .accessibilityValue(String(format: "%.1f", level))
                 Spacer()
             }
             .padding(24)

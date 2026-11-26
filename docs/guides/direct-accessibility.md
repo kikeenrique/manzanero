@@ -156,6 +156,21 @@ The receipt has `route`, `steps` (each step's own receipt), `readBack` and `stat
 
 Refused on an Apple Watch, where keyboard events do not arrive and `set-value` does not reach the app's binding. `fill` works as a [batch](gesture-sequences.md) step. MCP: `fill_element` (`by`, `text`, `match`, `index`, `pid`, `value`, `keys`, `layout`); `mismatch` and `unconfirmed` are answers there, not tool errors.
 
+## Setting a slider: `slider`
+
+```sh
+manzanero slider --id probe.swiftui.slider 70 --simulator <UUID>
+manzanero slider --id DYNAMIC_TYPE_SLIDER 27 --tolerance 4 --device <UDID>
+```
+
+`slider (--id|--label|--with-value|--handle) [--pid] [--match] [--index] [--tolerance <points>] <percent>` drags a slider to a percentage (0...100, with or without `%`) and reads the value back. It selects in a fresh tree: one element (or the one `--index` or `--handle` names) that carries the adjustable trait (4096), is wider than tall, and reports its value as a percentage, as system sliders do. When the match is a table cell holding a slider (Settings' text size), the innermost adjustable element with the same value inside it is used, since its frame is the slider's own; later reads follow that element's handle.
+
+Accessibility `set-value` is not used. System sliders answered the settable query and acknowledged the request without changing their value: a SwiftUI slider's thumb moved while the app's value and the accessibility value stayed put, and a Settings slider cell put the text into one of its labels ([record](../verification/simulators.md#sliders-on-a-simulator)).
+
+So the thumb is dragged, as a person drags it, by one [gesture sequence](gesture-sequences.md) per drag: one contact down on the point where the current value puts the thumb's centre (the frame's ends less 15.5 points, half a system thumb), 24 points away from the target and back (a short move straight from rest moved nothing), then to the target's point in 0.6 s, a frame every 30 ms. The value is read again by handle after 400 ms. A drag on a simulator moved the value further than planned, by about nine points for a long drag and four to six for a short one, so each further drag aims short by the surplus of the one before; a target of 0 or 100 is dragged past the end. At most four drags. A slider with images at its ends (its track drawn inset) is reached by the corrections.
+
+The receipt has `requestedPercent`, `startPercent`, `observedPercent`, `tolerancePercent` (default 2), the element's `handle` and each drag (`fromX`, `toX`, `y` normalized, `beforePercent`, `afterPercent`), and `status`: `already-there` (nothing sent) or `reached`, exit 0; `not-reached` (a stepped slider may have no step within the tolerance: widen it) or `not-moved` (the first drag did not catch the thumb, or the slider does not move), exit 1. A right-to-left or vertical slider is not handled; a vertical one is refused. MCP: `set_slider` (`percent`, `tolerance`); a `batch` step, but not while a `hold` is down, because its drags are touches of their own.
+
 ## Bounded wait for a selector condition
 
 ```sh

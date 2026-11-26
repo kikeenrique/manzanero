@@ -87,6 +87,10 @@ struct BatchCommand: Sendable, Equatable {
                 open = nil
             default:
                 guard let current = open else { continue }
+                // Its drags are touches of their own, outside the held stream.
+                if case .slider = request {
+                    throw CommandFailure.usage("batch step \(number): slider drags with a contact of its own and cannot run while the contact of step \(holds[current].step) is held. Nothing was run.")
+                }
                 holds[current].stepsWhileHeld.append(number)
                 guard let input = request.holdTouch else { continue }
                 let segment = try HoldSegment(input)

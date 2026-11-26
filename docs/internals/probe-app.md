@@ -395,6 +395,8 @@ Launched with `-ProbeSwiftUI YES`, the iOS probe shows a SwiftUI form in place o
 | `probe.swiftui.field` | A `TextField` labelled "Probe name", placeholder "Name" | Autocorrection and capitalisation off |
 | `probe.swiftui.bound` | `Bound: "<text>"` | Its value is the text bound to the field, as the app holds it |
 | `probe.swiftui.changes` | `Changes: <n>` | How many times the bound text changed |
+| `probe.swiftui.slider` | A `Slider` from 0 to 100 labelled "Probe level", starting at 25 | Accessibility reports its value as a percentage (`25%`), for [`slider`](../guides/direct-accessibility.md#setting-a-slider-slider) |
+| `probe.swiftui.level` | `Level: <n>` | Its value is the slider's value as the app holds it, with one decimal |
 
 ```sh
 xcrun simctl launch <simulator-UUID> com.lemambo.manzanero.probeapp -ProbeSwiftUI YES

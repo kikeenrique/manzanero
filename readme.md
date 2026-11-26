@@ -65,6 +65,7 @@ Physical touch coordinates are normalized `0...1`, with the origin at the top le
 | Pinch or coordinated contacts | [Multitouch](docs/guides/multitouch.md), [timed sequences](docs/guides/gesture-sequences.md) |
 | Text entry | [Typing in a named keyboard layout](docs/guides/physical-typing.md) ([layout research](docs/archive/keyboard-layouts.md), [finding the device's layout](docs/guides/physical-typing.md#finding-the-layout-detect-layout)), [Unicode text by set-value](docs/guides/simulator-input.md#unicode-text-set-value), [Unicode paste](docs/guides/native-input.md#direct-unicode-paste), [filling a field and reading it back](docs/guides/direct-accessibility.md#filling-a-field-fill) (`fill`) |
 | Screen, hierarchy, OCR | [Screen inspection](docs/guides/screen-understanding.md), [accessibility](docs/guides/direct-accessibility.md) |
+| A slider set to a percentage and read back (`slider`) | [Setting a slider](docs/guides/direct-accessibility.md#setting-a-slider-slider) |
 | Accessibility press or scroll by identifier, label or current value (`--with-value`), exact or by part or pattern (`--match contains\|regex`), and choosing among elements that share one (`--index`) | [Selector actions](docs/guides/direct-accessibility.md#current-guarded-native-press) |
 | Rotation, appearance and text size, a simulated location, status bar overrides, reading the clipboard | [Device settings](docs/guides/device-settings.md) |
 | Launching an app with arguments, environment, language or locale; terminating it by bundle identifier | `manzanero launch --help`, `manzanero terminate --help` |
@@ -128,7 +129,7 @@ Configure your host to launch the executable by absolute path with argument `mcp
 }
 ```
 
-Host configuration formats vary. Set a suitable working directory: relative files and temporary artifacts are created there. The host controls approvals; the server has no approval UI of its own. The server has 56 tools; see [MCP tools and lifecycle](docs/guides/mcp.md).
+Host configuration formats vary. Set a suitable working directory: relative files and temporary artifacts are created there. The host controls approvals; the server has no approval UI of its own. The server has 57 tools; see [MCP tools and lifecycle](docs/guides/mcp.md).
 
 ## Limits that matter
 

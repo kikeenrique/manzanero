@@ -357,3 +357,27 @@ Hardware-keyboard events did not hide the software keyboard either: it stayed up
 
 One `fill --keys --with-value Search` sent right after relaunching Settings, which reopened on another page, failed at the press with nothing sent (no match).
 
+## Sliders on a simulator
+
+**2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52), macOS 27.2.1. Two sliders: the iOS probe's new SwiftUI `Slider` (`-ProbeSwiftUI YES`, `probe.swiftui.slider`, 0...100, the app's value shown by `probe.swiftui.level`), a `UISlider` in the tree with the adjustable trait (4096) and value `25%`; and Settings › Accessibility › Display & Text Size › Larger Text, whose cell `DYNAMIC_TYPE_SLIDER` (370 points wide, a small and a large "A" at its ends) holds a `PSSegmentableSlider` (330 points wide) with twelve steps (Larger Accessibility Sizes was already on), both reporting the step as a percentage (`27%` for Large).
+
+Accessibility set-value, sent with the existing `set-value`:
+
+| Slider | Sent | Observed |
+| --- | --- | --- |
+| Settings' text-size cell | `set-value --id DYNAMIC_TYPE_SLIDER --index 1 50%` | `acknowledged`, `valueMatches: false`; the value stayed `27%` and the text size Large, and the screenshot showed `50%` written over the cell's small "A" label until Settings was relaunched |
+| The probe's slider | `set-value` with `60%`, `60` and `0.6` | Each `acknowledged`, `valueMatches: false`; the screenshot showed the thumb near 60 % while the accessibility value stayed `25%` and the app's value 25 |
+
+Drags, measured before the command was written: a `drag` of about ten points that started on the thumb moved nothing; the same move preceded by a 24-point lead-in away and back, sent as one `gesture`, moved it. Over four lead-in gestures between 113 and 139 points the value moved 9 to 10 points further than the finger's travel over the track (15.5 points in from each end) predicted.
+
+`slider`, as built (at most four drags, each aiming short by the last drag's surplus):
+
+| Slider | Command | Observed |
+| --- | --- | --- |
+| Probe | `slider --id probe.swiftui.slider 70` from 25 | `reached` at 68 in two drags; the app's value 67.6 |
+| Probe | `0`, then `100` | `reached` at 0 and at 100, one drag each |
+| Probe | `80 --tolerance 1`, `20`, `35 --tolerance 1`, `90`, `50`, `65 --tolerance 1`, `10` | All `reached` (81, 22, 34, 88, 50, 65, 10) in three or four drags; intermediate values overshot and undershot by up to 9 points |
+| Settings | `slider --id DYNAMIC_TYPE_SLIDER 27 --tolerance 4` from 18 % (Medium) | The inner slider was taken (its handle in the receipt); `reached` 27 in two drags (36, then 27); `settings` read the text size as Large again |
+
+Earlier builds of the loop are not recorded as results: one that scaled corrections by the drags' ratio oscillated (80 from 100: 72, 84, 76), one that aimed short by the mean surplus stopped outside a tolerance of 1 (80 from 45: 89, 86, 82), and one that used the cell's frame for a stepped slider missed the thumb (`not-moved`). During these runs the text size was changed by a drag to Extra Extra Large and then to Medium, and set back to Large by the last `slider` above.
+

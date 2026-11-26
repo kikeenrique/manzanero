@@ -49,6 +49,8 @@ enum CommandRequest: Sendable, Equatable {
     case scrub(ScrubCommand)
     /// `fill`: a field pressed, emptied, given text and read back (`FillCommand`).
     indirect case fill(FillCommand)
+    /// `slider <percent>`: a slider dragged to a value and read back (`SliderCommand`).
+    case slider(SliderCommand)
 }
 
 /// A wrapped Apple tool invocation and the operation it implements.
@@ -121,6 +123,7 @@ extension CommandRequest {
         case .reportingFocus(let press, _): press.addressed
         case .scrub(let scrub): (scrub.target.platform.rawValue, scrub.target.identifier, ScrubCommand.operation)
         case .fill(let fill): (fill.target.platform.rawValue, fill.target.identifier, FillCommand.operation)
+        case .slider(let slider): (slider.target.platform.rawValue, slider.target.identifier, SliderCommand.operation)
         case .decodeArchive, .ocr, .devices, .createSimulator, .doctor, .keyboardLayouts: nil
         }
     }
@@ -156,6 +159,7 @@ extension CommandRequest {
         case .reportingFocus(let press, _): press.signalContext
         case .scrub(let scrub): scrub.target.platform == .simulator ? "simulator input" : "physical input"
         case .fill(let fill): fill.target.platform == .simulator ? "simulator input" : "physical input"
+        case .slider(let slider): slider.target.platform == .simulator ? "simulator input" : "physical input"
         default: nil
         }
     }

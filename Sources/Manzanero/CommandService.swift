@@ -158,6 +158,12 @@ actor CommandService {
                             : AppleTVRemote.deviceType(try details(target.identifier)) == "appleWatch"
                     } catch let failure as CommandFailure { throw failure.noInputSent() }
                 }))
+        case .slider(let slider):
+            if dryRun { return try json(slider.plan) }
+            try checkHandoffPause(request)
+            return try await slider.run(SliderCommand.Steps(
+                perform: { try await self.perform($0, dryRun: false, allowInteractive: false, handoffConfirmation: nil) },
+                settle: { try await Task.sleep(for: SliderCommand.settle) }))
         case .reportingFocus(let press, let tree):
             let pressed = try await perform(press, dryRun: dryRun, allowInteractive: allowInteractive, handoffConfirmation: handoffConfirmation)
             if dryRun {

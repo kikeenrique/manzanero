@@ -396,6 +396,29 @@ extension ManzaneroCLI {
         }
     }
 
+    struct Slider: TargetedCommand {
+        static let configuration = CommandConfiguration(commandName: SliderCommand.operation, abstract: "Drag a slider to a percentage and read the value back.",
+            discussion: """
+            Reads a tree: the element must match once (or by --index or --handle), carry the adjustable trait, be \
+            wider than tall and report its value as a percentage, as system sliders do. Drags the thumb from the \
+            point the current value puts it at to the target's point, both computed from the element's frame, then \
+            reads the value again and corrects at most twice by how far the last drag moved it. The receipt gives \
+            the requested, start and observed percentages and each drag; status reached or already-there (exit 0), \
+            not-reached (a stepped slider may have no step within --tolerance) or not-moved (the drag did not catch \
+            the thumb), exit 1. Accessibility set-value is not used: system sliders acknowledged it without changing \
+            their value. A slider whose ends are drawn inset (with images at its ends) is reached by the corrections. \
+            Not as a batch step while a hold is down. \(receiptCaveat)
+            """)
+        @OptionGroup var target: TargetOptions
+        @OptionGroup var common: CommonOptions
+        @OptionGroup var selector: SelectorOptions
+        @Option(help: ArgumentHelp("How close counts as there, in percentage points, 0.5...50 (default \(SliderCommand.defaultTolerance)).", valueName: "points")) var tolerance: String?
+        @Argument(help: "The target, 0...100, with or without %.") var percent: String
+        func request(_ target: Target) throws -> CommandRequest {
+            .slider(try SliderCommand(target, selector: selector, percent: percent, tolerance: tolerance))
+        }
+    }
+
     // MARK: Screen
 
     struct Screenshot: TargetedCommand {
