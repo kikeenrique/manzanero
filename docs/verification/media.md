@@ -249,7 +249,7 @@ The same afternoon the tvOS probe got the iOS probe's tone ([a tone](../internal
 
 ## `frames --stdout` on the phone
 
-**2026-11-26, about 19:36 local time, at `3880b4a`**, the iPhone 13 mini (iOS 27.2.1, 24B156) on its cable, unlocked, the probe in front on its default screen (still); macOS 27.2.1, Xcode 27.2 (27B52), ffmpeg from Homebrew on the Mac. Standard output was the pictures and standard error the receipt, each sent to its own place.
+**2026-11-26, about 19:36 local time, at `0649e08`**, the iPhone 13 mini (iOS 27.2.1, 24B156) on its cable, unlocked, the probe in front on its default screen (still); macOS 27.2.1, Xcode 27.2 (27B52), ffmpeg from Homebrew on the Mac. Standard output was the pictures and standard error the receipt, each sent to its own place.
 
 | Command | Reader | Observed |
 | --- | --- | --- |
