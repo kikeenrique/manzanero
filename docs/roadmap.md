@@ -16,6 +16,17 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
 3. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
 
+### From a session that drove a SwiftUI app on a simulator, 2026-11-26
+
+An agent in another project used the installed beta against an iPhone simulator (iOS 27.2), on a SwiftUI app with a panel resting at a low detent over a map, and reported these. None has been reproduced here yet.
+
+1. **`press --id` refuses a SwiftUI button that is on screen and takes a tap.** "target enabled/visible state is unavailable, changed or unsuitable", `state=not-sent`, `stage=live-attributes`; a `tap` at the centre of the same frame worked.
+2. **`tree` says `visible: false` for that element**, whose frame lies inside the screen and which is drawn (`attributeSource: native-snapshot`, a `SwiftUI.AccessibilityNode`). Probably the cause of items 1 and 3. To reproduce, the iOS probe needs a screen of this kind: a SwiftUI sheet at a low detent with a button and a list in it.
+3. **`wait --label` timed out while the label was on screen**, presumably because the element counts as not visible. Whatever the cause, a timeout should say how many elements matched the selector without meeting the condition.
+4. **`wait --timeout` stops at 60 s**, short for a label that changes once a minute.
+5. **`drag` needs a duration its overview does not mention**: the first call failed with "Missing expected argument '<seconds>'".
+6. **`type` on a default simulator notes that the hardware layout is left to iOS** (`hw=Automatic`) although the text arrives as typed.
+
 ## Hardware runs owed
 
 Results go in [verification](verification/readme.md), and an item is removed from here once it is recorded there.
