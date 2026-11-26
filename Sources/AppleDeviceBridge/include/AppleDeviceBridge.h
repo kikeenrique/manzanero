@@ -175,6 +175,13 @@ typedef void (^ADCDigitizerSink)(const uint8_t *report);
 /// Callbacks run synchronously on the calling thread and are never retained.
 int ADCRunDigitizerSchedule(const uint64_t *nanoseconds, const uint8_t *reports, size_t count,
                             ADCInputShouldStop shouldStop, ADCDigitizerSink sendReport);
+/// Experiment, opt-in checks only: lists a physical device's Universal HID
+/// services and, when `create` is set, asks it to create a keyboard service
+/// (Generic Desktop, Keyboard) in the touch-pad request's shape, keeps the
+/// connection open for `holdSeconds` and lists the services again. No key
+/// is sent. `report` receives the replies as text.
+int ADCProbeKeyboardService(const char *uuid, const char *version, int create, unsigned holdSeconds,
+                            char *report, size_t reportCapacity, char *error, size_t capacity);
 /// The same schedule sent to a touch-pad service created for the call on a
 /// physical device's Universal HID service: the Apple TV remote's surface.
 int ADCPerformCancellableRemoteTouch(const char *uuid, const char *version,

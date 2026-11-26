@@ -1334,3 +1334,94 @@ int ADCPerformTwoContactTouch(const char *uuid, const char *version, const ADCTo
     if (!secondPoints) return ADCFail(error, capacity, @"Missing second contact; no input sent.");
     return ADCValidateAndPerformTouch(uuid, version, samples, secondPoints, count, shouldCancel, error, capacity);
 }
+
+static NSString *ADCProbeDescription(xpc_object_t value) {
+    char *text = value ? xpc_copy_description(value) : NULL;
+    NSString *result = text ? [NSString stringWithUTF8String:text] : @"no reply";
+    free(text);
+    return result ?: @"unreadable reply";
+}
+
+int ADCProbeKeyboardService(const char *uuid, const char *version, int create, unsigned holdSeconds,
+                            char *report, size_t reportCapacity, char *error, size_t capacity) {
+    @autoreleasepool {
+        if (report && reportCapacity) report[0] = 0;
+        if (!uuid || !version || ![[NSUUID alloc] initWithUUIDString:[NSString stringWithUTF8String:uuid]] || holdSeconds > 120)
+            return ADCFail(error, capacity, @"Invalid keyboard service probe request.");
+        if (ADCPrepareCoreDevice(error, capacity)) return 1;
+        ADCCreate createConnection = dlsym(RTLD_DEFAULT, "xpc_remote_connection_create_with_connected_fd");
+        ADCHandler handler = dlsym(RTLD_DEFAULT, "xpc_remote_connection_set_event_handler");
+        ADCActivate activate = dlsym(RTLD_DEFAULT, "xpc_remote_connection_activate");
+        ADCActivate cancel = dlsym(RTLD_DEFAULT, "xpc_remote_connection_cancel");
+        ADCReply request = dlsym(RTLD_DEFAULT, "xpc_remote_connection_send_message_with_reply");
+        if (!createConnection || !handler || !activate || !cancel || !request)
+            return ADCFail(error, capacity, @"Required Apple CoreDevice/RemoteXPC symbols are unavailable.");
+        dispatch_queue_t queue = dispatch_queue_create("manzanero.coredevice.keyboard-probe", DISPATCH_QUEUE_SERIAL);
+        xpc_connection_t connection = xpc_connection_create("com.apple.CoreDevice.CoreDeviceService", queue);
+        xpc_connection_set_event_handler(connection, ^(xpc_object_t event) {});
+        xpc_connection_resume(connection);
+        xpc_object_t input = xpc_dictionary_create_empty();
+        xpc_dictionary_set_string(input, "featureIdentifier", "com.apple.coredevice.feature.remote.universalhidservice");
+        ADCReplyState *socketReply = [ADCReplyState new];
+        xpc_connection_send_message_with_reply(connection, ADCEnvelope(uuid, version, input), queue, ^(xpc_object_t reply) {
+            socketReply.reply = reply;
+            dispatch_semaphore_signal(socketReply.semaphore);
+        });
+        if (dispatch_semaphore_wait(socketReply.semaphore, dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC))) {
+            xpc_connection_cancel(connection);
+            return ADCFail(error, capacity, @"Apple CoreDevice service socket request timed out; nothing sent.");
+        }
+        xpc_object_t socket = socketReply.reply;
+        xpc_object_t output = socket && xpc_get_type(socket) == XPC_TYPE_DICTIONARY ? xpc_dictionary_get_dictionary(socket, "CoreDevice.output") : NULL;
+        int fd = output ? xpc_dictionary_dup_fd(output, "fileDescriptor") : -1;
+        if (fd < 0) {
+            xpc_connection_cancel(connection);
+            return ADCFail(error, capacity, @"Apple CoreDevice refused the Universal HID service socket; nothing sent.");
+        }
+        ADCRemote remote = createConnection(fd, queue, xpc_dictionary_get_uint64(output, "remoteXPCVersionFlags"), 0);
+        if (!remote) {
+            close(fd); xpc_connection_cancel(connection);
+            return ADCFail(error, capacity, @"Apple RemoteXPC connection creation failed; nothing sent.");
+        }
+        __attribute__((objc_precise_lifetime)) id remoteOwner = CFBridgingRelease(remote);
+        (void)remoteOwner;
+        ADCReplyState *status = [ADCReplyState new];
+        handler(remote, ^(xpc_object_t event) { if (xpc_get_type(event) == XPC_TYPE_ERROR) status.failed = YES; });
+        activate(remote);
+        NSMutableString *text = [NSMutableString string];
+        xpc_object_t (^ask)(xpc_object_t) = ^xpc_object_t(xpc_object_t message) {
+            ADCReplyState *state = [ADCReplyState new];
+            request(remote, message, queue, ^(xpc_object_t response) {
+                state.reply = response;
+                dispatch_semaphore_signal(state.semaphore);
+            });
+            if (dispatch_semaphore_wait(state.semaphore, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC))) return nil;
+            return state.reply;
+        };
+        [text appendFormat:@"== connectedServices before\n%@\n", ADCProbeDescription(ask(ADCUniversalRequest("connectedServices", xpc_dictionary_create_empty())))];
+        if (create) {
+            // The touch-pad request's shape with the keyboard's usage
+            // (Generic Desktop, Keyboard).
+            xpc_object_t description = xpc_dictionary_create_empty(), pairs = xpc_array_create_empty(), pair = xpc_dictionary_create_empty();
+            xpc_dictionary_set_int64(pair, "DeviceUsagePage", 1);
+            xpc_dictionary_set_int64(pair, "DeviceUsage", 6);
+            xpc_array_append_value(pairs, pair);
+            xpc_dictionary_set_uint64(description, "_ServiceID", ADCRemoteTouchServiceID + 1);
+            xpc_dictionary_set_uint64(description, "PrimaryUsagePage", 1);
+            xpc_dictionary_set_uint64(description, "PrimaryUsage", 6);
+            xpc_dictionary_set_string(description, "Product", "Manzanero keyboard");
+            xpc_dictionary_set_value(description, "DeviceUsagePairs", pairs);
+            xpc_object_t arguments = xpc_dictionary_create_empty();
+            xpc_dictionary_set_value(arguments, "_0", description);
+            [text appendFormat:@"== createService\n%@\n", ADCProbeDescription(ask(ADCUniversalRequest("createService", arguments)))];
+            [text appendFormat:@"== barrier\n%@\n", ADCProbeDescription(ask(ADCUniversalBarrier()))];
+            [text appendFormat:@"== connectedServices after create\n%@\n", ADCProbeDescription(ask(ADCUniversalRequest("connectedServices", xpc_dictionary_create_empty())))];
+            for (unsigned second = 0; second < holdSeconds && !status.failed; second++) sleep(1);
+            [text appendFormat:@"== connection failed during hold: %d\n", status.failed];
+        }
+        cancel(remote);
+        xpc_connection_cancel(connection);
+        if (report && reportCapacity) snprintf(report, reportCapacity, "%s", text.UTF8String);
+        return 0;
+    }
+}

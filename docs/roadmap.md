@@ -26,6 +26,7 @@ On the iPhone 13 mini:
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
 - Web content: count how often the first read after a page load selects the browser instead of the page.
+- With a keyboard service held (`KeyboardServiceProbeTests`), which makes Settings offer its Hardware Keyboard row: open the row, and if it offers a layout, set one other than the phone's own and run `type --layout` and `detect-layout` against it. This is the check closed on 2026-11-25 for want of an attached keyboard; changing the setting needs the human owner's word.
 - `key` with `--modifier` and the keys added on 2026-11-26 (letters, digits, punctuation, F1–F12, the navigation block): Command-A in the probe's field, and one function key, over the device's own keyboard schedule.
 - `fill` by both routes in the probe's fields, and `fill --keys` in a web input of the probe's web view (`-ProbeWeb YES`), where `set-value` does not take.
 - `frames --stdout` piped into a reader (ffplay or ffmpeg with `-f mjpeg -i -`), and a reader closed mid-run, which must end with `stopReason: output-closed` and the stream stopped.
@@ -59,7 +60,8 @@ If every query to a connected device times out, read the state of Apple's device
 - What makes the Mac's connection to the Apple TV go stale, and why does `remoted` not reconnect? It has not been reproduced since Apple's tunnel was taken out of an Apple TV's routes.
 - Why did observation alone switch a sleeping Apple TV on, once?
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
-- Can a physical device be made to count a keyboard as attached, so that its software keyboard stays away? Untried, and not to be run without the human owner's word: whether the device's HID daemon (the `universalhidservice`) creates a keyboard service on request, as it creates a touch-pad service for the Apple TV remote's swipes (`createService`), and whether iOS then counts that service as an attached keyboard. Also untried: a simulated hardware keyboard on an iPad simulator.
+- Why does the iPhone 13 mini show no software keyboard when a field takes the focus, with no hardware keyboard counted as attached ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide))? Whether that is the device's answer to Apple's own `CoreDevice keyboard` service, and whether it holds after a restart of the phone and on other devices, is not known.
+- A simulated hardware keyboard on an iPad simulator is untried.
 
 ## Not built
 
@@ -71,7 +73,7 @@ If every query to a connected device times out, read the state of Apple's device
 - Deleting a saved report, and replacing a whole app container.
 - A click of the Apple TV remote's touch surface (item 2 of the next list).
 - Accented letters in `type` on an Apple Watch: their long-press row is not in the keyboard's tree.
-- `hide-keyboard` as an action: nothing the tool can send dismissed an iPhone's software keyboard in every field tried ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)). A simulator has a state instead, `settings --hardware-keyboard on`, which keeps the software keyboard away until it is switched off ([guide](guides/device-settings.md#a-simulated-hardware-keyboard)). A physical device has no route (see the open questions).
+- `hide-keyboard` as an action: nothing the tool can send dismissed an iPhone's software keyboard in every field tried ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)). A simulator has a state instead, `settings --hardware-keyboard on`, which keeps the software keyboard away until it is switched off ([guide](guides/device-settings.md#a-simulated-hardware-keyboard)). On the iPhone 13 mini there was no software keyboard to hide (see the open questions), and a keyboard service the device creates on request makes iOS count a hardware keyboard as attached while its connection is held ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)); no command is built on it.
 
 ## Not to be built, by decision
 

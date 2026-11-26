@@ -630,3 +630,23 @@ So `settings --standby` does not apply to this phone; a device whose capabilitie
 | `settings --voiceover on`, `tree`, `settings --voiceover off`, `tree` | Each answered success; the Home Screen's tree (the probe had crashed) read 166 nodes with VoiceOver on and 158 after. A first switch-on left VoiceOver's "Gestos de VoiceOver" explanation on the screen, dismissed with `press --label Aceptar`, and then its "VoiceOver quiere enviarte notificaciones" permission prompt, answered `press --label "No permitir"` on the human owner's choice; the Home Screen was clean afterwards |
 
 So for durable sessions a kept accessibility session would spare a tree the connection and the subscription, about 0.5 to 0.7 s of 2.6 to 3.8 s, a fifth.
+
+## A keyboard service created on the phone, and no software keyboard to hide
+
+**2026-11-26**, iPhone 13 mini (iOS 27.2.1) over the network, macOS 27.2.1, Xcode 27.2 (27B52). The question, from the human owner: can a physical device be made to count a keyboard as attached, as a simulator can ([record](simulators.md#a-simulated-hardware-keyboard-hides-the-software-keyboard)), so that its software keyboard stays away? Run with the opt-in check `KeyboardServiceProbeTests` (the bridge's `ADCProbeKeyboardService`), which sends no key.
+
+**The software keyboard was not there to begin with.** With the probe in front and its text field focused, by `press --id probe.text.field` and again by a `tap` on the field (the readout said `focused: true`, the caret showed, and iOS drew its AutoFill bubble above the field), the screenshot showed no keyboard. A `tap` at 0.15, 0.80, where a key would be, arrived in the app as a touch (the probe's `began` went from 1 to 2) and the field stayed empty, so no keyboard was on the screen, not merely missing from the picture. Settings › General › Keyboard had no Hardware Keyboard row at that moment. Why the keyboard stays away is not established; the phone had not been looked at before the first of that day's commands.
+
+**What the device's Universal HID service lists.** Five services: the touchscreen (257), `CoreDevice keyboard` (512), `CoreDevice mainScreenButtons` (1026), `CoreDevice avpCustom` (1280) and `CoreDevice touchscreenGesture` (1281). Apple's own keyboard service has its usages blanked: `PrimaryUsagePage` 0 and `PrimaryUsage` 0, a `DeviceTypeHint` of `Keyboard`, and the real pair (Generic Desktop 1, Keyboard 6) kept aside under `_CoreDevice_originalUsages`.
+
+**A keyboard service with its real usage is created on request.** `createService` with the touch-pad request's shape and the pair 1, 6 (`_ServiceID` 0x701, `Product` "Manzanero keyboard") answered `serviceID: 1793`, and the list then had a sixth service, `CD-Manzanero keyboard`. The connection was held for 75 s and did not fail.
+
+| When | Settings › General › Keyboard | Probe field focused |
+| --- | --- | --- |
+| Before | No Hardware Keyboard row | No software keyboard |
+| While the connection was held | A row with the identifier `Hardware Keyboard` (the phone is in Spanish: "Teclado físico") | No software keyboard |
+| After the connection closed | The row was gone | No software keyboard |
+
+So iOS counts that service as an attached hardware keyboard for as long as the connection that created it stays open, and takes it away with the connection. The row was not opened, and no key was sent through the new service. No report was written on the phone during the run (`reports list` afterwards).
+
+What this leaves: a `hide-keyboard` for a device has nothing to hide on this phone as the tool finds it; and the hardware-keyboard layout checks that were closed for want of an attached keyboard have a way to be run, with a held keyboard service standing in for one.
