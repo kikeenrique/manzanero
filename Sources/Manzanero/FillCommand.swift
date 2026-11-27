@@ -24,6 +24,8 @@ struct FillCommand: Sendable, Equatable {
     let text: String
     let keysOnly: Bool
     let layout: String
+    /// `--keyboard-type`, with `--keys` only; nil leaves `type` at its default.
+    let keyboardType: String?
     /// The `set-value` step, nil with `--keys`.
     let setValue: CommandRequest?
     let press: CommandRequest
@@ -31,15 +33,16 @@ struct FillCommand: Sendable, Equatable {
     /// The `type` step, with `--keys` only.
     let type: CommandRequest?
 
-    init(_ target: Target, selector: SelectorOptions, text: String, keys: Bool, layout: String?) throws {
+    init(_ target: Target, selector: SelectorOptions, text: String, keys: Bool, layout: String?, keyboardType: String? = nil) throws {
         guard !target.identifier.isEmpty, !target.identifier.hasPrefix("-") else { throw CommandFailure.usage("Provide a valid device identifier.") }
-        guard keys || layout == nil else {
-            throw CommandFailure.usage("fill takes --layout only with --keys: the set-value route uses no keyboard. Nothing was sent.")
+        guard keys || (layout == nil && keyboardType == nil) else {
+            throw CommandFailure.usage("fill takes --layout and --keyboard-type only with --keys: the set-value route uses no keyboard. Nothing was sent.")
         }
         self.target = target
         self.text = text
         keysOnly = keys
         self.layout = layout ?? KeyboardLayout.defaultName
+        self.keyboardType = keyboardType
         var described = ["by": selector.by, "text": selector.text]
         if let match = selector.match { described["match"] = match }
         if let index = selector.index { described["index"] = index }
@@ -49,7 +52,12 @@ struct FillCommand: Sendable, Equatable {
         setValue = keys ? nil : try .input(target, selector.operation("set-value"), selector.operands + [text] + trailing)
         press = try .input(target, selector.operation("press"), selector.operands + trailing)
         selectAll = try .input(target, "key", ["a", "command"])
-        type = keys ? try .input(target, "type", [text, self.layout]) : nil
+        type = keys ? try .input(target, "type", [text, self.layout] + (keyboardType.map { [$0] } ?? [])) : nil
+    }
+
+    /// The keyboard type the `type` step's table is built for.
+    var resolvedKeyboardType: String {
+        keyboardType.flatMap { try? KeyboardLayout.KeyboardType.parse($0).rawValue } ?? KeyboardLayout.KeyboardType.default.rawValue
     }
 
     /// Steps run through the command service, each as it would alone.
@@ -87,6 +95,7 @@ struct FillCommand: Sendable, Equatable {
         guard let type else { throw CommandFailure(.internal, "fill lost its keyboard step; nothing was sent.", inputSent: .none) }
         receipt["route"] = "keys"
         receipt["layout"] = layout
+        receipt["keyboardType"] = resolvedKeyboardType
         let pressed = Self.object(try await steps.perform(press).data)
         record.append(["step": "press", "output": pressed])
         receipt["steps"] = record
@@ -175,7 +184,7 @@ struct FillCommand: Sendable, Equatable {
     func plan(_ plans: [String: Any]) -> [String: Any] {
         ["operation": Self.operation, "platform": target.platform.rawValue, "device": target.identifier, "selector": selector,
          "requestedCharacters": text.count, "route": keysOnly ? "keys" : "set-value",
-         "layout": keysOnly ? layout as Any : NSNull(), "steps": plans,
+         "layout": keysOnly ? layout as Any : NSNull(), "keyboardType": keysOnly ? resolvedKeyboardType as Any : NSNull(), "steps": plans,
          "execution": keysOnly
             ? "press the element (focus), key a --modifier command (select all), type the text in the layout, wait \(Self.settle.components.attoseconds / 1_000_000_000_000_000) ms, then read the element back by its handle from a fresh tree. Each step runs as it would alone, with its own lease and guards. Nothing is queried by this dry run."
             : "set-value on the element (the press guards, a settable check that sends nothing when it fails, one read-back). Nothing is retried, by this route or another. Nothing is queried by this dry run."]

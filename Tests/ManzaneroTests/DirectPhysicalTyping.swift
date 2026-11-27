@@ -100,7 +100,7 @@ struct DirectPhysicalTypingTests {
         // Latin American is one of the layouts whose ISO and ANSI tables differ on
         // HID 53 and 100; the simulator typed the ISO ones (< on 53, | on 100).
         #expect(try Self.strokes("<", "latin-american") == [Stroke(usage: 53)] && Self.strokes("|", "latin-american") == [Stroke(usage: 100)])
-        #expect(KeyboardLayout.keyboardType == 41)
+        #expect(try KeyboardLayout.named("latin-american").keyboardType == .iso && KeyboardLayout.KeyboardType.default.translateType == 41)
         // French AZERTY: a is on the US Q key.
         #expect(try Self.strokes("a", "french") == [Stroke(usage: 20)])
         // Option characters in US.
@@ -253,10 +253,100 @@ struct DirectPhysicalTypingTests {
     @Test func listsLayoutsWithoutADevice() async throws {
         let service = CommandService(readinessQuery: { _ in Issue.record("Listing queried a device"); return Data() })
         let output = try await service.execute(.keyboardLayouts)
-        let list = try #require(try JSONSerialization.jsonObject(with: output.data) as? [[String: String]])
-        #expect(list.contains { $0["name"] == "spanish-iso" && $0["identifier"] == "com.apple.keylayout.Spanish-ISO" })
-        #expect(list.contains { $0["name"] == "us" } && list.allSatisfy { $0["localizedName"]?.isEmpty == false })
+        let list = try #require(try JSONSerialization.jsonObject(with: output.data) as? [[String: Any]])
+        func entry(_ name: String) -> [String: Any]? { list.first { $0["name"] as? String == name } }
+        #expect(entry("spanish-iso")?["identifier"] as? String == "com.apple.keylayout.Spanish-ISO")
+        #expect(entry("us") != nil && list.allSatisfy { ($0["localizedName"] as? String)?.isEmpty == false })
+        // The keyboard types grouped by the table they give.
+        #expect(entry("spanish-iso")?["keyboardTypes"] as? [[String]] == [["ansi", "iso", "jis"]])
+        #expect(entry("latin-american")?["keyboardTypes"] as? [[String]] == [["ansi"], ["iso", "jis"]])
+        #expect(entry("us")?["keyboardTypes"] as? [[String]] == [["ansi", "iso"], ["jis"]])
         await #expect(throws: CommandFailure.self) { _ = try await service.execute(.keyboardLayouts, dryRun: true) }
+    }
+
+    // MARK: Keyboard type
+
+    typealias KeyboardType = KeyboardLayout.KeyboardType
+
+    @Test func latinAmericanTablesFollowTheKeyboardType() throws {
+        typealias Stroke = KeyboardLayout.Stroke
+        let ansi = try KeyboardLayout.named("latin-american", keyboardType: .ansi)
+        let iso = try KeyboardLayout.named("latin-american", keyboardType: .iso)
+        let jis = try KeyboardLayout.named("latin-american", keyboardType: .jis)
+        // ISO (and JIS): < and > on HID 53, | and ° on HID 100.
+        #expect(iso.strokes["<"] == [Stroke(usage: 53)] && iso.strokes[">"] == [Stroke(usage: 53, shift: true)])
+        #expect(iso.strokes["|"] == [Stroke(usage: 100)] && iso.strokes["°"] == [Stroke(usage: 100, shift: true)])
+        #expect(jis.strokes == iso.strokes)
+        // ANSI: both keys type | and °, and no key types < or >.
+        #expect(ansi.strokes["|"] == [Stroke(usage: 53)] && ansi.strokes["°"] == [Stroke(usage: 53, shift: true)])
+        #expect(ansi.strokes["<"] == nil && ansi.strokes[">"] == nil)
+        #expect(try ansi.samples("|°").map(\.usage) == [53, 53, 225, 53, 53, 225])
+        let refused = try #require(throws: CommandFailure.self) { try ansi.samples("<") }
+        #expect(refused.code == .usage && refused.description.hasPrefix("The latin-american keyboard layout under the ANSI keyboard type cannot type '<'"))
+        #expect(ansi.receiptFields["keyboardType"] as? String == "ansi" && iso.receiptFields["keyboardType"] as? String == "iso")
+    }
+
+    @Test func aLayoutThatDoesNotDifferTypesAlikeUnderEveryType() throws {
+        for name in ["spanish-iso", "german"] {
+            let tables = try KeyboardType.allCases.map { try KeyboardLayout.named(name, keyboardType: $0).strokes }
+            #expect(tables.allSatisfy { $0 == tables[0] }, "\(name)")
+        }
+        #expect(try KeyboardLayout.named("spanish-iso", keyboardType: .ansi).samples("<º").map(\.usage) == [53, 53, 100, 100])
+    }
+
+    /// The default must not change any schedule: no keyboard type is ISO's
+    /// table, as before the option, and the operands stay two.
+    @Test func withoutAKeyboardTypeTheScheduleIsUnchanged() throws {
+        let texts = ["<>|°", "Año ¿qué? <º> @€", "Grüße y<z>", "hello; [x] q/-= @#"]
+        for layout in ["latin-american", "spanish-iso", "german", "us", "turkish-standard"] {
+            for text in texts {
+                guard let iso = try? KeyboardLayout.named(layout, keyboardType: .iso).samples(text) else { continue }
+                let (_, plain) = try DirectPhysicalTyping.request([text, layout], subject: "Physical")
+                #expect(plain.keyboardType == .iso)
+                #expect(try plain.samples(text).elementsEqual(iso) { $0.usage == $1.usage && $0.state == $1.state && $0.nanoseconds == $1.nanoseconds },
+                        "\(layout) \(text)")
+                #expect(try DirectPhysicalTyping.operands([text, layout], subject: "Physical") == [text, layout])
+            }
+        }
+        // The schedule the phone was sent on 2026-11-27 for '<>|°' in Latin American.
+        #expect(try Self.samples("<>|°", "latin-american").filter { $0.state == 1 }.map(\.usage) == [53, 225, 53, 100, 225, 100])
+        // The CLI and MCP forms without the option carry no keyboard type.
+        let input = try #require(try physicalInput(["type", "--layout", "latin-american", "<>", "--device", CoreDeviceInputTests().udid]))
+        #expect(input.operands == ["<>", "latin-american"])
+    }
+
+    @Test func theOptionParsesAndIsRefusedWhenUnknown() throws {
+        let udid = CoreDeviceInputTests().udid
+        let input = try #require(try physicalInput(["type", "--layout", "latin-american", "--keyboard-type", "ANSI", "|°", "--device", udid]))
+        #expect(input.operands == ["|°", "latin-american", "ansi"])
+        let simulated = try #require(try simulatorInput(["type", "--keyboard-type", "jis", "--layout", "latin-american", "<", "--simulator", SimulatorDeviceTests.uuid]))
+        #expect(simulated.operands == ["<", "latin-american", "jis"])
+        for arguments in [["type", "--keyboard-type", "dvorak", "x"], ["type", "--layout", "latin-american", "--keyboard-type", "ansi", "<"]] {
+            let failure = try #require(throws: CommandFailure.self) { try request(arguments + ["--device", udid]) }
+            #expect(failure.code == .usage && failure.inputSent == .none, "\(arguments)")
+        }
+        let unknown = try #require(throws: CommandFailure.self) { try KeyboardType.parse("dvorak") }
+        #expect(unknown.description.contains("ansi, iso or jis"))
+        // A batch step parses it as the command does.
+        guard case .batch(let batch) = try request(["batch", #"[["type","--layout","latin-american","--keyboard-type","ansi","|"]]"#, "--device", udid]) else {
+            Issue.record("not a batch"); return
+        }
+        #expect(batch.requests.first == .physicalInput(try CoreDeviceInput.validated(device: udid, operation: "type", operands: ["|", "latin-american", "ansi"])))
+    }
+
+    @Test func dryRunAndMCPCarryTheKeyboardType() async throws {
+        let udid = CoreDeviceInputTests().udid
+        let tool = try #require(MCPTools.definitions.first { $0.name == "type_text" })
+        let arguments = try tool.command(["device": .string(udid), "text": "|°", "layout": "latin-american", "keyboard_type": "ansi"])
+        #expect(arguments.contains("--keyboard-type=ansi"))
+        let service = CommandService(readinessQuery: { _ in Issue.record("Dry run queried"); return Data() })
+        let plan = try #require(try JSONSerialization.jsonObject(with: await service.run(arguments, dryRun: true).data) as? [String: Any])
+        #expect(plan["keyboardType"] as? String == "ansi" && plan["layout"] as? String == "latin-american" && plan["sampleCount"] as? Int == 6)
+        let plain = try #require(try JSONSerialization.jsonObject(with: await service.run(["type", "x", "--device", udid], dryRun: true).data) as? [String: Any])
+        #expect(plain["keyboardType"] as? String == "iso")
+        let simulated = try #require(try JSONSerialization.jsonObject(with: await service.run(
+            ["type", "--layout", "latin-american", "--keyboard-type", "ansi", "|", "--simulator", SimulatorDeviceTests.uuid], dryRun: true).data) as? [String: Any])
+        #expect(simulated["keyboardType"] as? String == "ansi")
     }
 
     @Test func simulatorLayoutCheckParsesTheInputMode() throws {

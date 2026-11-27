@@ -246,6 +246,83 @@ struct LayoutDetectionTests {
         #expect(beyond.code == .targetUnresolved && beyond.inputSent == .none)
     }
 
+    // MARK: Keyboard types
+
+    /// Fake tables: "latin" types `|` on HID 53 under ANSI and `<` under ISO
+    /// and JIS; "plain" is the same under every type; "accents" differs
+    /// between its types only on a key the probe may not press (Option).
+    static let typed: LayoutProbe = {
+        let latinANSI = layout("latin", [53: "|", 29: "z"]), latinISO = layout("latin", [53: "<", 29: "z"])
+        let plain = layout("plain", [53: "^"])
+        return LayoutProbe.design(candidates: [
+            (latinANSI.source, [.ansi], latinANSI.translate), (latinISO.source, [.iso, .jis], latinISO.translate),
+            (plain.source, LayoutProbe.KeyboardType.allCases, plain.translate),
+            (layout("accents", [53: "~"]).source, [.ansi, .iso], layout("accents", [53: "~"]).translate),
+            (layout("accents", [53: "~"]).source, [.jis], layout("accents", [53: "~"]).translate),
+        ])
+    }()
+
+    static func typedText(_ name: String, _ type: LayoutProbe.KeyboardType) -> String {
+        typed.expectations.first { $0.layout.name == name && $0.keyboardTypes.contains(type) }!.text
+    }
+
+    @Test func theProbeTellsTheKeyboardTypesApartWhereTheyDiffer() {
+        #expect(Self.typed.strokes.contains { $0.usage == 53 && !$0.option })
+        #expect(Self.typedText("latin", .ansi) != Self.typedText("latin", .iso))
+        #expect(Self.typedText("latin", .iso) == Self.typedText("latin", .jis))
+        #expect(Self.typed.layouts.map(\.name) == ["accents", "latin", "plain"])
+        #expect(Self.typed.typeDependentLayouts.map(\.name) == ["accents", "latin"])
+    }
+
+    @Test(arguments: LayoutProbe.KeyboardType.allCases)
+    func detectionReportsTheKeyboardTypeOfEachArrival(_ type: LayoutProbe.KeyboardType) async throws {
+        let field = Field(arrives: Self.typedText("latin", type))
+        let result = try await LayoutDetection.run(Self.command(), probe: Self.typed, operations: field.operations())
+        #expect(result["status"] as? String == "detected" && result["layoutOption"] as? String == "--layout latin")
+        #expect(result["keyboardTypeStatus"] as? String == "determined")
+        let expected = type == .ansi ? "ansi" : "iso"
+        #expect(result["keyboardType"] as? String == expected)
+        #expect(result["keyboardTypes"] as? [String] == (type == .ansi ? ["ansi"] : ["iso", "jis"]))
+        #expect(result["typeOptions"] as? String == "--layout latin --keyboard-type \(expected)")
+        #expect(result["typeTextFields"] as? [String: String] == ["layout": "latin", "keyboard_type": expected])
+        let layouts = try #require(result["layouts"] as? [[String: Any]])
+        #expect(layouts.count == 1 && layouts[0]["keyboardType"] as? String == expected)
+    }
+
+    @Test func aLayoutTheSameUnderEveryTypeLeavesTheTypeOpenAndUnneeded() async throws {
+        let result = try await LayoutDetection.run(Self.command(), probe: Self.typed, operations: Field(arrives: Self.typedText("plain", .iso)).operations())
+        #expect(result["status"] as? String == "detected" && result["keyboardTypeStatus"] as? String == "not-needed")
+        #expect(result["keyboardType"] is NSNull && result["keyboardTypes"] as? [String] == ["ansi", "iso", "jis"])
+        #expect(result["typeOptions"] as? String == "--layout plain" && result["typeTextFields"] as? [String: String] == ["layout": "plain"])
+        #expect((result["keyboardTypeNote"] as? String)?.contains("does not matter") == true)
+    }
+
+    @Test func typesThatDifferOnlyOffTheProbeAreUndetermined() async throws {
+        let result = try await LayoutDetection.run(Self.command(), probe: Self.typed, operations: Field(arrives: Self.typedText("accents", .jis)).operations())
+        #expect(result["status"] as? String == "detected" && result["keyboardTypeStatus"] as? String == "undetermined")
+        #expect(result["keyboardType"] is NSNull && result["keyboardTypes"] as? [String] == ["ansi", "iso", "jis"])
+        #expect(result["typeOptions"] as? String == "--layout accents")
+    }
+
+    @Test func noMatchUnderAnyTypeIsStillNoMatch() async throws {
+        let result = try await LayoutDetection.run(Self.command(), probe: Self.typed, operations: Field(arrives: "nothing like it").operations())
+        #expect(result["status"] as? String == "no-match" && result["keyboardTypeStatus"] == nil && result["typeOptions"] == nil)
+    }
+
+    @Test func installedLatinAmericanIsDetectedUnderEachType() throws {
+        let probe = try LayoutProbe.installed()
+        let latin = probe.expectations.filter { $0.layout.name == "latin-american" }
+        guard latin.count == 2 else { return } // a host without the layout
+        let ansi = try #require(latin.first { $0.keyboardTypes == [.ansi] })
+        let iso = try #require(latin.first { $0.keyboardTypes == [.iso, .jis] })
+        // Only the key left of 1 (HID 53) differs between them in the probe.
+        #expect(ansi.text.contains("|") && iso.text.contains("<"))
+        #expect(probe.layoutMatches(ansi.text).map(\.typeOptions) == ["--layout latin-american --keyboard-type ansi"])
+        #expect(probe.layoutMatches(iso.text).map(\.typeOptions) == ["--layout latin-american --keyboard-type iso"])
+        let spanish = try #require(probe.expectations.first { $0.layout.name == "spanish-iso" })
+        #expect(probe.layoutMatches(spanish.text).map(\.typeStatus) == [.notNeeded])
+    }
+
     @Test func backspacesAreOneKeyPressEach() {
         let schedule = LayoutDetection.backspaces(3)
         #expect(schedule.usages == [42, 42, 42] && schedule.samples.count == 6)

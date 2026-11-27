@@ -39,7 +39,7 @@ Every command has a `--dry-run` plan, the invocation above, and each value is ch
 - What does not: `type`, `set-value`, `fill` (by either route) and `detect-layout` work as before (`key` was not tried with it on); the keyboard layout stays the simulator's own (`hw=` in its input mode).
 - Settings › General › Keyboard lists a Hardware Keyboard page while it is on.
 - It stays on until `off` or until the simulator shuts down; a reboot starts with it off. CoreSimulator has no call that reads it, so the result says `stateReadable: false`; with it on, a focused field's keyboard elements are in the tree but below the screen and not `visible`.
-- The call is `-[SimDevice setHardwareKeyboardEnabled:keyboardType:error:]`; the simulator's CoreSimulatorBridge turns it into GraphicsServices' attach call, with the byte as the HID standard keyboard type (0 ANSI, 1 ISO, 2 JIS). The tool sends 0. `doctor` lists it as `simulator-hardware-keyboard`.
+- The call is `-[SimDevice setHardwareKeyboardEnabled:keyboardType:error:]`; the simulator's CoreSimulatorBridge turns it into GraphicsServices' attach call, with the byte as the HID standard keyboard type (0 ANSI, 1 ISO, 2 JIS). The tool sends 0. The byte does not change what keys type: with each of the three the simulator applied the ISO table ([simulator input](simulator-input.md#keyboard-layouts)), so it is not offered as an option. `doctor` lists it as `simulator-hardware-keyboard`.
 - A physical device is refused before it is contacted: no known interface makes a device count a keyboard as attached. An iPad simulator was not tried.
 
 Observed on an iPhone simulator ([record](../verification/simulators.md#a-simulated-hardware-keyboard-hides-the-software-keyboard)).

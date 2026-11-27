@@ -36,10 +36,44 @@ struct KeyboardLayout: Sendable {
     /// (512 shifted ASCII characters, 2048 events over 20.47 s).
     static let characterLimit = 1...512
     static let sampleLimit = 2048
-    /// `UCKeyTranslate`'s keyboard type: ISO (41). The simulator translated
-    /// HID 53 in Latin American as the ISO table does (`<`, not the ANSI `|`);
-    /// the two types differ only on HID 53 and 100, in 13 layouts.
-    static let keyboardType: UInt32 = 41
+    /// The physical arrangement of the keys a table is built for. The device
+    /// applies its own (on iOS, Settings › General › Keyboard › Hardware
+    /// Keyboard › Keyboard Type) to the keys this tool sends, and in some
+    /// layouts it changes what a key types: between ANSI and ISO only HID 53
+    /// and 100, in 13 layouts; JIS changes more keys in more layouts. ISO is
+    /// the default, the type the tables were always built for.
+    enum KeyboardType: String, CaseIterable, Sendable, Hashable {
+        case ansi, iso, jis
+
+        static let `default` = Self.iso
+        static let option = "--keyboard-type"
+        static let names = allCases.map(\.rawValue)
+
+        /// `UCKeyTranslate`'s keyboard type: 40 ANSI, 41 ISO, 42 JIS.
+        var translateType: UInt32 {
+            switch self { case .ansi: 40; case .iso: 41; case .jis: 42 }
+        }
+
+        /// The HID standard keyboard type (IOKit's `kIOHIDStandardType…`): 0, 1, 2.
+        var hidStandardType: UInt8 {
+            switch self { case .ansi: 0; case .iso: 1; case .jis: 2 }
+        }
+
+        var title: String { rawValue.uppercased() }
+
+        static func parse(_ value: String) throws -> Self {
+            guard let type = Self(rawValue: value.lowercased()) else {
+                throw CommandFailure.usage("Unknown keyboard type '\(value)': use ansi, iso or jis (default iso); no input sent.")
+            }
+            return type
+        }
+
+        /// The type to pass for a set of types that give one table: the
+        /// default when it is among them, else the first.
+        static func representative(_ types: [Self]) -> Self? {
+            types.contains(.default) ? .default : types.first
+        }
+    }
     /// Modifier states in `UCKeyTranslate`'s form (`EventModifiers >> 8`), in order of preference.
     static let modifierStates: [(shift: Bool, option: Bool, state: UInt32)] = [(false, false, 0), (true, false, 2), (false, true, 8), (true, true, 10)]
 
@@ -58,6 +92,8 @@ struct KeyboardLayout: Sendable {
     typealias Translate = (_ code: UInt16, _ modifiers: UInt32, _ deadState: inout UInt32) -> String?
 
     let source: Source
+    /// The keyboard type the table was built for.
+    let keyboardType: KeyboardType
     let strokes: [Character: [Stroke]]
     private let layoutData: Data
 
@@ -69,7 +105,10 @@ struct KeyboardLayout: Sendable {
     /// the first use are not seen until the process restarts.
     private struct Cache {
         var installed: [(source: Source, data: Data)]?
+        /// Built tables, by identifier and keyboard type.
         var layouts: [String: KeyboardLayout] = [:]
+        /// Every installed layout's keyboard types grouped by equal table, by identifier.
+        var typeGroups: [String: [[KeyboardType]]]?
 
         mutating func load() -> [(source: Source, data: Data)] {
             if let installed { return installed }
@@ -144,8 +183,8 @@ struct KeyboardLayout: Sendable {
         return sources.first { normalized($0.name) == key } ?? sources.first { normalized(String($0.identifier.dropFirst(identifierPrefix.count))) == key }
     }
 
-    /// The installed layout with this name, with its character table.
-    static func named(_ name: String) throws -> Self {
+    /// The installed layout with this name, with its character table for a keyboard type.
+    static func named(_ name: String, keyboardType: KeyboardType = .default) throws -> Self {
         try carbon.withLock { cache in
             let installed = cache.load()
             guard !installed.isEmpty else {
@@ -154,32 +193,69 @@ struct KeyboardLayout: Sendable {
             guard let source = match(name, in: installed.map(\.source)), let data = installed.first(where: { $0.source == source })?.data else {
                 throw CommandFailure.usage("Unknown keyboard layout '\(name)'. List the available names with `manzanero keyboard-layouts`; no input sent.")
             }
-            if let built = cache.layouts[source.identifier] { return built }
-            let layout = Self(source: source, layoutData: data)
-            cache.layouts[source.identifier] = layout
+            let key = "\(source.identifier) \(keyboardType.rawValue)"
+            if let built = cache.layouts[key] { return built }
+            let layout = Self(source: source, keyboardType: keyboardType, layoutData: data)
+            cache.layouts[key] = layout
             return layout
         }
     }
 
     /// Builds the table; callers hold `carbon`.
-    private init(source: Source, layoutData: Data) {
+    private init(source: Source, keyboardType: KeyboardType, layoutData: Data) {
         self.source = source
+        self.keyboardType = keyboardType
         self.layoutData = layoutData
         strokes = layoutData.withUnsafeBytes { raw in
-            Self.table(Self.translator(raw))
+            Self.table(Self.translator(raw, keyboardType))
         }
     }
 
-    private static func translator(_ raw: UnsafeRawBufferPointer) -> Translate {
+    private static func translator(_ raw: UnsafeRawBufferPointer, _ keyboardType: KeyboardType) -> Translate {
         let layout = raw.baseAddress?.assumingMemoryBound(to: UCKeyboardLayout.self)
+        let type = keyboardType.translateType
         return { code, modifiers, deadState in
             guard let layout else { return nil }
             var characters = [UniChar](repeating: 0, count: 8)
             var length = 0
-            let status = UCKeyTranslate(layout, code, UInt16(kUCKeyActionDown), modifiers, keyboardType, 0,
+            let status = UCKeyTranslate(layout, code, UInt16(kUCKeyActionDown), modifiers, type, 0,
                                         &deadState, characters.count, &length, &characters)
             return status == noErr ? String(utf16CodeUnits: characters, count: length) : nil
         }
+    }
+
+    /// The keyboard types grouped by the table each gives, in `KeyboardType`
+    /// order: one group when the layout types the same under every type.
+    static func typeGroups(_ translate: (KeyboardType) -> Translate) -> [[KeyboardType]] {
+        var groups: [(table: [Character: [Stroke]], types: [KeyboardType])] = []
+        for type in KeyboardType.allCases {
+            let built = table(translate(type))
+            if let index = groups.firstIndex(where: { $0.table == built }) {
+                groups[index].types.append(type)
+            } else {
+                groups.append((built, [type]))
+            }
+        }
+        return groups.map(\.types)
+    }
+
+    /// Every installed layout's keyboard types grouped by equal table, by
+    /// identifier; built once per process (all tables for three types).
+    static func installedTypeGroups() -> [String: [[KeyboardType]]] {
+        carbon.withLock { loadTypeGroups(&$0) }
+    }
+
+    /// Callers hold `carbon`.
+    private static func loadTypeGroups(_ cache: inout Cache) -> [String: [[KeyboardType]]] {
+        if let groups = cache.typeGroups { return groups }
+        var groups: [String: [[KeyboardType]]] = [:]
+        for entry in cache.load() {
+            groups[entry.source.identifier] = entry.data.withUnsafeBytes { raw in
+                typeGroups { translator(raw, $0) }
+            }
+        }
+        cache.typeGroups = groups
+        return groups
     }
 
     // MARK: Table
@@ -232,7 +308,7 @@ struct KeyboardLayout: Sendable {
         }
         let layoutData = layoutData
         return try Self.carbon.withLock { _ in try layoutData.withUnsafeBytes { raw in
-            let translate = Self.translator(raw)
+            let translate = Self.translator(raw, keyboardType)
             var state: UInt32 = 0
             var result: [Stroke] = []
             for (index, character) in text.enumerated() {
@@ -268,7 +344,8 @@ struct KeyboardLayout: Sendable {
     private func refusal(_ character: Character, position: Int) -> CommandFailure {
         let scalars = character.unicodeScalars.map { String(format: "U+%04X", $0.value) }.joined(separator: " ")
         let shown = character.unicodeScalars.contains { $0.properties.generalCategory == .control || $0.properties.isWhitespace } ? "" : "'\(character)' "
-        return .usage("The \(source.name) keyboard layout cannot type \(shown)(\(scalars)), character \(position) of the text: only characters that layout produces with Shift, Option or one dead key can be typed. For other text use set-value with --id or --label, which replaces a named element's whole value without the keyboard. No input sent.")
+        let type = keyboardType == .default ? "" : " under the \(keyboardType.title) keyboard type"
+        return .usage("The \(source.name) keyboard layout\(type) cannot type \(shown)(\(scalars)), character \(position) of the text: only characters that layout produces with Shift, Option or one dead key can be typed. For other text use set-value with --id or --label, which replaces a named element's whole value without the keyboard. No input sent.")
     }
 
     /// The timed HID schedule: Shift and Option bracket each key, every key is
@@ -295,11 +372,21 @@ struct KeyboardLayout: Sendable {
         return result
     }
 
-    /// Runs `body` with a translator for every installed layout, under the
-    /// Carbon lock. The translators read buffers freed when `body` returns, so
-    /// they must not escape it.
-    static func withInstalledTranslators<Result: Sendable>(_ body: ([(source: Source, translate: Translate)]) throws -> Result) throws -> Result {
+    /// One table of an installed layout: the keyboard types that give it and
+    /// a translator for it (the first of those types).
+    struct Variant {
+        let source: Source
+        let keyboardTypes: [KeyboardType]
+        let translate: Translate
+    }
+
+    /// Runs `body` with a translator for every installed layout's distinct
+    /// table (one per group of keyboard types that type alike), under the
+    /// Carbon lock. The translators read buffers freed when `body` returns,
+    /// so they must not escape it.
+    static func withInstalledVariants<Result: Sendable>(_ body: ([Variant]) throws -> Result) throws -> Result {
         try carbon.withLock { cache in
+            let groups = loadTypeGroups(&cache)
             let installed = cache.load()
             let buffers = installed.map { entry in
                 let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: max(entry.data.count, 1), alignment: 16)
@@ -307,16 +394,19 @@ struct KeyboardLayout: Sendable {
                 return buffer
             }
             defer { buffers.forEach { $0.deallocate() } }
-            let translators = zip(installed, buffers).map { entry, buffer in
-                (source: entry.source, translate: translator(UnsafeRawBufferPointer(rebasing: buffer[0..<entry.data.count])))
+            let variants = zip(installed, buffers).flatMap { entry, buffer in
+                let raw = UnsafeRawBufferPointer(rebasing: buffer[0..<entry.data.count])
+                return (groups[entry.source.identifier] ?? [KeyboardType.allCases]).map { types in
+                    Variant(source: entry.source, keyboardTypes: types, translate: translator(raw, types[0]))
+                }
             }
-            return try body(translators)
+            return try body(variants)
         }
     }
 
     /// The layout fields of receipts and plans.
     var receiptFields: [String: Any] {
-        ["layout": source.name, "layoutIdentifier": source.identifier]
+        ["layout": source.name, "layoutIdentifier": source.identifier, "keyboardType": keyboardType.rawValue]
     }
 }
 
@@ -331,7 +421,7 @@ enum DeviceKeyboardLayout {
 
     static func physical(_ layout: KeyboardLayout) -> [String: Any] {
         ["status": "not-read",
-         "reason": "No Apple tool reads a physical device's hardware-keyboard layout; the text is right only if the device's hardware keyboard layout is \(layout.source.name) (Settings > General > Keyboard > Hardware Keyboard)."]
+         "reason": "No Apple tool reads a physical device's hardware-keyboard layout or keyboard type; the text is right only if the device's hardware keyboard layout is \(layout.source.name) (Settings > General > Keyboard > Hardware Keyboard) and its keyboard type types that layout as \(layout.keyboardType.title) does. detect-layout finds both where they can be told apart."]
     }
 
     /// The arguments of the simulator read (`xcrun` prefix omitted).

@@ -831,3 +831,15 @@ What this shows:
 **Put back.** Under the second hold, Spanish was set back to Automatic (selected, read from the list's checkmark), and the type had been set back to ANSI before the ABC run. A tree of the page, opened again from the Keyboard page, read type `ANSI`, `es_ES` "Automático — Español", `en_GB` "Automático — Británico", and the three switches `1`: the values at the start. After the hold ended, `detect-layout --id probe.text.field` answered `detected`, `spanish-iso`, `restore.confirmed: true`, as before the run. Settings was left on its General page, and the phone with the probe in front on its default screen, relaunched without options.
 
 Not tried: JIS with Spanish on Automatic, the other twelve layouts that differ, the English language row, and a key through the created service.
+
+## The keyboard type in `detect-layout` and `type` on the phone, 2026-11-27
+
+**2026-11-27**, the iPhone 13 mini (iOS 27.2.1, on its cable; `readiness`: display on, no passcode asked), macOS 27.2.1 (26B131), Xcode 27.2 (27B52), the build that compares every layout under the ANSI, ISO and JIS keyboard types. The phone as found: keyboard type ANSI and Spanish on Automatic ([above](#the-hardware-keyboards-type-row-and-a-layout-after-the-service-is-gone-2026-11-27)); no setting was changed and Settings was not opened. Only the probe, in front on its default screen; each step read back from `probe.text.value`, with a screenshot before and after.
+
+| Command | Result |
+| --- | --- |
+| `detect-layout --id probe.text.field` | `detected`, `spanish-iso`; arrived ``` `<oç´·q¡z&ñ5 ```, as before; `keyboardTypeStatus: not-needed`, `keyboardType: null`, `typeOptions: --layout spanish-iso`; 262 layouts and 387 tables compared; restore `cleared-to-original`, confirmed; own tunnel on the cable |
+| `type --layout spanish-iso '¿Qué? <º> @€ ñ'` | `keyboardType: iso`, 42 samples; the field held exactly that text, 14 scalars |
+| the same with `--keyboard-type ansi` | `keyboardType: ansi`, 42 samples, the same schedule; the field held exactly the same text |
+
+So on a phone set to ANSI, Spanish – ISO is reported as a layout whose type does not matter, and naming ANSI types it as ISO does. The field was emptied afterwards and the probe left in front on its default screen. Not run (it needs a setting changed, which the human owner decides): Latin American on this phone under ANSI, where `detect-layout` should now answer `keyboardType: ansi` and `type --layout latin-american --keyboard-type ansi '|°'` type exactly that.

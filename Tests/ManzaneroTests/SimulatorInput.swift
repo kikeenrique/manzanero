@@ -437,7 +437,8 @@ struct SimulatorInputTests {
             (["type", "a→b"], "The us keyboard layout cannot type '→' (U+2192), character 2 of the text: only characters that layout produces with Shift, Option or one dead key can be typed. For other text use set-value with --id or --label, which replaces a named element's whole value without the keyboard. No input sent."),
             (["type", String(repeating: "a", count: 513)], "Typing requires 1...512 characters; no input sent."),
             (["type", "a", "b"], "Unknown keyboard layout 'b'. List the available names with `manzanero keyboard-layouts`; no input sent."),
-            (["type", "a", "us", "c"], "Simulator typing expects one text operand and an optional layout; no input sent.")
+            (["type", "a", "us", "c"], "Unknown keyboard type 'c': use ansi, iso or jis (default iso); no input sent."),
+            (["type", "a", "us", "iso", "d"], "Simulator typing expects one text operand, an optional layout and an optional keyboard type; no input sent.")
         ]
         for (operands, message) in invalid {
             let failure = try #require(throws: CommandFailure.self) { try Self.input(operands) }

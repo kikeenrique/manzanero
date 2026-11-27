@@ -3,16 +3,22 @@ import Foundation
 import Synchronization
 
 /// The keystrokes `detect-layout` types and what every layout on this Mac
-/// would make of them. The probe is computed from the layout tables: a short
-/// greedy sequence of keys, with and without Shift, whose outputs split the
-/// layouts into as many groups as possible. Option, Return, Tab, Escape,
-/// space, arrows and any key that produces a control character in some
-/// layout are never used, and no layout may be left with a pending dead key
-/// at the end.
+/// would make of them under each keyboard type. The probe is computed from
+/// the layout tables: a short greedy sequence of keys, with and without
+/// Shift, whose outputs split the tables into as many groups as possible.
+/// A layout whose keyboard types give different tables is one candidate per
+/// table, so the probe tells the types apart where they differ. Option,
+/// Return, Tab, Escape, space, arrows and any key that produces a control
+/// character in some table are never used, and no table may be left with a
+/// pending dead key at the end.
 struct LayoutProbe: Sendable, Equatable {
-    /// What one layout types for the probe.
+    typealias KeyboardType = KeyboardLayout.KeyboardType
+
+    /// What one layout types for the probe under some keyboard types, those
+    /// that give it the same table.
     struct Expectation: Sendable, Equatable {
         let layout: KeyboardLayout.Source
+        var keyboardTypes: [KeyboardType] = KeyboardType.allCases
         let text: String
     }
 
@@ -21,6 +27,9 @@ struct LayoutProbe: Sendable, Equatable {
         let text: String
         let layouts: [KeyboardLayout.Source]
     }
+
+    /// One table to design for: a layout under the keyboard types that give it.
+    typealias Candidate = (source: KeyboardLayout.Source, keyboardTypes: [KeyboardType], translate: KeyboardLayout.Translate)
 
     static let maximumStrokes = 12
     /// Keys a probe may use: letters, digits and the punctuation keys of the
@@ -33,15 +42,31 @@ struct LayoutProbe: Sendable, Equatable {
 
     var groups: [Group] {
         Dictionary(grouping: expectations, by: \.text)
-            .map { Group(text: $0.key, layouts: $0.value.map(\.layout).sorted { $0.name < $1.name }) }
+            .map { Group(text: $0.key, layouts: Self.distinct($0.value.map(\.layout))) }
             .sorted { ($0.layouts.count, $0.layouts[0].name) > ($1.layouts.count, $1.layouts[0].name) }
     }
 
-    /// The probe for this Mac's installed layouts, designed once per process
-    /// (about a second); the layout list is read once per process anyway.
+    /// The layouts compared, each once.
+    var layouts: [KeyboardLayout.Source] { Self.distinct(expectations.map(\.layout)) }
+
+    /// Layouts whose keyboard types give more than one table.
+    var typeDependentLayouts: [KeyboardLayout.Source] {
+        Self.distinct(expectations.filter { $0.keyboardTypes.count < KeyboardType.allCases.count }.map(\.layout))
+    }
+
+    private static func distinct(_ sources: [KeyboardLayout.Source]) -> [KeyboardLayout.Source] {
+        var seen = Set<String>()
+        return sources.filter { seen.insert($0.identifier).inserted }.sorted { $0.name < $1.name }
+    }
+
+    /// The probe for this Mac's installed layouts under every keyboard type,
+    /// designed once per process (a few seconds); the layout list is read
+    /// once per process anyway.
     static func installed() throws -> Self {
         if let probe = cache.withLock({ $0 }) { return probe }
-        let probe = try KeyboardLayout.withInstalledTranslators { design($0) }
+        let probe = try KeyboardLayout.withInstalledVariants { variants in
+            design(candidates: variants.map { ($0.source, $0.keyboardTypes, $0.translate) })
+        }
         cache.withLock { $0 = probe }
         return probe
     }
@@ -63,21 +88,38 @@ struct LayoutProbe: Sendable, Equatable {
         return progress
     }
 
-    /// Sum of squared group sizes: the expected number of layouts left when
-    /// the device's layout is drawn from these. Lower splits better.
-    private static func score(_ states: [Progress?]) -> Int {
-        var counts: [String: Int] = [:]
-        for state in states {
+    /// Sums of squared group sizes (the expected number left when the
+    /// device's is drawn from these), lower splitting better: first over the
+    /// layouts, each by its table for the default keyboard type, then over
+    /// every table. A key is chosen for how well it tells the layouts apart,
+    /// and among equals for how well it tells a layout's keyboard types apart.
+    private struct Score: Comparable {
+        var layouts: Int
+        var tables: Int
+        static func < (a: Self, b: Self) -> Bool { (a.layouts, a.tables) < (b.layouts, b.tables) }
+        static let worst = Self(layouts: .max, tables: .max)
+    }
+
+    private static func score(_ states: [Progress?], primary: [Bool]) -> Score {
+        var layouts: [String: Int] = [:], tables: [String: Int] = [:]
+        for (state, isPrimary) in zip(states, primary) {
             let key = state.map { "\($0.text)\u{0}\($0.dead)" } ?? "\u{1}"
-            counts[key, default: 0] += 1
+            tables[key, default: 0] += 1
+            if isPrimary { layouts[key, default: 0] += 1 }
         }
-        return counts.values.reduce(0) { $0 + $1 * $1 }
+        return Score(layouts: layouts.values.reduce(0) { $0 + $1 * $1 }, tables: tables.values.reduce(0) { $0 + $1 * $1 })
     }
 
     /// Greedy design. Ties prefer keys that are not letters (no autocorrection
     /// or capitalisation), then no Shift, then the lower usage, so the result
     /// is deterministic for a given set of layouts.
     static func design(_ translators: [(source: KeyboardLayout.Source, translate: KeyboardLayout.Translate)]) -> Self {
+        design(candidates: translators.map { ($0.source, KeyboardType.allCases, $0.translate) })
+    }
+
+    /// Greedy design over tables: a layout may appear once per group of
+    /// keyboard types that give it the same table.
+    static func design(candidates translators: [Candidate]) -> Self {
         let candidates = [false, true].flatMap { shift in usages.map { KeyboardLayout.Stroke(usage: $0, shift: shift) } }
             .sorted { rank($0) < rank($1) }
         // A key that fails or types a control character in any layout is never used.
@@ -87,26 +129,34 @@ struct LayoutProbe: Sendable, Equatable {
         func step(_ stroke: KeyboardLayout.Stroke, from states: [Progress?]) -> [Progress?] {
             zip(states, translators).map { apply(stroke, to: $0, $1.translate) }
         }
+        // Each layout counts once among the layouts: by its default type's table.
+        let primary = translators.map { $0.keyboardTypes.contains(.default) }
+        func score(_ states: [Progress?]) -> Score { Self.score(states, primary: primary) }
         var current = score(states)
         while strokes.count < maximumStrokes - 1 {
-            var best: (stroke: KeyboardLayout.Stroke, states: [Progress?], score: Int)?
+            // The key that best tells the layouts apart; only when none does
+            // any more, the one that best tells keyboard types apart.
+            var best: (stroke: KeyboardLayout.Stroke, states: [Progress?], score: Score)?
+            var tables: (stroke: KeyboardLayout.Stroke, states: [Progress?], score: Score)?
             for stroke in usable {
                 let next = step(stroke, from: states)
                 let value = score(next)
-                if value < (best?.score ?? current) { best = (stroke, next, value) }
+                if value.layouts < (best?.score.layouts ?? current.layouts) { best = (stroke, next, value) }
+                if value.tables < (tables?.score.tables ?? current.tables) { tables = (stroke, next, value) }
             }
+            if best == nil { best = tables }
             guard let best else { break }
             strokes.append(best.stroke); states = best.states; current = best.score
         }
         // Resolve any pending dead key with the key that splits best among
         // those leaving every layout without one; if none can, drop the last key.
         while states.contains(where: { ($0?.dead ?? 0) != 0 }) {
-            var best: (stroke: KeyboardLayout.Stroke, states: [Progress?], score: Int)?
+            var best: (stroke: KeyboardLayout.Stroke, states: [Progress?], score: Score)?
             for stroke in usable {
                 let next = step(stroke, from: states)
                 guard next.allSatisfy({ ($0?.dead ?? 0) == 0 }) else { continue }
                 let value = score(next)
-                if value < (best?.score ?? Int.max) { best = (stroke, next, value) }
+                if value < (best?.score ?? .worst) { best = (stroke, next, value) }
             }
             if let best {
                 strokes.append(best.stroke); states = best.states
@@ -116,7 +166,7 @@ struct LayoutProbe: Sendable, Equatable {
             }
         }
         let expectations = zip(translators, states).compactMap { entry, state in
-            state.map { Expectation(layout: entry.source, text: $0.text) }
+            state.map { Expectation(layout: entry.source, keyboardTypes: entry.keyboardTypes, text: $0.text) }
         }
         return Self(strokes: strokes, expectations: expectations)
     }
@@ -125,9 +175,56 @@ struct LayoutProbe: Sendable, Equatable {
         ((4...29).contains(stroke.usage) ? 1 : 0, stroke.shift ? 1 : 0, stroke.usage)
     }
 
-    /// The layouts whose expected text equals what arrived (Unicode canonical equivalence).
+    /// The layouts whose expected text equals what arrived under some keyboard
+    /// type (Unicode canonical equivalence), each once.
     func matches(_ typed: String) -> [KeyboardLayout.Source] {
-        expectations.filter { $0.text == typed }.map(\.layout).sorted { $0.name < $1.name }
+        Self.distinct(expectations.filter { $0.text == typed }.map(\.layout))
+    }
+
+    /// One matching layout and what the arrival says about the keyboard type.
+    struct LayoutMatch: Sendable, Equatable {
+        /// `determined`: the matching types give this layout one table, and
+        /// `keyboardType` is the one to pass. `not-needed`: the layout types
+        /// the same under every type. `undetermined`: the matching types give
+        /// it different tables, which differ on keys the probe does not press.
+        enum TypeStatus: String, Sendable { case determined, notNeeded = "not-needed", undetermined }
+
+        let layout: KeyboardLayout.Source
+        /// The types under which the layout types what arrived.
+        let keyboardTypes: [KeyboardType]
+        let typeStatus: TypeStatus
+        /// The type to pass to `type`: set when `determined`.
+        let keyboardType: KeyboardType?
+
+        /// `--layout <name>`, plus `--keyboard-type <type>` when the type matters and is known.
+        var typeOptions: String {
+            "--layout \(layout.name)" + (keyboardType.map { " \(KeyboardType.option) \($0.rawValue)" } ?? "")
+        }
+
+        var fields: [String: Any] {
+            var value: [String: Any] = ["name": layout.name, "identifier": layout.identifier, "localizedName": layout.localizedName,
+                                        "keyboardTypes": keyboardTypes.map(\.rawValue), "keyboardTypeStatus": typeStatus.rawValue,
+                                        "typeOptions": typeOptions]
+            value["keyboardType"] = keyboardType?.rawValue ?? NSNull()
+            return value
+        }
+    }
+
+    /// The matching layouts, by name, each with the keyboard types under
+    /// which it types what arrived.
+    func layoutMatches(_ typed: String) -> [LayoutMatch] {
+        matches(typed).map { layout in
+            let all = expectations.filter { $0.layout.identifier == layout.identifier }
+            let matched = all.filter { $0.text == typed }
+            let types = KeyboardType.allCases.filter { type in matched.contains { $0.keyboardTypes.contains(type) } }
+            if all.count == 1 {
+                return LayoutMatch(layout: layout, keyboardTypes: types, typeStatus: .notNeeded, keyboardType: nil)
+            }
+            if matched.count == 1 {
+                return LayoutMatch(layout: layout, keyboardTypes: types, typeStatus: .determined, keyboardType: KeyboardType.representative(types))
+            }
+            return LayoutMatch(layout: layout, keyboardTypes: types, typeStatus: .undetermined, keyboardType: nil)
+        }
     }
 
     /// Layouts that match only after undoing one kind of transformation a
@@ -147,7 +244,7 @@ struct LayoutProbe: Sendable, Equatable {
             }),
         ]
         return folds.compactMap { name, fold in
-            let layouts = expectations.filter { fold($0.text) == fold(typed) }.map(\.layout.name).sorted()
+            let layouts = Self.distinct(expectations.filter { fold($0.text) == fold(typed) }.map(\.layout)).map(\.name)
             return layouts.isEmpty ? nil : (name, layouts)
         }
     }
@@ -216,12 +313,14 @@ struct LayoutDetectionCommand: Sendable, Equatable {
         return ["operation": "detect-layout", "platform": platform.rawValue, "device": device,
                 "selector": selector.json, "pid": pid.map { $0 as Any } ?? NSNull(),
                 "probe": ["strokes": probe.strokeDescriptions, "keyCount": probe.strokes.count,
-                          "layouts": probe.expectations.count, "distinguishableGroups": groups.count,
+                          "layouts": probe.layouts.count, "keyboardTypes": KeyboardLayout.KeyboardType.names,
+                          "tablesCompared": probe.expectations.count, "typeDependentLayouts": probe.typeDependentLayouts.count,
+                          "distinguishableGroups": groups.count,
                           "largestGroup": groups.first.map { $0.layouts.map(\.name) } ?? []] as [String: Any],
                 "steps": ["Read the field's value through accessibility (tree).",
                           "set-value the field to '\(Self.prefix)' (the press guards and the settable check apply; focuses it, caret at the end).",
                           "Type the probe's \(probe.strokes.count) keys as HID keyboard events (no Option, Return, Tab, space or arrows).",
-                          "Read the field back; the text after '\(Self.prefix)' is compared with what each of \(probe.expectations.count) macOS layouts types.",
+                          "Read the field back; the text after '\(Self.prefix)' is compared with what each of \(probe.layouts.count) macOS layouts types under the ANSI, ISO and JIS keyboard types (\(probe.expectations.count) distinct tables).",
                           "Delete what is in the field with that many backspaces and read it again: back to the first value means it was empty; otherwise set-value the first value back and read it once more."],
                 "settingsChanged": false, "readOnly": false]
     }
@@ -323,7 +422,8 @@ struct LayoutDetection {
         let original = try await operations.read()
         var result: [String: Any] = ["operation": "detect-layout", "platform": command.platform.rawValue, "device": command.device,
                                      "selector": command.selector.json, "settingsChanged": false,
-                                     "probe": ["strokes": probe.strokeDescriptions, "layoutsCompared": probe.expectations.count,
+                                     "probe": ["strokes": probe.strokeDescriptions, "layoutsCompared": probe.layouts.count,
+                                               "tablesCompared": probe.expectations.count,
                                                "distinguishableGroups": probe.groups.count] as [String: Any]]
         var arrived: String?
         var failure: (any Error)?
@@ -360,7 +460,7 @@ struct LayoutDetection {
             result["prefixMissing"] = true
         }
         result["arrived"] = typed
-        let matches = probe.matches(typed)
+        let matches = probe.layoutMatches(typed)
         switch matches.count {
         case 0:
             result["status"] = "no-match"
@@ -374,20 +474,56 @@ struct LayoutDetection {
             result["notes"] = notes
         case 1:
             result["status"] = "detected"
-            result["layoutOption"] = "--layout \(matches[0].name)"
+            result["layoutOption"] = "--layout \(matches[0].layout.name)"
         default:
             result["status"] = "ambiguous"
             result["notes"] = ["These layouts type the same text for this probe; they may still differ on other keys. Any of them types the probe's characters correctly; pick the one the device is known to use, or test typing a text that differs among them."]
         }
-        result["layouts"] = matches.map { ["name": $0.name, "identifier": $0.identifier, "localizedName": $0.localizedName] }
+        if !matches.isEmpty {
+            result.merge(keyboardTypeFields(matches)) { _, new in new }
+        }
+        result["layouts"] = matches.map(\.fields)
         if let setting = operations.deviceSetting() {
             var compared = setting
             if let name = setting["deviceLayout"] as? String {
-                compared["agrees"] = matches.contains { $0.name == name }
+                compared["agrees"] = matches.contains { $0.layout.name == name }
             }
             result["deviceSetting"] = compared
         }
         return result
+    }
+
+    /// The keyboard type over every matching layout: what to pass to `type`
+    /// (`typeOptions`, and `typeTextFields` in MCP `type_text`'s fields) and why.
+    static func keyboardTypeFields(_ matches: [LayoutProbe.LayoutMatch]) -> [String: Any] {
+        let first = matches[0]
+        let types = KeyboardLayout.KeyboardType.allCases.filter { type in matches.contains { $0.keyboardTypes.contains(type) } }
+        guard matches.allSatisfy({ $0.typeStatus == first.typeStatus && $0.keyboardTypes == first.keyboardTypes }) else {
+            return ["keyboardTypeStatus": "per-layout", "keyboardTypes": types.map(\.rawValue), "keyboardType": NSNull(),
+                    "keyboardTypeNote": "What the arrival says about the keyboard type differs among the matching layouts; each layout's keyboardTypeStatus and typeOptions say it for that layout."]
+        }
+        let type = first.keyboardType
+        let names = first.keyboardTypes.map(\.title).joined(separator: ", ")
+        var fields: [String: Any] = ["keyboardTypeStatus": first.typeStatus.rawValue, "keyboardTypes": types.map(\.rawValue),
+                                     "keyboardType": type?.rawValue ?? NSNull()]
+        switch first.typeStatus {
+        case .determined:
+            let alike = first.keyboardTypes.count > 1
+                ? "The device's keyboard type is one of \(names), which type \(matches.count == 1 ? "this layout" : "these layouts") alike, so pass \(type?.rawValue ?? "")."
+                : "The device's keyboard type is \(type?.title ?? "")."
+            fields["keyboardTypeNote"] = "\(alike) The other keyboard types type \(matches.count == 1 ? "it" : "them") differently."
+        case .notNeeded:
+            fields["keyboardTypeNote"] = "The keyboard type is not determined and does not matter: \(matches.count == 1 ? "the layout types" : "these layouts type") the same under ANSI, ISO and JIS."
+        case .undetermined:
+            fields["keyboardTypeNote"] = "The keyboard type is not determined: \(names) all type the probe this way, and they type keys the probe does not press differently. Check the device's setting (Settings › General › Keyboard › Hardware Keyboard) and pass it."
+        }
+        if matches.count == 1 {
+            fields["typeOptions"] = first.typeOptions
+            var typeText: [String: Any] = ["layout": first.layout.name]
+            if let type = first.keyboardType { typeText["keyboard_type"] = type.rawValue }
+            fields["typeTextFields"] = typeText
+        }
+        return fields
     }
 
     /// Deletes what the field holds, then compares with the value read first:

@@ -239,6 +239,13 @@ extension ManzaneroCLI {
             dead key is accepted, plus tab and newline; the first one it cannot produce refuses the whole text before \
             anything is sent. List layout names with `manzanero keyboard-layouts`.
 
+            The device's keyboard type (ANSI, ISO or JIS; on iOS a row of Settings › General › Keyboard › Hardware \
+            Keyboard) also changes what some keys type in some layouts: between ANSI and ISO the key left of 1 and \
+            the key beside the left Shift, in 13 layouts such as latin-american; JIS changes more keys in more \
+            layouts. --keyboard-type builds the table for that type; without it the table is ISO's. A device's type \
+            cannot be read; detect-layout reports it where the layout's tables differ by type, and \
+            keyboard-layouts lists which layouts they differ in.
+
             A simulator's layout setting is read first: a different explicit layout is refused, and an automatic one \
             (hw=Automatic, the default) is reported as automatic, which is not a fault; detect-layout finds what it \
             resolves to. A physical device's layout cannot be read; the receipt says so. For text no layout \
@@ -248,33 +255,42 @@ extension ManzaneroCLI {
             An Apple Watch, simulated or physical, takes no keyboard events, so there type taps the keys of the keyboard watchOS shows \
             for a text field (press the field first): ASCII letters, digits, space and the numbers and symbols pages' \
             characters, switching case and page as needed, then Done, which hands the text to the app. Accented letters \
-            and emoji are refused. --layout does not apply. \
+            and emoji are refused. --layout and --keyboard-type do not apply. \
             \(receiptCaveat)
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Option(help: ArgumentHelp("Keyboard layout the device uses, such as us, spanish-iso, german or french (default: $\(KeyboardLayout.environmentVariable), else us).",
                                    valueName: "name")) var layout: String?
+        @Option(name: .customLong("keyboard-type"),
+                help: ArgumentHelp("The device's keyboard type: ansi, iso or jis (default iso). It matters only in layouts whose tables differ by type.",
+                                   valueName: "type"),
+                completion: .list(KeyboardLayout.KeyboardType.names)) var keyboardType: String?
         @Argument(help: "The text; put -- before text that begins with '-'.") var text: String
         /// The explicit option wins over the environment; MCP passes no environment.
         func request(environment: [String: String]) throws -> CommandRequest {
             let fallback = environment[KeyboardLayout.environmentVariable].flatMap { $0.isEmpty ? nil : $0 } ?? KeyboardLayout.defaultName
-            return try .input(target.resolve(environment), "type", [text, layout ?? fallback])
+            return try .input(target.resolve(environment), "type", [text, layout ?? fallback] + typeOperand)
         }
-        func request(_ target: Target) throws -> CommandRequest { try .input(target, "type", [text, layout ?? KeyboardLayout.defaultName]) }
+        func request(_ target: Target) throws -> CommandRequest { try .input(target, "type", [text, layout ?? KeyboardLayout.defaultName] + typeOperand) }
+        /// The keyboard type, only when one is given: without it the operands are as they always were.
+        private var typeOperand: [String] { keyboardType.map { [$0] } ?? [] }
     }
 
     struct DetectLayout: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "detect-layout", abstract: "Find out which hardware-keyboard layout the device applies to typed keys.",
             discussion: """
             Types a short probe into one named, settable text field and compares what arrives with what each \
-            keyboard layout on this Mac would type. The probe is computed from those layouts: letter, digit and \
-            punctuation keys, with and without Shift, never Option, Return, Tab, space or arrows, ending with no \
-            dead key pending. Steps: read the field (tree), set-value it to "x" (the press guards apply), type, read \
-            it back, then delete what is there with backspaces; if it does not read as before, the first value is \
-            set back with set-value. The receipt names the matching layouts (one, several that the probe cannot \
-            tell apart, or none), the text that arrived, the --layout value to use and whether the restore was \
-            confirmed. Autocorrection, auto-capitalisation, smart punctuation and input methods change what \
+            keyboard layout on this Mac would type under each keyboard type (ANSI, ISO, JIS). The probe is computed \
+            from those tables: letter, digit and punctuation keys, with and without Shift, never Option, Return, \
+            Tab, space or arrows, ending with no dead key pending. Steps: read the field (tree), set-value it to "x" \
+            (the press guards apply), type, read it back, then delete what is there with backspaces; if it does not \
+            read as before, the first value is set back with set-value. The receipt names the matching layouts (one, \
+            several that the probe cannot tell apart, or none), the text that arrived and whether the restore was \
+            confirmed. With the layout it reports the keyboard type: determined (the types listed type that layout \
+            alike, and keyboardType is the one to pass), not-needed (the layout types the same under every type) or \
+            undetermined (the matching types type that layout differently on keys the probe does not press). \
+            typeOptions is what to pass to type: --layout, and --keyboard-type when it matters. Autocorrection, auto-capitalisation, smart punctuation and input methods change what \
             arrives: use a plain field with them off, such as the probe app's probe.text.field. A simulator's own \
             layout setting is reported alongside. Sends input; changes no setting.
             """)
@@ -396,8 +412,8 @@ extension ManzaneroCLI {
             By default one set-value replaces the element's whole value (any Unicode text, no keyboard, the press \
             guards) and reads it back; an element that does not report its value settable is refused with nothing \
             sent. --keys goes by the keyboard instead, for a field that ignores set-value (a web input) or acts only \
-            on real key events: press the element, Command-A to select all, type the text in --layout (default us), \
-            then read the element back from a fresh tree by its handle; the text must be one the layout types. \
+            on real key events: press the element, Command-A to select all, type the text in --layout (default us) \
+            and --keyboard-type (default iso), then read the element back from a fresh tree by its handle; the text must be one the layout types. \
             Neither route falls back to the other. The receipt says the route, each step's receipt and the read-back: \
             status filled (exit 0), mismatch (exit 1; the field reads otherwise, as a web input does after set-value) \
             or unconfirmed (exit 1; not read). A secure field reads back as one bullet per character, compared by \
@@ -409,9 +425,12 @@ extension ManzaneroCLI {
         @OptionGroup var selector: SelectorOptions
         @Flag(help: "Press, select all and type, instead of set-value.") var keys = false
         @Option(help: ArgumentHelp("With --keys: the device's keyboard layout (default us; see keyboard-layouts).", valueName: "name")) var layout: String?
+        @Option(name: .customLong("keyboard-type"),
+                help: ArgumentHelp("With --keys: the device's keyboard type, ansi, iso or jis (default iso); see type.", valueName: "type"),
+                completion: .list(KeyboardLayout.KeyboardType.names)) var keyboardType: String?
         @Argument(help: "The text, 1...65536 UTF-8 bytes without NUL (1...512 characters with --keys); put -- before text that begins with '-'.") var text: String
         func request(_ target: Target) throws -> CommandRequest {
-            .fill(try FillCommand(target, selector: selector, text: text, keys: keys, layout: layout))
+            .fill(try FillCommand(target, selector: selector, text: text, keys: keys, layout: layout, keyboardType: keyboardType))
         }
     }
 
@@ -1121,7 +1140,7 @@ extension ManzaneroCLI {
 
     struct KeyboardLayouts: CLICommand {
         static let configuration = CommandConfiguration(commandName: "keyboard-layouts", abstract: "List the keyboard layout names type accepts.",
-            discussion: "The layouts this Mac ships, as JSON: name (for --layout), macOS identifier and localized name. Names match ignoring case, spaces and punctuation, so iOS names such as \"Spanish - ISO\" work too. Contacts no device.")
+            discussion: "The layouts this Mac ships, as JSON: name (for --layout), macOS identifier, localized name and keyboardTypes, the keyboard types (for --keyboard-type) grouped by the table they give: one group [ansi, iso, jis] when the layout types the same under every type, several when the type changes what some keys type. Names match ignoring case, spaces and punctuation, so iOS names such as \"Spanish - ISO\" work too. Contacts no device.")
         @OptionGroup var common: CommonOptions
         func request(environment: [String: String]) throws -> CommandRequest { .keyboardLayouts }
     }

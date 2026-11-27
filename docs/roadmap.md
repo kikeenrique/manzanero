@@ -29,6 +29,7 @@ On the iPhone 13 mini:
 - `press --tap-if-hidden`'s point in a landscape interface (the sheet screen in portrait ran on 2026-11-27, [record](verification/iphone.md#the-probes-sheet-screen-on-the-phone-2026-11-27)).
 - A `wait` of the full ten minutes (four minutes on the tool's own tunnel and two over Apple's ran on 2026-11-27).
 - With a keyboard service held: the other twelve layouts whose ANSI and ISO tables differ, and JIS with Spanish on Automatic ([record](verification/iphone.md#the-hardware-keyboards-type-row-and-a-layout-after-the-service-is-gone-2026-11-27)). Changing the setting needs the human owner's word each time.
+- The keyboard type found and passed, with Spanish set to Latin American and the type left at ANSI (a setting change, so the human owner's word first): `detect-layout --id probe.text.field` should answer `latin-american` with `keyboardType: ansi`, and `type --layout latin-american --keyboard-type ansi '|°'` type exactly that; then the same under ISO and JIS (`keyboardTypes [iso, jis]`). What a phone set to JIS does with a US-like layout, whose Mac tables differ from ISO under JIS, has not been seen ([record](verification/iphone.md#the-keyboard-type-in-detect-layout-and-type-on-the-phone-2026-11-27)).
 
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
 
@@ -59,7 +60,6 @@ If every query to a connected device times out, read the state of Apple's device
 - Why did observation alone switch a sleeping Apple TV on, once?
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
 - A simulated hardware keyboard on an iPad simulator is untried.
-- The keyboard type for `type` and `detect-layout`: the tables are built with ISO, and a phone set to ANSI (the iPhone 13 mini is) types HID 53 and 100 differently in 13 layouts ([record](verification/iphone.md#the-hardware-keyboards-type-row-and-a-layout-after-the-service-is-gone-2026-11-27)). Should the caller name the type (an option such as `--keyboard-type ansi`), or should `detect-layout` compare every layout under each type and report the type it found? The human owner decides which, if any.
 
 ## Not built
 

@@ -260,8 +260,10 @@ actor CommandService {
             throw CommandFailure.usage(HoldStep.batchOnly)
         case .keyboardLayouts:
             guard !dryRun else { throw CommandFailure.usage(CLI.noPlanMessage) }
+            let groups = KeyboardLayout.installedTypeGroups()
             return try json(KeyboardLayout.available().map {
-                ["name": $0.name, "identifier": $0.identifier, "localizedName": $0.localizedName]
+                ["name": $0.name, "identifier": $0.identifier, "localizedName": $0.localizedName,
+                 "keyboardTypes": (groups[$0.identifier] ?? [KeyboardLayout.KeyboardType.allCases]).map { $0.map(\.rawValue) }] as [String: Any]
             })
         case .screen(let screen):
             if !dryRun { try checkHandoffPause(request) }

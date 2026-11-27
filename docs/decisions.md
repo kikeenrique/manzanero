@@ -179,6 +179,7 @@ The human owner confirmed on 2026-11-25 that these lower-priority items are clos
 | The first experiment toward `views` (2026-11-27) | Run it | In the [roadmap](roadmap.md#next-in-the-order-suggested) |
 | System gesture commands, a permission-alert command, and volume, Wi‑Fi and Bluetooth (2026-11-27) | Later | They stay not built until looked at again |
 | Pushing and releasing (2026-11-27) | Not yet | The commits since 2026-11-25 stay local |
+| The keyboard type for typing (2026-11-27) | "A with B": `detect-layout` works out the keyboard type, and `type` takes it as an option | `detect-layout` compares every layout under ANSI, ISO and JIS and reports the type with the layout, or says it does not matter; `type`, `fill --keys` and MCP take `--keyboard-type` / `keyboard_type`, ISO by default and unchanged without it ([typing](guides/physical-typing.md#the-keyboard-type)). A simulator always applies ISO; Latin American on the phone under ANSI is owed ([roadmap](roadmap.md)) |
 
 ## Waiting for the human owner
 

@@ -47,13 +47,21 @@ struct FillCommandTests {
         #expect(keys.setValue == nil && keys.layout == "german")
         #expect(keys.type == .physicalInput(try CoreDeviceInput.validated(device: Self.device, operation: "type", operands: ["Grüße", "german"])))
         #expect(keys.selectAll == .physicalInput(try CoreDeviceInput.validated(device: Self.device, operation: "key", operands: ["a", "command"])))
+        #expect(keys.keyboardType == nil && keys.resolvedKeyboardType == "iso")
+        let typed = try Self.fill(["--keys", "--layout", "latin-american", "--keyboard-type", "ansi", "--id", "field", "|°", "--device", Self.device])
+        #expect(typed.resolvedKeyboardType == "ansi")
+        #expect(typed.type == .physicalInput(try CoreDeviceInput.validated(device: Self.device, operation: "type", operands: ["|°", "latin-american", "ansi"])))
+        let tool = try #require(MCPTools.definitions.first { $0.name == "fill_element" })
+        #expect(try tool.command(["device": .string(Self.device), "by": "identifier", "text": "field", "value": "|", "keys": true,
+                                  "layout": "latin-american", "keyboard_type": "ansi"]).contains("--keyboard-type=ansi"))
         let handle = try Self.fill(["--handle", "ax:42:00ff", "x", "--device", Self.device])
         #expect(Self.operation(handle.press) == "press-handle")
     }
 
     @Test func refusesBeforeAnythingIsSent() throws {
         // A layout only with the keys; text the layout cannot type; no selector.
-        for arguments in [["--id", "f", "--layout", "us", "x"], ["--keys", "--id", "f", "a→b"], ["x"], ["--id", "f", "--label", "g", "x"]] {
+        for arguments in [["--id", "f", "--layout", "us", "x"], ["--id", "f", "--keyboard-type", "ansi", "x"], ["--keys", "--id", "f", "--keyboard-type", "qwerty", "x"],
+                          ["--keys", "--id", "f", "a→b"], ["x"], ["--id", "f", "--label", "g", "x"]] {
             let failure = try #require(throws: CommandFailure.self) { try Self.fill(arguments + ["--device", Self.device]) }
             #expect(failure.code == .usage && failure.inputSent == .none)
         }

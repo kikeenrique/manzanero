@@ -5,20 +5,24 @@ import Foundation
 /// keyboard layout the caller names (docs/guides/physical-typing.md,
 /// docs/archive/keyboard-layouts.md). Shared by the physical and simulator routes.
 enum DirectPhysicalTyping {
-    /// The text and its layout from `type`'s operands: `[text]` or `[text, layout]`.
+    /// The text and its layout from `type`'s operands: `[text]`, `[text, layout]`
+    /// or `[text, layout, keyboard type]`. Without a type the table is ISO's,
+    /// the type the tables were always built for.
     static func request(_ operands: [String], subject: String) throws -> (text: String, layout: KeyboardLayout) {
-        guard (1...2).contains(operands.count) else {
-            throw CommandFailure.usage("\(subject) typing expects one text operand and an optional layout; no input sent.")
+        guard (1...3).contains(operands.count) else {
+            throw CommandFailure.usage("\(subject) typing expects one text operand, an optional layout and an optional keyboard type; no input sent.")
         }
-        let layout = try KeyboardLayout.named(operands.count == 2 ? operands[1] : KeyboardLayout.defaultName)
+        let type = try operands.count == 3 ? KeyboardLayout.KeyboardType.parse(operands[2]) : .default
+        let layout = try KeyboardLayout.named(operands.count >= 2 ? operands[1] : KeyboardLayout.defaultName, keyboardType: type)
         _ = try layout.samples(operands[0])
         return (operands[0], layout)
     }
 
-    /// The validated operands, with the layout's canonical name: `[text, layout]`.
+    /// The validated operands, with the layout's canonical name: `[text, layout]`,
+    /// and the keyboard type's when one was given.
     static func operands(_ operands: [String], subject: String) throws -> [String] {
         let (text, layout) = try request(operands, subject: subject)
-        return [text, layout.source.name]
+        return [text, layout.source.name] + (operands.count == 3 ? [layout.keyboardType.rawValue] : [])
     }
 
     /// The fields typing plans and receipts share.

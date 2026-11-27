@@ -20,6 +20,8 @@ enum SimulatorHardwareKeyboard {
     static let states = ["on", "off"]
     /// The keyboard type sent: ANSI. The arrangement of the keys, not the
     /// layout, which stays the simulator's own (`hw=` in its input mode).
+    /// It does not change what the tool's keys type: the simulator applied
+    /// the ISO table with 0, 1 and 2 alike, so it is not an option of its own.
     static let keyboardType: UInt8 = 0
     static let call = "-[SimDevice setHardwareKeyboardEnabled:keyboardType:error:]"
     static let usage = "settings --hardware-keyboard takes on or off, alone in a call of its own; no input sent."
