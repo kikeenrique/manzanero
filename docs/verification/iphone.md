@@ -1086,6 +1086,16 @@ Later: the `views` command built on this route is on the branch `research/views`
 
 So the phone matches the simulator up to 1,553 nodes, and a tree past the value budget is listed in part and refused by lookups there too. At 2,500 labels the phone answered four commands of nine, and at 3,500 none: each read of such a screen takes the phone about ten seconds, and the failures were at a request's own deadline, at the session's start or before the snapshot, not in the decoder. Which request ran out was not isolated. After the 3,500-label run the probe was relaunched without options and a tree of its 15 nodes read in 3 s; `reports list` had no `axauditd` report newer than that afternoon's.
 
+**Later the same night, which request runs out.** Two series, each command timed, the probe launched 15 to 20 s before the first.
+
+| Screen | Commands | Result |
+| --- | --- | --- |
+| 2,500 labels | `press`, `wait`, `press`, `wait`, `tree` back to back, then two rounds of the three 20 s apart | All eleven answered: each `press` and `wait` refused by the value budget in 6 to 11 s (`stage=first-snapshot`, `stage=snapshot`), each `tree` returned in 11 to 14 s. No deadline, with or without the pauses |
+| 600 labels | The same eleven | `press` `accepted` in 8 to 9 s, `wait` met in 6 to 7 s, `tree` in 4 to 6 s |
+| 3,500 labels | `wait`, `tree`, `press`, then `tree --max-nodes 2048`, `wait`, `press` 30 s apart | The first `wait` failed after 4.9 s at `stage=select-process`, on its second attempt. Both trees failed with the socket deadline after 25 to 26 s, about 12 s an attempt. The two presses and the second `wait` were refused by the value budget in 7 to 9 s, their snapshot read |
+
+So the snapshot is not what runs out: at 3,500 labels it arrived in 7 to 8 s, inside its 40 s allowance. What ran out is a request with the standard 4 s allowance beside it: the centre hit that selects the process, once, and for `tree` a request after the snapshot, which is inferred from its 12 s an attempt (a snapshot's 8 s and one 4 s allowance), because a tree's error names no stage; after its snapshot a tree asks for the application again and for the centre hit again. The deadlines at 2,500 labels earlier that evening did not come back in eleven commands. Nothing was changed in the tool for it.
+
 ## `settings --hardware-keyboard` with a web input focused on the phone, 2026-11-27
 
 The same phone, session and versions, the probe launched with `-ProbeWeb YES` (its own `WKWebView`, a local page). `press --label "Web field" --index 2` was `accepted` and focused the input: the screenshot showed the software keyboard with the web form's accessory bar (previous, next, done) above it, and the app's tree (`tree --pid <probe>`, 114 nodes) had the keys, "Q" `visible: true`.

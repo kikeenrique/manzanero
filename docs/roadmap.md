@@ -173,7 +173,7 @@ If every query to a connected device times out, read the state of Apple's device
 - What makes the Mac's connection to the Apple TV go stale, and why does `remoted` not reconnect? It has not been reproduced since Apple's tunnel was taken out of an Apple TV's routes.
 - Why did observation alone switch a sleeping Apple TV on, once?
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
-- Which request runs out of time when the phone shows a screen of 2,500 elements or more? Five commands of nine failed at a deadline there, and every one at 3,500 ([record](verification/iphone.md#trees-past-512-nodes-and-past-the-decoders-value-budget-on-the-phone-2026-11-27)).
+- Should a request beside a large snapshot get more than 4 s? On the phone, with a screen of 3,500 elements, the snapshot arrives in 8 s and the centre hit or the recheck after it runs out, so `tree` fails where a lookup is answered; a tree's error names no stage, which would have said so ([record](verification/iphone.md#trees-past-512-nodes-and-past-the-decoders-value-budget-on-the-phone-2026-11-27)).
 - What does a simulator do with a Command chord from its keyboard service? A `paste` sent that way inserted nothing ([simulator input](guides/simulator-input.md#unicode-text-set-value)).
 
 ### Not built
