@@ -25,6 +25,7 @@ enum ProbeSheet {
     static var hasMap: Bool { UserDefaults.standard.bool(forKey: "ProbeSheetMap") }
     static let buttonIdentifier = "probe.sheet.button"
     static let pressesIdentifier = "probe.sheet.presses"
+    static let listTapsIdentifier = "probe.sheet.listTaps"
     static let tickIdentifier = "probe.sheet.tick"
     static let advanceIdentifier = "probe.sheet.advance"
     static let coveredIdentifier = "probe.sheet.covered"
@@ -85,6 +86,7 @@ enum ProbeSheet {
 
     struct PanelView: View {
         @State private var presses = 0
+        @State private var listTaps = 0
         @State private var ticks = 0
 
         var body: some View {
@@ -93,9 +95,15 @@ enum ProbeSheet {
                     .buttonStyle(.borderedProminent)
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier(ProbeSheet.buttonIdentifier)
-                Text("Presses: \(presses)")
-                    .accessibilityIdentifier(ProbeSheet.pressesIdentifier)
-                    .accessibilityValue(String(presses))
+                // One line, so the panel's layout is as before the count.
+                HStack(spacing: 16) {
+                    Text("Presses: \(presses)")
+                        .accessibilityIdentifier(ProbeSheet.pressesIdentifier)
+                        .accessibilityValue(String(presses))
+                    Text("List taps: \(listTaps)")
+                        .accessibilityIdentifier(ProbeSheet.listTapsIdentifier)
+                        .accessibilityValue(String(listTaps))
+                }
                 List {
                     // A label that changes by itself, as a relative time does,
                     // for `wait --label`; the button beside it turns it over at once.
@@ -111,6 +119,10 @@ enum ProbeSheet {
                     }
                 }
                 .listStyle(.plain)
+                // Counts every tap the list receives (its rows, and its
+                // button too), so a tap meant for an element under the
+                // panel can be seen landing on the list instead.
+                .simultaneousGesture(TapGesture().onEnded { listTaps += 1 })
             }
             .padding(.top, 20)
             .task {

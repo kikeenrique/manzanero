@@ -65,7 +65,7 @@ manzanero press --with-value 'Buscar' --device <UDID>
 manzanero press --id com.example.control --pid <pid> --device <UDID>
 ```
 
-Give exactly one of `--id`, `--label` or `--with-value`. `--with-value` compares the element's current value, which is all a search field showing only its placeholder has (the Settings search field); the value changes as soon as something is typed, so read the tree first. `press`, `scroll`, `set-value`, `wait` and `handoff --until` take it; `detect-layout` does not, because its probe changes the field's value. MCP `press_element` takes `device`, `by: identifier|label|value`, `text` and optional positive `pid`. Selector text is exact/case-sensitive unless `--match` says otherwise (below), `1...4096` UTF-8 bytes without NUL; it may begin with `-`, and text that spells one of the global options (`--dry-run`, `--error-format`, `--help`, `--version`) is attached with `=` (`--label=--help`). Pairing files are unsupported.
+Give exactly one of `--id`, `--label` or `--with-value`. `--with-value` compares the element's current value, which is all a search field showing only its placeholder has (the Settings search field); the value changes as soon as something is typed, so read the tree first. `press`, `scroll`, `set-value`, `wait` and `handoff --until` take it; `detect-layout` does not, because its probe changes the field's value. MCP `press_element` takes `device`, `by: identifier|label|value`, `text` and optional positive `pid`, and `tap_if_hidden` for `--tap-if-hidden`, which taps the frame's centre of an element accessibility reports hidden or covered while it is drawn in front ([below](#tapping-the-frames-centre-press---tap-if-hidden)). Selector text is exact/case-sensitive unless `--match` says otherwise (below), `1...4096` UTF-8 bytes without NUL; it may begin with `-`, and text that spells one of the global options (`--dry-run`, `--error-format`, `--help`, `--version`) is attached with `=` (`--label=--help`). Pairing files are unsupported.
 
 Before one native press, the operation requires:
 
@@ -98,9 +98,26 @@ The visibility a tree reports is the app's own accessibility answer (snapshot at
 
 So the guards cannot tell such content from a covered element, and they are not loosened: `press`, `scroll` and `set-value` refuse it, and the refusal says what the hit test answered (`… answers another element (label 'Map', frame 0,0 402x874), which accessibility places over this one`). What to do instead:
 
-- To act on it, look at a fresh screenshot and, if the element is in front, `tap` its frame's centre: a real touch goes by what is drawn.
+- To act on it, look at a fresh screenshot and, if the element is in front, run `press --tap-if-hidden` (below), or `tap` its frame's centre: either sends a real touch, which goes by what is drawn.
 - To wait for it, `wait --until present`: exactly one matching element in the tree, whatever its visibility.
 - The opposite fault is not caught either: an element accessibility wrongly reports visible, whose centre answers itself, passes every guard. In that probe screen `press` activated the button under the panel. Look at a screenshot before pressing in a screen built like this.
+
+#### Tapping the frame's centre: `press --tap-if-hidden`
+
+```sh
+manzanero press --id probe.sheet.advance --tap-if-hidden --simulator <UUID>
+```
+
+`--tap-if-hidden` (MCP `press_element` with `tap_if_hidden: true`; also as a `batch` step) is the caller saying that the element is drawn in front although accessibility says otherwise. It sends a real tap at the centre of the element's frame instead of an accessibility press, in two steps, each run as it would alone:
+
+1. **Read only.** The element is chosen exactly as `press` chooses it (one match, `--index`, `--match`, `--handle` and `--pid` unchanged) in two snapshots, and must be enabled, with its live identifier and frame matching the snapshot, a live visibility attribute that agrees with the snapshot, and its frame's centre on the display (the interface display, with a letterboxed window's offset as for the hit guard). One hit test is made at that point and the application and display are rechecked. What is not relied on is only accessibility's visibility and its hit test answering the element: both are read and reported. When both say a press can take the element (visible, and the centre answers it), the flag refuses with nothing sent: a plain `press` takes it, with its checks. So the flag acts only where `press` would refuse at the visibility or the hit guard, and is never a way around a press that would work. A failure here sends nothing.
+2. **The tap.** The `tap` request at that point, normalized to the current interface, with its own lease, guards and [quarantine](native-input.md#quarantine-after-an-uncertain-release); the tap route maps it to the display's orientation as it maps any `tap`. Another process can act between the two steps.
+
+The receipt (`route: tap-at-frame-centre`, `status: tapped`, exit 0) says it was a tap and not an accessibility press (`accessibilityPress: false`), which checks were not relied on (`checksNotReliedOn: visibility, centre-hit`) and what they answered (`accessibility`: `visible`, `hitAtCentre` `the-element` or `another-element`, `hitElement` by label, identifier and frame), the point (`point` in interface points, `normalized`, `interface`), a `note` in words, the read step's own record (`locate`) and the tap's receipt (`tap`). It never says `postcondition-verified` or `nativeAccepted`: `effectVerified` is false, as for any tap.
+
+**What it can hit.** With those guards set aside, the tap lands on whatever is really drawn at that point. On an element that is truly covered it goes to the covering view: on the probe's system-sheet screen, where accessibility reads the covered button correctly (not visible, its centre answered by `Row 2`), `press --id probe.sheet.covered --tap-if-hidden` tapped the panel's list, and the covered button's count did not change ([record](../verification/simulators.md#press---tap-if-hidden-on-a-simulator-2026-11-27)). That is the caller's risk, which is why the flag is never implied: look at a fresh screenshot first. The opposite fault (an element wrongly reported visible whose centre answers itself) is refused by the flag as pressable, and a plain `press` still activates it.
+
+Refused on an Apple TV, physical or simulated, which is driven by focus and has no touch, and on an Apple Watch: the flag is for iPhone and iPad screens; on a watch, tap a point read from a screenshot. Inside a `batch` it is refused while a `hold` is down, because its tap is a contact of its own. `scroll` and `set-value` have nothing like it: they act through accessibility, which has no point to go by.
 
 ## Current native scroll-to-visible
 

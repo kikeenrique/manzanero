@@ -41,6 +41,15 @@ struct DirectAccessibilityAction {
     /// The wait between two reads while a scrolled tree settles; tests make it free.
     var settlePause: () -> Void = { Thread.sleep(forTimeInterval: 0.15) }
     static let towardOption = "--toward"
+    /// `press --tap-if-hidden`'s first step (`TapIfHiddenCommand`): the press's
+    /// selection and guards up to the hit, read only, and the point a tap
+    /// would take; no action is sent. Set by the trailing operands below,
+    /// which only that command appends.
+    private(set) var locatesForTap = false
+    /// Two words, so a selector or PID that is itself the marker is never
+    /// read as one: the shortest operands that carry it are three.
+    static let tapLocateOperands = ["--locate-for-tap", "frame-centre"]
+    static let locatePlan = "Read only, for press --tap-if-hidden: the press's foreground selection and two unique snapshots, then enabled, live identifier and frame, a live visibility that agrees with the snapshot (its value not required), the centre on the display, one hit test at it, and the application and display rechecked. Refused when the element reads visible and the hit answers it; otherwise returns the centre as a point of the current interface. No action is sent."
 
     /// The edge of the tree a search step scrolls from.
     enum SearchDirection: String, CaseIterable, Sendable {
@@ -77,6 +86,13 @@ struct DirectAccessibilityAction {
     /// Operands: `[pid] <selector> [--match <mode>] [--index <n>] [--search <steps> [--toward <direction>]]`.
     init(_ input: CoreDeviceInput) throws {
         var operands = input.operands
+        if operands.count >= 3, Array(operands.suffix(2)) == Self.tapLocateOperands {
+            guard input.operation.hasPrefix("press-") else {
+                throw CommandFailure.usage("The frame-centre tap belongs to press --tap-if-hidden.")
+            }
+            locatesForTap = true
+            operands.removeLast(2)
+        }
         if operands.count >= 5, operands[operands.count - 2] == Self.towardOption, operands[operands.count - 4] == Self.searchOption {
             guard let direction = SearchDirection(rawValue: operands[operands.count - 1]) else {
                 throw CommandFailure.usage("\(Self.towardOption) is down, up, left or right, and belongs to scroll \(Self.searchOption).")
@@ -329,6 +345,7 @@ struct DirectAccessibilityAction {
         var stage = "display"
         do {
             let geometry = try display()
+            if locatesForTap, geometry.focusDriven { throw failure(TapIfHiddenCommand.focusRefusal, .unsupportedOperation) }
             stage = "start"
             try session.start()
             stage = "select-process"
@@ -347,6 +364,13 @@ struct DirectAccessibilityAction {
             let (target, matches) = try resolveCounting(session.snapshot(root), root: root)
             guard sameIdentity(first.token, target.token) else { throw failure("selector identity changed between snapshots", .preconditionChanged) }
             stage = "live-attributes"
+            if locatesForTap {
+                var result = try locateForTap(target, matches: matches, root: root, centre: selected.pid, shown: shown, geometry: geometry,
+                                              session: session, display: display, stage: &stage)
+                try Task.checkCancellation()
+                result["cleanup"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(DirectPhysicalAccessibility.Cleanup(session.close())))
+                return try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
+            }
             let before = try checkedLiveState(target, matches: matches, session: session, requireVisible: action == .press, geometry: geometry)
             if action == .press {
                 stage = "target-hit"
@@ -524,14 +548,33 @@ struct DirectAccessibilityAction {
         // field puts a 392-point field on a 375-point display. Its centre
         // must be on the display, and the hit test there must answer the
         // element itself, which is what says it can be pressed.
+        let (x, y) = try centreOnDisplay(frame, geometry: geometry)
+        // An Apple TV has no pointer: activation goes to the element, not to
+        // a point, and the hit test there can answer the system process.
+        if geometry.focusDriven { return }
+        let offset = try letterboxOffset(geometry: geometry, session: session, root: root)
+        let hit = try session.hit(x: x + offset.dx, y: y + offset.dy)
+        guard try sameIdentity(hit, target.token) || sameElement(hit, as: target, frame: frame, session: session) else {
+            let other = (try? session.attributes([3, 21, 25], of: hit)).map { Self.describeHit($0, pid: hit.pid, targetPid: target.token.pid) }
+            throw failure("target centre hit is another native element\(other.map { " (\($0))" } ?? "")", .targetUnresolved)
+        }
+    }
+
+    /// The centre of a frame, which must lie on the display.
+    func centreOnDisplay(_ frame: AccessibilitySnapshot.Frame, geometry: AccessibilityDisplay) throws -> (x: Double, y: Double) {
         let bounds = geometry.bounds
         let x = frame.x + frame.width / 2, y = frame.y + frame.height / 2
         guard x >= bounds.x, y >= bounds.y, x < bounds.x + bounds.width, y < bounds.y + bounds.height else {
             throw failure("target centre is outside the primary display", .targetUnresolved)
         }
-        // An Apple TV has no pointer: activation goes to the element, not to
-        // a point, and the hit test there can answer the system process.
-        if geometry.focusDriven { return }
+        return (x, y)
+    }
+
+    /// How far a letterboxed application's window is moved inside the
+    /// interface; zero for any other.
+    func letterboxOffset(geometry: AccessibilityDisplay, session: any AccessibilityExchange,
+                         root: AccessibilityRequest.Token?) throws -> (dx: Double, dy: Double) {
+        let bounds = geometry.bounds
         // A letterboxed app: an iPhone Duo's inner display centres a
         // portrait-only app's window, 469 points wide in a 951-point
         // interface, and its frames are relative to that window (measured on
@@ -553,11 +596,48 @@ struct DirectAccessibilityAction {
            window.width < bounds.width - 0.5 || window.height < bounds.height - 0.5 {
             offset = ((bounds.width - window.width) / 2, (bounds.height - window.height) / 2)
         }
-        let hit = try session.hit(x: x + offset.dx, y: y + offset.dy)
-        guard try sameIdentity(hit, target.token) || sameElement(hit, as: target, frame: frame, session: session) else {
-            let other = (try? session.attributes([3, 21, 25], of: hit)).map { Self.describeHit($0, pid: hit.pid, targetPid: target.token.pid) }
-            throw failure("target centre hit is another native element\(other.map { " (\($0))" } ?? "")", .targetUnresolved)
+        return offset
+    }
+
+    /// `press --tap-if-hidden`'s reading (`TapIfHiddenCommand`): after the
+    /// press's selection and two snapshots, the same live checks with the
+    /// visibility not required (enabled; visibility read and unchanged since
+    /// the snapshot; identifier; frame), the centre on the display, the
+    /// letterboxed point a hit test takes, one hit test there, and the
+    /// application and display rechecked. It acts only where a plain press
+    /// would refuse at the visibility or the hit guard: an element that
+    /// accessibility reports visible and whose centre answers it is refused,
+    /// because a press takes it with its checks. Read only; nothing is sent.
+    func locateForTap(_ target: AccessibilitySnapshot.Node, matches: Int, root: AccessibilityRequest.Token, centre: Int32, shown: Bool,
+                      geometry: AccessibilityDisplay, session: any AccessibilityExchange,
+                      display: () throws -> AccessibilityDisplay, stage: inout String) throws -> [String: Any] {
+        let live = try checkedLiveState(target, matches: matches, session: session, requireVisible: false, geometry: geometry)
+        let visible = live.json["visible"] as? Bool ?? false
+        stage = "centre"
+        let (x, y) = try centreOnDisplay(live.frame, geometry: geometry)
+        let offset = try letterboxOffset(geometry: geometry, session: session, root: root)
+        let point = (x: x + offset.dx, y: y + offset.dy)
+        stage = "centre-hit"
+        let hit = try session.hit(x: point.x, y: point.y)
+        let answersTarget = try sameIdentity(hit, target.token) || sameElement(hit, as: target, frame: live.frame, session: session)
+        if visible, answersTarget {
+            throw failure(TapIfHiddenCommand.pressableRefusal, .preconditionChanged)
         }
+        let other = answersTarget ? nil : (try? session.attributes([3, 21, 25], of: hit)).map { Self.describeHit($0, pid: hit.pid, targetPid: target.token.pid) }
+        stage = "application/display-recheck"
+        try verifySelection(root, centre: centre, geometry: geometry, session: session, display: display)
+        let bounds = geometry.bounds
+        func normal(_ value: Double, _ origin: Double, _ length: Double) -> Double { min(max((value - origin) / length, 0), 1) }
+        var accessibility: [String: Any] = ["visible": visible, "hitAtCentre": answersTarget ? "the-element" : "another-element"]
+        if !answersTarget { accessibility["hitElement"] = other ?? "attributes unavailable" }
+        var result: [String: Any] = ["backend": session.platform.backend, "operation": operation, "step": "locate-for-tap", "sent": false,
+            "application": applicationJSON(root.pid, centre: centre, platform: session.platform, shown: shown),
+            "selector": selector.json, "target": live.json, "accessibility": accessibility,
+            "point": ["x": point.x, "y": point.y], "normalized": ["x": normal(point.x, bounds.x, bounds.width), "y": normal(point.y, bounds.y, bounds.height)],
+            "interface": ["width": bounds.width, "height": bounds.height, "orientation": geometry.orientation],
+            "coordinateSpace": "device-logical-points"]
+        if offset.dx != 0 || offset.dy != 0 { result["letterboxOffset"] = ["dx": offset.dx, "dy": offset.dy] }
+        return result
     }
 
     /// The process the action runs in. Without `--pid`, or with the PID of

@@ -142,6 +142,12 @@ struct SimulatorInput: Sendable, Equatable {
             plan["selector"] = action.selector.json
             plan["pid"] = action.pid.map { Int($0) as Any } ?? NSNull()
             plan["deviceLease"] = "simulator UUID"
+            if action.locatesForTap {
+                plan["step"] = "locate-for-tap"
+                plan["sent"] = false
+                plan["execution"] = "\(route) \(DirectAccessibilityAction.locatePlan)"
+                return plan
+            }
             plan["execution"] = "\(route) Foreground selection (frontmost application, else the screen-centre process), two unique snapshots and live state/frame guards before one action, as on physical devices. Press checks an exact hit (client type 2) at the target centre; scroll follows with fresh visibility/frame/hit and selection checks. No fallback or replay."
         } else if DirectAccessibilitySetValue.operations.contains(operation) {
             let action = try DirectAccessibilitySetValue(coreDeviceInput)

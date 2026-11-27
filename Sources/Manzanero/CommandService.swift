@@ -167,6 +167,27 @@ actor CommandService {
             return try await slider.run(SliderCommand.Steps(
                 perform: { try await self.perform($0, dryRun: false, allowInteractive: false, handoffConfirmation: nil) },
                 settle: { try await Task.sleep(for: SliderCommand.settle) }))
+        case .tapIfHidden(let command):
+            if dryRun {
+                let locate = FillCommand.object(try await perform(command.locate, dryRun: true, allowInteractive: false, handoffConfirmation: nil).data)
+                let tap = FillCommand.object(try await perform(try .input(command.target, "tap", ["0.5", "0.5"]), dryRun: true,
+                                                               allowInteractive: false, handoffConfirmation: nil).data)
+                return try json(command.plan(locate: locate, tap: tap))
+            }
+            try checkHandoffPause(request)
+            let target = command.target
+            let lookup = simulator.lookup, details = readinessQuery
+            return try await command.run(TapIfHiddenCommand.Steps(
+                perform: { try await self.perform($0, dryRun: false, allowInteractive: false, handoffConfirmation: nil) },
+                family: {
+                    do {
+                        if target.platform == .simulator {
+                            let info = try lookup(target.identifier)
+                            return info.isAppleTV ? "appleTV" : info.isAppleWatch ? "appleWatch" : nil
+                        }
+                        return AppleTVRemote.deviceType(try details(target.identifier))
+                    } catch let failure as CommandFailure { throw failure.noInputSent() }
+                }))
         case .reportingFocus(let press, let tree):
             let pressed = try await perform(press, dryRun: dryRun, allowInteractive: allowInteractive, handoffConfirmation: handoffConfirmation)
             if dryRun {
@@ -609,6 +630,11 @@ actor CommandService {
                 let identity = try native.identityPlan()
                 if DirectAccessibilityAction.operations.contains(native.operation) {
                     let press = try DirectAccessibilityAction(native)
+                    if press.locatesForTap {
+                        return try json(["backend": "coredevice-direct", "operation": press.operation, "step": "locate-for-tap", "selector": press.selector.json,
+                            "identityArguments": identity.arguments, "liveVerified": false, "sent": false,
+                            "execution": DirectAccessibilityAction.locatePlan])
+                    }
                     return try json(["backend": "coredevice-direct", "operation": press.operation, "selector": press.selector.json,
                         "identityArguments": identity.arguments, "liveVerified": false,
                         "execution": "Native AX: primary portrait display selection, two unique snapshots and live state/frame guards before one action. Press checks exact hit; scroll follows with fresh visibility/frame/hit and selection checks. No fallback or replay."])

@@ -477,3 +477,21 @@ Not reproduced here: the report's own screen (a system sheet over a map, as far 
 ## type's layout report on a default simulator, 2026-11-26
 
 **2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2, 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, the probe's SwiftUI form, the simulator's keyboard preferences untouched (`en_US@sw=QWERTY;hw=Automatic`) and its simulated hardware keyboard off. After the receipt's wording changed: `type 'hello 9'` into the pressed field gave `deviceLayout.status: automatic`, with the reason that the setting names no layout to compare with `us`, that this is not a fault, and that `detect-layout` finds the layout the app applies; the bound value read `hello 9`. Resolving `Automatic` was not attempted: the runtime's tables had predicted German and Spanish – ISO but not the multilingual `es_419` mode, which typed US ([typing on simulators](#keyboard-layouts-on-the-simulator)).
+
+
+## `press --tap-if-hidden` on a simulator, 2026-11-27
+
+**2026-11-27**, `manzanero-research-phone` (iPhone 17, iOS 27.2, 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, the iOS probe's [sheet screen](../internals/probe-app.md#sheet-probe), rebuilt that day with its `List taps: <n>` count (`probe.sheet.listTaps`). Each reading below is a fresh `tree`, taken seconds apart, well inside the tick's own 20-second turn; screenshots were looked at before and after.
+
+| Screen | Step | Observed |
+| --- | --- | --- |
+| Overlay over the map | `tree` | `probe.sheet.advance`, the tick and the rows `visible: false`, as on 2026-11-26: the probe's new count did not change the fault |
+| Overlay over the map | `press --id probe.sheet.advance` | Refused as before, nothing sent: not visible, the hit at its centre answered `label 'Map', frame 0,0 402x874`; `Tick 0` stayed |
+| Overlay over the map | `press --id probe.sheet.advance --tap-if-hidden`, twice | Exit 0, `route: tap-at-frame-centre`, `accessibilityPress: false`, `accessibility: {visible: false, hitAtCentre: another-element, hitElement: label 'Map', frame 0,0 402x874}`, point 341, 696.8 in a 402 x 874 interface (normalized 0.848, 0.797). `Tick 0` to `Tick 1` to `Tick 2`, `List taps` 0 to 1 to 2, the covered button's count 0 throughout; the screenshot showed the list drawn over the map |
+| Overlay over the map | `press --id probe.sheet.covered --tap-if-hidden` | Refused, nothing sent: accessibility reads that button (wrongly) visible and its centre answers it, so a plain press takes it. The flag does not catch this opposite fault |
+| System sheet, plain background | `press --id probe.sheet.covered` | Refused as before; the hit at its centre answered `Row 2` (`probe.sheet.row.2`, frame 8,744 386x50) |
+| System sheet, plain background | `press --id probe.sheet.covered --tap-if-hidden` | Exit 0; `hitElement` `Row 2`. The tap went to the panel's list over the button: `List taps` 0 to 1, `Covered button (0)` unchanged. The screenshot showed the button under the panel's rows |
+| System sheet, plain background | `press --id probe.sheet.button` (no flag) | Unchanged: `status: accepted`, `nativeAccepted: true`, `Presses` 0 to 1 |
+| System sheet, plain background | `press --id probe.sheet.button --tap-if-hidden` | Refused, nothing sent, as an element a plain press takes; `Presses` stayed 1 |
+
+Not run: a landscape interface (unit tests cover the point's normalization and a letterboxed window's offset), an iPad simulator, and any physical device.

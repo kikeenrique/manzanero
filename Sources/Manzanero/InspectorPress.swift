@@ -255,7 +255,13 @@ enum InspectorRoute {
     static func appleTVPress(_ input: CoreDeviceInput, query: (DeviceCommand) throws -> Data) throws -> Data? {
         guard AccessibilitySelector.operations("press").contains(input.operation) else { return nil }
         let details = try query(input.identityPlan())
-        return AppleTVRemote.deviceType(details) == "appleTV" ? details : nil
+        guard AppleTVRemote.deviceType(details) == "appleTV" else { return nil }
+        // press --tap-if-hidden's read-only step never reaches the press
+        // routes: an Apple TV has no touch to tap with.
+        if (try? DirectAccessibilityAction(input))?.locatesForTap == true {
+            throw CommandFailure.unsupported("\(TapIfHiddenCommand.focusRefusal).")
+        }
+        return details
     }
 
     enum Outcome {

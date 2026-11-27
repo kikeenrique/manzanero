@@ -414,6 +414,7 @@ Launched with `-ProbeSheet YES`, the iOS probe shows content with a bottom panel
 | --- | --- | --- |
 | `probe.sheet.button` | Button "Open details", in the panel | Each press adds one to `probe.sheet.presses` |
 | `probe.sheet.presses` | `Presses: <n>` | Its value is the count |
+| `probe.sheet.listTaps` | `List taps: <n>`, beside the press count | Counts every tap the panel's `List` receives (its rows and its button alike); its value is the count. Shows where a tap meant for the covered button landed |
 | `probe.sheet.tick` | `Tick <n>`, the first row of the panel's `List` | Turns over every 20 seconds by itself, as a relative time does, for `wait --label` |
 | `probe.sheet.advance` | Button "Advance", beside the tick | Turns the tick over at once |
 | `probe.sheet.row.<n>` | `Row <n>`, rows 1 to 20 of the `List` | The first three or four are on screen at the resting detent |

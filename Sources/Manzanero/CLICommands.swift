@@ -320,11 +320,25 @@ extension ManzaneroCLI {
 
     struct Press: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "press", abstract: "Press one element by identifier, label or value.",
-            discussion: "Two fresh unique snapshots and live state, frame and hit checks precede one accessibility press. On a physical Apple TV a press goes first by the tool's own tunnel (once `manzanero pair` has paired the tool with it), then, for --id or --label, by Apple's Accessibility Inspector cursor (result route: inspector), which makes none of those checks; when neither can take it the press is refused, with both reasons, because Apple's tunnel is not used for an Apple TV's accessibility (it left the Mac's connection stale). A press by a later route says why an earlier one was passed over in ownTunnelUnavailable and inspectorUnavailable. \(receiptCaveat)")
+            discussion: """
+            Two fresh unique snapshots and live state, frame and hit checks precede one accessibility press. On a physical Apple TV a press goes first by the tool's own tunnel (once `manzanero pair` has paired the tool with it), then, for --id or --label, by Apple's Accessibility Inspector cursor (result route: inspector), which makes none of those checks; when neither can take it the press is refused, with both reasons, because Apple's tunnel is not used for an Apple TV's accessibility (it left the Mac's connection stale). A press by a later route says why an earlier one was passed over in ownTunnelUnavailable and inspectorUnavailable. \
+            --tap-if-hidden sends a real tap at the centre of the element's frame instead of a press, for an element that \
+            accessibility reports not visible, or whose centre its hit test answers with another element, while a fresh \
+            screenshot shows it in front. Selection, enabled, frame and the centre on the display are checked as for press; \
+            the visibility and the hit are read and reported, not relied on; an element both say a press can take is refused. \
+            The tap lands on whatever is drawn there: on an element that is really covered, the covering view gets it. \
+            Refused on an Apple TV and an Apple Watch; not as a batch step while a hold is down. \(receiptCaveat)
+            """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @OptionGroup var selector: SelectorOptions
-        func request(_ target: Target) throws -> CommandRequest { try .input(target, selector.operation("press"), selector.operands + selector.trailingOperands) }
+        @Flag(name: .customLong("tap-if-hidden"),
+              help: "Tap the frame's centre instead of pressing, for an element accessibility reports hidden or covered that is drawn in front; skips the visibility and hit checks, so the tap goes to whatever is really there.")
+        var tapIfHidden = false
+        func request(_ target: Target) throws -> CommandRequest {
+            if tapIfHidden { return .tapIfHidden(try TapIfHiddenCommand(target, selector: selector)) }
+            return try .input(target, selector.operation("press"), selector.operands + selector.trailingOperands)
+        }
     }
 
     struct Scroll: TargetedCommand {

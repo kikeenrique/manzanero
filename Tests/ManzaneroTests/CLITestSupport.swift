@@ -126,6 +126,8 @@ func summary(_ request: CommandRequest) -> [String] {
             + flag("--keys", fill.keysOnly)
     case .slider(let slider):
         return [slider.target.platform.rawValue, slider.target.identifier, SliderCommand.operation, slider.selector.text, String(slider.percent)]
+    case .tapIfHidden(let tap):
+        return summary(tap.locate) + [TapIfHiddenCommand.option]
     }
 }
 

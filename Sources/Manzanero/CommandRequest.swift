@@ -51,6 +51,9 @@ enum CommandRequest: Sendable, Equatable {
     indirect case fill(FillCommand)
     /// `slider <percent>`: a slider dragged to a value and read back (`SliderCommand`).
     case slider(SliderCommand)
+    /// `press --tap-if-hidden`: the press's guards read, then a tap at the
+    /// element's frame centre (`TapIfHiddenCommand`).
+    indirect case tapIfHidden(TapIfHiddenCommand)
 }
 
 /// A wrapped Apple tool invocation and the operation it implements.
@@ -124,6 +127,7 @@ extension CommandRequest {
         case .scrub(let scrub): (scrub.target.platform.rawValue, scrub.target.identifier, ScrubCommand.operation)
         case .fill(let fill): (fill.target.platform.rawValue, fill.target.identifier, FillCommand.operation)
         case .slider(let slider): (slider.target.platform.rawValue, slider.target.identifier, SliderCommand.operation)
+        case .tapIfHidden(let tap): (tap.target.platform.rawValue, tap.target.identifier, "press")
         case .decodeArchive, .ocr, .devices, .createSimulator, .doctor, .keyboardLayouts: nil
         }
     }
@@ -160,6 +164,7 @@ extension CommandRequest {
         case .scrub(let scrub): scrub.target.platform == .simulator ? "simulator input" : "physical input"
         case .fill(let fill): fill.target.platform == .simulator ? "simulator input" : "physical input"
         case .slider(let slider): slider.target.platform == .simulator ? "simulator input" : "physical input"
+        case .tapIfHidden(let tap): tap.target.platform == .simulator ? "simulator input" : "physical input"
         default: nil
         }
     }

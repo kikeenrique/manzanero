@@ -15,8 +15,7 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime.
    - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
 3. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
-4. **An opt-in press where accessibility misreads the screen** (the human owner's decision of 2026-11-27): a flag on `press` that taps the centre of the element's frame when the caller says so, for content that accessibility reports hidden although it is drawn in front ([guide](guides/direct-accessibility.md#when-accessibility-says-not-visible)). A plain `press` keeps its guards unchanged.
-5. **The first step toward `views`** (decided the same day): attach `lldb` to the probe on the research simulator, evaluate one expression and detach cleanly, to see whether a scripted attach is dependable enough to build on.
+4. **The first step toward `views`** (decided the same day): attach `lldb` to the probe on the research simulator, evaluate one expression and detach cleanly, to see whether a scripted attach is dependable enough to build on.
 
 ## Hardware runs owed
 
@@ -29,6 +28,7 @@ On the iPhone 13 mini:
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
 - Web content: count how often the first read after a page load selects the browser instead of the page.
 - The probe's sheet screen ([probe](internals/probe-app.md#sheet-probe)), as a system sheet and as an overlay over the map: whether the phone's accessibility misreads the list and the covered button as the simulator's does, the refusal's centre description, `wait`'s `timeoutDetail` and `--until present`.
+- `press --tap-if-hidden` on the same screen ([guide](guides/direct-accessibility.md#tapping-the-frames-centre-press---tap-if-hidden)): on the overlay over the map, whether it advances the tick where a plain `press` is refused; on the system sheet, that a tap on the covered button lands on the panel's list (`probe.sheet.listTaps`) and leaves the button's count; the receipt's point in a landscape interface. Run only on the simulator so far.
 - A `wait` of several minutes (the cap is 600 s since 2026-11-26), on the tool's own tunnel and over Apple's.
 - With a keyboard service held (`KeyboardServiceProbeTests`), which makes Settings offer its Hardware Keyboard page ([record](verification/iphone.md#hardware-keyboard-layouts-on-the-phone-with-a-keyboard-service-held)): the keyboard type row (ANSI, ISO, JIS) against the thirteen layouts where the tables differ, and whether a chosen layout holds after the service is gone. Three layouts typed and were detected as chosen on 2026-11-26. Changing the setting needs the human owner's word each time.
 
