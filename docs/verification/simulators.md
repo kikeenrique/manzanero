@@ -589,3 +589,59 @@ So the bound behaves as built: a larger tree is listed in part from its top with
 | `settings --hardware-keyboard on --hardware-keyboard-seconds 3` | `status: released`, `releasedBy: deadline`, `release: switched-off`. A tree read at once still had `q` `visible: false`; a `wait --label q --until visible` right after met in 0.17 s: the keyboard was still animating back |
 
 A first try of the batch failed at its `wait` because the field had been pressed before the relaunched probe was up, so no keyboard had been showing; the keyboard was switched on and off as above all the same. The simulator was left with its hardware keyboard off (the last call made was off) and the probe relaunched without options.
+
+## `views` stage 1: one capture that returns everything, 2026-11-27
+
+**2026-11-27**, `manzanero-research-phone` (iPhone 17, iOS 27.2, 24B8117), Xcode 27.2 (27B52, `lldb-2103.0.34.407`), macOS 27.2.1 (26B131), the probe (a debug build) on its default UIKit screen. The question: can one attach return the whole view hierarchy, its Auto Layout constraints and a picture per layer, as data, and leave the app as it was?
+
+**Apple's support library.** `libViewDebuggerSupport.dylib` is not in this Xcode's `usr/lib` (nor in the platforms' `Developer/usr/lib`); Xcode 27.2 carries `DebugHierarchyFoundation.framework` and `DebugHierarchyKit.framework` in `SharedFrameworks`, which are the Mac side. Nothing in the app was found to ask, so the capture is the tool's own expression, with nothing private in it.
+
+**The expression.** Objective-C++ evaluated by `lldb` in the app on its main thread, after `@import UIKit`. It walks every window of every connected `UIWindowScene` depth-first with an explicit stack and builds one dictionary: per view its class, address (as an identifier for that capture), parent and subviews in order, frame, frame in window coordinates (`convertRect:toView:nil`), bounds, hidden, alpha, opaque, clips-to-bounds, user interaction, tag, accessibility identifier, label and `isAccessibilityElement`, the layer's class and z-position, the number of sublayers that belong to no view, `translatesAutoresizingMaskIntoConstraints`, `hasAmbiguousLayout`, and the constraints the view holds (class, first and second item as a view, a layout guide or another object, attributes and relation as numbers, multiplier, constant, priority, active, identifier). With pictures, each view that is not hidden, not transparent and at least one point wide and high is rendered alone: its layer's presentation copy (`presentationLayer`), with the presentation copies of its subviews' layers hidden for the render and put back after, through `renderInContext:` into a `UIGraphicsImageRenderer` (standard range, PNG). Only copies are touched: a view whose presentation copy is missing, or whose sublayers are not copies, is skipped. Bounds: 5,000 views, 20,000 constraints and 10 s for the walk; 300 pictures, 24 MiB of PNG, 2,048 pixels on the longer side (the scale is lowered to fit) and 20 s for the pictures; strings past 512 characters are cut; non-finite numbers become 0. What was skipped is counted by reason. The result is one buffer, a fixed 39-byte header with its length, the JSON and the PNGs after it, handed to the main thread's autorelease pool (`CFAutorelease`), so it is freed when the app runs again; the Mac reads it from the app's memory (`memory read --binary --outfile`, and later the Python `SBProcess.ReadMemory`) before the detach.
+
+Names in the expression must not collide with symbols of the process: `d`, `r` and `s` did ("Multiple internal symbols found for 'd'"), so every name has a prefix. lldb compiles expressions as Objective-C++ under ARC with Objective-C exceptions disabled (`@try` is refused), and sends to `id` need a cast.
+
+| Step | Observed |
+| --- | --- |
+| Capture without pictures, default screen | Exit 0; 10 views (window, transition view, drop shadow view, `ProbeApp.ProbeSurfaceView`, `UITextField` and its five subviews), no constraints (the probe sets its frames by hand), none ambiguous; the walk took 0.8 ms in the app; 4.3 s for the whole `lldb` run |
+| The field against `tree` | The capture's window frame of `probe.text.field` was 16, 642, 370 x 40, the frame `tree` read for it |
+| Capture with pictures, three times | Exit 0 each, 4.1 to 4.3 s; 8 pictures (2 views skipped as empty), 0.16 s of rendering, 247 KB in all. The surface view's picture showed the readouts and the reset box drawn by the view itself and no text field; the field's placeholder label alone showed "text probe" |
+| Where the time goes (timestamps from `lldb`'s script interpreter) | Attach 2.8 to 2.9 s, `@import UIKit` 0.04 s, the expression (compile and run) 1.1 s, reading and detaching 0.01 s. The app is stopped from the attach until the detach, so about 4 s |
+| The app afterwards | Running (`ps` state `S`); a screenshot showed the field drawn as before; a `tap` was recorded (`began 1`, `ended 1`) in the same probe session |
+| The field focused with `abc` typed in it | The first form of the picture pass was interrupted by an Objective-C exception ("internal ObjC exception breakpoint(-6)"; the process was returned to its state before the expression). Narrowed down call by call: setting `hidden` on the presentation copy of a layer with an animation running (the text cursor's blink) raises it. The pass now skips such a view (`animatedSubviewLayer`) and the capture succeeded: 21 pictures, the keyboard's `UITextEffectsWindow` included as a second window |
+
+So the capture holds on a simulator: one attach, one expression, about 4 s with the app stopped, the hierarchy and pictures as data, and the app running after. Not public API in the expression: none was needed; what UIKit keeps privately (the view debugger's own properties, the reason for an ambiguity) is left out.
+
+## `views` stage 2: SwiftUI screens through UIKit's views, 2026-11-27
+
+**2026-11-27**, the same simulator, Xcode and probe, with the expression of stage 1 changed in one point found here: a view rendered alone now hides only the sublayers that belong to its subviews and keeps the others, because SwiftUI draws its text and shapes in plain sublayers of a hosting view and the first form gave a blank picture for the hosting view.
+
+| Screen | Observed |
+| --- | --- |
+| SwiftUI form (`-ProbeSwiftUI YES`), 2 s after launch | No connected scene and no window yet: an empty result. Captured again later: |
+| SwiftUI form | 21 views. A `_UIHostingView` of the probe's `FormView` holding two `UIKitPlatformViewHost` views: one with a `SwiftUI.UIKitTextField` (and the text field's usual subviews), one with a `UISlider` (its glass track and thumb as plain `UIView`s and a `_UILiquidLensView`). The texts "SwiftUI form probe", `Bound: ""`, `Changes: 0` and `Level: 25` have no view: they are in the hosting view's own 4 plain sublayers, and the hosting view's picture showed them, without the field and the slider. No view carried an accessibility identifier: `probe.swiftui.field` is not on the `UIKitTextField`; only the placeholder label carried a label (`Name`). No constraints |
+| Sheet screen (`-ProbeSheet YES`) | 48 views in one window: the content's hosting view (no subviews), a second `UITransitionView` with the sheet's `UIDropShadowView`, a `PresentationHostingController` view, the `List` as a `SwiftUI.UpdateCoalescingCollectionView` with five `ListCollectionViewCell`s on screen, each with a `CellHostingView`, four separators, the scroll indicator, and two `_UIGrabber`s. The first cell's hosting view's picture showed "Tick 0" and "Advance". 12 constraints on the window and transition views (`NSAutoresizingMaskLayoutConstraint` with attributes outside the public enumeration, 32 and 33, and `NSLayoutConstraint`s of `UIDimmingView`), none ambiguous. No `probe.sheet.*` identifier on any view. 45 pictures, 0.16 s |
+
+So a SwiftUI screen comes out as its hosting views, the UIKit views SwiftUI uses for some controls (text fields, sliders, lists) and its cells, with frames; a SwiftUI text, button or shape has no view of its own and appears only in its hosting view's picture. Accessibility identifiers set in SwiftUI are not on any view, so matching a SwiftUI element to a `tree` node goes by frame. Useful for what UIKit does on a SwiftUI screen (hosting, cells, keyboards, sheets), not as a SwiftUI element tree.
+
+## `views` stage 3: what the stop does to things in flight, 2026-11-27
+
+**2026-11-27**, the same simulator, Xcode and probe. The app was held stopped by `lldb` (attached, then sleeping in its script interpreter for 10 to 25 s before the detach) while other commands ran; the capture's own runs were then interrupted at several moments.
+
+| While the app was stopped | Observed |
+| --- | --- |
+| `tap 0.5 0.4` | `dispatched` in 0.9 s. Delivered after the detach: the probe recorded it (`began 1`, `ended 1`) with a duration of 0.080 s, the tap's own |
+| `type abc` into the focused field | `dispatched`. After the detach the field held `abc` (3 edits) |
+| `screenshot` | Written in about a second; it showed the screen as it was when the app stopped (the text not yet there) |
+| `record` of 3 s | Exit 0 after 4 s, a movie of the stopped screen |
+| `wait --id probe.text.field --timeout 8` | Exit 1 after 15 s, past its own timeout: "the simulator returned no snapshot data for this application, at full depth and at depth 10 for 12.0 seconds; a large hierarchy such as the Home Screen's can exceed …", a misleading reason |
+
+| Interrupting the debugger | Observed |
+| --- | --- |
+| SIGINT to `lldb` during the attach, the import, the expression or the read (five moments, 0.5 to 4 s) | Each capture ran to its end ("Interrupted" printed, the remaining commands still run), the detach followed, `lldb` exited 0.5 to 4.2 s after the signal, and the app ran on |
+| SIGINT to `lldb` during an expression that loops 15 s | The expression finished, the next command failed, `lldb` quit and detached; the app ran on |
+| A failing command in `--batch` | `lldb` stops running the commands that follow and quits; quitting detaches an attached process, which ran on |
+| SIGTERM to `lldb`, once while it held the app stopped in its script interpreter | `lldb` exited and the app was left stopped (`T`), with no debugger; a later attach and detach resumed it |
+| SIGTERM twice and SIGKILL twice, during a capture | The app ran on each time |
+| A capture whose picture pass raised an exception, followed by the walk alone in the same attach, five times | Each returned the walk; after one of the five detaches the app was left stopped (`T`) and a tap was not delivered until SIGCONT resumed it. Four plain captures right after left it running |
+
+So: input sent during the stop is not lost on a simulator, it waits and arrives when the app runs again, with its timing; a screenshot or a recording shows the frozen screen; accessibility reads fail, and say the wrong reason. What the command must do follows from it. It takes the device's lease for the capture, as input and recording do, so that no other command of the tool sends input into a stopped app or waits on its tree meanwhile; quarantine does not apply, since nothing is pressed. On an interrupt or a deadline it sends `lldb` SIGINT and waits for the detach, never SIGTERM or SIGKILL first, and afterwards it checks that the app runs and resumes it if it was left stopped.
