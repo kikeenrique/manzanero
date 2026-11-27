@@ -2,9 +2,121 @@
 
 The goal is a Swift CLI with broad Apple-device inspection and control, plus an optional MCP server that shares the same operations. iPhone, iPad, Apple Watch, Apple TV and iPhone Duo are in scope; physical controls and the observe → act → inspect loop come first.
 
-This page lists only what is still open. What works where is in [status](status.md), what was observed on a device is in [verification](verification/readme.md), and what the human owner decided, with the items closed on purpose, is in [decisions](decisions.md). An item leaves this page when its result is recorded in verification; nothing here is a record.
+This page has two parts: what has been [achieved](#achieved), one line per capability by area, and what is [pending](#pending). [Status](status.md) is the table of what works on which kind of device; [verification](verification/readme.md) holds what was observed, with dates and versions; [decisions](decisions.md) has what the human owner decided, the items closed on purpose included. When a pending item is finished and its result is in verification, it moves to Achieved as one line under its area.
 
-## Next, in the order suggested
+## Achieved
+
+"Device" is real hardware, "simulator" Xcode's simulator. Each line links to the guide that describes the capability, whose own links lead to the records.
+
+### Finding and preparing a device
+
+| Capability | Checked on |
+| --- | --- |
+| Device and simulator inventory, with which devices the tool's own tunnel reaches (`devices`, `details`, `processes`) ([transport](internals/transport.md#a-tunnel-of-the-tools-own)) | Every device family; simulators |
+| Readiness without input: Developer Mode, pairing, display power, passcode, a sleeping Apple TV (`readiness`) ([guide](guides/readiness.md)) | iPhone, Apple TV, Apple Watch, iPhone Duo |
+| Host checks: Xcode and macOS minimums, the firewall, every private interface (`doctor`) ([reading doctor](internals/dependencies.md#reading-doctor-output)) | The Mac, also under the hardened runtime |
+| A guarded wake that never enters a passcode (`wake`; on an Apple TV `remote wake`) ([guide](guides/native-input.md#waking-a-dark-display)) | iPhone with and without a passcode, Apple TV |
+| Simulator lifecycle and restarts (`boot`, `shutdown`, `create-simulator`, `reboot`) | Simulators; `reboot` on an iPhone too |
+| A step for a person that ends by itself when the device shows it (`handoff --until`), or at a terminal or an MCP host's form ([guide](guides/handoff.md)) | iPhone, simulators; `--until` on every family |
+
+### Touch, buttons and keys
+
+| Capability | Checked on |
+| --- | --- |
+| One contact: `tap`, `long-press`, `swipe`, `drag` (0.5 s by default), `double-tap`; delivery measured with the probe, 150 of 150 actions ([guide](guides/native-input.md)) | iPhone, iPad, iPhone Duo (both displays), Apple Watch (`tap`); simulators |
+| Two to five contacts: `multi-tap`, `multi-drag`, `pinch`, timed `gesture` sequences ([multitouch](guides/multitouch.md), [sequences](guides/gesture-sequences.md)) | iPhone, iPad, iPhone Duo; simulators |
+| A contact held across `batch` steps (`hold`, `release`), the steps between joining its stream ([guide](guides/gesture-sequences.md#holding-a-contact-across-steps)) | Two iPhones; a simulator |
+| Touch in any orientation of the interface, and on the display the interface is on ([touch](guides/native-input.md#touch-preparation-and-dispatch)) | iPhone and iPad in landscape, iPhone Duo folded and unfolded; simulators |
+| Hardware buttons, the Apple Watch's side and Action buttons (`button`) ([guide](guides/native-input.md#direct-buttons)) | iPhone, Apple TV, Apple Watch; simulators |
+| Named keys with modifiers, letters, digits, punctuation and F1 to F12 (`key`) ([guide](guides/native-input.md#direct-named-keyboard-keys)) | iPhone, Apple TV; simulators |
+| One owner per device across processes, and quarantine after an input whose release is unknown (`clear-quarantine`) ([guide](guides/native-input.md#quarantine-after-an-uncertain-release)) | iPhone, including a pulled cable and a lost network; a simulator |
+
+### Text and keyboard layouts
+
+| Capability | Checked on |
+| --- | --- |
+| Typing in a named keyboard layout built from the Mac's own layouts (`type`, `keyboard-layouts`) ([guide](guides/physical-typing.md#layouts)) | iPhone in several layouts chosen in Settings; simulators in five |
+| The keyboard type, ANSI, ISO or JIS (`type --keyboard-type`) ([guide](guides/physical-typing.md#the-keyboard-type)) | iPhone set to each of the three; simulators (ISO only) |
+| Finding the layout and its keyboard type by typing a probe (`detect-layout`) ([guide](guides/physical-typing.md#finding-the-layout-detect-layout)) | iPhone, simulators |
+| Any Unicode text into a named element (`set-value`), and by the clipboard (`paste`) ([set-value](guides/simulator-input.md#unicode-text-set-value), [paste](guides/native-input.md#direct-unicode-paste)) | `set-value` on iPhone, iPad, Apple TV and the Duo, and simulators; `paste` on iPhone and the Duo |
+| Press, empty, enter and read back a field in one command (`fill`, by set-value or `--keys`) ([guide](guides/direct-accessibility.md#filling-a-field-fill)) | iPhone, including a web input; a simulator |
+| Typing on an Apple Watch by its on-screen keys ([guide](guides/apple-watch.md#digital-crown-and-side-button-apple-watch)) | Apple Watch; simulators in three languages |
+| A simulator kept from showing its software keyboard (`settings --hardware-keyboard`) ([guide](guides/device-settings.md#a-simulated-hardware-keyboard)) | iPhone simulator |
+
+### Accessibility
+
+| Capability | Checked on |
+| --- | --- |
+| Trees and guarded actions in process: `tree`, `press`, `scroll`, `set-value`, in any orientation ([guide](guides/direct-accessibility.md)) | Every device family; simulators |
+| Selectors by identifier, label, current value or handle, exact or loose (`--match`), with `--index` for ties ([guide](guides/direct-accessibility.md#current-guarded-native-press)) | iPhone, Apple TV; simulators |
+| Bounded waits up to ten minutes, `--until present`, and a timeout that says why (`wait`) ([guide](guides/direct-accessibility.md#bounded-wait-for-a-selector-condition)) | iPhone, Apple TV; simulators |
+| A search through a list that loads its rows, four directions (`scroll --search`) ([guide](guides/direct-accessibility.md#searching-a-list-that-loads-its-rows---search)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
+| Web pages in browsers and in an app's own web view, `--pid` for a page a remote element shows ([guide](guides/direct-accessibility.md#web-content)) | iPhone, simulators |
+| A tap at the frame's centre for content accessibility misreads as hidden (`press --tap-if-hidden`) ([guide](guides/direct-accessibility.md#tapping-the-frames-centre-press---tap-if-hidden)) | iPhone in portrait and both landscapes; a simulator |
+| A slider dragged to a percentage and read back (`slider`) ([guide](guides/direct-accessibility.md#setting-a-slider-slider)) | iPhone, iPhone simulator |
+| System overlays read and pressed: permission prompts, Control Centre by identifier ([guide](guides/direct-accessibility.md#current-native-tree-route)) | iPhone, simulators |
+
+### Pictures, video and sound
+
+| Capability | Checked on |
+| --- | --- |
+| Screenshots that say why a picture is black, `screen` by tree or OCR, `ocr` of a file ([guide](guides/screen-understanding.md)) | Every device family; simulators |
+| Recording in process, pictures upright, restarted after a lost stream (`record --backend coredevice`) ([guide](guides/recording.md), [recovery](internals/recording-recovery.md)) | iPhone, iPad, Apple TV, Apple Watch (H.264), iPhone Duo; simulators by `simctl` |
+| The device's sound in a recording, in step to the end (`record --audio`) ([guide](guides/recording.md#sound)) | iPhone (four minutes measured), Apple TV |
+| Many pictures from one stream, to files or to a pipe (`frames`, `frames --stdout`) ([guide](guides/recording.md#frames-repeated-screenshots-from-one-stream)) | iPhone, iPad, Apple TV, Apple Watch, iPhone Duo; `--stdout` on the iPhone |
+
+### Apps, files, logs and crashes
+
+| Capability | Checked on |
+| --- | --- |
+| Apps: `apps`, `launch` with arguments, environment and language, `terminate`, `install`, `uninstall`, `open-url` | Every device family; simulators |
+| Build, install and launch from an Xcode project (`build-run`) ([guide](guides/build-run.md)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
+| An app's container, saved reports and installed profiles (`files`, `reports`, `profile`) | iPhone, Apple TV, Apple Watch |
+| Unified logs for one process, a group or all, debug lines included on a device (`logs`) ([guide](guides/app-logs.md#physical-devices)) | iPhone, Apple TV, Apple Watch with Apple's logging profile; simulators |
+| An app's output and its newest crash, symbolicated (`console`, `last-crash`) ([guide](guides/app-logs.md)) | iPhone, Apple TV, Apple Watch; simulators |
+| Orientation, appearance and text size, VoiceOver, biometric enrolment, location, status bar, clipboard (`rotate`, `settings`, `location`, `status-bar`, `clipboard`) ([guide](guides/device-settings.md)) | iPhone, simulators |
+
+### Other families
+
+| Capability | Checked on |
+| --- | --- |
+| The Siri Remote: eight buttons, held keys, swipes, the focus in a receipt (`remote`) ([guide](guides/apple-tv.md#siri-remote-apple-tv)) | Apple TV 4K, simulators |
+| Sleep and wake as checked sequences (`remote sleep`, `remote wake`) ([guide](guides/apple-tv.md#sleep-and-wake)) | Apple TV 4K |
+| Seeking in Apple's player (`scrub`) ([guide](guides/apple-tv.md#seeking-in-apples-player)) | Apple TV 4K, a simulator |
+| The Digital Crown (`crown`) ([guide](guides/apple-watch.md#digital-crown-and-side-button-apple-watch)) | Apple Watch, simulators |
+| Fold, unfold, the hinge angle and the displays (`fold`, `unfold`, `hinge`, `displays`) ([guide](guides/iphone-duo.md#fold-iphone-duo)) | iPhone Duo simulator |
+| Every command following the display the interface is on ([guide](guides/iphone-duo.md#a-physical-iphone-duo)) | iPhone Duo, folded and unfolded; its simulator |
+| A natively landscape panel ([accessibility](guides/direct-accessibility.md#current-native-tree-route)) | iPad mini |
+
+### Transport and pairing
+
+| Capability | Checked on |
+| --- | --- |
+| A tunnel of the tool's own, on the cable or the network, as the default for accessibility and logs ([transport](internals/transport.md#a-tunnel-of-the-tools-own)) | iPhone, iPad |
+| A pairing of the tool's own with an Apple TV (`pair`), and its tunnel ([transport](internals/transport.md#a-pairing-of-the-tools-own)) | Apple TV 4K, held over two days |
+| A press by Apple's Accessibility Inspector cursor, with no reset of the Mac's connection ([guide](guides/apple-tv.md#press-by-the-inspectors-cursor)) | Apple TV 4K |
+| One directory connection per tunnel, a stale connection refused before it is made worse, one retry of a read whose tunnel ended ([transport](internals/transport.md#the-cost-of-this-route)) | iPhone, Apple TV |
+
+### Agents, MCP and batch
+
+| Capability | Checked on |
+| --- | --- |
+| An MCP server over stdio sharing the CLI's parser and operations, calls ordered per device, cancellation and shutdown that clean up ([guide](guides/mcp.md)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
+| Several commands in one call, checked before any runs (`batch`, MCP `run_batch`) ([guide](guides/mcp.md#several-steps-in-one-call-run_batch)) | Every device family; simulators |
+| Failures as categories that say whether input was sent and whether a retry is safe (`--error-format json`) ([guide](guides/errors.md)) | Unit tests; seen on the iPhone |
+| Every device command planned without touching the device (`--dry-run`) | Unit tests |
+
+### Delivery
+
+| Capability | Checked on |
+| --- | --- |
+| Betas as GitHub prereleases and a Homebrew tap, Apple silicon only ([beta testing](guides/beta-testing.md)) | Installs from the tap |
+| One-command release with the identifier and secrets scans, Developer ID signing and notarization on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-beta)) | Every beta since v0.1.0-beta.3 |
+| The build checked under the hardened runtime on every commit and before publishing ([releasing](contributing/releasing.md#the-hardened-runtime)) | CI and the release |
+
+## Pending
+
+### Next, in the order suggested
 
 The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name.
 
@@ -16,16 +128,18 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
 3. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
 
-## Hardware runs owed
+### Hardware runs owed
 
-Results go in [verification](verification/readme.md), and an item is removed from here once it is recorded there.
+Results go in [verification](verification/readme.md); a run leaves this list once it is recorded there.
 
 On the iPhone 13 mini:
 
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
 - With a keyboard service held: the nine layouts whose ANSI and ISO tables differ that Spanish's list does not offer (Russian – PC, the two Arabic, Lithuanian – ĄŽERTY, Uzbek Cyrillic, Persian, Guarani, Kaingang, Nheengatu, Wixárika) need another keyboard language on the phone, which is a setting of the human owner's ([record](verification/iphone.md#the-keyboard-type-under-iso-and-jis-a-us-like-layout-under-jis-and-the-layouts-spanish-offers-2026-11-27)).
-- Web content: the first read after a load into a new content process (another site, or a new tab). Within one site in Safari no read of 27 selected the browser ([record](verification/iphone.md#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27)).
+- MCP `type_text` and `detect_keyboard_layout` with a layout against the phone; so far only the CLI ran there.
+- Web content: the first read after a load into a new content process (another site, or a new tab). Within one site in Safari no read of 27 selected the browser ([record](verification/iphone.md#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27)). And a press on a browser's own controls by `--pid` of the page's host, which is unit-tested only.
+- The probe's sheet screen as a system sheet over the map (`-ProbeSheet YES -ProbeSheetMap YES`), which a simulator read correctly.
 
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
 
@@ -35,12 +149,12 @@ On the Apple TV 4K (tell the human owner before the first command; the room stay
 On other devices, each only when the human owner names it:
 
 - Anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
-- An iPad's multitasking and windowed apps.
+- An iPad's multitasking and windowed apps, and a simulated hardware keyboard on an iPad simulator.
 - `logs` on a device other than the iPhone 13 mini, the Apple TV 4K and the Apple Watch.
 - `build-run`'s device registration, its CoreDevice UUID resolution and its cancellation.
 - `type` on an Apple Watch that offers handwriting instead of keys.
 
-### Before and during a run
+#### Before and during a run
 
 Run from the repository root with the device paired and unlocked, with `<UDID>` from `mise run cli devices`. Take a screenshot or a tree before choosing where to touch, and inspect the screen after every action; a receipt is not an effect. Do not replay an input automatically.
 
@@ -48,33 +162,33 @@ Stop and record the state if an input returns an error after a contact may be do
 
 If every query to a connected device times out, read the state of Apple's device services before restarting them (`mise run diagnose:device-services`), write what the logs show into verification, and ask before the restart.
 
-## Questions still open
+### Questions still open
 
 - What made Apple's device services stop answering for the phone on 2026-11-16? Nothing was read before the restart that fixed it.
 - Why does a phone report a contact it released by itself (after a killed owner or a pulled cable) at `[0,0]`, and does an app take that release as a touch at the top-left corner?
 - What makes the Mac's connection to the Apple TV go stale, and why does `remoted` not reconnect? It has not been reproduced since Apple's tunnel was taken out of an Apple TV's routes.
 - Why did observation alone switch a sleeping Apple TV on, once?
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
-- A simulated hardware keyboard on an iPad simulator is untried.
+- What does a simulator do with a Command chord from its keyboard service? A `paste` sent that way inserted nothing ([simulator input](guides/simulator-input.md#unicode-text-set-value)).
 
-## Not built
+### Not built
 
 - `mirror` (a task, not the next one, by the human owner's decision of 2026-11-27): a page served on the loopback address, with a one-time token, where a person watches a device's screen and clicks, drags and types in it. The pieces exist (the stream behind `frames`, `tap`, `key`, and the live contact stream behind `hold` for a drag that follows the mouse); the page and the mapping from mouse to contacts do not. It would hold the device's lease, so an agent in another process is refused input meanwhile, and it takes the screen from a running recording.
 - `battery`, or the same fields in `details`: level, charging state and storage. What `devicectl` reports has not been read.
 - Web view inspection: Safari's tabs and an app's inspectable web views, by the Web Inspector's route. Today a page is read and acted on through accessibility only. Research first.
-- `views`: the view hierarchy of the developer's own debug build, with classes, frames, constraints and a picture per layer, through a scripted debugger attach. The first step ran on 2026-11-27: on a simulator `lldb` attached to the probe, printed its hierarchy and detached, three times of three, in about six seconds once warm, and the app went on as before ([record](verification/simulators.md#a-scripted-debugger-attach-to-the-probe-toward-views)). Next, in order: an expression that returns constraints and a picture per layer as one JSON; a SwiftUI screen; the attach on a device by `lldb`'s `device` commands; and what an input or a recording in flight does while the app is stopped. Whether to build the command is the human owner's to say.
-- A hardware-keyboard setting for a physical device, built on the keyboard service the device creates on request ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)). The iPhone 13 mini does show its software keyboard under the tool, in the probe's SwiftUI field and in a web input ([record](verification/iphone.md#key-fill-slider-and-frames---stdout-on-the-phone)); whether a held service hides it there is untried.
+- `views`: the view hierarchy of the developer's own debug build, with classes, frames, constraints and a picture per layer, through a scripted debugger attach. The first step ran on a simulator: `lldb` attached to the probe, printed its hierarchy and detached, three times of three, in about six seconds once warm ([record](verification/simulators.md#a-scripted-debugger-attach-to-the-probe-toward-views)). Next, in order: an expression that returns constraints and a picture per layer as one JSON; a SwiftUI screen; the attach on a device by `lldb`'s `device` commands; and what an input or a recording in flight does while the app is stopped. Whether to build the command is the human owner's to say.
+- A hardware-keyboard setting for a physical device, which would keep its software keyboard away as `settings --hardware-keyboard` does on a simulator. A keyboard service the device creates on request makes iOS count a hardware keyboard as attached while its connection is held ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)); whether that hides the software keyboard the iPhone 13 mini shows in the probe's SwiftUI field and in a web input is untried, and no command is built on it.
+- `hide-keyboard` as an action: nothing the tool can send dismissed an iPhone's software keyboard in every field tried ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)). The state above is the way being looked at instead.
+- A read of a page larger than the snapshot's bound of 512 nodes: Apple's iPhone page on the phone was refused whole by `tree` ([record](verification/iphone.md#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27)). Whether to raise the bound or return part of a tree is open.
 - Noticing a permission, Face ID or purchase prompt without being told to watch for it. A caller asks: `handoff --until gone` on the prompt's button.
-- Release on the device after an input whose outcome is unknown. Quarantine is host-side only and sends the device nothing.
+- Release on the device after an input whose outcome is unknown. Quarantine is host-side only and sends the device nothing; a held key or button has never been observed and cannot be produced from the CLI.
+- A click of the Apple TV remote's touch surface (item 2 of the [next list](#next-in-the-order-suggested)).
+- Accented letters in `type` on an Apple Watch: their long-press row is not in the keyboard's tree.
+- Deleting a saved report, and replacing a whole app container.
 - A complete assertion system.
 - MCP over HTTP, and an activity view. The host controls approvals.
-- Deleting a saved report, and replacing a whole app container.
-- A click of the Apple TV remote's touch surface (item 2 of the next list).
-- Accented letters in `type` on an Apple Watch: their long-press row is not in the keyboard's tree.
-- A read of a page larger than the snapshot's bound of 512 nodes: Apple's iPhone page on the phone was refused whole by `tree` ([record](verification/iphone.md#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27)). Whether to raise the bound or return part of a tree is open.
-- `hide-keyboard` as an action: nothing the tool can send dismissed an iPhone's software keyboard in every field tried ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)). A simulator has a state instead, `settings --hardware-keyboard on`, which keeps the software keyboard away until it is switched off ([guide](guides/device-settings.md#a-simulated-hardware-keyboard)). The iPhone 13 mini shows its software keyboard in the probe's SwiftUI field and in a web input (the probe's UIKit field has none by design), and a keyboard service the device creates on request makes iOS count a hardware keyboard as attached while its connection is held ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)); no command is built on it.
 
-## Not to be built, by decision
+### Not to be built, by decision
 
 Each is recorded with its reason in [decisions](decisions.md).
 
@@ -82,15 +196,20 @@ Each is recorded with its reason in [decisions](decisions.md).
 - The 200 ms input drain measured with the Mac under load.
 - Waiting for another viewer to leave during a recording: it ends with `stopCause: another-viewer`.
 - Silence as a trigger for restarting a recording.
-- A permission-alert helper: `press --label '^Allow' --match regex` answers an alert, and a dedicated command would have to guess the buttons' words in every language.
-- System gestures (Home, the app switcher, the Centres, back) as presets: Home is `button home`.
-- `settings` for `audio` (volume and output are the human owner's) and `reset` (it erases the device).
+- `settings` for `reset` (it erases the device).
 - `pair` as an MCP tool or a batch step, and a profile install.
 - Simulator `wake` and `paste`.
 - A stapled notarization ticket, which a bare executable cannot hold.
 - Anything for the Apple TV HD paired with the same Mac.
-- To be looked at again later, by the human owner's word of 2026-11-27: the permission-alert helper, the system gestures as commands, and volume, Wi‑Fi and Bluetooth. Until then the three stay as above.
 - The items [closed by triage on 2026-11-25](decisions.md#closed-by-triage-2026-11-25): reopen one only if it happens again or new equipment arrives.
+
+### To be looked at again later
+
+By the human owner's word of 2026-11-27; until then each stays not built.
+
+- A permission-alert helper: today `press --label '^Allow' --match regex` answers an alert, and a dedicated command would have to guess the buttons' words in every language.
+- System gestures (Home, the app switcher, the Centres, back) as commands: Home is `button home`.
+- Volume, Wi‑Fi and Bluetooth (`settings` for `audio` included: volume and output are the human owner's).
 
 ## Delivery
 
@@ -102,6 +221,4 @@ Device operations communicate with Apple frameworks/APIs from this project's cod
 
 Keep private interfaces behind backend boundaries. Avoid automatic replay of input or a fallback that changes the operation's semantics. Surface native acceptance, observed effect and cleanup as separate facts.
 
-## Completion criteria
-
-A build or dry run proves planning/compilation, not hardware behavior. Completion requires evidence for the claimed platform, device family, transport and operation, including material failure and interruption cases. A returned receipt alone cannot establish UI effect, exact contact delivery or release.
+A build or dry run proves planning/compilation, not hardware behavior. An item moves to Achieved only with evidence for the claimed platform, device family, transport and operation, including material failure and interruption cases. A returned receipt alone cannot establish UI effect, exact contact delivery or release.

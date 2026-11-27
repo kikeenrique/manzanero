@@ -1,6 +1,6 @@
 # Verification record
 
-What has actually been observed on a device or a simulator, and the material failures that shaped the implementation. [Status](../status.md) summarises it, the [roadmap](../roadmap.md) lists what is still open, and [development tasks](../contributing/development-tasks.md) explains the repeatable checks.
+What has actually been observed on a device or a simulator, and the material failures that shaped the implementation. [Status](../status.md) summarises it, the [roadmap](../roadmap.md) lists what has been achieved, by area, and what is still open, and [development tasks](../contributing/development-tasks.md) explains the repeatable checks.
 
 | File | What it records |
 | --- | --- |
@@ -49,5 +49,7 @@ The current policy is project-owned Apple API/framework calls or Apple executabl
 ## What these records do not establish
 
 No result here completes all Apple-family coverage or reliable unattended testing. Important gaps include cross-process ownership, uncertain-release quarantine, crash/cable-loss recovery, broad app/overlay/orientation behavior, simulator input migration and dedicated iPad/Watch/TV/Duo validation. Later: the device lease and the simulator route now exist and have scoped live checks; quarantine after an uncertain release exists on the Mac and has run on one simulator and, for a killed touch, on the phone; iPad, Watch, TV and Duo have simulator results only. Native recording ran three times and `frames` once on the phone after the bridge's decoded-JPEG mode was removed on 2026-11-17. Web pages are read in Chrome only, a phone in landscape is not read at all, and human handoff has run with one person, one phone and one MCP host. The first beta is published and has been installed on one Mac, the one it was developed on. The [roadmap](../roadmap.md#next-in-the-order-suggested) lists what remains.
+
+Later still (2026-11-27): an iPad, an Apple Watch, an Apple TV and an iPhone Duo have all run on hardware, the phone in landscape, and web pages in Safari and in an app's own web view; the roadmap's [Achieved](../roadmap.md#achieved) section and [status](../status.md) say what, and the records are in the files above.
 
 When repeating a check, record the current versions/target/backend, separate transport acceptance from visible effect and cleanup, and retain failures rather than automatically retrying an input action.

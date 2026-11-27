@@ -1,6 +1,6 @@
 # Decisions of the human owner
 
-What the human owner decided, by date, with what came of it. A decision here stands until a later one changes it; [the roadmap](roadmap.md) lists the work still open, and the standing rules that follow from these decisions are in the repository instructions (`AGENTS.md`).
+What the human owner decided, by date, with what came of it. A decision here stands until a later one changes it; [the roadmap](roadmap.md) lists what was achieved and the work still open, and the standing rules that follow from these decisions are in the repository instructions (`AGENTS.md`).
 
 ## Owner decisions, 2026-11-16
 
@@ -169,7 +169,7 @@ The human owner confirmed on 2026-11-25 that these lower-priority items are clos
 
 | Question | Decision | What came of it |
 | --- | --- | --- |
-| The documentation's shape (2026-11-26) | Delete the lists of what was done; use subfolders | `docs/` has `guides/`, `internals/`, `contributing/`, `verification/` and `archive/`, one status page and a roadmap of open work only ([rule](contributing/documentation.md)) |
+| The documentation's shape (2026-11-26) | Delete the lists of what was done; use subfolders | `docs/` has `guides/`, `internals/`, `contributing/`, `verification/` and `archive/`, one status page and a roadmap of open work only ([rule](contributing/documentation.md)); the roadmap carries achieved work again since 2026-11-27 (below) |
 | Hiding a device's keyboard by standing in for an external keyboard (2026-11-26) | Try it on a simulator, then on the iPhone 13 mini | `settings --hardware-keyboard` for simulators; on the phone a keyboard service created on request makes iOS count a keyboard as attached ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)) |
 | Changing the phone's hardware-keyboard layout for a check (2026-11-26) | Allowed for that run | Three layouts typed and were detected as chosen, and the setting was put back ([record](verification/iphone.md#hardware-keyboard-layouts-on-the-phone-with-a-keyboard-service-held)); each later change needs the human owner's word again |
 | A press where accessibility reports a drawn element hidden (2026-11-27) | Build it, as an explicit flag only | Built as `press --tap-if-hidden` and run on a simulator and the iPhone 13 mini, portrait and both landscapes ([guide](guides/direct-accessibility.md#tapping-the-frames-centre-press---tap-if-hidden)); a plain `press` keeps its guards |
@@ -181,6 +181,7 @@ The human owner confirmed on 2026-11-25 that these lower-priority items are clos
 | The keyboard type for typing (2026-11-27) | "A with B": `detect-layout` works out the keyboard type, and `type` takes it as an option | `detect-layout` compares every layout under ANSI, ISO and JIS and reports the type with the layout, or says it does not matter; `type`, `fill --keys` and MCP take `--keyboard-type` / `keyboard_type`, ISO by default and unchanged without it ([typing](guides/physical-typing.md#the-keyboard-type)). A simulator always applies ISO. On the phone Latin American was then named with ANSI, ISO and JIS as set, and a US-like layout typed exactly under JIS ([record](verification/iphone.md#the-keyboard-type-under-iso-and-jis-a-us-like-layout-under-jis-and-the-layouts-spanish-offers-2026-11-27)) |
 | The runs owed on the iPhone 13 mini (2026-11-27) | Run all of them, setting changes put back, the probe's tone at the volume as it was, and one Apple page in Safari | Run that day: the sheet screen, `press --tap-if-hidden` in both landscapes, waits of four and ten minutes, `drag` and `swipe` without a duration, four minutes of recording with sound, the first reads after page loads on Apple's site, and the keyboard type under ANSI, ISO and JIS ([iPhone record](verification/iphone.md#the-probes-sheet-screen-on-the-phone-2026-11-27)). What is still owed there is in the [roadmap](roadmap.md#hardware-runs-owed) |
 | Simulators (2026-11-27) | Do not reboot or shut down a simulator unless the task needs it | A standing rule in `AGENTS.md` |
+| The roadmap (2026-11-27) | Show achieved tasks and pending again | The roadmap has an Achieved section, one line per capability by area, beside what is pending; it is not a dated log, and verification still holds the records and git the history ([roadmap](roadmap.md)) |
 | What a report holds (2026-11-27) | What was done and found, and what needs the human owner's decision; not the pending list each time, which the roadmap holds | A standing rule in `AGENTS.md` |
 ## Waiting for the human owner
 

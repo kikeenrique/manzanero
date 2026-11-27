@@ -1,6 +1,6 @@
 # Status at a glance
 
-One table of what works where, for a reader who wants the answer before the detail, with the limits that matter under it. [Verification](verification/readme.md) has the evidence: when the two disagree, verification is right and this page is stale. The work still open is in the [roadmap](roadmap.md), and which release carries a change is in the release notes on [GitHub](https://github.com/kikeenrique/manzanero/releases).
+One table of what works where, for a reader who wants the answer before the detail, with the limits that matter under it. [Verification](verification/readme.md) has the evidence: when the two disagree, verification is right and this page is stale. The [roadmap](roadmap.md) lists what has been achieved, by area, and what is pending, and which release carries a change is in the release notes on [GitHub](https://github.com/kikeenrique/manzanero/releases).
 
 The tool runs on an Apple silicon Mac with macOS 26.6 or later and Xcode 27 or later.
 
@@ -67,7 +67,7 @@ A result says which accessibility route a command took: `serviceDirectory: own-t
 
 ## What is open
 
-The [roadmap](roadmap.md#next-in-the-order-suggested) is the list. In short: on the Apple TV, a few faults to diagnose only if they happen again; four items waiting for something outside the repository (an `.xcappdata` sample, a case for a press on the first-generation remote's surface, the next iOS runtime for the Duo simulator's Home Screen, the next install of Apple's watchOS logging profile); and the [hardware runs owed](roadmap.md#hardware-runs-owed).
+The roadmap's [pending](roadmap.md#pending) part is the list. In short: on the Apple TV, a few faults to diagnose only if they happen again; four items waiting for something outside the repository (an `.xcappdata` sample, a case for a press on the first-generation remote's surface, the next iOS runtime for the Duo simulator's Home Screen, the next install of Apple's watchOS logging profile); and the [hardware runs owed](roadmap.md#hardware-runs-owed).
 
 A release is one command, `mise run release <version>`, whenever the human owner chooses; its binaries are signed with the Developer ID and notarized on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-beta)).
 
