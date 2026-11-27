@@ -54,7 +54,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Selectors by identifier, label, current value or handle, exact or loose (`--match`), with `--index` for ties ([guide](guides/direct-accessibility.md#current-guarded-native-press)) | iPhone, Apple TV; simulators |
 | Bounded waits up to ten minutes, `--until present`, and a timeout that says why (`wait`) ([guide](guides/direct-accessibility.md#bounded-wait-for-a-selector-condition)) | iPhone, Apple TV; simulators |
 | A search through a list that loads its rows, four directions (`scroll --search`) ([guide](guides/direct-accessibility.md#searching-a-list-that-loads-its-rows---search)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
-| Web pages in browsers and in an app's own web view, `--pid` for a page a remote element shows ([guide](guides/direct-accessibility.md#web-content)) | iPhone, simulators |
+| Web pages in browsers and in an app's own web view, `--pid` for a page a remote element shows and for the browser's own controls ([guide](guides/direct-accessibility.md#web-content)) | iPhone, in Safari across two sites and four content processes; simulators |
 | A tap at the frame's centre for content accessibility misreads as hidden, such as a list in a panel or a system sheet over a map (`press --tap-if-hidden`) ([guide](guides/direct-accessibility.md#tapping-the-frames-centre-press---tap-if-hidden)) | iPhone in portrait and both landscapes, both sheet forms; a simulator |
 | A slider dragged to a percentage and read back (`slider`) ([guide](guides/direct-accessibility.md#setting-a-slider-slider)) | iPhone, iPhone simulator |
 | System overlays read and pressed: permission prompts, Control Centre by identifier ([guide](guides/direct-accessibility.md#current-native-tree-route)) | iPhone, simulators |
@@ -121,16 +121,15 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 ### Next, in the order suggested
 
-The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Cheapest and most useful first: phone runs that need no new code; the rest wait on events.
+The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither the human owner's hands nor an event: the [hardware runs owed](#hardware-runs-owed) come first, the rest wait.
 
-1. **The short runs owed on the iPhone 13 mini** ([below](#hardware-runs-owed)): the first read after a load into a new content process, a press on a browser's own controls, and Apple's iPhone page read again. Each opens a website in Safari, which needs the human owner's word.
-2. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
-3. **Waiting for something outside this repository.**
+1. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
+2. **Waiting for something outside this repository.**
    - The `.xcappdata` export: it waits for a sample that Xcode's Devices window downloads from a phone (the human owner's step), whose `AppDataInfo.plist` keys the export then copies. No binary of Xcode 27.2, CoreDevice or `devicectl` names the format, and one written by guess could be refused by Xcode.
    - A press at a point of the first-generation Siri Remote's touch surface (a click there is not built): it needs a touch held on the touch-pad service while select is pressed, two connections at once, and waits for a case that needs it ([remote touch surface](guides/apple-tv.md#remote-touch-surface)).
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime.
    - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
-4. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
+3. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
 
 ### Hardware runs owed
 
@@ -140,9 +139,7 @@ On the iPhone 13 mini:
 
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
-- Apple's iPhone page in Safari, refused whole before the tree's bound existed, has not been read since.
 - With a keyboard service held: the nine layouts whose ANSI and ISO tables differ that Spanish's list does not offer (Russian – PC, the two Arabic, Lithuanian – ĄŽERTY, Uzbek Cyrillic, Persian, Guarani, Kaingang, Nheengatu, Wixárika) need another keyboard language on the phone, which is a setting of the human owner's ([record](verification/iphone.md#the-keyboard-type-under-iso-and-jis-a-us-like-layout-under-jis-and-the-layouts-spanish-offers-2026-11-27)).
-- Web content: the first read after a load into a new content process (another site, or a new tab). Within one site in Safari no read of 27 selected the browser ([record](verification/iphone.md#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27)). And a press on a browser's own controls by `--pid` of the page's host, which is unit-tested only.
 
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
 

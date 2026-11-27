@@ -1111,3 +1111,34 @@ One batch: `[["settings","--hardware-keyboard","on"],["screenshot",…],["tree",
 | A look after the batch | The software keyboard back by itself on the focused field, with predictions for its text; "q" at y 526, `visible: true` |
 
 So a web input behaves as the SwiftUI field did, with one difference on the screen: the web form's accessory bar stays while the keyboard is away. The probe was relaunched without options and left in front on its default screen.
+
+## Safari on the phone: Apple's iPhone page, the browser's own controls, and loads into new content processes, 2026-11-27
+
+**2026-11-27, from about 23:53 local time**, the same phone and versions, on the tool's own tunnel. Two of Apple's sites only, `www.apple.com` and `www.swift.org`, each page opened with `open-url`, which brought Safari forward. Apple's country-or-region banner was left alone and nothing was typed.
+
+**Apple's iPhone page**, refused whole on the morning of this day, before the tree's bound existed:
+
+| Command | Result |
+| --- | --- |
+| `tree`, at once after `open-url https://www.apple.com/iphone/` | The page (`application.pid` the content process, the root a remote element naming Safari), 512 nodes, `truncated: true`, `totalNodes` 779, `valueLimited: false`, 8 s. 396 KB |
+| `tree --max-nodes 2048` | All 779 nodes, `truncated: false`, 6 s. 617 KB |
+
+**The browser's own controls**, with the page holding the display centre. `tree --pid <Safari>` (the root's `processIdentifier`) listed Safari's 65 nodes, its controls with identifiers that do not depend on the language (`BackButton`, `ReloadButton`, `MoreMenuButton`, `TabOverviewButton`) and labels in the phone's language.
+
+| Command | Result |
+| --- | --- |
+| `press --id ReloadButton --pid <Safari>` | `accepted`, `application.selection: explicit-pid-hosting-centre-hit-test`, `hostedPid` the content process. The page was the same afterwards, as a reload leaves it, so the effect was not seen; the tree read at once after it was the page, 512 of 779 |
+| `press --id MoreMenuButton --pid <Safari>` | `accepted`, the same selection; the screenshot showed Safari's page menu open over the page. A `tap` beside it closed it |
+
+**Loads into new content processes.** Six `open-url` loads alternating between the two sites, a `tree` at once after each and another after that one:
+
+| Load | Content process | First `tree` | Second `tree` |
+| --- | --- | --- | --- |
+| `swift.org` | A new one | The page, 222 nodes, 3 s | The page, 222 |
+| `apple.com` | A new one | The page, 222 nodes, 3 s | The page, 268 |
+| `swift.org/documentation/` | A new one | The page, 134 nodes, 5 s, on its second attempt (`retriedAfter`) | The page, 133 |
+| `apple.com/iphone/` | The one from the run above | The page, 512 of its nodes, 6 s | The same |
+| `swift.org` | The first load's | The page, 222 nodes | The same |
+| `apple.com` | The second load's | The page, 222 nodes | The page, 268 |
+
+So each page not open yet got a content process of its own, and a page already open kept its process (Safari went back to its tab). In all twelve reads the page was selected, never the browser; one first read into a new process failed once and succeeded on the tool's own retry. A screenshot and the tree's labels confirmed the second site's page was the one in front. Safari was left with these four tabs open, and the probe was relaunched and left in front on its default screen.
