@@ -685,3 +685,18 @@ So a Home Screen's full-depth snapshot is at the edge of the simulator's three-s
 | 1,900 labels | `press --id probe.many.deep`, four times | Each time the simulator returned no snapshot for 12 s, so the press was refused as `transport-failed` with nothing sent; the refusal by the value budget was not reached by a press |
 
 So on a simulator the window is narrow: at 1,900 labels the snapshot arrived in five reads of nine, and at 2,100 and more in none. What the decoder kept, 1,728 nodes, is where 98,000 values ended for this screen's plain labels. The refusal of a lookup was seen for `wait`; for `press`, `scroll` and `set-value` it is unit-tested only (`aTreeOfMoreValuesThanTheDecoderTakesIsRefusedBySelectorCommands`). The probe was relaunched without options afterwards; the simulator was not restarted.
+
+## Command chords on a simulator, and what Command-V pastes (2026-11-28)
+
+`manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52), the probe's default screen, its text field focused with `press --id probe.text.field`. The question open since 2026-11-21 was what a simulator does with a Command chord from its keyboard service, after a Command-V sent that way had inserted nothing.
+
+| Step | Observed |
+| --- | --- |
+| `type abc`, then `key a --modifier command` and `key c --modifier command` | Each `dispatched`; `clipboard` then read "abc": the selection was copied |
+| `key right`, then `key v --modifier command` | The field held "abcabc" (a screenshot and the field's value): the chord pasted |
+| `printf 'XYZ ñ' \| devicectl device pasteboard copy -d <UUID>` | "Copied 1 item(s)"; `clipboard` and `simctl pbpaste` read "XYZ ñ"; `simctl pbinfo` listed the item's three text types as `Promised` |
+| `key v --modifier command`, twice | `dispatched`; the field still "abcabc", no prompt in the tree |
+| `printf PBC \| simctl pbcopy <UUID>` | Exit 0; `pbpaste`, `pbinfo` and `clipboard` still gave the promised "XYZ ñ" |
+| `key v --modifier command` | The field still "abcabc" |
+
+So the chord is not the fault: Command-A, Command-C and Command-V from the keyboard service do what they do from a keyboard, and text copied inside the simulator is pasted. What Command-V does not paste is text put on the pasteboard from the Mac: `devicectl` leaves it as promised data, which every reader on the Mac's side resolves and the app's paste does not, and `simctl pbcopy` does not replace it. The field was emptied afterwards with Command-A and `key backspace`.

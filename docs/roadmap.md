@@ -171,7 +171,6 @@ If every query to a connected device times out, read the state of Apple's device
 - Why did observation alone switch a sleeping Apple TV on, once?
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
 - Should a request beside a large snapshot get more than 4 s? On the phone, with a screen of 3,500 elements, the snapshot arrives in 8 s and the centre hit or the recheck after it runs out, so `tree` fails where a lookup is answered; a tree's error names its stage since 2026-11-28 (`AX tree stage=…`), so the next run says which request it is ([record](verification/iphone.md#trees-past-512-nodes-and-past-the-decoders-value-budget-on-the-phone-2026-11-27)).
-- What does a simulator do with a Command chord from its keyboard service? A `paste` sent that way inserted nothing ([simulator input](guides/simulator-input.md#unicode-text-set-value)).
 
 ### Not built
 
