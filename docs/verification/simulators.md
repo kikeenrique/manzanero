@@ -539,3 +539,22 @@ So the attach is dependable on a simulator, at about six seconds a capture once 
 | `es_ES@sw=QWERTY-Spanish;hw=Spanish - ISO` | `detect-layout` | `detected`, `spanish-iso`; arrived ``` `<oç´·q¡z&ñ5 ```; `keyboardTypeStatus: not-needed`, `keyboardType: null`, `typeOptions: --layout spanish-iso` |
 
 Put back: `AppleKeyboards` deleted, `KeyboardsCurrentAndNext` two `en_US@sw=QWERTY;hw=Automatic`, the keys iOS and Settings had added (`KeyboardLastUsed`, `KeyboardLastUsedForLanguage`, `KeyboardLayoutLastUsedForKeyboard`, `KeyboardInputModeUpdateDate`) deleted and `DictationLanguagesEnabled` written back; the exported `com.apple.keyboard.preferences` then equalled the export taken before the run. The simulated hardware keyboard was switched off, Settings closed, and the probe relaunched on its default screen, where `detect-layout` again arrived as US.
+
+## A simulated hardware keyboard on an iPad simulator, 2026-11-27
+
+**2026-11-27**, `manzanero-research-ipad`, created for this run with `create-simulator` (iPad mini (A20 Pro), iOS 27.2, 24B8117), booted with `boot`, the probe installed from its existing simulator build, and shut down again at the end; Xcode 27.2 (27B52), macOS 27.2.1. The interface is 756 x 1158 points, portrait. The iOS probe's SwiftUI form (`-ProbeSwiftUI YES`). The keyboard was read from the foreground app's tree, as on the [iPhone simulator](#a-simulated-hardware-keyboard-hides-the-software-keyboard): keys (`UIAccessibilityElementKBKey`) and their `visible`, the keyboard host (`UIInputSetHostView`) and the input assistant (`TUISystemInputAssistantView`); a screenshot matched each reading.
+
+| Step | Observed |
+| --- | --- |
+| Default state, the field pressed | Keyboard up: host at y 818, 340 points high; the shortcuts bar on top of it (`SystemInputAssistantView`, 55 high, undo, redo and paste on the left, three prediction cells in the centre); 38 of 43 keys visible |
+| `settings --hardware-keyboard on`, the field still focused | `status: set`. The keyboard and the shortcuts bar left the screen: the host 17 points high at y 1141 and not visible, no key in the tree. The field kept focus (editing trait, caret drawn). No floating bar or minimised keyboard took its place. The only mark at the bottom was a short curve in the bottom-right corner, which the keyboard had covered before and which is not in the tree (the window's corner, inferred) |
+| `type hello` | `dispatched`; field and bound value `hello`; the keyboard's keys back in the tree, none visible |
+| `set-value --id probe.swiftui.field 'Año café'` | `acknowledged`; field and bound value `Año café` |
+| `fill --id probe.swiftui.field --keys 'hello there'`, then `fill … 'Año'` | `filled` both times (routes `keys` and `set-value`), `valueMatches: true`; the screenshot showed `Año` and no keyboard |
+| Settings › General › Keyboard | A **Hardware Keyboard** row beside Keyboards and Text Replacement. General also listed a Trackpad row |
+| Settings › … › Hardware Keyboard (read, nothing changed) | English (US) "Automatic — U.S." and Spanish (Latin America) "Automatic — Latin American", Modifier Keys, Auto-Capitalization, Auto-Correction, the "." shortcut and "Press … for Emoji" (the globe key drawn as an image). **No keyboard type row**, as on the iPhone simulator |
+| `settings --hardware-keyboard off`, the field focused | `set`. A tree about a second later showed a floating bar at the bottom (`inputAssistantView`, 70.5 high at y 1087.5; in the screenshot a narrow bar with three empty cells and a microphone), no key visible; a tree some seconds later had the whole keyboard back (host at y 818, 340 high, 38 keys visible) in the still focused field |
+| On and off again | The same: hidden with `on`, back with `off` |
+| With the state off, Settings › General › Keyboard | No Hardware Keyboard row |
+
+So the iPad simulator behaves as the iPhone simulator does: the software keyboard and its shortcuts bar leave while the state is on, with nothing left in their place, text still goes in by `type`, `set-value` and `fill`, and Settings gains its Hardware Keyboard page. On the way back the iPad showed its floating assistant bar for a moment before the full keyboard. Not tried: the floating keyboard (pinched small) and the split keyboard before the state was switched on, landscape, and a Stage Manager window.

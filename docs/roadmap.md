@@ -35,13 +35,13 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 | Capability | Checked on |
 | --- | --- |
-| Typing in a named keyboard layout built from the Mac's own layouts (`type`, `keyboard-layouts`) ([guide](guides/physical-typing.md#layouts)) | iPhone in several layouts chosen in Settings; simulators in five |
+| Typing in a named keyboard layout built from the Mac's own layouts (`type`, `keyboard-layouts`; MCP `type_text`, `detect_keyboard_layout`) ([guide](guides/physical-typing.md#layouts)) | iPhone in several layouts chosen in Settings, over the CLI and MCP; simulators in five |
 | The keyboard type, ANSI, ISO or JIS (`type --keyboard-type`) ([guide](guides/physical-typing.md#the-keyboard-type)) | iPhone set to each of the three; simulators (ISO only) |
 | Finding the layout and its keyboard type by typing a probe (`detect-layout`) ([guide](guides/physical-typing.md#finding-the-layout-detect-layout)) | iPhone, simulators |
 | Any Unicode text into a named element (`set-value`), and by the clipboard (`paste`) ([set-value](guides/simulator-input.md#unicode-text-set-value), [paste](guides/native-input.md#direct-unicode-paste)) | `set-value` on iPhone, iPad, Apple TV and the Duo, and simulators; `paste` on iPhone and the Duo |
 | Press, empty, enter and read back a field in one command (`fill`, by set-value or `--keys`) ([guide](guides/direct-accessibility.md#filling-a-field-fill)) | iPhone, including a web input; a simulator |
 | Typing on an Apple Watch by its on-screen keys ([guide](guides/apple-watch.md#digital-crown-and-side-button-apple-watch)) | Apple Watch; simulators in three languages |
-| A simulator kept from showing its software keyboard (`settings --hardware-keyboard`) ([guide](guides/device-settings.md#a-simulated-hardware-keyboard)) | iPhone simulator |
+| A simulator kept from showing its software keyboard (`settings --hardware-keyboard`) ([guide](guides/device-settings.md#a-simulated-hardware-keyboard)) | iPhone and iPad simulators |
 
 ### Accessibility
 
@@ -137,9 +137,7 @@ On the iPhone 13 mini:
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
 - With a keyboard service held: the nine layouts whose ANSI and ISO tables differ that Spanish's list does not offer (Russian – PC, the two Arabic, Lithuanian – ĄŽERTY, Uzbek Cyrillic, Persian, Guarani, Kaingang, Nheengatu, Wixárika) need another keyboard language on the phone, which is a setting of the human owner's ([record](verification/iphone.md#the-keyboard-type-under-iso-and-jis-a-us-like-layout-under-jis-and-the-layouts-spanish-offers-2026-11-27)).
-- MCP `type_text` and `detect_keyboard_layout` with a layout against the phone; so far only the CLI ran there.
 - Web content: the first read after a load into a new content process (another site, or a new tab). Within one site in Safari no read of 27 selected the browser ([record](verification/iphone.md#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27)). And a press on a browser's own controls by `--pid` of the page's host, which is unit-tested only.
-- The probe's sheet screen as a system sheet over the map (`-ProbeSheet YES -ProbeSheetMap YES`), which a simulator read correctly.
 
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
 
@@ -149,7 +147,7 @@ On the Apple TV 4K (tell the human owner before the first command; the room stay
 On other devices, each only when the human owner names it:
 
 - Anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
-- An iPad's multitasking and windowed apps, and a simulated hardware keyboard on an iPad simulator.
+- An iPad's multitasking and windowed apps.
 - `logs` on a device other than the iPhone 13 mini, the Apple TV 4K and the Apple Watch.
 - `build-run`'s device registration, its CoreDevice UUID resolution and its cancellation.
 - `type` on an Apple Watch that offers handwriting instead of keys.
@@ -174,7 +172,7 @@ If every query to a connected device times out, read the state of Apple's device
 ### Not built
 
 - `mirror` (a task, not the next one, by the human owner's decision of 2026-11-27): a page served on the loopback address, with a one-time token, where a person watches a device's screen and clicks, drags and types in it. The pieces exist (the stream behind `frames`, `tap`, `key`, and the live contact stream behind `hold` for a drag that follows the mouse); the page and the mapping from mouse to contacts do not. It would hold the device's lease, so an agent in another process is refused input meanwhile, and it takes the screen from a running recording.
-- `battery`, or the same fields in `details`: level, charging state and storage. What `devicectl` reports has not been read.
+- `battery`, or the same fields in `details`: level, charging state and storage. Apple's `devicectl` reports none of them except a device's storage capacity, which `details` already carries ([record](verification/apps-and-logs.md#what-apples-devicectl-reports-of-battery-and-storage-2026-11-27)); the rest would need another interface, to be chosen first.
 - Web view inspection: Safari's tabs and an app's inspectable web views, by the Web Inspector's route. Today a page is read and acted on through accessibility only. Research first.
 - `views`: the view hierarchy of the developer's own debug build, with classes, frames, constraints and a picture per layer, through a scripted debugger attach. The first step ran on a simulator: `lldb` attached to the probe, printed its hierarchy and detached, three times of three, in about six seconds once warm ([record](verification/simulators.md#a-scripted-debugger-attach-to-the-probe-toward-views)). Next, in order: an expression that returns constraints and a picture per layer as one JSON; a SwiftUI screen; the attach on a device by `lldb`'s `device` commands; and what an input or a recording in flight does while the app is stopped. Whether to build the command is the human owner's to say.
 - A hardware-keyboard setting for a physical device, which would keep its software keyboard away as `settings --hardware-keyboard` does on a simulator. A keyboard service the device creates on request makes iOS count a hardware keyboard as attached while its connection is held ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)); whether that hides the software keyboard the iPhone 13 mini shows in the probe's SwiftUI field and in a web input is untried, and no command is built on it.

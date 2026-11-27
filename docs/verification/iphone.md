@@ -948,3 +948,33 @@ So every layout tried was named with the type in force, from the second key alon
 **Put back.** Spanish was set to `Automatic` and the type to `ANSI` (both read back selected) during the second hold; the Hardware Keyboard page, opened again from the Keyboard page, then read type `ANSI`, `es_ES` "Automático — Español", `en_GB` "Automático — Británico" and the three switches `1`: the values at the start. Settings was left on its General page. After the hold ended, with the probe relaunched without options, `detect-layout --id probe.text.field` answered `detected`, `spanish-iso`, the type `not-needed`, restore `cleared-to-original`, confirmed. The probe was left in front on its default screen, in portrait.
 
 **`set-value` with an empty text.** `set-value --id probe.text.field ''` is refused before anything is sent: exit 64, "Native AX set-value text must be 1...65536 UTF-8 bytes without NUL" (also with `--dry-run`), as its help says of `<text>`. So on the earlier run the field kept its text because the command refused, not because the probe or the phone ignored a request. To empty a field, press it and send Command-A then `key backspace`.
+
+## MCP `type_text` and `detect_keyboard_layout` with a layout, and the system sheet over the map, 2026-11-27
+
+**2026-11-27, from about 14:00 local time, at `88306b3`**, on the human owner's word of that day for the runs owed on the iPhone 13 mini: iOS 27.2.1 (24B156), on its cable, display on, no passcode asked (`readiness`), portrait, in Spanish, keyboard type ANSI and Spanish on Automatic as found earlier that day; no setting was changed and only the probe was used. macOS 27.2.1 (26B131), Xcode 27.2 (27B52), `devicectl` 651.32. Every accessibility read ran on the tool's own tunnel (`serviceDirectory: own-tunnel`, `ownTunnelLink: cable`).
+
+**Over MCP.** A small script spoke JSON-RPC to `manzanero mcp` over stdio (`initialize`, `notifications/initialized`, then `tools/call` one after the other in one session), with the probe relaunched without options and its text field (`probe.text.field`) empty. Each typing call was followed in the same session by `get_ui_tree`, and the field was read from `probe.text.field` and `probe.text.value`; it was emptied between runs with `key a --modifier command` and `key backspace`.
+
+| Call | Structured result | Field afterwards |
+| --- | --- | --- |
+| `detect_keyboard_layout` `{by: identifier, text: probe.text.field}` | `isError: false`; `status: detected`, `layouts` one entry `spanish-iso` (`com.apple.keylayout.Spanish-ISO`, "Spanish"), `typeTextFields: {layout: spanish-iso}`, `typeOptions` and `layoutOption` `--layout spanish-iso`, `keyboardType: null`, `keyboardTypeStatus: not-needed`, `keyboardTypes [ansi, iso, jis]`; arrived ``` `<oç´·q¡z&ñ5 ```; `probe` 12 strokes, 262 layouts, 387 tables, 288 distinguishable groups; `restore` `cleared-to-original`, 13 backspaces, `confirmed: true`; `settingsChanged: false`; route own tunnel, cable | Empty, focused |
+| `type_text` `{layout: spanish-iso, text: "¿Qué tal? ¡Sí, señor! <ñ> @€; a-b/c"}` | `isError: false`; `status: dispatched`, `keyboardType: iso`, `layout: spanish-iso`, `characterCount` 35, `sampleCount` 94, `deviceLayout.status: not-read` with its reason, `insertionVerified`, `releaseVerified` and `verified` false, `passcodeRequired: false` | Exactly that text, 35 scalars |
+| The same with `keyboard_type: ansi` | The same fields with `keyboardType: ansi`, 94 samples | Exactly the same text |
+
+So the MCP tools give the CLI's answers on the phone ([CLI run](#the-keyboard-type-in-detect-layout-and-type-on-the-phone-2026-11-27)): Spanish – ISO detected with the type not needed, its restore confirmed, and the text typed exactly under either type.
+
+**The probe's sheet as a system sheet over the map** (`-ProbeSheet YES -ProbeSheetMap YES`, no overlay), the variant a simulator had read ([simulator](simulators.md#a-swiftui-panel-over-a-map-2026-11-26)) and the phone had not ([earlier record](#the-probes-sheet-screen-on-the-phone-2026-11-27)). A screenshot showed the panel at the bottom over the map, the covered button hidden under it. The tree:
+
+| Element | `visible` |
+| --- | --- |
+| Rows 1 to 4 (8,623 359x47 and below), the tick, "Advance" (275,579 76x30), "Open details", the counters | `true` |
+| The covered button (`probe.sheet.covered`, 114,701 147x31) | `false` |
+
+| Step | Observed |
+| --- | --- |
+| `batch` `wait --label 'Tick 3' --until present`, `tree`, `press --id probe.sheet.advance`, `tree` | `accepted`, `nativeAccepted: true`; `Tick 3` to `Tick 4` right after a turnover, `List taps` unchanged. This press's subscription stop was `unconfirmed` (the accessibility socket reached EOF during the stop); the tunnel release was acknowledged and the next command ran normally |
+| `batch` `tree`, `press --id probe.sheet.button`, `tree` | `accepted`; `Presses` 0 to 1 |
+| `press --id probe.sheet.advance --tap-if-hidden` | Refused, exit 1, `precondition-changed`, `inputSent: none` (`state=not-sent`, `stage=centre-hit`): visible, and its centre answers it, so a plain press takes it |
+| `press --id probe.sheet.covered` | Refused, nothing sent (`stage=live-attributes`): not visible, the hit at its centre answered `label 'Row 2', identifier 'probe.sheet.row.2', frame 8,670 359x47` |
+
+So the system sheet reads the same over the map as over the plain background, on the phone as on the simulator: the panel's rows and controls are visible, the button under it is not, a plain press acts on the panel and refuses the covered button, and the flag refuses what a plain press takes. Only the overlay variant over the map misreads. The probe was relaunched without options afterwards, on its default screen in portrait, its field empty.
