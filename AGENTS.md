@@ -105,6 +105,7 @@ What the binary says about itself (help, MCP tool descriptions, result fields an
 - After `git add`, read `git status`: paths are matched by exact case, and the readme is `readme.md`. On 2026-11-18 `git add README.md` staged nothing and a commit went out without its readme change.
 - A release changes no documentation and needs no step by hand: `mise run release <version>` bumps the version, runs the identifier check and the secrets scan itself and stops at a finding, before a tag makes a later history change expensive. Do not write release results, version numbers of the "current" beta or check results into the docs.
 - Record standing instructions and lessons in this file (or a file under `docs/` linked from here when they grow), not in an agent's private memory.
+- A report says what was done and what was found, and what needs the human owner's decision. It does not repeat the list of pending work each time, which the roadmap holds, unless the human owner asks for it (the human owner, 2026-11-27).
 
 ### Delegated agents and git history
 
