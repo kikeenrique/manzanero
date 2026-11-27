@@ -538,6 +538,8 @@ What this shows:
 
 Not covered: changing the phone's layout in Settings (and whether that section exists without a keyboard attached), any layout other than Spanish – ISO, other phones, and MCP `type_text` with a layout against the phone.
 
+Later: the second point's inference was wrong. On 2026-11-27 Settings read this phone's keyboard type as ANSI, and Spanish – ISO types the same under every type, so the key left of Z says nothing of the type ([record](#the-hardware-keyboards-type-row-and-a-layout-after-the-service-is-gone-2026-11-27)).
+
 ## A web view embedded in native content
 
 **2026-11-25, evening**, the iOS probe's new `-ProbeWebEmbedded YES` screen: a label at the top, a native button at the screen's centre and a 220-point `WKWebView` along the bottom, as many apps embed one, so the app and not the page holds the display centre. On `manzanero-research-phone` (iOS 27.2) and on the iPhone 13 mini (iOS 27.2.1, the tool's own tunnel on the cable).
@@ -714,6 +716,8 @@ So the layout chosen there is the one the phone applies to the keys this tool se
 
 Against the [simulator](simulators.md#sliders-on-a-simulator) (long drags 9 to 10 points beyond their plan, short corrections 4 to 6): on the phone a long drag went 6 to 8 points beyond (1 for an 18-point drag) and a short one 2. Every target was reached within the default tolerance of 2, in one to four drags. But the correction model behaves differently here: it shortens a correction by the surplus of the drag before, and a long drag's surplus about equals the overshoot it left, so in all five runs that needed a correction after a long drag the next drag planned no travel at all: a contact down on the thumb, the 24-point lead-in away and back, and up. The six such drags (one more in the run to 10) moved the value 0 points three times and 4 points toward the target three times, and once the drag after one of them, shortened by those 4, aimed a point away from the target. A run therefore takes a drag more than it needs, and a target can run out of drags (10 used all four). Not fixed: capping the shortening (at half the remaining distance, say) would end the empty drags here, but it breaks the steady nine-point surplus the simulator showed and the unit tests model, so the fix is not clear from these runs; it is open in the [roadmap](../roadmap.md).
 
+Later: the drag's lead-in was changed the same day, and every target then took one or two drags ([record](#slider-after-the-lead-in-in-small-steps-and-frames-by-name)).
+
 **`frames --stdout`** is recorded in [media](media.md#frames---stdout-on-the-phone). It needs the hardware UDID, as every native media command does: with the phone's name it was refused before any connection ("Provide an explicit hardware UDID").
 
 The phone was left with the probe in front on its default screen, relaunched without options. Screenshots were deleted after reading.
@@ -863,6 +867,8 @@ So on an ANSI phone the layout is now named with its type, the ANSI table types 
 Spanish was put back to `Automatic`; the page then read as at the start (ANSI, both automatic layouts, the three switches on), and with the probe relaunched `detect-layout` answered `spanish-iso`, the type `not-needed`, its restore confirmed. The keyboard type row was not touched in this run. Settings was left on its General page.
 
 A note for the next run: `set-value --id probe.text.field ''` did not empty the field here; Command-A and backspace did.
+
+Later: that `set-value` was refused before anything was sent, since an empty text is not accepted ([record](#the-keyboard-type-under-iso-and-jis-a-us-like-layout-under-jis-and-the-layouts-spanish-offers-2026-11-27)).
 
 ## `press --tap-if-hidden` in landscape, a wait of ten minutes, and the first read after a page load in Safari, 2026-11-27
 

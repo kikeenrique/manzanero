@@ -260,6 +260,8 @@ The same afternoon the tvOS probe got the iOS probe's tone ([a tone](../internal
 
 With the phone's name instead of `<UDID>` the command was refused before any connection, as the native media route requires the hardware UDID ([recording](../guides/recording.md)).
 
+Later: `record` and `frames` take a device's name since the same evening ([record](iphone.md#slider-after-the-lead-in-in-small-steps-and-frames-by-name)).
+
 ## Four minutes with sound on the phone, measured, 2026-11-27
 
 **2026-11-27, about 08:57 local time**, the iPhone 13 mini (iOS 27.2.1, 24B156) on its cable, macOS 27.2.1 (26B131), Xcode 27.2 (27B52), on the human owner's word of that day, at the phone's volume as it was (no volume key was sent). The probe relaunched with `-ProbeTone YES`, then `record <movie> 240 --backend coredevice --audio` on the tool's own tunnel; the probe was relaunched without the tone as soon as the recording ended.

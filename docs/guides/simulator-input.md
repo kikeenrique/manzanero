@@ -18,15 +18,19 @@ manzanero multi-drag <seconds> <x1> <y1> <x2> <y2> ... --simulator <UUID>   # tw
 manzanero multi-tap <x1> <y1> <x2> <y2> ... --simulator <UUID>                # two to five contacts
 manzanero gesture '<JSON frames>' --simulator <UUID>
 manzanero button home|lock|volume-up|volume-down --simulator <UUID>
-manzanero key return|escape|backspace|tab|space|up|down|left|right --simulator <UUID>
-manzanero type [--layout <name>] <text> --simulator <UUID>
+manzanero key <key> [--modifier command|shift|option|control]… --simulator <UUID>
+manzanero type [--layout <name>] [--keyboard-type ansi|iso|jis] <text> --simulator <UUID>
+manzanero fill (--id <identifier> | --label <label> | --with-value <value>) [--keys] <text> --simulator <UUID>
+manzanero slider (--id <identifier> | --label <label> | --with-value <value>) <percent> --simulator <UUID>
 ```
+
+Every selector command also takes `--handle`, `--match` and `--index` as on a device ([selectors](direct-accessibility.md#current-guarded-native-press)).
 
 `MANZANERO_SIMULATOR=<UUID>` in the environment stands in for `--simulator` when no target option is given.
 
 Arguments, ranges, coordinate space (normalized `0...1`, origin top left), receipts, dry-run plans, exit codes and error categories are those of the physical commands in [physical input](native-input.md), [physical typing](physical-typing.md) and [native accessibility](direct-accessibility.md). The selectors, the press and scroll guards, the wait conditions and the tree JSON are the same code. Every command has a `--dry-run` plan that does not look the simulator up.
 
-MCP tools take `platform: simulator` for the same operations: `get_ui_tree`, `press_element`, `scroll_to_element`, `wait_for_element`, `set_element_value`, `tap`, `drag`, `long_press`, `pinch`, `multi_drag`, `multi_tap`, `perform_gesture`, `press_button`, `press_key`, `type_text`, `detect_keyboard_layout` and `get_screen`. See [MCP](mcp.md).
+MCP tools take `platform: simulator` for the same operations: `get_ui_tree`, `press_element`, `scroll_to_element`, `wait_for_element`, `set_element_value`, `fill_element`, `set_slider`, `tap`, `double_tap`, `drag`, `long_press`, `pinch`, `multi_drag`, `multi_tap`, `perform_gesture`, `press_button`, `press_key`, `type_text`, `detect_keyboard_layout` and `get_screen`. See [MCP](mcp.md).
 
 ## Unicode text: set-value
 
@@ -36,7 +40,7 @@ MCP tools take `platform: simulator` for the same operations: `get_ui_tree`, `pr
 
 Observed on the probe's text field: the field becomes first responder, as after a tap. With an on-screen keyboard that can cover a field low on the screen, and a covered field reports itself not visible, so a second set-value is refused by the visibility guard until the keyboard is dismissed.
 
-**On a physical device** the same requests travel over the DTX accessibility session. They answered with the shapes seen on the simulator on the iPhone 13 mini, in the probe's field only ([verification](../verification/iphone.md#unicode-entry-by-set-value-on-the-phone)); other apps and the MCP tool against a phone are unchecked.
+**On a physical device** the same requests travel over the DTX accessibility session. They answered with the shapes seen on the simulator on the iPhone 13 mini, first in the probe's field ([verification](../verification/iphone.md#unicode-entry-by-set-value-on-the-phone)), then in Settings and through MCP ([session](../verification/iphone.md#phone-session-of-2026-11-17)).
 
 **Why `type` never falls back to set-value.** `type` sends HID key events to whatever has focus, at the caret, in the named keyboard layout. Set-value targets a named element and replaces its whole value. Falling back from one to the other for text the layout cannot type would change both the target and the effect without the caller asking, so `type` refuses such text and its message points to set-value.
 
@@ -89,7 +93,7 @@ Both routes are private interfaces of CoreSimulator, libxpc and AccessibilityPla
 | --- | --- | --- |
 | Address | Hardware UDID or CoreDevice UUID, resolved through CoreDevice | Simulator UUID only |
 | Preparation | Developer Mode, pairing, tunnel, awake unlocked display | `Booted` state; nothing else is checked |
-| Display | Apple display JSON: backlight, geometry, orientation (`rot0` for AX) | CoreSimulator's main-screen size and scale, plus the same display JSON from the simulator's `dtdeviceinfod`: backlight and orientation for touch, any orientation for AX (interface frames, native hit points) |
+| Display | Apple display JSON: backlight, geometry, orientation (any orientation for AX since 2026-11-21) | CoreSimulator's main-screen size and scale, plus the same display JSON from the simulator's `dtdeviceinfod`: backlight and orientation for touch, any orientation for AX (interface frames, native hit points) |
 | Foreground process | Hit test at the display centre (on an Apple TV, the frontmost-application request) | Frontmost-application request (type 4); when the simulator reports none, a hit test at the screen centre with client type 2. `application.selection` is `frontmost-or-centre-hit` and `foregroundSelection` counts which was used |
 | AX carrier | Tunnel assertion, RSD directory, raw DTX, subscription enable/disable | One CoreSimulator request per call; no subscription (`cleanup.subscriptionStop: not-applicable`), no `connectionCleanup`, no `deviceAPIVersion` |
 | Result keys | `backend: coredevice-direct`, `resolvedCoreDeviceUUID` | `backend: coresimulator-ax` or `coresimulator-dtuhid`, `resolvedSimulatorUUID`, `platform: simulator`, `screen` |
@@ -112,7 +116,7 @@ The lease, the [quarantine](native-input.md#quarantine-after-an-uncertain-releas
 ## Not implemented
 
 - `paste`, and `type` of text the named layout cannot produce (see [set-value](#unicode-text-set-value) for the reasons and the alternative).
-- `wake`. Changing the orientation (a test turns the simulator itself).
+- `wake`. (The orientation is changed with [`rotate`](device-settings.md), through `devicectl`.)
 - visionOS simulators, and runtimes or Xcodes other than the tested ones. tvOS, watchOS and the iPhone Duo are covered in [Apple TV](apple-tv.md), [Apple Watch](apple-watch.md) and [iPhone Duo](iphone-duo.md).
 
 `screen` on a simulator prefers the tree, then OCR, like physical `screen`.

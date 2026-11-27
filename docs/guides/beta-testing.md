@@ -58,6 +58,7 @@ Include the release version, host macOS/Xcode versions, device model/OS, redacte
 
 Lasting limits worth knowing before reading a failure:
 
+- `record`'s default `devicectl` backend can be refused by a device (capability error 1001); `--backend coredevice` records in process, and `--audio` adds the device's sound ([recording](recording.md)).
 - After an input whose release is unknown the Mac only [quarantines](native-input.md#quarantine-after-an-uncertain-release) the device; nothing on the device is released by the tool.
 - An Apple TV's accessibility commands need the tool's own pairing (`manzanero pair`, [transport](../internals/transport.md#a-pairing-of-the-tools-own)).
 - An Apple Watch's `logs` receives nothing unless Apple's watchOS logging profile is installed, for three days at a time ([app logs](app-logs.md#an-apple-watch)).

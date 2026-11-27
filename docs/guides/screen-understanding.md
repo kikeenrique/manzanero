@@ -63,4 +63,4 @@ Several taps at visible General text initially had no effect, and one Home dispa
 
 When an action has no observed effect, inspect a fresh image and reassess the target/overlays before choosing another action. Do not automatically replay a tap based on an old OCR box. See [verification](../verification/readme.md) for the scope of the positive and negative checks.
 
-Screen data can be private. Keep `tmp/` ignored and review captures before sharing.
+Screen data can be private. Keep `tmp/` out of commits and review captures before sharing.

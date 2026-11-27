@@ -468,6 +468,8 @@ Not reproduced here: the report's own screen (a system sheet over a map, as far 
 
 **2026-11-26**, `manzanero-research-phone` (iPhone 17, iOS 27.2, 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, the probe's sheet screen as a system sheet. After `wait --timeout` was raised from 60 to 600 seconds: `wait --label 'Tick 4' --timeout 120`, started at `Tick 0` with the label turning over every 20 s, was met after 83.0 s and 114 polls in one session (exit 0). Not run: a wait of the full ten minutes, and any wait over a minute on a physical device.
 
+Later: both ran on the iPhone 13 mini on 2026-11-27 ([four minutes](iphone.md#a-wait-of-several-minutes-and-drag-and-swipe-without-a-duration-2026-11-27), [ten](iphone.md#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27)).
+
 
 ## drag without a duration, 2026-11-26
 
@@ -495,6 +497,8 @@ Not reproduced here: the report's own screen (a system sheet over a map, as far 
 | System sheet, plain background | `press --id probe.sheet.button --tap-if-hidden` | Refused, nothing sent, as an element a plain press takes; `Presses` stayed 1 |
 
 Not run: a landscape interface (unit tests cover the point's normalization and a letterboxed window's offset), an iPad simulator, and any physical device.
+
+Later: on the iPhone 13 mini on 2026-11-27, in portrait and in both landscapes ([portrait](iphone.md#the-probes-sheet-screen-on-the-phone-2026-11-27), [landscape](iphone.md#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27)). The same phone read the panel over the map as this simulator does.
 
 ## A scripted debugger attach to the probe, toward `views`
 

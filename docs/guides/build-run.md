@@ -1,6 +1,6 @@
 # Build, install and launch an iOS app
 
-`build-run` uses the selected Xcode to build an explicit project/workspace, choose one application product, install it and launch it on an iPhone/iPad or iOS simulator.
+`build-run` uses the selected Xcode to build an explicit project/workspace, choose one application product, install it and launch it on an iPhone or iPad, an Apple TV or an Apple Watch, or a simulator of one (the destination platform is the device's, step 3 below).
 
 ```sh
 manzanero build-run 'My App.xcodeproj' 'My App' --simulator <UUID>
@@ -14,7 +14,7 @@ manzanero build-run 'My App.xcodeproj' 'My App' --simulator <UUID> --dry-run
 
 The project/workspace must already exist, and a scheme is required. Configuration defaults to `Debug`; custom names are passed literally. If the scheme builds multiple apps, select one with `--app-target`.
 
-Use an explicit physical hardware UDID or CoreDevice UUID, or a simulator UUID. Names and `booted` are rejected so Xcode's build destination and deployment target agree. Simulators must already be booted. Project generation, automatic scheme selection, folders and non-iOS destinations are unsupported.
+Use an explicit physical hardware UDID or CoreDevice UUID, or a simulator UUID. Names and `booted` are rejected so Xcode's build destination and deployment target agree. Simulators must already be booted. Project generation, automatic scheme selection and folders are unsupported.
 
 xcodebuild's `-destination id=` takes the identifier "as shown in the Devices window" (`man xcodebuild`), which for a physical device is the hardware UDID. When given a CoreDevice UUID, Build & Run first reads `devicectl device info details` for that device, checks that it reports the same UUID, and passes its hardware UDID to both xcodebuild invocations. If the UDID cannot be resolved it stops before building and asks for the hardware UDID. devicectl, which accepts either form, keeps the identifier you passed. Passing the hardware UDID avoids the extra query.
 
