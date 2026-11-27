@@ -41,7 +41,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Any Unicode text into a named element (`set-value`), and by the clipboard (`paste`) ([set-value](guides/simulator-input.md#unicode-text-set-value), [paste](guides/native-input.md#direct-unicode-paste)) | `set-value` on iPhone, iPad, Apple TV and the Duo, and simulators; `paste` on iPhone and the Duo |
 | Press, empty, enter and read back a field in one command (`fill`, by set-value or `--keys`) ([guide](guides/direct-accessibility.md#filling-a-field-fill)) | iPhone, including a web input; a simulator |
 | Typing on an Apple Watch by its on-screen keys ([guide](guides/apple-watch.md#digital-crown-and-side-button-apple-watch)) | Apple Watch; simulators in three languages |
-| The software keyboard kept away while text still goes in (`settings --hardware-keyboard`): a state on a simulator; on a device while a command (`--hardware-keyboard-seconds`) or a `batch` (`on` and `off` steps) holds a keyboard service of the tool's own ([simulator](guides/device-settings.md#a-simulated-hardware-keyboard), [device](guides/device-settings.md#a-hardware-keyboard-on-a-device)) | iPhone, to its deadline, interrupted, and in batches that ended and failed, in a SwiftUI field and a web input; iPhone and iPad simulators, held forms too |
+| The software keyboard kept away while text still goes in (`settings --hardware-keyboard`): a state on a simulator; on a device while a command (`--hardware-keyboard-seconds`) or a `batch` (`on` and `off` steps) holds a keyboard service of the tool's own ([simulator](guides/device-settings.md#a-simulated-hardware-keyboard), [device](guides/device-settings.md#a-hardware-keyboard-on-a-device)) | iPhone, to its deadline, interrupted, and in batches that ended and failed, in a SwiftUI field and a web input; iPhone and iPad simulators, held forms too, and on the iPad simulator with the floating and split keyboards, in landscape and in a window |
 
 ### Accessibility
 
@@ -149,7 +149,7 @@ On the Apple TV 4K (tell the human owner before the first command; the room stay
 On other devices, each only when the human owner names it:
 
 - Anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
-- An iPad's multitasking and windowed apps; on an iPad simulator, the hardware keyboard with the floating or split keyboard, in landscape and in a Stage Manager window.
+- An iPad's multitasking and windowed apps.
 - `settings --hardware-keyboard` on an iPad, inside the probe; only the iPhone 13 mini has run it.
 - `logs` on a device other than the iPhone 13 mini, the Apple TV 4K and the Apple Watch.
 - `build-run`'s device registration, its CoreDevice UUID resolution and its cancellation.
@@ -170,6 +170,7 @@ If every query to a connected device times out, read the state of Apple's device
 - What makes the Mac's connection to the Apple TV go stale, and why does `remoted` not reconnect? It has not been reproduced since Apple's tunnel was taken out of an Apple TV's routes.
 - Why did observation alone switch a sleeping Apple TV on, once?
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
+- Should element lookups work in a windowed iPad app? On an iPad simulator the app's frames come in its window's coordinates, without the window's place on the screen, so `press`, `set-value` and `fill` are refused at the hit test there; whether the tool or the simulator's answer should add the offset is not established ([record](verification/simulators.md#the-simulated-hardware-keyboard-with-the-floating-and-split-keyboards-in-landscape-and-in-a-window-on-an-ipad-simulator-2026-11-28)).
 - Should a request beside a large snapshot get more than 4 s? On the phone, with a screen of 3,500 elements, the snapshot arrives in 8 s and the centre hit or the recheck after it runs out, so `tree` fails where a lookup is answered; a tree's error names its stage since 2026-11-28 (`AX tree stage=…`), so the next run says which request it is ([record](verification/iphone.md#trees-past-512-nodes-and-past-the-decoders-value-budget-on-the-phone-2026-11-27)).
 
 ### Not built

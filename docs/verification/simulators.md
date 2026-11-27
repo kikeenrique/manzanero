@@ -700,3 +700,66 @@ So on a simulator the window is narrow: at 1,900 labels the snapshot arrived in 
 | `key v --modifier command` | The field still "abcabc" |
 
 So the chord is not the fault: Command-A, Command-C and Command-V from the keyboard service do what they do from a keyboard, and text copied inside the simulator is pasted. What Command-V does not paste is text put on the pasteboard from the Mac: `devicectl` leaves it as promised data, which every reader on the Mac's side resolves and the app's paste does not, and `simctl pbcopy` does not replace it. The field was emptied afterwards with Command-A and `key backspace`.
+
+## The simulated hardware keyboard with the floating and split keyboards, in landscape and in a window on an iPad simulator, 2026-11-28
+
+`manzanero-research-ipad` (iPad mini (A20 Pro), iOS 27.2, 24B8117), Xcode 27.2 (27B52). The simulator was shut down; laia-LLM booted it for this run with `xcrun simctl boot <UUID>` and shut it down again at the end, after a last `settings --hardware-keyboard off`. The probe was already installed; it was launched with `-ProbeSwiftUI YES` and its SwiftUI field (`probe.swiftui.field`) was pressed, which put the software keyboard up. Each look is a screenshot and a `tree --max-nodes 2048`, read as in the [earlier iPad run](#a-simulated-hardware-keyboard-on-an-ipad-simulator-2026-11-27): the key elements (`UIAccessibilityElementKBKey`), their frame and `visible`, and the keyboard host (`UIInputSetHostView`). The interface is 756 x 1158 points in portrait. The first `wait` after the boot was refused at its process selection ("semantic refusal or notification in request response (error 18)", `stage=select-process`); the same wait a moment later was met.
+
+Docked in portrait, as a reference: host 756 x 340 at y 818, 38 of 43 keys visible, as recorded on 2026-11-27.
+
+**Floating keyboard.**
+
+| Command | Observed |
+| --- | --- |
+| `long-press 0.931 0.952 1.2` on the keyboard key | Nothing changed after the lift: the key's menu shows only while the contact is down |
+| `pinch 0.5 0.85 0.6 0.2 0.6` over the keyboard | The floating keyboard: host 320 x 322.5 at (217, 661.5), 31 of 37 keys visible (`q` 32 wide), a prediction bar on top and a row with the globe, a grabber and the microphone at the bottom |
+| `settings --hardware-keyboard on` | `set`. No key visible; the keys are laid out again at the docked size below the screen (`q` 72.5 wide at y 1167.5); the host is 14 points high at y 1144, `visible: false`. The screenshot showed no keyboard, but a grey band along the screen's bottom edge where that host is, and the window's corner curve |
+| `type hello`, `fill --id probe.swiftui.field 'Año flot'`, `type ' ok'` | `dispatched`; `filled` (route `set-value`, `valueMatches: true`); `wait --until value --value 'Año flot ok'` met in 0.17 s |
+| `settings --hardware-keyboard off` | `set`. A tree at once: no key visible; `wait --label q --until visible` met in 0.99 s. The keyboard came back **floating**, at about the same place (host 320 x 314.5 at (217, 669.5), 31 keys visible), with predictions for the field's text. Its bottom row (globe, grabber, microphone) stayed blank in this screenshot and in one taken seconds later |
+| `pinch 0.5 0.72 0.15 0.7 0.6` over the floating keyboard | Docked again |
+
+**Split keyboard.** iPadOS 27.2 offers it on this iPad model.
+
+| Command | Observed |
+| --- | --- |
+| `batch` `hold 0.931 0.952`, `wait --label Split --until present`, `screenshot`, `tree`, `release` | Completed; while the key was held its menu showed **Undock**, **Split** and **Floating** (in the tree and the screenshot) |
+| `gesture`: one contact held 1.3 s on the keyboard key, moved in four steps onto Split, held 0.2 s and lifted | The split keyboard: two halves in one full-width panel, host 756 x 336 at y 811, 39 of 43 keys visible (`q` at x 1, `t` at x 205, `y` at x 441, `p` at x 645, each 51 wide) |
+| `settings --hardware-keyboard on` | `set`. No key visible; the keys keep the split layout below the screen (y 1165); no `UIInputSetHostView` in the tree. The screenshot showed no keyboard, only a faint line at the bottom edge and the corner curve |
+| `fill --id probe.swiftui.field --keys 'split one'`, `type ' two'` | `filled` (route `keys`: the press, Command-A, typing and the read-back); `wait --until value --value 'split one two'` met |
+| `settings --hardware-keyboard off` | `set`; `wait --label q --until visible` met in 1.7 s. The keyboard came back **split**, with the same frames (host at y 811, 336 high, 39 keys visible) |
+| The key's menu, then a slide onto Merge; the menu again, then Dock | The split keyboard's menu offered Merge, Dock and Merge, Floating. Merge gave a whole keyboard 12 points above the docked place, whose menu offered Dock, Split, Floating; Dock put it back at y 818, 340 high |
+
+**Landscape.**
+
+| Command | Observed |
+| --- | --- |
+| `rotate landscape-left`, the field still focused | The tree's display 1158 x 756, `rot270`; docked keyboard: host 1158 x 428 at y 328, 38 of 43 keys visible (`q` 103.5 x 86 at (4, 393)) |
+| `settings --hardware-keyboard on` | `set`; `wait --label q --until gone` met in 0.05 s. No key visible; the keys below the screen at y 766, the host 14 high at y 742, not visible. The screenshot showed no keyboard |
+| `set-value --id probe.swiftui.field 'Año land'`, `type ' ok'`, `fill … --keys 'landscape keys'` | `acknowledged`; the wait for `Año land ok` met; `filled` (route `keys`, `valueMatches: true`) |
+| `settings --hardware-keyboard off` | `set`; `wait --label q --until visible` met in 1.6 s; the landscape keyboard back with the same frames, 38 keys visible |
+| `rotate portrait` | Portrait again |
+
+**A window (Windowed Apps).** Settings › Multitasking & Gestures already had **Windowed Apps** chosen, with apps opening full screen; nothing was changed to get a window.
+
+| Command | Observed |
+| --- | --- |
+| `press --label 'Hide keyboard'`, then `drag 0.972 0.982 0.70 0.62 1.0` from the window's corner curve | The probe became a window of about 374 x 491 points near the centre, with the Home Screen's wallpaper and Dock around it. The probe declares `UIRequiresFullScreen`; the window was made all the same |
+| `press --id probe.swiftui.field` | **Refused**, nothing sent: "Invalid accessibility response: semantic refusal or notification in request response (error 8). AX press state=not-sent, stage=target-hit". The tree gives the probe's window as 375 x 491 at (0, 0) and the field at (24, 70.5): the window's own coordinates, without the window's place on the screen (about (191, 276) in the screenshot), so the hit test asks about another point |
+| `tap 0.5 0.314`, the field's place in the screenshot | The field focused; the docked keyboard across the whole screen, over the window's lower part: host at y 818, 340 high, 38 keys visible. The keyboard's frames are in screen coordinates |
+| `settings --hardware-keyboard on` | `set`. No key element in the tree at all; the host 17 high at y 1141, not visible. The screenshot showed no keyboard, the Dock back at the bottom and the caret in the field |
+| `type ' win'` | The wait for `landscape keys win` met |
+| `set-value --id probe.swiftui.field …`, `fill --keys …`, `fill …` (set-value route) | Each refused at `stage=target-hit` with the same error 8, nothing sent, as `press` was with the hardware keyboard off: the window, not the keyboard |
+| `settings --hardware-keyboard off` | `set`; `wait --label q --until visible` met in 1.5 s; the docked keyboard back, 38 keys visible; the field still `landscape keys win` |
+
+**Stage Manager.** Chosen in Settings › Multitasking & Gestures (`press --id com.apple.settings.multitaskingAndGestures.stageManager`).
+
+| Command | Observed |
+| --- | --- |
+| `launch` of the probe | The probe's window in the centre at the size it had, Settings in the recent-apps strip on the left; the field kept focus and the docked keyboard was up (38 keys visible) |
+| `settings --hardware-keyboard on` | `set`; no key element in the tree, the host 17 high at y 1141, not visible; the screenshot showed no keyboard and the Dock |
+| `type ' stage'`; `set-value --id probe.swiftui.field x` | The wait for `landscape keys win stage` met; `set-value` refused at `target-hit`, error 8, as in Windowed Apps |
+| `settings --hardware-keyboard off` | `set`; the keyboard back docked in 1.35 s, 38 keys visible |
+
+Put back afterwards: Windowed Apps chosen again (`press --id com.apple.settings.multitaskingAndGestures.windowedApps`); the page then also listed a Menu Bar section ("Automatically Show And Hide Menu Bar", on) that its first reading had not shown, and nothing was changed in it. The probe's window was dragged out to the full screen again, after which `press --id probe.swiftui.field` was `accepted`. The keyboard was docked, the interface in portrait, the hardware keyboard switched off once more and the probe relaunched without options before the shutdown. While the probe's window was over a full-screen Settings, one `wait --id probe.swiftui.field --until present` timed out; that was not looked into.
+
+So the state does the same in every arrangement tried: whichever form the software keyboard has, floating, split, docked in landscape, or under a windowed app in either multitasking mode, it leaves the screen with `on`, the field keeps focus, `type`, `set-value` and `fill` enter text (where the window lets selectors work at all), and with `off` it comes back in the form it had: floating at its place, split as split. Hidden, the keys stay in the tree below the screen with `visible: false`, laid out at the docked size for a floating keyboard and in halves for a split one; in a window they leave the tree altogether. A floating keyboard leaves a 14-point band of its host drawn at the bottom edge while the tree says it is not visible. Apart from the keyboard, a windowed app's elements come with frames in the window's coordinates, so `press`, `set-value` and `fill` are refused there at the hit test; a `tap` at a place read from a screenshot works.
