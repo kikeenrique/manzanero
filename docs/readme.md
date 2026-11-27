@@ -5,7 +5,7 @@ Start with [status](status.md): what works on which device, and the limits that 
 | Page | What it is |
 | --- | --- |
 | [status.md](status.md) | Commands by platform, the routes to a device, the limits |
-| [roadmap.md](roadmap.md) | What has been achieved, by area, and what is pending: next work, hardware runs owed, open questions, what is not built |
+| [roadmap.md](roadmap.md) | What has been achieved, by area, and what is pending: next work, hardware runs owed, open questions, what is not built, not to be built, or to be looked at again later |
 | [decisions.md](decisions.md) | The human owner's decisions, by date |
 
 ## Guides: using the tool

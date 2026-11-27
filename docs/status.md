@@ -67,7 +67,7 @@ A result says which accessibility route a command took: `serviceDirectory: own-t
 
 ## What is open
 
-The roadmap's [pending](roadmap.md#pending) part is the list. In short: on the Apple TV, a few faults to diagnose only if they happen again; four items waiting for something outside the repository (an `.xcappdata` sample, a case for a press on the first-generation remote's surface, the next iOS runtime for the Duo simulator's Home Screen, the next install of Apple's watchOS logging profile); and the [hardware runs owed](roadmap.md#hardware-runs-owed).
+The roadmap's [pending](roadmap.md#pending) part is the list. In short: on the Apple TV, a few faults to diagnose only if they happen again; four items waiting for something outside the repository (an `.xcappdata` sample, a case for a press on the first-generation remote's surface, the next iOS runtime for the Duo simulator's Home Screen, the next install of Apple's watchOS logging profile); the [hardware runs owed](roadmap.md#hardware-runs-owed); and what is [not built](roadmap.md#not-built), among it `mirror`, `battery` (Apple's `devicectl` does not report it), web view inspection, and `views`, parked on the branch `research/views`.
 
 A release is one command, `mise run release <version>`, whenever the human owner chooses; its binaries are signed with the Developer ID and notarized on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-beta)).
 
@@ -88,7 +88,7 @@ Input and text:
 - `set-value` is acknowledged by a web input and does not change it: press the field and `type`, or `fill --keys`. `fill` never falls back from one route to the other. A secure field reads back as bullets (`readBack: masked`). `paste` replaces the clipboard.
 - An iPhone has no system recognizer for four or five contacts; iPadOS cancels four moving contacts. Opening Control Centre cancels the app's contacts, a held one too.
 - System gestures (Home, the app switcher, back) have no touch route: Home is `button home` ([presets](guides/gesture-sequences.md#presets)).
-- On an Apple Watch keyboard events do not arrive: `key` and `detect-layout` are refused, `type` taps the on-screen keys (no accents), and on a simulator `set-value` changes a field's text without the app's bound value.
+- On an Apple Watch keyboard events reach no app: a simulator refuses `key` and `detect-layout`, a device is sent a `key` to no effect, `type` taps the on-screen keys (no accents), and on a simulator `set-value` changes a field's text without the app's bound value.
 - On an Apple TV touch is refused, a held Home is refused, and seeking in Apple's player is `scrub`.
 
 Accessibility:

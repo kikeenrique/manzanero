@@ -520,6 +520,8 @@ The expression printed the window and every view under it with what accessibilit
 
 So the attach is dependable on a simulator, at about six seconds a capture once the debugger has started once, during which the app is stopped. Not tried: constraints and a picture per layer, which need a longer expression or Apple's own support library; a SwiftUI screen; the same on a physical device, through `lldb`'s `device select` and `device process attach`; and what happens to an input or a recording in flight while the app is stopped.
 
+Later: the stages below tried each of these, and the `views` command built from them is on the branch `research/views`, not on `main` ([roadmap](../roadmap.md#not-built)).
+
 ## The keyboard type in `detect-layout` and `type` on a simulator, 2026-11-27
 
 **2026-11-27**, `manzanero-research-phone` (iPhone 17, iOS 27.2, 24B8117), Xcode 27.2 (27B52), macOS 27.2.1 (26B131), the build that compares every layout under the ANSI, ISO and JIS keyboard types (on this Mac 262 layouts give 387 tables; the probe is the same 12 keys as before). The iOS probe's `probe.text.field`, each result read back from `probe.text.value`; screenshots before and after. The simulator was not rebooted.
@@ -611,6 +613,8 @@ Names in the expression must not collide with symbols of the process: `d`, `r` a
 
 So the capture holds on a simulator: one attach, one expression, about 4 s with the app stopped, the hierarchy and pictures as data, and the app running after. Not public API in the expression: none was needed; what UIKit keeps privately (the view debugger's own properties, the reason for an ambiguity) is left out.
 
+Later: the command built on this expression is on the branch `research/views`, not on `main` ([roadmap](../roadmap.md#not-built)).
+
 ## `views` stage 2: SwiftUI screens through UIKit's views, 2026-11-27
 
 **2026-11-27**, the same simulator, Xcode and probe, with the expression of stage 1 changed in one point found here: a view rendered alone now hides only the sublayers that belong to its subviews and keeps the others, because SwiftUI draws its text and shapes in plain sublayers of a hosting view and the first form gave a blank picture for the hosting view.
@@ -622,6 +626,8 @@ So the capture holds on a simulator: one attach, one expression, about 4 s with 
 | Sheet screen (`-ProbeSheet YES`) | 48 views in one window: the content's hosting view (no subviews), a second `UITransitionView` with the sheet's `UIDropShadowView`, a `PresentationHostingController` view, the `List` as a `SwiftUI.UpdateCoalescingCollectionView` with five `ListCollectionViewCell`s on screen, each with a `CellHostingView`, four separators, the scroll indicator, and two `_UIGrabber`s. The first cell's hosting view's picture showed "Tick 0" and "Advance". 12 constraints on the window and transition views (`NSAutoresizingMaskLayoutConstraint` with attributes outside the public enumeration, 32 and 33, and `NSLayoutConstraint`s of `UIDimmingView`), none ambiguous. No `probe.sheet.*` identifier on any view. 45 pictures, 0.16 s |
 
 So a SwiftUI screen comes out as its hosting views, the UIKit views SwiftUI uses for some controls (text fields, sliders, lists) and its cells, with frames; a SwiftUI text, button or shape has no view of its own and appears only in its hosting view's picture. Accessibility identifiers set in SwiftUI are not on any view, so matching a SwiftUI element to a `tree` node goes by frame. Useful for what UIKit does on a SwiftUI screen (hosting, cells, keyboards, sheets), not as a SwiftUI element tree.
+
+Later: the command built from these stages is on the branch `research/views`, not on `main` ([roadmap](../roadmap.md#not-built)).
 
 ## `views` stage 3: what the stop does to things in flight, 2026-11-27
 
@@ -645,3 +651,5 @@ So a SwiftUI screen comes out as its hosting views, the UIKit views SwiftUI uses
 | A capture whose picture pass raised an exception, followed by the walk alone in the same attach, five times | Each returned the walk; after one of the five detaches the app was left stopped (`T`) and a tap was not delivered until SIGCONT resumed it. Four plain captures right after left it running |
 
 So: input sent during the stop is not lost on a simulator, it waits and arrives when the app runs again, with its timing; a screenshot or a recording shows the frozen screen; accessibility reads fail, and say the wrong reason. What the command must do follows from it. It takes the device's lease for the capture, as input and recording do, so that no other command of the tool sends input into a stopped app or waits on its tree meanwhile; quarantine does not apply, since nothing is pressed. On an interrupt or a deadline it sends `lldb` SIGINT and waits for the detach, never SIGTERM or SIGKILL first, and afterwards it checks that the app runs and resumes it if it was left stopped.
+
+Later: the command was built that way and is on the branch `research/views`, not on `main` ([roadmap](../roadmap.md#not-built)).

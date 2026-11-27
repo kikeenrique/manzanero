@@ -1063,3 +1063,5 @@ Asked with `HandleCommand`, `device select` answers status 5 (started) for both 
 | SIGKILL 6 s in (during the attach) | The probe ran on, in the same process |
 
 So the device route holds, at about 20 s a capture of which the app is presumably stopped for most (inferred: an attach stops the process first and `lldb` then loads its images; the stop itself was not timed on the phone), and with one rule beyond the simulator's: `lldb` must never end while a device attach is in progress, by quitting or by a failed command in `--batch`. The probe was left running in front on its default screen.
+
+Later: the `views` command built on this route is on the branch `research/views`, not on `main` ([roadmap](../roadmap.md#not-built)).
