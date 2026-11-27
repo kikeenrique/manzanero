@@ -495,3 +495,23 @@ Not reproduced here: the report's own screen (a system sheet over a map, as far 
 | System sheet, plain background | `press --id probe.sheet.button --tap-if-hidden` | Refused, nothing sent, as an element a plain press takes; `Presses` stayed 1 |
 
 Not run: a landscape interface (unit tests cover the point's normalization and a letterboxed window's offset), an iPad simulator, and any physical device.
+
+## A scripted debugger attach to the probe, toward `views`
+
+**2026-11-27**, `manzanero-research-duo` (the project's iPhone Duo simulator, iOS 27.2), Xcode 27.2 (27B52, `lldb-2103.0.34.407`), macOS 27.2.1, on the human owner's word for this first step. The question: is a scripted attach dependable enough to build a view-hierarchy command on? The probe, a debug build, was launched with `simctl launch`, which gives its process ID, and then three times in a row:
+
+```sh
+xcrun lldb --batch -o "process attach --pid <pid>" \
+  -o 'expression -l objc -O -- (id)[[[[UIApplication sharedApplication] windows] firstObject] recursiveDescription]' \
+  -o 'process detach'
+```
+
+| Run | Exit | Time | Result |
+| --- | --- | --- | --- |
+| 1 | 0 | 21.6 s | Attached (the process stopped with `SIGSTOP`), printed the hierarchy, `Process <pid> detached` |
+| 2 | 0 | 5.8 s | The same |
+| 3 | 0 | 6.3 s | The same |
+
+The expression printed the window and every view under it with what accessibility does not give: classes (`UIWindow`, `UITransitionView`, `UIDropShadowView`, the probe's own `ProbeApp.ProbeSurfaceView`, `UITextField`, `UITextFieldLabel`), frames in their parents' coordinates, autoresizing masks, gesture recognizers, background colours and each view's layer. After the third detach the process was still running and a `tree` read the probe's ten identifiers, so an attach and a detach leave the app as it was.
+
+So the attach is dependable on a simulator, at about six seconds a capture once the debugger has started once, during which the app is stopped. Not tried: constraints and a picture per layer, which need a longer expression or Apple's own support library; a SwiftUI screen; the same on a physical device, through `lldb`'s `device select` and `device process attach`; and what happens to an input or a recording in flight while the app is stopped.
