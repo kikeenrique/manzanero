@@ -144,7 +144,7 @@ struct SelectorOptions: ParsableArguments {
             completion: .list(AccessibilitySelector.MatchMode.allCases.map(\.rawValue)))
     var match: String?
 
-    @Option(help: ArgumentHelp("Positive PID of the application to act in (default: the foreground application). It may also be the process that hosts it (a browser around its page on a device) and, on a simulator, a process it shows in a remote element: a web page in Safari, whose PID is WebViewProcessID in Safari's tree.", valueName: "pid"))
+    @Option(help: ArgumentHelp("Positive PID of the application to act in (default: the foreground application). It may also be the process that hosts it (a browser around its page on a device) and, on a phone, an iPad or a simulator, a process it shows in a remote element: an app's embedded web view, or on a simulator a web page in Safari, whose PID is WebViewProcessID in Safari's tree. Not on an Apple TV.", valueName: "pid"))
     var pid: String?
 
     @Option(help: ArgumentHelp("Choose among several matching elements by position, counted from 1 in the tree's node order (the order an ambiguous-selector failure lists them). Positional: check the tree first.", valueName: "position"))

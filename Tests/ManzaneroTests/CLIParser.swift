@@ -209,6 +209,8 @@ struct CLIParserTests {
         }
         let layout = try usageFailure(["detect-layout", "--with-value", "x", "--device", Self.device])
         #expect(layout.description.hasPrefix("detect-layout does not take --with-value"))
+        let matched = try usageFailure(["detect-layout", "--id", "field", "--match", "contains", "--device", Self.device])
+        #expect(matched.description.hasPrefix("detect-layout does not take --match"))
     }
 
     @Test func selectorIndexIsValidatedBeforeAnyDeviceQuery() throws {

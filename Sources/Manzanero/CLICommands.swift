@@ -129,7 +129,7 @@ extension ManzaneroCLI {
 
     struct Batch: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "batch", abstract: "Run several commands for one device in one call, in order.",
-            discussion: "The steps are a JSON array; each step is the words of one command without --device or --simulator, which the batch supplies, for example '[[\"press\",\"--id\",\"login\"],[\"wait\",\"--label\",\"Welcome\"]]'. At most 30 steps. Every step is checked before any runs. Each then runs as it would alone; the batch stops at the first step that fails or exits non-zero (a wait that times out), reports what ran and what did not, and exits 1. Earlier steps are not undone and nothing is repeated. handoff and batch cannot be steps. With --dry-run every step prints its plan. On a physical device [\"hold\",\"x\",\"y\"] keeps one contact down while the following steps run and [\"release\"] lifts it; the end of the batch, a failed step or an interrupt also release it. Touch steps between them join the held contact's stream as extra contacts, so they cannot lift it; other steps run as usual. One hold at a time; hold while holding, release without a hold, a touch step of five contacts inside a hold, and hold on a simulator are refused before anything runs. See docs/guides/gesture-sequences.md.")
+            discussion: "The steps are a JSON array; each step is the words of one command without --device or --simulator, which the batch supplies, for example '[[\"press\",\"--id\",\"login\"],[\"wait\",\"--label\",\"Welcome\"]]'. At most 30 steps. Every step is checked before any runs. Each then runs as it would alone; the batch stops at the first step that fails or exits non-zero (a wait that times out), reports what ran and what did not, and exits 1. Earlier steps are not undone and nothing is repeated. handoff and batch cannot be steps. With --dry-run every step prints its plan. [\"hold\",\"x\",\"y\"] keeps one contact down while the following steps run and [\"release\"] lifts it; the end of the batch, a failed step or an interrupt also release it. Touch steps between them join the held contact's stream as extra contacts, so they cannot lift it; other steps run as usual. One hold at a time; hold while holding, release without a hold, a touch step of five contacts inside a hold, and hold on a simulator are refused before anything runs. See docs/guides/gesture-sequences.md.")
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Argument(help: "The JSON array of steps.") var steps: String
@@ -138,7 +138,7 @@ extension ManzaneroCLI {
 
     struct Hold: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "hold", abstract: "Batch step only: keep one contact down until release.",
-            discussion: "Physical devices only, and only as a step of batch. Puts contact 0 down at x, y and keeps it down while the following steps run; release lifts it, and so does the end of the batch, a failed step or an interrupt. Touch steps in between join the same live stream as contacts 1...4 (at most four contacts each); accessibility steps, screenshots, buttons and keys run as usual. One hold at a time. See docs/guides/gesture-sequences.md. \(coordinateNote) \(receiptCaveat)")
+            discussion: "Only as a step of batch, on a physical device or a simulator with a touch screen. Puts contact 0 down at x, y and keeps it down while the following steps run; release lifts it, and so does the end of the batch, a failed step or an interrupt. Touch steps in between join the same live stream as contacts 1...4 (at most four contacts each); accessibility steps, screenshots, buttons and keys run as usual. One hold at a time. See docs/guides/gesture-sequences.md. \(coordinateNote) \(receiptCaveat)")
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Argument(help: "Normalized x, 0...1.") var x: String
@@ -217,7 +217,7 @@ extension ManzaneroCLI {
             in key a --modifier command for Command-A; what a combination does is the app's and the system's \
             business. Without modifiers the nine original keys are one press held 80 ms; anything else is one \
             keyboard schedule: modifiers down, the key held 80 ms, modifiers up. Keyboard events do not reach \
-            watchOS: an Apple Watch simulator refuses key. \(receiptCaveat)
+            watchOS: an Apple Watch simulator refuses key, and a physical watch is sent the key, which watchOS delivers to no app. \(receiptCaveat)
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
@@ -292,7 +292,9 @@ extension ManzaneroCLI {
             undetermined (the matching types type that layout differently on keys the probe does not press). \
             typeOptions is what to pass to type: --layout, and --keyboard-type when it matters. Autocorrection, auto-capitalisation, smart punctuation and input methods change what \
             arrives: use a plain field with them off, such as the probe app's probe.text.field. A simulator's own \
-            layout setting is reported alongside. Sends input; changes no setting.
+            layout setting is reported alongside. The field is named by --id or --label, exactly, with --index among \
+            several and --pid for another process: --with-value, --handle and --match are refused. Sends input; \
+            changes no setting.
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
@@ -559,7 +561,7 @@ extension ManzaneroCLI {
             \(FramesCommand.firstFrameBudgetSeconds) s. A stream lost after the first frame is restarted, at most three \
             times, as a recording's is; the index's recovery object lists restarts and gaps, and a run whose pictures \
             stop with no restart left ends with stopReason stream-stalled. SIGINT or SIGTERM stops the stream, keeps \
-            the frames saved so far and writes the index. Frames are in the display's native orientation. Simulators: \
+            the frames saved so far and writes the index. Frames are turned into the interface's orientation, as a screenshot is. Simulators: \
             use screenshot.
 
             --stdout writes the pictures to standard output instead, for a viewer or a pipe, and no file: each saved \
