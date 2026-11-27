@@ -900,3 +900,45 @@ A poll took 1.20 s in both, as in the four-minute wait earlier that day ([above]
 | Home page, 5 more loads in one `batch` each: `tap`, then `tree` or `wait --label 'Shop iPhone' --index 1` | The page (229 or 275 nodes); the wait met on its first poll, 2.4 s, process unchanged | |
 
 So in 27 loads no read selected the browser. Every read that returned named the same content process, which Safari kept across these loads within one site. The `/iphone/` page's reads were refused whole for its size; that they were of the page and not of the browser is inferred from that size, not read. What made the browser be selected with Chrome on 2026-11-17 (a page reloaded by a form, [record](#web-content-on-the-phone)) did not happen here. A load into a new content process (another site, or a new tab) was not tried, by the run's limit to one site and no new tabs beyond the one `open-url` may have opened. Safari was left on Apple's home page and the probe brought back in front.
+
+## The keyboard type under ISO and JIS, a US-like layout under JIS, and the layouts Spanish offers, 2026-11-27
+
+**2026-11-27, from about 09:14 local time**, the same phone, session and versions as [above](#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27), on the human owner's word for the setting changes, all put back. `KeyboardServiceProbeTests` (`MANZANERO_KEYBOARD_SERVICE_CREATE=1`, `MANZANERO_KEYBOARD_SERVICE_HOLD=540`) held its keyboard service twice, the second queued behind the first, which kept Settings' Hardware Keyboard page offered ([earlier record](#the-hardware-keyboards-type-row-and-a-layout-after-the-service-is-gone-2026-11-27)). Each Settings step was a `press` by identifier with a `tree` after it (a selected row carries the selected trait); each typing step ran in the probe's text field and was read back from `probe.text.value`, which was emptied afterwards with Command-A and `key backspace`. Only the Hardware Keyboard page and its two sub-pages were changed.
+
+**Values at the start**, read from the page before anything was pressed: keyboard type `Tipo de teclado, ANSI`; `es_ES` "Automático — Español"; `en_GB` "Automático — Británico"; the three switches `1`. The same as on the earlier runs that day.
+
+**Latin American under ISO and JIS**, Spanish set to `Latin American`:
+
+| Keyboard type | Command | Result |
+| --- | --- | --- |
+| ISO | `detect-layout --id probe.text.field` | `detected`, `latin-american`, `keyboardType: iso`, `keyboardTypes [iso, jis]`, `keyboardTypeStatus: determined`, `typeOptions` `--layout latin-american --keyboard-type iso`; arrived ``´<o}{#q¿z&ñ5``; restore confirmed |
+| ISO | `type '<>\|°' --layout latin-american` (the default ISO table) | `keyboardType: iso`; the field held exactly `<>\|°` |
+| JIS | `detect-layout` | The same answer: `latin-american`, `keyboardTypes [iso, jis]`, the same arrival |
+| JIS | `type '<>\|°' --layout latin-american` | Exactly `<>\|°` |
+
+**A US-like layout under JIS**, Spanish set to `ABC`, the type on JIS. `keyboard-layouts` groups `us` as `[ansi, iso]` and `[jis]`; the text `@"[]^:` takes keys that differ between the two tables (Shift+2 and the bracket keys among them):
+
+| Command | Result |
+| --- | --- |
+| `detect-layout` | `ambiguous` among the ten US-like layouts (`abc`, `canadian`, `hausa`, `hawaiian`, `igbo`, `samoan`, `unicode-hex-input`, `us`, `us-extended`, `yoruba`), each with `keyboardType: jis`, `keyboardTypes [jis]`, `determined`; arrived ``@`o]:#q^z&;5`` |
+| `type '@"[]^:' --layout us --keyboard-type jis` | `keyboardType: jis`, 14 samples; the field held exactly `@"[]^:` |
+| `type '@"[]^:' --layout us` (the ISO table) | 20 samples; the field held `"*@[&+`: the ISO table's keys, read by the phone's JIS layout |
+
+**JIS with Spanish on Automatic**: `detect-layout` answered `detected`, `spanish-iso`, `keyboardTypeStatus: not-needed`, as under ANSI and ISO.
+
+**The other layouts whose ANSI and ISO tables differ.** Spanish's layout list was read whole by scrolling it (its identifiers are the Mac layouts' own names). Of the twelve besides Latin American it offers two:
+
+| Layout | On the phone's list | ANSI | ISO |
+| --- | --- | --- | --- |
+| `turkish-standard` | `Turkish-Standard` ("Turco F") | `detected`, `turkish-standard`, `keyboardType: ansi`, `keyboardTypes [ansi]`; arrived `q+hxş^f-j&y5` | `detected`, `turkish-standard`, `keyboardType: iso`, `keyboardTypes [iso, jis]`; arrived `q<hxş^f-j&y5` |
+| `canadian-french-pc` | `CanadianFrench-PC` ("Canadiense – PC") | `detected`, `canadian-french-pc`, `ansi`, `[ansi]`; arrived ``^#o<`/q=z?;5`` | `detected`, `canadian-french-pc`, `iso`, `[iso, jis]`; arrived ``^«o<`/q=z?;5`` |
+| `lithuanian-lst1582` | Not offered (the list has `Lithuanian`, "Lituano – QWERTY", another layout) | | |
+| `russian-win`, `arabic-pc`, `arabic-azerty`, `uzbek-cyrillic`, `persian-isiri2901`, `guarani`, `kaingang`, `nheengatu`, `wixarika` | Not offered | | |
+
+So every layout tried was named with the type in force, from the second key alone, which is where the tables differ. Every restore of the probe's field was confirmed.
+
+**Settings' type row lag** was seen once in five reads: after ANSI was chosen, the Hardware Keyboard page reached by its back button still read JIS; the other four reads, also by the back button, showed the type just chosen.
+
+**Put back.** Spanish was set to `Automatic` and the type to `ANSI` (both read back selected) during the second hold; the Hardware Keyboard page, opened again from the Keyboard page, then read type `ANSI`, `es_ES` "Automático — Español", `en_GB` "Automático — Británico" and the three switches `1`: the values at the start. Settings was left on its General page. After the hold ended, with the probe relaunched without options, `detect-layout --id probe.text.field` answered `detected`, `spanish-iso`, the type `not-needed`, restore `cleared-to-original`, confirmed. The probe was left in front on its default screen, in portrait.
+
+**`set-value` with an empty text.** `set-value --id probe.text.field ''` is refused before anything is sent: exit 64, "Native AX set-value text must be 1...65536 UTF-8 bytes without NUL" (also with `--dry-run`), as its help says of `<text>`. So on the earlier run the field kept its text because the command refused, not because the probe or the phone ignored a request. To empty a field, press it and send Command-A then `key backspace`.
