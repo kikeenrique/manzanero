@@ -131,3 +131,14 @@ So `devicectl device reboot` returns when the device takes the request, and a ph
 | `--symbols <archive>/dSYMs`, then `--symbols <archive>` | Each: the UUID matched the `ProbeApp` image, 2 frames resolved, named `closure #1 in LogProbeEmitter.launched(arguments:)` and `thunk for @escaping @callee_guaranteed @Sendable () -> ()`, `<compiler-generated>:0` |
 
 The archived Release probe stayed installed on the phone in place of the development build.
+
+## What Apple's `devicectl` reports of battery and storage, 2026-11-27
+
+**2026-11-27**, the iPhone 13 mini (iOS 27.2.1, 24B156, on its cable) and `manzanero-research-phone` (iOS 27.2 simulator), macOS 27.2.1, Xcode 27.2 (27B52), `devicectl` 651.32. Reads only, for the `battery` item of the roadmap: what a command could return without a private interface.
+
+- `devicectl device info --help` lists `appIcon`, `appResize`, `appearance`, `apps`, `audio`, `authListing`, `ddiServices`, `details`, `displays`, `files`, `lockState`, `mountpoint`, `processes`, `standby` and `voiceover`; `devicectl device --help` and `devicectl help device simulate` and `settings` name nothing about a battery or storage. No subcommand is for either.
+- `device info details` on the phone: `hardwareProperties.internalStorageCapacity` and `properties.hardware.internalStorageCapacity`, 128000000000 (the capacity, in bytes); nothing about free space, the battery level or charging. The manzanero `details` command already passes this JSON through, the capacity included.
+- `lockState`, `ddiServices`, `displays`, `appearance`, `standby`, `voiceover`, `audio` and `authListing` on the phone, and `devicectl list devices`: no key that mentions a battery, charging or storage.
+- `device info details` on the simulator: no battery key, and no storage capacity either (`reality: simulated`).
+
+So `devicectl` reports the storage capacity of a device and nothing of its battery or free space. `battery` was not built: what it asks for would need another interface, which this task did not reach for.
