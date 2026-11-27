@@ -843,3 +843,23 @@ Not tried: JIS with Spanish on Automatic, the other twelve layouts that differ, 
 | the same with `--keyboard-type ansi` | `keyboardType: ansi`, 42 samples, the same schedule; the field held exactly the same text |
 
 So on a phone set to ANSI, Spanish – ISO is reported as a layout whose type does not matter, and naming ANSI types it as ISO does. The field was emptied afterwards and the probe left in front on its default screen. Not run (it needs a setting changed, which the human owner decides): Latin American on this phone under ANSI, where `detect-layout` should now answer `keyboardType: ansi` and `type --layout latin-american --keyboard-type ansi '|°'` type exactly that.
+
+## The keyboard type worked out on the phone, with Spanish on Latin American
+
+**2026-11-27**, the iPhone 13 mini (iOS 27.2.1, in Spanish) on its cable, macOS 27.2.1, Xcode 27.2 (27B52), on the human owner's word for the one setting changed. The run that `detect-layout`'s keyboard type and `type --keyboard-type` still owed on hardware ([simulator record](simulators.md)): the phone's keyboard type is ANSI, and the tool's tables were ISO's alone when Latin American answered `no-match` here [above](#hardware-keyboard-layouts-on-the-phone-with-a-keyboard-service-held).
+
+`KeyboardServiceProbeTests` held its keyboard service, which keeps Settings' Hardware Keyboard page on screen. The page read, before anything was pressed: keyboard type ANSI, Spanish and British English each on its automatic layout, the three switches on. Spanish's layout was then set to `Latin American` by a `press` on its identifier, read back selected. In the probe's text field:
+
+| Command | Result |
+| --- | --- |
+| `detect-layout --id probe.text.field` | `detected`, `latin-american`, `keyboardType: ansi`, `keyboardTypeStatus: determined`, and `typeOptions` of `--layout latin-american --keyboard-type ansi`; arrived ``´|o}{#q¿z&ñ5`` |
+| `type '<>|°' --layout latin-american --keyboard-type ansi` | Refused, exit 64, nothing sent: under ANSI that layout has no key for `<` |
+| `type '|° a|b°c' --layout latin-american --keyboard-type ansi` | The field held exactly that text |
+| `type '<>|°' --layout latin-american` (the ISO table, the default) | The field held `|°|°`: the phone gives `|` and `°` for both keys |
+| `type '|° a|b°c' --layout latin-american` | Exactly that text, since both keys give those two characters here |
+
+So on an ANSI phone the layout is now named with its type, the ANSI table types what the phone types, and it refuses the two characters the phone has no key for, where the ISO table sent keys that arrived as other characters.
+
+Spanish was put back to `Automatic`; the page then read as at the start (ANSI, both automatic layouts, the three switches on), and with the probe relaunched `detect-layout` answered `spanish-iso`, the type `not-needed`, its restore confirmed. The keyboard type row was not touched in this run. Settings was left on its General page.
+
+A note for the next run: `set-value --id probe.text.field ''` did not empty the field here; Command-A and backspace did.
