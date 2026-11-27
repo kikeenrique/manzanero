@@ -426,7 +426,7 @@ xcrun simctl launch <simulator-UUID> com.lemambo.manzanero.probeapp -ProbeSheet 
 manzanero tree --simulator <simulator-UUID>
 ```
 
-With the overlay and the map together, accessibility misreports the panel's list (rows not visible, hit tests answered by the map) and the covered button (visible); with either alone, or as a system sheet, it reads correctly ([accessibility guide](../guides/direct-accessibility.md#when-accessibility-says-not-visible), [record](../verification/simulators.md#a-swiftui-panel-over-a-map-2026-11-26)).
+With the overlay and the map together, accessibility misreports the panel's list (rows not visible, hit tests answered by the map) and the covered button (visible); with either alone, or as a system sheet, it reads correctly ([accessibility guide](../guides/direct-accessibility.md#when-accessibility-says-not-visible), [record](../verification/simulators.md#a-swiftui-panel-over-a-map-2026-11-26)). The iPhone 13 mini reads it the same way ([record](../verification/iphone.md#the-probes-sheet-screen-on-the-phone-2026-11-27)).
 
 ## Web probe
 

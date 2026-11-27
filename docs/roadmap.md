@@ -26,10 +26,9 @@ On the iPhone 13 mini:
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
 - Web content: count how often the first read after a page load selects the browser instead of the page.
-- The probe's sheet screen ([probe](internals/probe-app.md#sheet-probe)), as a system sheet and as an overlay over the map: whether the phone's accessibility misreads the list and the covered button as the simulator's does, the refusal's centre description, `wait`'s `timeoutDetail` and `--until present`.
-- `press --tap-if-hidden` on the same screen ([guide](guides/direct-accessibility.md#tapping-the-frames-centre-press---tap-if-hidden)): on the overlay over the map, whether it advances the tick where a plain `press` is refused; on the system sheet, that a tap on the covered button lands on the panel's list (`probe.sheet.listTaps`) and leaves the button's count; the receipt's point in a landscape interface. Run only on the simulator so far.
-- A `wait` of several minutes (the cap is 600 s since 2026-11-26), on the tool's own tunnel and over Apple's.
-- With a keyboard service held (`KeyboardServiceProbeTests`), which makes Settings offer its Hardware Keyboard page ([record](verification/iphone.md#hardware-keyboard-layouts-on-the-phone-with-a-keyboard-service-held)): the keyboard type row (ANSI, ISO, JIS) against the thirteen layouts where the tables differ, and whether a chosen layout holds after the service is gone. Three layouts typed and were detected as chosen on 2026-11-26. Changing the setting needs the human owner's word each time.
+- `press --tap-if-hidden`'s point in a landscape interface (the sheet screen in portrait ran on 2026-11-27, [record](verification/iphone.md#the-probes-sheet-screen-on-the-phone-2026-11-27)).
+- A `wait` of the full ten minutes (four minutes on the tool's own tunnel and two over Apple's ran on 2026-11-27).
+- With a keyboard service held: the other twelve layouts whose ANSI and ISO tables differ, and JIS with Spanish on Automatic ([record](verification/iphone.md#the-hardware-keyboards-type-row-and-a-layout-after-the-service-is-gone-2026-11-27)). Changing the setting needs the human owner's word each time.
 
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
 
@@ -60,6 +59,7 @@ If every query to a connected device times out, read the state of Apple's device
 - Why did observation alone switch a sleeping Apple TV on, once?
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
 - A simulated hardware keyboard on an iPad simulator is untried.
+- The keyboard type for `type` and `detect-layout`: the tables are built with ISO, and a phone set to ANSI (the iPhone 13 mini is) types HID 53 and 100 differently in 13 layouts ([record](verification/iphone.md#the-hardware-keyboards-type-row-and-a-layout-after-the-service-is-gone-2026-11-27)). Should the caller name the type (an option such as `--keyboard-type ansi`), or should `detect-layout` compare every layout under each type and report the type it found? The human owner decides which, if any.
 
 ## Not built
 

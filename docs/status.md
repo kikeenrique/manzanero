@@ -82,7 +82,7 @@ Finding and preparing:
 Input and text:
 
 - A receipt says what was sent, not what the interface did. After an input with an unknown outcome the device is [quarantined](guides/native-input.md#quarantine-after-an-uncertain-release) on the Mac; nothing is released on the device, and the lease is host-side too.
-- A phone's keyboard layout cannot be read (`deviceLayout: not-read`): name it, or use `detect-layout`. Text the named layout cannot produce is refused in favour of `set-value` ([typing](guides/physical-typing.md)).
+- A phone's keyboard layout cannot be read (`deviceLayout: not-read`): name it, or use `detect-layout`. The tables assume the ISO keyboard type. A phone set to ANSI types two keys differently in 13 layouts, Latin American among them ([typing](guides/physical-typing.md#layouts)). Text the named layout cannot produce is refused in favour of `set-value` ([typing](guides/physical-typing.md)).
 - `set-value` is acknowledged by a web input and does not change it: press the field and `type`, or `fill --keys`. `fill` never falls back from one route to the other. A secure field reads back as bullets (`readBack: masked`). `paste` replaces the clipboard.
 - An iPhone has no system recognizer for four or five contacts; iPadOS cancels four moving contacts. Opening Control Centre cancels the app's contacts, a held one too.
 - System gestures (Home, the app switcher, back) have no touch route: Home is `button home` ([presets](guides/gesture-sequences.md#presets)).
@@ -95,7 +95,7 @@ Accessibility:
 - With a web page in front the tree is the page alone; the browser's own controls are reached by `--pid` ([web content](guides/direct-accessibility.md#web-content)).
 - An element with neither label nor identifier is selected by its current value (`--with-value`); one with no value either cannot be selected. Elements that share a label are told apart with `--index`.
 - A label wait on a row whose label includes its value matches the hidden inner text: use the identifier.
-- Visibility and the hit test are the app's own accessibility answers, and can both be wrong: a SwiftUI list in a custom panel over a map reads not visible, so `press` refuses it (after a look, `press --tap-if-hidden` taps its frame's centre, on a simulator so far; the tap lands on whatever is drawn there) and `wait --until present` waits for it; a button under that panel reads visible and `press` activates it ([when accessibility says not visible](guides/direct-accessibility.md#when-accessibility-says-not-visible)).
+- Visibility and the hit test are the app's own accessibility answers, and can both be wrong: a SwiftUI list in a custom panel over a map reads not visible, so `press` refuses it (after a look, `press --tap-if-hidden` taps its frame's centre, on a simulator and the iPhone 13 mini; the tap lands on whatever is drawn there) and `wait --until present` waits for it; a button under that panel reads visible and `press` activates it ([when accessibility says not visible](guides/direct-accessibility.md#when-accessibility-says-not-visible)).
 - `slider` drags; `set-value` on a system slider is acknowledged and changes nothing the app holds. A stepped slider may need a wider `--tolerance`.
 - A permission prompt has no command of its own: `press --label '^Allow' --match regex` answers it ([recipe](guides/direct-accessibility.md#current-native-tree-route)), and nothing notices a prompt by itself.
 - Control Centre's snapshots are slow on a phone (8 to 20 s), and `tree` of the app times out while Control Centre is in front.

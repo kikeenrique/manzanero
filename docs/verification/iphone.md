@@ -740,3 +740,94 @@ The phone was left with the probe in front on its default screen, relaunched wit
 Twelve targets, all reached within the default tolerance of 2, five in one drag and seven in two, where the run above took up to four and sent drags that planned no travel. A short correction added about 3.5 points on this phone (10 points of its 296) and a long drag about 6.
 
 **`frames` by the device's name.** `frames <directory> --count 2 --device <name>` captured two pictures, `stopReason: count`, where the run above was refused for want of a hardware UDID: `record` and `frames` now read the UDID from the device's details, as the accessibility commands do.
+
+## The probe's sheet screen on the phone, 2026-11-27
+
+**2026-11-27, from about 01:15 local time, at `4e385e2`**, on the human owner's word of that day for the runs owed on the iPhone 13 mini: iOS 27.2.1 (24B156), on its cable, display on, unlocked, no passcode asked (`readiness`), portrait, in Spanish. macOS 27.2.1 (26B131), Xcode 27.2 (27B52). The probe was regenerated and installed with `build-run` first, and a `tree` of `-ProbeSheet YES` showed every identifier of the [sheet screen](../internals/probe-app.md#sheet-probe), `probe.sheet.listTaps` included. Only the probe was used. Every accessibility command ran on the tool's own tunnel (`serviceDirectory: own-tunnel`, `ownTunnelLink: cable`, no `ownTunnelUnavailable`). Each step was read from a fresh `tree`, most of them as `batch` steps around the action (`[["tree"],["press",…],["tree"]]`), because the tick also turns over by itself every 20 seconds; a screenshot was looked at before acting on each variant. The interface is 375 x 812 points. No location prompt appeared on the map variant.
+
+**What accessibility reports.** The same as the simulator's on each variant ([simulator](simulators.md#a-swiftui-panel-over-a-map-2026-11-26)):
+
+| Variant | Rows, tick, "Advance" | "Open details" | Covered button (`probe.sheet.covered`, frame 114,701 147x31) |
+| --- | --- | --- | --- |
+| System sheet, plain background (`-ProbeSheet YES`) | `visible: true` | Visible | `visible: false`; the screenshot showed it faintly under the panel's rows |
+| Overlay over the map (`… -ProbeSheetOverlay YES -ProbeSheetMap YES`) | **`visible: false`** (rows at full width, 0,657 375x49) | Visible | **`visible: true`**; the screenshot showed the list drawn over the map and over the button |
+| Overlay, plain background (`… -ProbeSheetOverlay YES`) | Visible | Visible | Not visible |
+
+**Presses and taps.**
+
+| Variant | Step | Observed |
+| --- | --- | --- |
+| System sheet | `press --id probe.sheet.advance` | `accepted`, `nativeAccepted: true`; `Tick 5` to `Tick 6` in one batch, `List taps` unchanged |
+| System sheet | `press --id probe.sheet.button` | `accepted`; `Presses` 0 to 1 |
+| System sheet | `press --id probe.sheet.advance --tap-if-hidden` | Refused, exit 1, nothing sent (`state=not-sent`, `stage=centre-hit`): visible, and its centre answers it, so a plain press takes it |
+| System sheet | `press --id probe.sheet.covered` | Refused, nothing sent: not visible, the hit at its centre answered `label 'Row 2', identifier 'probe.sheet.row.2', frame 8,670 359x47` |
+| System sheet | `press --id probe.sheet.covered --tap-if-hidden` | Exit 0, `route: tap-at-frame-centre`, `accessibility: {visible: false, hitAtCentre: another-element, hitElement: Row 2}`, point 187.7, 716.5. The tap went to the panel's list: `List taps` 0 to 1, `Covered button (0)` unchanged, as on the simulator |
+| Overlay over the map | `press --id probe.sheet.advance` | Refused, nothing sent: not visible (snapshot and live attributes false), the hit at its centre answered `label 'Map', frame 0,0 375x812` |
+| Overlay over the map | `press --id probe.sheet.advance --tap-if-hidden` | Exit 0, `tap-at-frame-centre`, `hitElement` the map, point 319.2, 626.5 (normalized 0.851, 0.772, interface 375 x 812 `rot0`). `Tick 1` to `Tick 2` and `List taps` 0 to 1 in one batch: the tap advanced the tick |
+| Overlay over the map | `press --id probe.sheet.covered` | **`accepted`, and it activated the covered button** (`Covered button (0)` to `(1)`), as on the simulator, although the screen shows the list over it |
+| Overlay over the map | `press --id probe.sheet.covered --tap-if-hidden` | Refused, nothing sent, as pressable (visible, its centre answers it). This refusal's subscription stop was `unconfirmed` (the accessibility socket reached EOF during the stop); the tunnel release was acknowledged, and the next command ran normally |
+| Overlay over the map | `press --id probe.sheet.button` | `accepted`; `Presses` 0 to 1 |
+| Overlay, plain background | `press --id probe.sheet.advance` | `accepted`; `Tick 0` to `Tick 1` |
+| Overlay, plain background | `press --id probe.sheet.covered` | Refused: the hit at its centre answered `Row 2` (frame 0,706 375x49) |
+| Overlay, plain background | `press --id probe.sheet.advance --tap-if-hidden` | Refused, nothing sent, as pressable; `List taps` stayed 0 |
+
+**Waits** (default `--interval 0.5`):
+
+| Variant | Command | Observed |
+| --- | --- | --- |
+| System sheet | `wait --label 'Tick <n+1>'` (default `visible`) | Met after 19.1 s, 15 polls |
+| System sheet | `wait --label 'Tick <n+2>' --until present --timeout 40` | Met after 20.0 s, 16 polls |
+| System sheet | `wait --label 'Tick 999' --timeout 3` | Exit 124, 3 polls; `timeoutDetail`: "0 elements matched the selector (0 paths in the tree); the condition was not met: no-match. No element matches the exact selector in the bounded snapshot." |
+| System sheet | `wait --id probe.sheet.covered --timeout 3` | Exit 124; `timeoutDetail`: "1 element matched … not-visible. The element is present but not visible. Accessibility's hit test at its centre answers another element (label 'Row 2', identifier 'probe.sheet.row.2', frame 8,670 359x47), which accessibility places over this one. --until present waits for the element whatever accessibility says of its visibility." |
+| System sheet | `wait --id probe.sheet.covered --until present --timeout 3` | Met on the first poll, 2.1 s |
+| Overlay over the map | `wait --label 'Tick <n>' --timeout 3`, the tick on screen | Exit 124, `not-visible`; the hit at its centre answered a point of interest of the map (`identifier 'VKPointFeature'`, frame 7,603 30x30), not the map itself as for "Advance" |
+| Overlay over the map | `wait --label 'Tick <n+1>' --until present --timeout 40` | Met after 14.1 s, 11 polls |
+| Overlay over the map | `wait --label 'Tick 999' --until present --timeout 3` | Exit 124, `no-match` |
+
+So the phone reads this screen as the simulator does, in every variant, and the tool behaves the same on it: the misread list is refused by `press` and reached by `press --tap-if-hidden` and `wait --until present`; the button under the overlay is wrongly read visible and a plain `press` activates it, which no flag catches. Not run: the system sheet over the map, a landscape interface, and another phone.
+
+## A wait of several minutes, and drag and swipe without a duration, 2026-11-27
+
+**2026-11-27**, the same phone, session and versions as [above](#the-probes-sheet-screen-on-the-phone-2026-11-27), the probe's sheet screen as a system sheet. `/usr/libexec/remotectl dumpstate`, which contacts no device, was read before and after each long wait: the phone's `coredevice` and `ncm` entries read `State: connected (connectable)` every time, and no entry had "No connect() results".
+
+| Route | Command | Observed |
+| --- | --- | --- |
+| The tool's own tunnel (default) | `wait --label 'Tick 12' --until present --timeout 300`, started at `Tick 0` | Met after 246.8 s and 205 polls, exit 0; `serviceDirectory: own-tunnel`, `ownTunnelLink: cable`, no `ownTunnelUnavailable` or `retriedAfter`, `processChanges: 0`; subscription stop and tunnel release acknowledged |
+| Apple's tunnel (`MANZANERO_OWN_TUNNEL=0`) | `wait --label 'Tick 19' --until present --timeout 300`, started at `Tick 12` | Met after 135.2 s and 177 polls, exit 0; `serviceDirectory: opened`, `processChanges: 0`; stop and release acknowledged. The Mac's connection was healthy afterwards |
+
+A poll took about 1.2 s on the tool's own tunnel and about 0.76 s over Apple's, against the 0.5 s interval, so on the phone the poll itself sets the pace. Not run: a wait of the full ten minutes.
+
+**`drag` and `swipe` without a duration**, on the probe's default touch screen, relaunched without options, read from `probe.touch.last-gesture`: `drag 0.3 0.45 0.7 0.45` arrived as one contact from (0.300, 0.450) to (0.700, 0.450) lasting 0.504 s with 27 moves; `swipe 0.7 0.55 0.3 0.55` as one contact from (0.700, 0.550) to (0.300, 0.550) lasting 0.504 s with 26 moves. Both took the default 0.5 s, as on the [simulator](simulators.md#drag-without-a-duration-2026-11-26).
+
+## The hardware keyboard's type row, and a layout after the service is gone, 2026-11-27
+
+**2026-11-27, from about 01:31 local time**, the same phone, session and versions as [above](#the-probes-sheet-screen-on-the-phone-2026-11-27). The human owner's go-ahead for the owed runs covered the setting changes, all to be put back. `KeyboardServiceProbeTests` (`MANZANERO_KEYBOARD_SERVICE_CREATE=1`) held its keyboard service twice, for 900 s and then 300 s, which keeps Settings' Hardware Keyboard page offered ([earlier record](#hardware-keyboard-layouts-on-the-phone-with-a-keyboard-service-held)). Each Settings step was a `press` by identifier with a `tree` after it. Each typing step ran in the probe's text field (`probe.text.field`) and was read back from `probe.text.value`. Only the Hardware Keyboard page and its two sub-pages (the keyboard type and Spanish's layouts) were changed.
+
+**Values at the start**, read from the page: keyboard type `Tipo de teclado, ANSI`; `es_ES` "Automático — Español"; `en_GB` "Automático — Británico"; `HWKeyboardAutocapitalization`, `HWKeyboardAutocorrection` and `HWKeyboardPeriodShortcut` all `1`. The type row offers three values: `ANSI_TITLE` "ANSI (EE. UU.)", `ISO_TITLE` "ISO (internacional)" and `JIS_TITLE` "JIS (Japón)".
+
+**Which layout to test.** The Mac's tables for Spanish – ISO, German, US and ABC are the same under the ANSI, ISO and JIS keyboard types for the two keys in question. `UCKeyTranslate` on Mac key codes 50 and 10, which the tool sends as HID 53 and 100, gives the same characters under types 40, 41 and 42. So those layouts cannot show the setting. Latin American, one of the thirteen that differ, can. Under ISO and JIS, HID 53 gives `<` (Shift `>`) and HID 100 gives `|` (Shift `°`). Under ANSI both keys give `|` (Shift `°`). The tool's tables are built with ISO, so `type '<>|°' --layout latin-american` sends HID 53, Shift+53, 100 and Shift+100.
+
+| Keyboard type | Spanish's layout | Command | Result |
+| --- | --- | --- | --- |
+| ANSI | Latin American | `detect-layout --id probe.text.field` | `no-match`; arrived ``´\|o}{#q¿z&ñ5``. The second key, HID 53, gave `\|` |
+| ANSI | Latin American | `type '<>\|°' --layout latin-american` | The field held `\|°\|°`: the ANSI table, as predicted |
+| ISO | Latin American | `detect-layout` | `detected`, `latin-american`; arrived ``´<o}{#q¿z&ñ5`` |
+| ISO | Latin American | `type '<>\|°' --layout latin-american` | Exactly `<>\|°` |
+| JIS | Latin American | `detect-layout` | `detected`, `latin-american` |
+| ISO | Automatic | `detect-layout`, twice | `detected`, `spanish-iso` |
+| ANSI | Automatic | `detect-layout` | `detected`, `spanish-iso` |
+| ANSI | Latin American again | `detect-layout` | `no-match`, the same arrival as the first run: ANSI was in force again |
+| ANSI | `ABC`, the service held | `detect-layout` | `ambiguous` among the US-like layouts; arrived ``[`o\'#q=z^;5`` |
+| ANSI | `ABC`, **after the hold ended** | `detect-layout` | The same: `ambiguous`, ``[`o\'#q=z^;5`` |
+| ANSI | `ABC`, after the hold ended | `type 'Hello; [x] q/-= @#' --layout us` | Exactly that text, 18 scalars |
+
+What this shows:
+
+- **The keyboard type setting changes the characters the tool's keys give.** Under ANSI, Latin American typed the ANSI table, and under ISO and JIS the ISO table, the one the tool's tables use. A change took effect at once for the next command. The keys go through Apple's own `CoreDevice keyboard` service, not the service the check created, so the setting is not limited to that service. Whether it is one setting for every attached keyboard is inferred, not shown: only Apple's service carried keys.
+- **This phone is set to ANSI.** It was ANSI on 2026-11-26 too. It types Spanish – ISO exactly only because Spanish – ISO is the same under every type. The [record of 2026-11-16](#keyboard-layouts-on-the-phone) took the key left of Z arriving as a sign of the ISO type, which does not follow.
+- **A chosen layout holds after the service is gone.** With ABC chosen and the hold ended, the phone still applied ABC.
+- **Settings' own rows lag.** After a new type was chosen, the Hardware Keyboard page kept showing the old value in its type row until the page was opened again. Pages already open when the hold ended stayed on the screen: the Spanish layout list, and later the Keyboard page with its Hardware Keyboard row. Their rows were not pressed after the hold ended.
+
+**Put back.** Under the second hold, Spanish was set back to Automatic (selected, read from the list's checkmark), and the type had been set back to ANSI before the ABC run. A tree of the page, opened again from the Keyboard page, read type `ANSI`, `es_ES` "Automático — Español", `en_GB` "Automático — Británico", and the three switches `1`: the values at the start. After the hold ended, `detect-layout --id probe.text.field` answered `detected`, `spanish-iso`, `restore.confirmed: true`, as before the run. Settings was left on its General page, and the phone with the probe in front on its default screen, relaunched without options.
+
+Not tried: JIS with Spanish on Automatic, the other twelve layouts that differ, the English language row, and a key through the created service.
