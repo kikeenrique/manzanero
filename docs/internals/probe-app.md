@@ -20,7 +20,7 @@ The app is a test fixture. It is not part of the `manzanero` product and has no 
 | `Fixtures/ProbeApp/App/` | UIKit app: scene setup, touch surface, accessibility elements, drawing, log probe emitter, text probe, permission probe |
 | `Fixtures/ProbeApp/UITests/` | XCUITest checks of the recording path in the simulator |
 
-Requirements: iOS 18.0 or later, iPhone or iPad (full screen through `UIRequiresFullScreen`; Xcode 27.2's test runs warn that the key "will soon be ignored", so a later iPadOS may window the probe). Portrait only, unless launched with the argument `-ProbeAllowRotation YES` (for example `xcrun simctl launch <UUID> <bundle-id> -ProbeAllowRotation YES`), which lets the interface follow the device into landscape for rotation measurements; positions stay normalized to the current interface. `-ProbeSystemEdges YES` gives the touch surface's screen edges back to the system: without it the probe keeps them (a system edge gesture then needs a second swipe), with it one swipe from the top-right corner opens Control Centre over the probe while a contact the probe records stays down; opening Control Centre cancels the probe's contacts (iPhone 13 mini, 2026-11-22, [record](../verification/iphone.md#phone-session-of-2026-11-22-afternoon-with-the-human-owner-at-the-phone)). The other launch options choose a screen or a probe: `-ProbeList YES` and `-ProbeListStagger YES` ([list](#list-probe)), `-ProbeSwiftUI YES` ([SwiftUI form](#swiftui-form-probe)), `-ProbeSheet YES` with `-ProbeSheetOverlay YES` and `-ProbeSheetMap YES` ([sheet](#sheet-probe)), `-ProbeWeb YES`, `-ProbeWebZoom YES` and `-ProbeWebFrame YES` ([web](#web-probe)), `-ProbeTone YES` ([tone](#tone-probe)), and `-probeLogToken`, `-probeCrash` and `-probeBulk` ([log](#log-probe)). Swift 6 language mode with complete strict concurrency. Built and tested with Xcode 27.2 and Tuist 4.214.0.
+Requirements: iOS 18.0 or later, iPhone or iPad (full screen through `UIRequiresFullScreen`; Xcode 27.2's test runs warn that the key "will soon be ignored", so a later iPadOS may window the probe). Portrait only, unless launched with the argument `-ProbeAllowRotation YES` (for example `xcrun simctl launch <UUID> <bundle-id> -ProbeAllowRotation YES`), which lets the interface follow the device into landscape for rotation measurements; positions stay normalized to the current interface. `-ProbeSystemEdges YES` gives the touch surface's screen edges back to the system: without it the probe keeps them (a system edge gesture then needs a second swipe), with it one swipe from the top-right corner opens Control Centre over the probe while a contact the probe records stays down; opening Control Centre cancels the probe's contacts (iPhone 13 mini, 2026-11-22, [record](../verification/iphone.md#phone-session-of-2026-11-22-afternoon-with-the-human-owner-at-the-phone)). The other launch options choose a screen or a probe: `-ProbeList YES` and `-ProbeListStagger YES` ([list](#list-probe)), `-ProbeMany <n>` ([many elements](#many-elements-probe)), `-ProbeSwiftUI YES` ([SwiftUI form](#swiftui-form-probe)), `-ProbeSheet YES` with `-ProbeSheetOverlay YES` and `-ProbeSheetMap YES` ([sheet](#sheet-probe)), `-ProbeWeb YES`, `-ProbeWebZoom YES` and `-ProbeWebFrame YES` ([web](#web-probe)), `-ProbeTone YES` ([tone](#tone-probe)), and `-probeLogToken`, `-probeCrash` and `-probeBulk` ([log](#log-probe)). Swift 6 language mode with complete strict concurrency. Built and tested with Xcode 27.2 and Tuist 4.214.0.
 
 ## Generate, test and build
 
@@ -385,6 +385,25 @@ manzanero wait --id probe.list.last --until value --value row-55 --simulator <si
 ```
 
 The touch, log and permission probes are not on this screen. Run on one iPhone simulator ([record](../verification/simulators.md#a-search-on-an-iphone-simulator-and-a-table-rows-two-objects)), the staggered rows there on 2026-11-22 ([record](../verification/simulators.md#simulator-closing-runs-of-2026-11-22)); and on the iPhone 13 mini since 2026-11-20, launched with the argument after `--` ([record](../verification/iphone.md#phone-session-of-2026-11-20-a-table-row-a-moving-stream-open-url-and-logs)), the staggered rows on 2026-11-22 ([record](../verification/iphone.md#phone-session-of-2026-11-22-morning-the-owed-runs-that-need-no-person)).
+
+## Many-elements probe
+
+Launched with `-ProbeMany <n>` (1 to 5000), the iOS probe shows n labels in place of the touch surface (`App/ProbeManyViewController.swift`), for accessibility trees larger than 512 nodes. The labels sit in a scroll view, in sections of 50 (a device answers at most 512 children per element), and all stay in the view hierarchy, so the tree holds every one of them, on the screen or not.
+
+| Identifier | Element | Notes |
+| --- | --- | --- |
+| `probe.many.count` | `Items: <n>` | Its value is n |
+| `probe.many.presses` | `Presses: <n>` | Its value counts the presses of the deep button |
+| `probe.many.deep` | A button, "Deep button", at the top of the screen | Nested in three plain views, so it sits one level below the labels and after all of them in the tree's breadth-first order, while being on the screen; within ten levels, the depth a simulator falls back to for a large tree |
+| `probe.many.item.1` … `probe.many.item.<n>` | Labels "Item 1" … | Plain labels; those below the screen read `visible: false` |
+
+```sh
+xcrun simctl launch <simulator-UUID> com.lemambo.manzanero.probeapp -ProbeMany 600
+manzanero tree --simulator <simulator-UUID>
+manzanero press --id probe.many.deep --simulator <simulator-UUID>
+```
+
+With 600 labels the tree has 635 nodes.
 
 ## SwiftUI form probe
 
