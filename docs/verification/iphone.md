@@ -978,3 +978,27 @@ So the MCP tools give the CLI's answers on the phone ([CLI run](#the-keyboard-ty
 | `press --id probe.sheet.covered` | Refused, nothing sent (`stage=live-attributes`): not visible, the hit at its centre answered `label 'Row 2', identifier 'probe.sheet.row.2', frame 8,670 359x47` |
 
 So the system sheet reads the same over the map as over the plain background, on the phone as on the simulator: the panel's rows and controls are visible, the button under it is not, a plain press acts on the panel and refuses the covered button, and the flag refuses what a plain press takes. Only the overlay variant over the map misreads. The probe was relaunched without options afterwards, on its default screen in portrait, its field empty.
+
+## The software keyboard and a held keyboard service, in the probe's SwiftUI field, 2026-11-27
+
+**2026-11-27, from about 14:44 local time, at `9f21a3c`**, on the human owner's word of that day for this check: the iPhone 13 mini, iOS 27.2.1 (24B156), on its cable, display on, no passcode asked (`readiness`), portrait, in Spanish; macOS 27.2.1 (26B131), Xcode 27.2 (27B52). Only the probe, launched with `-ProbeSwiftUI YES`; no setting was changed and Settings was not opened. The question left by the [first record](#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide): does holding the keyboard service take away a software keyboard that the phone does show? The hold was the opt-in check `KeyboardServiceProbeTests` (`MANZANERO_KEYBOARD_SERVICE_CREATE=1`, `MANZANERO_KEYBOARD_SERVICE_HOLD=240`) in the background, with the commands below run from the built binary meanwhile. Each look was a screenshot and a `tree --max-nodes 2048`.
+
+| When | Screen | Tree |
+| --- | --- | --- |
+| Before, after `press --id probe.swiftui.field` | The caret in the field and the Spanish software keyboard over the lower half: three rows of letters, `123`, emoji, space, return, globe and microphone, and a predictions bar | 50 labelled nodes; the keys (`q` at 4.7,526 36.7x56.3, `visible: true`), "Next keyboard", "Dictate" and "Typing Predictions" |
+| The service held, the field still focused (about 10 s after the hold began) | The keyboard gone; the caret still in the field; nothing in its place but a hairline at the very bottom edge | 47 labelled nodes: the same keys with `visible: false` and frames below the screen (`q` at y 863 of 812), "Next keyboard" and both "Dictate" gone, "Typing Predictions" at y 812, just below the screen |
+| The probe relaunched with the same option and the field pressed again, the service still held | The caret in the field, no keyboard | As in the row above |
+| The hold ended, the field still focused, nothing pressed | The keyboard back by itself, with its predictions for the field's text | 53 labelled nodes, `q` at y 526 and `visible: true` again |
+
+While the service was held, text went in by every route the tool has, each read back from `probe.swiftui.bound`:
+
+| Command | Result |
+| --- | --- |
+| `type 'Hola mundo' --layout spanish-iso` | `dispatched`; bound `"Hola mundo"` |
+| `set-value --id probe.swiftui.field 'Valor fijado'` | `acknowledged`; bound `"Valor fijado"`, `Changes: 11` |
+| `fill --id probe.swiftui.field 'Relleno uno'` | `filled`, route `set-value` |
+| `fill --id probe.swiftui.field 'Por teclas' --keys --layout spanish-iso` | `filled`, route `keys`; bound `"Por teclas"`, `Changes: 22`, and the screenshot showed the text with no keyboard |
+
+So a held keyboard service takes away the software keyboard the phone shows in a SwiftUI field: at once from a field that already has focus, which keeps its caret, and from a field focused afresh, and the keyboard's elements stay in the tree below the screen and not `visible`, as on a simulator ([record](simulators.md#a-simulated-hardware-keyboard-hides-the-software-keyboard)). When the connection closes, the keyboard comes back by itself on the focused field, without a new focus. The keys the tool types still go through Apple's own `CoreDevice keyboard` service and arrive.
+
+**Nothing left behind.** The check's listing, read on its own afterwards (no `MANZANERO_KEYBOARD_SERVICE_CREATE`), named the device's five services and no `CD-Manzanero keyboard`; while held, the list had had it as a sixth (`_ServiceID` 1793), and the connection reported no failure through the 240 s. `reports list` afterwards had no report newer than an hour before the run.
