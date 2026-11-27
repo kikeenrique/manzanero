@@ -23,7 +23,10 @@ struct CLIInputSignalsTests {
 
     @Test(arguments: [SIGINT, SIGTERM]) func cancellationArrivingBeforeTaskBindingIsNotLost(signal: Int32) async {
         let forced = Mutex<[Int32]>([])
-        let controller = CLIInputSignals.Controller(queue: DispatchQueue(label: "test.cli.signal"),
+        // No grace period: this test is not about it, and on a starved pool
+        // it took longer than the 30 s of the default, whose timer then
+        // recorded a forced exit before the scope had finished.
+        let controller = CLIInputSignals.Controller(queue: DispatchQueue(label: "test.cli.signal"), grace: .never,
             forceExit: { code in forced.withLock { $0.append(code) } }, diagnostic: { _ in })
         controller.receive(signal)
         let task = Task<CommandOutput, any Error> { @concurrent in
