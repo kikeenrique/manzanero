@@ -114,6 +114,8 @@ What the binary says about itself (help, MCP tool descriptions, result fields an
 - Keep `main` a single line: no merge commits.
 - Do not rewrite history (rebase, cherry-pick onto a new line, moving a branch) without asking the owner first, even for commits that were never pushed.
 - If a stray worktree or branch exists, remove it once its work is on `main`, and say what a git viewer will show until then.
+- One branch is kept on purpose: `research/views` (the human owner, 2026-11-27) holds the parked `views` command, one commit ahead of the commit `main` reverted it from. It tracks nothing; do not delete it, merge it or rebase it without the human owner's word. A git viewer shows it as a one-commit side line.
+- Say before a task starts when its tools are outside the allowlist (`~/.claude/settings.json`) and will prompt throughout: on 2026-11-27 the `views` research ran `lldb`, signals and scripts for two and a half hours, each prompting the human owner, who had not been warned. And say how large a task is before it is delegated, not after: a first experiment that took minutes was followed by building the whole command, the largest of that session, on a plain go-ahead.
 - Why: on 2026-11-16 parallel agent worktrees, a merge commit and a later history rewrite left the day's commits showing twice in the owner's git viewer, as if the work were at risk.
 
 ### Stuck Apple device services
