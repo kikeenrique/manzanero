@@ -28,7 +28,11 @@ struct DirectPhysicalAccessibilityTests {
                 #expect((tree["application"] as? [String: Any])?["pid"] as? Int == 42)
                 #expect((tree["display"] as? [String: Any])?["pointScale"] as? Int == 3)
                 #expect(tree["nodeCount"] as? Int == 1)
-            } else { #expect(throws: CommandFailure.self) { try capture() } }
+            } else {
+                let error = try #require(#expect(throws: CommandFailure.self) { try capture() })
+                let stage = failure == "pid-changed" ? "selection-recheck" : "display-recheck"
+                #expect(error.description.contains(". AX tree stage=\(stage). Subscription cleanup:"))
+            }
             #expect(queries == (failure == "pid-changed" ? 1 : 2))
             #expect(wire.closed && wire.incoming.isEmpty)
             // Only read request types 6/1/2/1/6; never type 7 actions.
@@ -43,6 +47,40 @@ struct DirectPhysicalAccessibilityTests {
             }
         }
     }
+    /// A failed tree names the step it failed in: the wire of the foreground
+    /// capture above, cut after `answers` messages, fails at each step in turn.
+    @Test(arguments: [(-1, "display"), (1, "start"), (2, "select-process"), (4, "application"), (6, "snapshot"),
+                      (8, "application-recheck"), (10, "selection-recheck")])
+    func aFailedTreeNamesItsStage(answers: Int, stage: String) throws {
+        let fixture = AccessibilitySessionTests()
+        let all = [try fixture.reply(1, value: NSNumber(value: 26)), try fixture.reply(2),
+            try fixture.reply(3), try fixture.callback(kind: 6, rootID: 5),
+            try fixture.reply(4), try fixture.callback(kind: 1, rootID: 1),
+            try fixture.reply(5), try fixture.callback(kind: 2, attribute: 52, rootID: 1, nativeSnapshot: true),
+            try fixture.reply(6), try fixture.callback(kind: 1, rootID: 1),
+            try fixture.reply(7), try fixture.callback(kind: 6, rootID: 7)]
+        let wire = AccessibilitySessionTests.Transport(Array(all.prefix(max(answers, 0))))
+        let failure = try #require(#expect(throws: CommandFailure.self) {
+            try DirectPhysicalAccessibility.capture(device: "fixture", resolved: UUID().uuidString, pid: nil,
+                session: AccessibilitySession(transport: wire), display: {
+                    if answers < 0 { throw CommandFailure(.transportFailed, "Fixture display query failed.", inputSent: .none) }
+                    return try AccessibilityDisplay(AccessibilityDisplayTests.data(scale: 3))
+                })
+        })
+        #expect(failure.description.hasPrefix("Direct physical tree failed: "))
+        #expect(failure.description.contains(" AX tree stage=\(stage). Subscription cleanup: "))
+        #expect(failure.inputSent == .none && wire.closed)
+    }
+
+    /// A usage error raised before the device is asked anything names no stage.
+    @Test func aRefusedPIDNamesNoStage() throws {
+        let failure = try #require(#expect(throws: CommandFailure.self) {
+            try DirectPhysicalAccessibility.capture(device: "fixture", resolved: UUID().uuidString, pid: 0,
+                session: AccessibilitySession(transport: AccessibilitySessionTests.Transport([])))
+        })
+        #expect(failure.description.contains("Application PID must be positive.") && !failure.description.contains("stage="))
+    }
+
     @Test func nativePipelineRejectsInvalidPIDsBeforeAnyQueryAndRetainsCleanupUncertainty() async throws {
         for operands in [["0"], ["-1"], ["42", "extra"]] {
             await #expect(throws: CommandFailure.self) {
@@ -85,11 +123,12 @@ struct DirectPhysicalAccessibilityTests {
     }
 
     @Test func changedRootsAndMalformedSnapshotsNeverReturnAPartialTree() throws {
-        for transport in [try wire(afterRoot: 2), try wire(validSnapshot: false)] {
-            #expect(throws: CommandFailure.self) {
+        for (transport, stage) in [(try wire(afterRoot: 2), "application-recheck"), (try wire(validSnapshot: false), "normalize")] {
+            let failure = try #require(#expect(throws: CommandFailure.self) {
                 try DirectPhysicalAccessibility.capture(device: "fixture", resolved: UUID().uuidString, pid: 42,
                     session: AccessibilitySession(transport: transport))
-            }
+            })
+            #expect(failure.description.contains(" AX tree stage=\(stage). "))
             #expect(transport.closed)
         }
     }

@@ -29,6 +29,8 @@ Nodes carry available labels, identifiers, values, frames and native metadata. F
 
 The normalizer validates declared children and refuses malformed snapshots; how much of a large tree is returned is [below](#how-large-a-tree-can-be). Raw translation tokens stay internal.
 
+A failed tree names the step it failed in, as `press` and `wait` do, after the error and before the subscription cleanup: `Direct physical tree failed: Accessibility socket deadline exceeded.. AX tree stage=application-recheck. Subscription cleanup: …` (`Simulator tree failed: …` on a simulator). The stages, in order: `display` (the display read before subscribing, without `--pid`), `start`, `select-process` (the centre hit), `application`, `snapshot`, `normalize`, `focused-element` (an Apple TV's tree only), then the rechecks after the snapshot: `application-recheck`, `selection-recheck` (the centre hit again) and `display-recheck`. A physical tree tried again on a new connection quotes the first attempt's text, stage included. A refused `--pid` names no stage, since nothing was asked of the device.
+
 ### How large a tree can be
 
 `tree` returns at most `--max-nodes` nodes (MCP `get_ui_tree` `max_nodes`): 512 by default, at most 2048. A tree with more, or with levels deeper than 32, is returned in part, and `screen` shows the same part with its default bound:

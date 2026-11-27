@@ -433,6 +433,20 @@ struct SimulatorAccessibilityTests {
         })
         #expect(failure.code == .preconditionChanged && failure.inputSent == .none)
         #expect(failure.description.hasPrefix("Simulator tree failed: Foreground application AX process changed"))
+        #expect(failure.description.contains(" AX tree stage=selection-recheck. Subscription cleanup: "))
+    }
+
+    /// A failed simulator tree names the request it failed in.
+    @Test(arguments: [(UInt64(4), "select-process"), (1, "application"), (2, "snapshot")])
+    func aFailedSimulatorTreeNamesItsStage(kind: UInt64, stage: String) async throws {
+        let fixture = SimulatorAXFixture()
+        fixture.failKind = kind
+        let failure = try #require(await #expect(throws: CommandFailure.self) {
+            _ = try await Self.service(fixture).run(["tree", "--simulator", Self.uuid])
+        })
+        #expect(failure.inputSent == .none)
+        #expect(failure.description.hasPrefix("Simulator tree failed: Simulator accessibility request failed: fixture"))
+        #expect(failure.description.contains(" AX tree stage=\(stage). Subscription cleanup: "))
     }
 
     @Test(arguments: ["Shutdown", "Booting"])

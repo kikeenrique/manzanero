@@ -303,37 +303,52 @@ enum DirectPhysicalAccessibility {
                         }, readFocus: Bool = false) throws -> Data {
         defer { session.close() }
         let platform = session.platform
+        // The step a failure happened in, named as `press` and `wait` name
+        // theirs; nil until the device is first asked anything.
+        var stage: String?
         do {
             if let pid, pid <= 0 { throw CommandFailure.usage("Application PID must be positive.") }
             // Read Apple display geometry before subscribing, then bracket the
             // tree with centre-process and geometry rechecks. No action is sent.
             let selectedDisplay: AccessibilityDisplay?
             if pid == nil {
+                stage = "display"
                 selectedDisplay = try display()
             } else { selectedDisplay = nil }
+            stage = "start"
             try session.start()
+            stage = "select-process"
             let selectedPID: Int32
             if let pid { selectedPID = pid }
             else if let selectedDisplay {
                 selectedPID = try session.foregroundProcess(selectedDisplay).pid
             } else { throw CommandFailure(.internal, "Missing AX selection.", inputSent: .none) }
+            stage = "application"
             let root = try session.application(pid: selectedPID)
+            stage = "snapshot"
             let snapshot = try session.snapshot(root)
+            stage = "normalize"
             let bounded = try maxNodes.map { try AccessibilitySnapshot.normalize(snapshot, root: root, maxNodes: $0, truncating: true) }
                 ?? AccessibilitySnapshot.Bounded(nodes: try AccessibilitySnapshot.normalize(snapshot, root: root), truncation: nil)
             var nodes = bounded.nodes
             // An Apple TV is driven by focus, so its tree marks the focused node.
-            if readFocus || selectedDisplay?.external == true, let focused = try focusedElement(of: root, session: session),
-               let index = nodes.firstIndex(where: { $0.token.pid == focused.pid && $0.token.objectID == focused.objectID }) {
-                nodes[index].focused = true
+            if readFocus || selectedDisplay?.external == true {
+                stage = "focused-element"
+                if let focused = try focusedElement(of: root, session: session),
+                   let index = nodes.firstIndex(where: { $0.token.pid == focused.pid && $0.token.objectID == focused.objectID }) {
+                    nodes[index].focused = true
+                }
             }
+            stage = "application-recheck"
             let after = try session.application(pid: selectedPID)
             guard root.pid == after.pid, root.objectID == after.objectID else {
                 throw CommandFailure(.preconditionChanged, "Application identity changed during AX observation; no tree returned.", inputSent: .none)
             }
             if let selectedDisplay {
+                stage = "selection-recheck"
                 let selectedAfter = try session.foregroundProcess(selectedDisplay)
                 guard selectedAfter.pid == selectedPID else { throw CommandFailure(.preconditionChanged, "\(platform.capitalizedSelectionSubject) AX process changed during observation; no tree returned.", inputSent: .none) }
+                stage = "display-recheck"
                 guard try display() == selectedDisplay else { throw CommandFailure(.preconditionChanged, "Display geometry/orientation changed during observation; no tree returned.", inputSent: .none) }
             }
             try Task.checkCancellation()
@@ -346,7 +361,8 @@ enum DirectPhysicalAccessibility {
             let cleanup = Cleanup(session.close())
             if error is CancellationError { throw error }
             // A tree only reads, so nothing was sent whatever failed.
-            throw CommandFailure("\(platform.failurePrefix) tree failed: \(error). Subscription cleanup: \(cleanup.subscriptionStop); confirmed=\(cleanup.confirmed).", wrapping: error).noInputSent()
+            let at = stage.map { " AX tree stage=\($0)." } ?? ""
+            throw CommandFailure("\(platform.failurePrefix) tree failed: \(error).\(at) Subscription cleanup: \(cleanup.subscriptionStop); confirmed=\(cleanup.confirmed).", wrapping: error).noInputSent()
         }
     }
 
