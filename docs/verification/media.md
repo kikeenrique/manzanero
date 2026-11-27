@@ -259,3 +259,26 @@ The same afternoon the tvOS probe got the iOS probe's tone ([a tone](../internal
 | Next, `frames --stdout --count 3` and a `screenshot` | `wc -c` | The new stream started normally, first frame after 0.49 s, 492 088 bytes, `stopReason: count`; the screenshot was not blank. So the stream ended by the closed reader was stopped on the device |
 
 With the phone's name instead of `<UDID>` the command was refused before any connection, as the native media route requires the hardware UDID ([recording](../guides/recording.md)).
+
+## Four minutes with sound on the phone, measured, 2026-11-27
+
+**2026-11-27, about 08:57 local time**, the iPhone 13 mini (iOS 27.2.1, 24B156) on its cable, macOS 27.2.1 (26B131), Xcode 27.2 (27B52), on the human owner's word of that day, at the phone's volume as it was (no volume key was sent). The probe relaunched with `-ProbeTone YES`, then `record <movie> 240 --backend coredevice --audio` on the tool's own tunnel; the probe was relaunched without the tone as soon as the recording ended.
+
+| Receipt | |
+| --- | --- |
+| Result | Exit 0 after 243 s, `status: recorded`, H.264 1136 x 2464, 240 s, 4149 source pictures |
+| `audioTrack` | AAC-ELD received, AAC written, 48 kHz stereo; 24009 packets, none lost or refused, `secondsWritten` 240.09, `restarts: 0`, 231 receiver reports |
+| `recovery` | `restarts: 0`, no gaps |
+| Cleanup | device stop confirmed, owned stream absent, tunnel release acknowledged |
+
+Measured from the movie with AVFoundation, as on [2026-11-24](#sound-across-a-pulled-ethernet-cable-on-the-apple-tv-4k): a flash is a picture whose sampled mean is near white, a round's first beep the first loud sample after at least 0.3 s of quiet.
+
+| Measure | Value |
+| --- | --- |
+| Durations | Movie 240.0 s; video track 240.0 s (4150 pictures, the last at 239.998 s); sound track 0 to 240.0 s |
+| Sound to the end | RMS of every ten seconds from 0.337 to 0.346, the last ten included; peak 0.78 of full scale |
+| Beeps | 150 rounds, from 1.338 s to 239.738 s; every period 1.600 s |
+| Flashes | 151 (the first picture of the movie was already white); periods 1.54 to 1.66 s, median 1.600 s, mean 1.600 s after the first |
+| Picture against sound | The flash before the beep by 31 to 121 ms, median 60 ms: per minute medians 56, 61, 61 and 63 ms; the first ten rounds' median 51 ms, the last ten's 60 ms |
+
+So a recording of four minutes with sound keeps both tracks to its end, loses nothing, and does not drift: the offset moved by less than a frame (16.7 ms) over the four minutes. The constant 60 ms includes the probe's own flash, which follows the player's position less the output latency the audio session reports, so it does not say by itself how far the stream's picture and sound are apart. The movie was deleted after measuring.

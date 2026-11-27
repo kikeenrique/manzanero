@@ -22,14 +22,11 @@ Results go in [verification](verification/readme.md), and an item is removed fro
 
 On the iPhone 13 mini:
 
-- A recording of several minutes with sound (the longest so far is 75 s).
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
-- Web content: count how often the first read after a page load selects the browser instead of the page.
-- `press --tap-if-hidden`'s point in a landscape interface (the sheet screen in portrait ran on 2026-11-27, [record](verification/iphone.md#the-probes-sheet-screen-on-the-phone-2026-11-27)).
-- A `wait` of the full ten minutes (four minutes on the tool's own tunnel and two over Apple's ran on 2026-11-27).
 - With a keyboard service held: the other twelve layouts whose ANSI and ISO tables differ, and JIS with Spanish on Automatic ([record](verification/iphone.md#the-hardware-keyboards-type-row-and-a-layout-after-the-service-is-gone-2026-11-27)). Changing the setting needs the human owner's word each time.
 - The keyboard type under ISO and JIS with the new tables: with Spanish set to Latin American and the phone's type row set to ISO, then JIS, `detect-layout` should answer `keyboardTypes [iso, jis]`; and what a phone set to JIS does with a US-like layout, whose Mac tables differ from ISO under JIS, has not been seen. Under ANSI it ran on 2026-11-27 ([record](verification/iphone.md#the-keyboard-type-worked-out-on-the-phone-with-spanish-on-latin-american)). Setting changes, so the human owner's word first.
+- Web content: the first read after a load into a new content process (another site, or a new tab). Within one site in Safari no read of 27 selected the browser ([record](verification/iphone.md#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27)).
 
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
 
@@ -75,6 +72,7 @@ If every query to a connected device times out, read the state of Apple's device
 - Deleting a saved report, and replacing a whole app container.
 - A click of the Apple TV remote's touch surface (item 2 of the next list).
 - Accented letters in `type` on an Apple Watch: their long-press row is not in the keyboard's tree.
+- A read of a page larger than the snapshot's bound of 512 nodes: Apple's iPhone page on the phone was refused whole by `tree` ([record](verification/iphone.md#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27)). Whether to raise the bound or return part of a tree is open.
 - `hide-keyboard` as an action: nothing the tool can send dismissed an iPhone's software keyboard in every field tried ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)). A simulator has a state instead, `settings --hardware-keyboard on`, which keeps the software keyboard away until it is switched off ([guide](guides/device-settings.md#a-simulated-hardware-keyboard)). The iPhone 13 mini shows its software keyboard in the probe's SwiftUI field and in a web input (the probe's UIKit field has none by design), and a keyboard service the device creates on request makes iOS count a hardware keyboard as attached while its connection is held ([record](verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)); no command is built on it.
 
 ## Not to be built, by decision

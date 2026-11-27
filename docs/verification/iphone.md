@@ -863,3 +863,40 @@ So on an ANSI phone the layout is now named with its type, the ANSI table types 
 Spanish was put back to `Automatic`; the page then read as at the start (ANSI, both automatic layouts, the three switches on), and with the probe relaunched `detect-layout` answered `spanish-iso`, the type `not-needed`, its restore confirmed. The keyboard type row was not touched in this run. Settings was left on its General page.
 
 A note for the next run: `set-value --id probe.text.field ''` did not empty the field here; Command-A and backspace did.
+
+## `press --tap-if-hidden` in landscape, a wait of ten minutes, and the first read after a page load in Safari, 2026-11-27
+
+**2026-11-27, from about 08:30 local time, at `b124af6`**, on the human owner's word of that day for the runs owed on the iPhone 13 mini: iOS 27.2.1 (24B156), on its cable, display on, unlocked, no passcode asked (`readiness`), in Spanish. macOS 27.2.1 (26B131), Xcode 27.2 (27B52). Every accessibility command ran on the tool's own tunnel (`serviceDirectory: own-tunnel`, `ownTunnelLink: cable`, no `ownTunnelUnavailable`). `/usr/libexec/remotectl dumpstate`, which contacts no device, read the phone's `ncm` and `coredevice` entries `State: connected (connectable)` before and after each long wait and at the end of the web runs, and no entry had "No connect() results".
+
+**`press --tap-if-hidden` in landscape.** The probe's sheet screen as an overlay over the map (`-ProbeSheet YES -ProbeSheetOverlay YES -ProbeSheetMap YES`), turned with `rotate`; the probe follows the device by default. The tick and `probe.sheet.listTaps` were read from a `tree` before and after each step, and the taps were sent in a `batch` that first waited for the tick to turn over (`wait --label 'Tick <n+1>' --until present`, then `tree`, the press, `tree`), so that the tap's advance could not be confused with the tick's own. A screenshot was looked at in each turn before acting: the list was drawn over the map, upright, as in portrait.
+
+| Interface | Step | Observed |
+| --- | --- | --- |
+| `landscape-left` (`rot270`, 812 x 375) | `tree` | As in portrait: the tick, "Advance" and the rows `visible: false` (rows 0,220 812x49), "Open details" and the covered button visible; "Advance" at 666,174 80x31 |
+| `landscape-left` | `press --id probe.sheet.advance` | Refused, nothing sent (`state=not-sent`, `stage=live-attributes`): not visible, the hit at its centre answered `label 'Map', frame 0,0 812x375` |
+| `landscape-left` | `press --id probe.sheet.advance --tap-if-hidden`, twice | Exit 0, `route: tap-at-frame-centre`, `hitElement` the map; `point` 706.2, 189.5, `normalized` 0.870, 0.505, `interface` 812 x 375 `rot270`, the tap's `displayRotationDegrees: 270`. The point is the centre of the button's frame in the turned interface (and where the screenshot drew "Advance"). Right after a turnover: `Tick 4` to `Tick 5`, `List taps` 1 to 2 |
+| `landscape-right` (`rot90`, 812 x 375) | `press --id probe.sheet.advance` | Refused as in landscape-left |
+| `landscape-right` | `press --id probe.sheet.advance --tap-if-hidden` | Exit 0, the same `point` and `normalized`, `interface` `rot90`, `displayRotationDegrees: 90`. Right after a turnover: `Tick 7` to `Tick 8`, `List taps` 2 to 3 |
+| `rotate portrait` | `tree` | `rot0`, 375 x 812 |
+
+So in both landscapes a plain `press` refuses the misread button as in portrait, and the flag's point, given in the turned interface, is mapped to the display and lands on the button: the tick advanced and the list counted the tap each time.
+
+**A `wait` of the full ten minutes**, on the sheet screen as above in portrait, default `--interval 0.5`:
+
+| Command | Observed |
+| --- | --- |
+| `wait --label 'Tick 39' --until present --timeout 600`, started at `Tick 10` | Exit 124, `status: timed-out`, `elapsedSeconds` 600.8, 500 polls, `timeoutDetail` `no-match`; `processChanges: 0`, `displayRecheck: unchanged`, subscription stop and tunnel release acknowledged. A `tree` seven seconds after it ended read `Tick 39`: the tick turned over about every 21 s in that stretch, not every 20 s, so the target came just after the deadline |
+| `wait --label 'Tick 65' --until present --timeout 600`, started at `Tick 39` | Met after 522.8 s and 435 polls, exit 0; `processChanges: 0`; stop and release acknowledged |
+
+A poll took 1.20 s in both, as in the four-minute wait earlier that day ([above](#a-wait-of-several-minutes-and-drag-and-swipe-without-a-duration-2026-11-27)). Neither wait needed a retry (`retriedAfter` absent) and the connection was healthy before and after. The probe's tick is a `Task.sleep` of 20 s per turn, which ran about 20 to 21 s on the phone.
+
+**The first read after a page load in Safari**, with Apple's site only. `open-url https://www.apple.com/` brought Safari forward with the page (it showed Apple's country-or-region banner, which was left alone). Then the page was loaded again and again by a `tap` on a link of the page itself, so that no tab was added: the home page's "Learn more" for iPhone (normalized 0.331, 0.590, from a screenshot) opened `/iphone/`, and on that page Apple's logo (0.065, 0.255) opened the home page, alternately. After each tap a `tree` ran at once (it started about 2.1 s after the tap's command began, the tap's own time) and another 2 s after the first ended. A screenshot was looked at every few loads; the taps went where meant every time.
+
+| Loads | First `tree` | Second `tree` |
+| --- | --- | --- |
+| `open-url`, once | The page (`application.pid` the content process, the root a remote element with `externalProcessReference: true` naming Safari), 229 nodes, but only on its second attempt: the first failed with "semantic refusal or notification in request response (error 8)" and the tree ran again on a new connection (`retriedAfter`) | The page, 275 nodes |
+| Home page, 11 loads by the logo | The page every time, 229 nodes, 2.8 to 3.5 s | The page, 275 nodes |
+| `/iphone/`, 10 loads by "Learn more" | Refused every time, after its own retry: "snapshot exceeds 512 nodes or depth 32; no partial tree" | The same |
+| Home page, 5 more loads in one `batch` each: `tap`, then `tree` or `wait --label 'Shop iPhone' --index 1` | The page (229 or 275 nodes); the wait met on its first poll, 2.4 s, process unchanged | |
+
+So in 27 loads no read selected the browser. Every read that returned named the same content process, which Safari kept across these loads within one site. The `/iphone/` page's reads were refused whole for its size; that they were of the page and not of the browser is inferred from that size, not read. What made the browser be selected with Chrome on 2026-11-17 (a page reloaded by a form, [record](#web-content-on-the-phone)) did not happen here. A load into a new content process (another site, or a new tab) was not tried, by the run's limit to one site and no new tabs beyond the one `open-url` may have opened. Safari was left on Apple's home page and the probe brought back in front.
