@@ -1,12 +1,6 @@
 import Foundation
 
 enum DirectPhysicalAccessibility {
-    private static func applicationPID(_ input: CoreDeviceInput) throws -> Int32 {
-        guard input.operation == "tree", input.operands.count == 1, let pid = Int32(input.operands[0]), pid > 0 else {
-            throw CommandFailure.usage("Direct physical tree requires one positive application PID.")
-        }
-        return pid
-    }
 
     /// Remain on the caller's actor while retaining non-Sendable native owners.
     /// Only local discovery subprocess work suspends; no owner crosses tasks.
@@ -75,10 +69,11 @@ enum DirectPhysicalAccessibility {
         let action: DirectAccessibilityAction?
         let wait: AccessibilityWait?
         let pid: Int32?
+        var maxNodes: Int?
         var setValue: DirectAccessibilitySetValue?
         if input.operation == "tree" {
             action = nil; wait = nil
-            pid = input.operands.isEmpty ? nil : try applicationPID(input)
+            (pid, maxNodes) = try TreeBound.parse(input.operands, subject: "Direct physical")
         } else if DirectAccessibilitySetValue.operations.contains(input.operation) {
             action = nil; wait = nil; pid = nil
             setValue = try DirectAccessibilitySetValue(input)
@@ -220,7 +215,7 @@ enum DirectPhysicalAccessibility {
                 bytes = try await wait.execute(device: input.device, resolved: identity.uuid, session: session,
                                                display: display, clock: ContinuousClock())
             }
-            else { bytes = try capture(device: input.device, resolved: identity.uuid, pid: pid, session: session, display: display) }
+            else { bytes = try capture(device: input.device, resolved: identity.uuid, pid: pid, maxNodes: maxNodes, session: session, display: display) }
             directory?.close()
             let release = assertion.close()
             if action != nil || setValue != nil, Task.isCancelled {
@@ -299,7 +294,10 @@ enum DirectPhysicalAccessibility {
         return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
     }
 
-    static func capture(device: String, resolved: String, pid: Int32?, session: any AccessibilityExchange,
+    /// The tree of one application. With `maxNodes` (`tree --max-nodes`) a
+    /// larger tree is returned in part and marked `truncated`; without it,
+    /// as the commands that look an element up in it read it, whole or refused.
+    static func capture(device: String, resolved: String, pid: Int32?, maxNodes: Int? = nil, session: any AccessibilityExchange,
                         display: () throws -> AccessibilityDisplay = {
                             throw CommandFailure(.internal, "Foreground AX requires an Apple display query.", inputSent: .none)
                         }, readFocus: Bool = false) throws -> Data {
@@ -321,7 +319,9 @@ enum DirectPhysicalAccessibility {
             } else { throw CommandFailure(.internal, "Missing AX selection.", inputSent: .none) }
             let root = try session.application(pid: selectedPID)
             let snapshot = try session.snapshot(root)
-            var nodes = try AccessibilitySnapshot.normalize(snapshot, root: root)
+            let bounded = try maxNodes.map { try AccessibilitySnapshot.normalize(snapshot, root: root, maxNodes: $0, truncating: true) }
+                ?? AccessibilitySnapshot.Bounded(nodes: try AccessibilitySnapshot.normalize(snapshot, root: root), truncation: nil)
+            var nodes = bounded.nodes
             // An Apple TV is driven by focus, so its tree marks the focused node.
             if readFocus || selectedDisplay?.external == true, let focused = try focusedElement(of: root, session: session),
                let index = nodes.firstIndex(where: { $0.token.pid == focused.pid && $0.token.objectID == focused.objectID }) {
@@ -341,7 +341,7 @@ enum DirectPhysicalAccessibility {
             try Task.checkCancellation()
             return try JSONEncoder().encode(Observation(platform: platform, device: device, resolvedCoreDeviceUUID: resolved,
                 application: Application(pid: selectedPID, selection: pid != nil ? "explicit-pid" : selectedDisplay?.external == true ? "frontmost" : platform.selection),
-                display: selectedDisplay, nodes: nodes, cleanup: cleanup))
+                display: selectedDisplay, nodes: nodes, maxNodes: maxNodes, truncation: bounded.truncation, cleanup: cleanup))
         } catch {
             let cleanup = Cleanup(session.close())
             if error is CancellationError { throw error }
@@ -394,6 +394,9 @@ enum DirectPhysicalAccessibility {
         var deviceAPIVersion: Int? { platform.deviceAPIVersion }
         let snapshotId = UUID().uuidString
         let nodes: [AccessibilitySnapshot.Node]
+        /// The bound `tree` was given; nil for a read that is whole or refused.
+        let maxNodes: Int?
+        let truncation: AccessibilitySnapshot.Truncation?
         let atomic = false
         let rootStabilityScope = "application-identity"
         let referenceScope = "snapshot-local-paths"
@@ -431,6 +434,9 @@ enum DirectPhysicalAccessibility {
             try container.encode(snapshotId, forKey: Key("snapshotId"))
             try container.encode(nodes, forKey: Key("nodes"))
             try container.encode(nodeCount, forKey: Key("nodeCount"))
+            try container.encodeIfPresent(maxNodes, forKey: Key("maxNodes"))
+            try container.encode(truncation != nil, forKey: Key("truncated"))
+            try container.encodeIfPresent(truncation, forKey: Key("truncation"))
             try container.encode(atomic, forKey: Key("atomic"))
             try container.encode(rootStabilityScope, forKey: Key("rootStabilityScope"))
             try container.encode(referenceScope, forKey: Key("referenceScope"))

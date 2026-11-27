@@ -466,11 +466,16 @@ struct AccessibilityWaitTests {
         #expect(run.wire.closed)
     }
 
-    @Test func malformedOrOversizedSnapshotsFailInsteadOfMatching() async throws {
+    // A tree past the most a read takes is refused before matching: see
+    // TreeBoundTests, whose simulator session runs on a virtual clock.
+
+    /// A tree larger than `tree`'s default bound is read whole: an element
+    /// past the first 512 nodes is found, not reported absent.
+    @Test func aTargetPastTheTreeDefaultBoundIsFound() async throws {
         let run = try await run(["fixture.target"]) { _ in
-            Screen(elements: (0..<520).map { Element(id: $0 + 2) })
+            Screen(elements: (0..<600).map { Element(id: $0 + 2, identifier: $0 == 599 ? "fixture.target" : "other.\($0)") })
         }
-        #expect(run.error.contains("stage=snapshot") && run.error.contains("512 nodes"))
+        #expect(run.json?["status"] as? String == "condition-met")
     }
 
     @Test func displayChangeBeforeReportingIsAFailureAndDisplayOffExplainsATimeout() async throws {

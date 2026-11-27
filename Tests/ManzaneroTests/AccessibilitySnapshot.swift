@@ -95,16 +95,97 @@ struct AccessibilitySnapshotTests {
         }
     }
 
+    /// The strict read every selector command makes: whole up to the
+    /// maximum, refused beyond it, never in part.
     @Test func enforcesExactNodeAndDepthBoundsWithoutPartialOutput() throws {
-        let children = (2...512).map { record(UInt64($0)) }
-        #expect(try AccessibilitySnapshot.normalize(record(children: children), root: root()).count == 512)
-        #expect(throws: CommandFailure.self) { try AccessibilitySnapshot.normalize(record(children: children + [record(513)]), root: root()) }
+        let maximum = TreeBound.maximumNodes
+        let children = (2...UInt64(maximum)).map { record($0) }
+        #expect(try AccessibilitySnapshot.normalize(record(children: children), root: root()).count == maximum)
+        #expect(try AccessibilitySnapshot.normalize(record(children: Array(children.prefix(600))), root: root()).count == 601)
+        #expect(throws: CommandFailure.self) { try AccessibilitySnapshot.normalize(record(children: children + [record(UInt64(maximum) + 1)]), root: root()) }
+        do {
+            _ = try AccessibilitySnapshot.normalize(record(children: children + [record(UInt64(maximum) + 1)]), root: root())
+        } catch let failure as CommandFailure {
+            #expect(failure.code == .targetUnresolved)
+            #expect(failure.description.contains("more than \(maximum) nodes") && failure.description.contains("never looked for in part of a tree"))
+            #expect(failure.description.contains(TreeBound.option) && failure.description.contains("--pid"))
+        }
         var chain = record(34)
         for id in stride(from: 33, through: 2, by: -1) { chain = record(UInt64(id), children: [chain]) }
         #expect(throws: CommandFailure.self) { try AccessibilitySnapshot.normalize(record(children: [chain]), root: root()) }
         var valid = record(33)
         for id in stride(from: 32, through: 2, by: -1) { valid = record(UInt64(id), children: [valid]) }
         #expect(try AccessibilitySnapshot.normalize(record(children: [valid]), root: root()).last?.depth == 32)
+    }
+
+    /// A bounded read keeps the first nodes in breadth-first order, so every
+    /// kept node's parent is kept, and says what it left out.
+    @Test func aBoundedReadKeepsAConsistentPrefixAndMarksTheCut() throws {
+        // Root, two sections of 300 rows each: 603 records.
+        let first = record(2, children: (0..<300).map { record(10 + UInt64($0)) })
+        let second = record(3, children: (0..<300).map { record(1000 + UInt64($0)) })
+        let snapshot = record(children: [first, second])
+        let bounded = try AccessibilitySnapshot.normalize(snapshot, root: root(), maxNodes: 512, truncating: true)
+        #expect(bounded.nodes.count == 512)
+        #expect(bounded.nodes.map(\.id) == (0..<512).map { "n\($0)" })
+        let ids = Set(bounded.nodes.map(\.id))
+        #expect(bounded.nodes.allSatisfy { $0.parentId == nil || ids.contains($0.parentId!) })
+        #expect(bounded.nodes.allSatisfy { $0.children.allSatisfy(ids.contains) })
+        // Breadth first: both sections, then the first section's 300 rows, then 209 of the second's.
+        #expect(bounded.nodes[1].children.count == 300 && bounded.nodes[1].childrenOmitted == nil)
+        #expect(bounded.nodes[2].children.count == 209 && bounded.nodes[2].childrenOmitted == 91)
+        #expect(bounded.nodes.last?.token.objectID == 1208)
+        let truncation = try #require(bounded.truncation)
+        #expect(truncation == AccessibilitySnapshot.Truncation(maxNodes: 512, nodesKept: 512, totalNodes: 603, depthLimited: false,
+                                                               note: truncation.note))
+        #expect(truncation.note.contains("first 512 nodes") && truncation.note.contains("of 603") && truncation.note.contains(TreeBound.option))
+        // The same tree within its bound: whole and unmarked.
+        let whole = try AccessibilitySnapshot.normalize(snapshot, root: root(), maxNodes: 603, truncating: true)
+        #expect(whole.nodes.count == 603 && whole.truncation == nil && whole.nodes.allSatisfy { $0.childrenOmitted == nil })
+        // Exactly at the bound is not a cut.
+        #expect(try AccessibilitySnapshot.normalize(record(children: [record(2)]), root: root(), maxNodes: 2, truncating: true).truncation == nil)
+    }
+
+    @Test func aBoundedReadCutsAtTheDeepestLevelAndCapsTheBound() throws {
+        var chain = record(40)
+        for id in stride(from: 39, through: 2, by: -1) { chain = record(UInt64(id), children: [chain]) }
+        let bounded = try AccessibilitySnapshot.normalize(record(children: [chain]), root: root(), maxNodes: 512, truncating: true)
+        #expect(bounded.nodes.count == 33 && bounded.nodes.last?.depth == TreeBound.maximumDepth)
+        #expect(bounded.nodes.last?.childrenOmitted == 1)
+        #expect(bounded.truncation?.depthLimited == true && bounded.truncation?.totalNodes == 40)
+        #expect(bounded.truncation?.note.contains("deeper than \(TreeBound.maximumDepth)") == true)
+        // A bound above the maximum is held to it.
+        let many = record(children: (2...UInt64(TreeBound.maximumNodes + 10)).map { record($0) })
+        let capped = try AccessibilitySnapshot.normalize(many, root: root(), maxNodes: TreeBound.maximumNodes * 2, truncating: true)
+        #expect(capped.nodes.count == TreeBound.maximumNodes && capped.truncation?.maxNodes == TreeBound.maximumNodes)
+        #expect(capped.truncation?.totalNodes == TreeBound.maximumNodes + 10)
+    }
+
+    @Test func truncationIsEncodedOnTheNodesThatLostChildren() throws {
+        let snapshot = record(children: [record(2, children: [record(4), record(5)]), record(3)])
+        let bounded = try AccessibilitySnapshot.normalize(snapshot, root: root(), maxNodes: 4, truncating: true)
+        let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(bounded.nodes)) as? [[String: Any]])
+        #expect(json[1]["childrenOmitted"] as? Int == 1 && json[0]["childrenOmitted"] == nil)
+        #expect(bounded.truncation?.totalNodes == 5 && bounded.truncation?.nodesKept == 4)
+        // A malformed record in the part left out leaves the total unknown.
+        let broken = record(children: [record(2, children: [record(4), .string("x")]), record(3)])
+        #expect(try AccessibilitySnapshot.normalize(broken, root: root(), maxNodes: 4, truncating: true).truncation?.totalNodes == nil)
+    }
+
+    @Test func treeOperandsTakeAPIDAndABound() throws {
+        func parsed(_ operands: [String]) throws -> [Int?] {
+            let tree = try TreeBound.parse(operands, subject: "Test")
+            return [tree.pid.map(Int.init), tree.maxNodes]
+        }
+        #expect(try parsed([]) == [nil, nil])
+        #expect(try parsed(["42"]) == [42, nil])
+        #expect(try parsed(["42", "--max-nodes", "1024"]) == [42, 1024])
+        #expect(try parsed(["--max-nodes", "1"]) == [nil, 1])
+        for bad in [["--max-nodes", "0"], ["--max-nodes", "2049"], ["--max-nodes", "x"], ["0"], ["1", "2"], ["--max-nodes"]] {
+            #expect(throws: CommandFailure.self) { try TreeBound.parse(bad, subject: "Test") }
+        }
+        #expect(TreeBound.operands(pid: 7, maxNodes: 9) == ["7", "--max-nodes", "9"])
+        #expect(TreeBound.operands(pid: nil, maxNodes: nil).isEmpty)
     }
 
     @Test func binaryNativeSnapshotDecodesAndNormalizesBeyondOfflineInspectionDepth() throws {

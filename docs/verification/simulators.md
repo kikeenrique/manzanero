@@ -558,3 +558,23 @@ Put back: `AppleKeyboards` deleted, `KeyboardsCurrentAndNext` two `en_US@sw=QWER
 | With the state off, Settings › General › Keyboard | No Hardware Keyboard row |
 
 So the iPad simulator behaves as the iPhone simulator does: the software keyboard and its shortcuts bar leave while the state is on, with nothing left in their place, text still goes in by `type`, `set-value` and `fill`, and Settings gains its Hardware Keyboard page. On the way back the iPad showed its floating assistant bar for a moment before the full keyboard. Not tried: the floating keyboard (pinched small) and the split keyboard before the state was switched on, landscape, and a Stage Manager window.
+
+## Trees larger than 512 nodes on a simulator, 2026-11-27
+
+**2026-11-27**, `manzanero-research-phone` (iPhone 17, iOS 27.2, 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, the build that returns a tree in part (`tree --max-nodes`, [how large a tree can be](../guides/direct-accessibility.md#how-large-a-tree-can-be)) and the probe rebuilt with its [many-elements screen](../internals/probe-app.md#many-elements-probe) (`-ProbeMany <n>`) and installed on that simulator. A screenshot showed the count, the press count and the deep button at the top and the first labels below.
+
+**600 labels** (635 nodes; the deep button 9 levels down, the labels 8):
+
+| Command | Observed |
+| --- | --- |
+| `tree` | 512 nodes, `maxNodes: 512`, `truncated: true`, `truncation` `nodesKept` 512, `totalNodes` 635, `depthLimited: false`; `childrenOmitted` on four nodes (21 on the section being read when the bound was reached, 50 on each later section, 1 on the wrapper above the deep button); neither the deep button nor the last label listed. 319 KB of JSON |
+| `tree --max-nodes 2048` | 635 nodes, `truncated: false`, no `truncation`; the deep button and `probe.many.item.600` listed. 395 KB |
+| MCP `get_ui_tree` without and with `max_nodes: 2048` | The same two results, `isError: false` |
+| `screen tree` | `method: accessibility`, its `hierarchy` the same 512 nodes, `truncated: true`, `totalNodes` 635 |
+| `press --id probe.many.deep` | `accepted`; `wait --id probe.many.presses --until value --value 1` met, and the screenshot read "Presses: 1". The button is node 634 of 635 in the tree's order |
+| `wait --id probe.many.item.600 --until present` | Met, 4.1 s |
+| `press --id probe.many.item.600` | Refused, nothing sent: not visible (it is below the screen), the guard every press has |
+
+**Larger screens.** With 1,500 labels (1,553 nodes) `tree` returned 512 of 1,553, `tree --max-nodes 2048` all 1,553 (969 KB), and `press --id probe.many.deep` was `accepted`. With 2,000 labels the simulator's full-depth snapshot and its depth-10 retries came back empty for 12 s and `tree --max-nodes 2048` was refused; a `press` then got no answer from the simulator within its 5 s request timeout. With 2,200 labels (about 2,250 nodes) the snapshot arrived and was refused by the archive decoder, `press` included: "value limit exceeded: more than 100000 values". With 2,500 and 3,500 labels the simulator answered nothing within its time budget. On a screen of 600 labels just launched, one full-depth snapshot came back empty and the tree was read at depth 10 (`shallowSnapshot`); the next reads were whole.
+
+So the bound behaves as built: a larger tree is listed in part from its top with the count of what was left out, `--max-nodes` reads it whole, and the selector commands find elements past the 512th node. What stops a read before the 2048 nodes is the simulator's own time budget and the decoder's 100,000 values. The refusal of a tree past 2048 nodes by the selector commands is unit-tested only: no screen reached it here without being refused first by one of those budgets. The probe was relaunched without options afterwards.

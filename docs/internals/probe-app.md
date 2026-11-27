@@ -388,7 +388,7 @@ The touch, log and permission probes are not on this screen. Run on one iPhone s
 
 ## Many-elements probe
 
-Launched with `-ProbeMany <n>` (1 to 5000), the iOS probe shows n labels in place of the touch surface (`App/ProbeManyViewController.swift`), for accessibility trees larger than 512 nodes. The labels sit in a scroll view, in sections of 50 (a device answers at most 512 children per element), and all stay in the view hierarchy, so the tree holds every one of them, on the screen or not.
+Launched with `-ProbeMany <n>` (1 to 5000), the iOS probe shows n labels in place of the touch surface (`App/ProbeManyViewController.swift`), for trees larger than [`tree`'s bound](../guides/direct-accessibility.md#how-large-a-tree-can-be). The labels sit in a scroll view, in sections of 50 (a device answers at most 512 children per element), and all stay in the view hierarchy, so the tree holds every one of them, on the screen or not.
 
 | Identifier | Element | Notes |
 | --- | --- | --- |
@@ -399,11 +399,12 @@ Launched with `-ProbeMany <n>` (1 to 5000), the iOS probe shows n labels in plac
 
 ```sh
 xcrun simctl launch <simulator-UUID> com.lemambo.manzanero.probeapp -ProbeMany 600
-manzanero tree --simulator <simulator-UUID>
+manzanero tree --simulator <simulator-UUID>                    # 512 nodes, truncated
+manzanero tree --max-nodes 2048 --simulator <simulator-UUID>   # the whole tree
 manzanero press --id probe.many.deep --simulator <simulator-UUID>
 ```
 
-With 600 labels the tree has 635 nodes.
+With 600 labels the tree has 635 nodes. Run on `manzanero-research-phone` on 2026-11-27 ([record](../verification/simulators.md#trees-larger-than-512-nodes-on-a-simulator-2026-11-27)).
 
 ## SwiftUI form probe
 

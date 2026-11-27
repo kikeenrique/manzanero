@@ -329,11 +329,25 @@ extension ManzaneroCLI {
 
     struct Tree: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "tree", abstract: "Read the accessibility tree of one application.",
-            discussion: "Without --pid: on a device the application at the primary display's centre, on a simulator the frontmost application.")
+            discussion: """
+            Without --pid: on a device the application at the primary display's centre, on a simulator the frontmost application.
+
+            A tree of more than --max-nodes nodes (default \(TreeBound.defaultNodes), at most \(TreeBound.maximumNodes)), or deeper \
+            than \(TreeBound.maximumDepth) levels, is returned in part: the first nodes in the tree's own order (breadth first, so \
+            every listed node's parent is listed), with truncated true and a truncation object (maxNodes, nodesKept, totalNodes, \
+            depthLimited, note); each listed node that lost children says how many in childrenOmitted. An element missing from \
+            a truncated tree may be in the part left out. Commands that look an element up (press, scroll, set-value, wait, fill, \
+            slider, detect-layout, handoff --until) never do so in part of a tree: they read it whole, up to \
+            \(TreeBound.maximumNodes) nodes, or refuse.
+            """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Option(help: ArgumentHelp("Positive PID of the application to read.", valueName: "pid")) var pid: String?
-        func request(_ target: Target) throws -> CommandRequest { try .input(target, "tree", pid.map { [$0] } ?? []) }
+        @Option(help: ArgumentHelp("At most this many nodes, 1...\(TreeBound.maximumNodes) (default \(TreeBound.defaultNodes)); a larger tree is returned in part and marked truncated.",
+                                   valueName: "n")) var maxNodes: String?
+        func request(_ target: Target) throws -> CommandRequest {
+            try .input(target, "tree", (pid.map { [$0] } ?? []) + [TreeBound.option, maxNodes ?? String(TreeBound.defaultNodes)])
+        }
     }
 
     struct Press: TargetedCommand {

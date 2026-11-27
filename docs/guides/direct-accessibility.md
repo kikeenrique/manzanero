@@ -27,7 +27,24 @@ Nodes carry available labels, identifiers, values, frames and native metadata. F
 
 `atomic: false` and `rootStabilityScope: application-identity` describe the limited recheck. Descendants can change during capture. Visibility/frame metadata does not establish generic hittability or complete offscreen coverage.
 
-The normalizer caps output at 512 nodes/depth 32, validates declared children and refuses malformed/oversized snapshots rather than returning a partial tree. Raw translation tokens stay internal.
+The normalizer validates declared children and refuses malformed snapshots; how much of a large tree is returned is [below](#how-large-a-tree-can-be). Raw translation tokens stay internal.
+
+### How large a tree can be
+
+`tree` returns at most `--max-nodes` nodes (MCP `get_ui_tree` `max_nodes`): 512 by default, at most 2048. A tree with more, or with levels deeper than 32, is returned in part, and `screen` shows the same part with its default bound:
+
+- What is kept is the first nodes in the tree's own order. Nodes are listed breadth first, level by level, so every listed node's parent is listed and the part is the top of the hierarchy.
+- The result says so: `truncated: true` (false otherwise), `maxNodes`, and a `truncation` object with `nodesKept`, `totalNodes` (every record of the snapshot the device sent, counted without being read; null when one past the kept part is malformed), `depthLimited` and a `note`. Each listed node that lost children has `childrenOmitted`, how many.
+- An element missing from a truncated tree may be in the part left out. Raise `--max-nodes`, or read a narrower process with `--pid` (a web page's own process, for example).
+
+**Selector commands never look an element up in part of a tree.** `press`, `scroll`, `set-value`, `wait`, `fill`, `slider`, `detect-layout` and `handoff --until` read the whole tree up to 2048 nodes and 32 levels, whatever `tree`'s default, and refuse a larger one before anything is sent (`ambiguous-or-missing-target`, "An element is never looked for in part of a tree…", naming `tree --max-nodes` and `--pid`). So a match is never counted unique, and a `wait --until gone` or a `no-match` is never reported, on the strength of a part. `--handle` goes through the same read: it is safe in a tree of any size the read takes, and refused past it like the others. `fill`'s and `detect-layout`'s read-back trees are whole reads too.
+
+**What bounds a tree before the 2048.** A device answers a snapshot whole, whatever the bound, so the bound protects what the tool normalizes and prints, not the device's work. Two other budgets stop a snapshot first, and they refuse it whole, `tree` included:
+
+- The archive decoder takes at most 100,000 values ("value limit exceeded"). A node with every attribute the request asks for is about 62 values, a plain label about 44, so a snapshot is refused from about 1,600 to 2,200 nodes on. That limit is unchanged: it bounds what a device's answer may make the tool hold.
+- A simulator answers a full-depth snapshot within about three seconds or not at all. A larger tree is read again at depth 10 (`shallowSnapshot` in the result), and one that takes too long even then is refused. Near 2,000 nodes a simulator's snapshot timed out. A shallow snapshot is itself a tree in part, and the selector commands do not yet refuse it: see [simulator input](simulator-input.md#how-it-works).
+
+2048 is set from the first of these: no snapshot past it can be decoded with full attributes, and the 1.3 MB of JSON it prints is still a size an agent can take. Measured on a simulator with the probe's [many-elements screen](../internals/probe-app.md#many-elements-probe) ([record](../verification/simulators.md#trees-larger-than-512-nodes-on-a-simulator-2026-11-27)).
 
 ### Web content
 
@@ -48,7 +65,7 @@ What follows from it:
 
 - The tree is the page alone. The browser's own controls are in the browser's tree (`tree --pid <browser>`), which stops at the remote element. To act on them while the page holds the display centre, give the browser's PID: `press`, `scroll` and `set-value` accept `--pid` when it is the process that hosts the display-centre one, which is read from the page's root (`processIdentifier`). The receipt then reports `application.selection: explicit-pid-hosting-centre-hit-test` and the page's PID as `hostedPid`. Any other PID is still refused, and every later guard is unchanged: the hit test at the target's centre must answer the target itself. Unit-tested; no record shows a press on a browser's own controls by `--pid` on a device.
 - The first read after a page loads can still select the browser, before the page's accessibility has started (seen with Chrome after a form reloaded its page). Read again, or `wait` for an element of the page. In Safari on the phone, 27 loads within Apple's site, each read at once, never selected the browser; Safari kept one content process across them ([record](../verification/iphone.md#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27)).
-- A page of more than 512 accessibility nodes is refused whole, as any snapshot over the bound is: Apple's iPhone page on the phone was.
+- A page of more than 512 accessibility nodes is returned in part by `tree`, and whole with `--max-nodes` up to 2048 ([how large a tree can be](#how-large-a-tree-can-be)). Before that bound existed, Apple's iPhone page on the phone was refused whole; it has not been read since.
 - `press`, `scroll` and `wait` use the same selection, so they act on the page. A link or a field usually shares its label with the text inside it or with its HTML label; when the visible-one rule does not settle that, the selector is ambiguous and web elements carry no identifier to fall back on. Use `--index`.
 - `set-value` is acknowledged by a web input but did not change it (`valueMatches: false`). Press the field, then `type`.
 - An app's own `WKWebView` that does not start at the screen's corner works as a browser does: on the phone the first read of the probe's inset web view already had screen points, and `press`, `scroll` both ways and a press on the field then `type` worked on it (2026-11-22, [record](../verification/iphone.md#web-content-in-an-apps-own-inset-web-view)).

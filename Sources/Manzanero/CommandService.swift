@@ -653,7 +653,9 @@ actor CommandService {
                 }
                 if native.operation == DirectPhysicalWake.operation { return try json(DirectPhysicalWake.plan(native)) }
                 if native.operation == "tree" {
-                    return try json(["backend": "coredevice-direct", "operation": "tree", "pid": native.operands.first.flatMap(Int.init).map { $0 as Any } ?? NSNull(),
+                    let tree = try TreeBound.parse(native.operands, subject: "Direct physical")
+                    return try json(["backend": "coredevice-direct", "operation": "tree", "pid": tree.pid.map { Int($0) as Any } ?? NSNull(),
+                        "maxNodes": tree.maxNodes.map { $0 as Any } ?? NSNull(),
                         "identityArguments": identity.arguments, "liveVerified": false,
                         "execution": "Native Apple tunnel assertion, exact-address RSD discovery, Apple Network/RemoteXPC directory, raw AX DTX reads and application identity recheck. Omitted PID selects/rechecks primary portrait display-centre process and Apple display geometry; no helper or fallback."])
                 }
@@ -841,7 +843,7 @@ actor CommandService {
             screen.selection = try captureDisplay(physical: screen.platform == "physical", device: screen.device, requested: screen.display)
             return CommandOutput(data: try await screen.execute(directory: directory,
                 run: { try runner.run($0.arguments, executable: $0.executable) },
-                hierarchy: { try await self.execute(.tree(platform: screen.platform, device: screen.device)).data }))
+                hierarchy: { try await self.execute(.tree(platform: screen.platform, device: screen.device, maxNodes: TreeBound.defaultNodes)).data }))
     }
 
     private func executeReadiness(_ device: String, dryRun: Bool) throws -> CommandOutput {

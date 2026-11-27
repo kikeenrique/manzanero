@@ -61,12 +61,8 @@ struct SimulatorInput: Sendable, Equatable {
         let probe = CoreDeviceInput(device: device, operation: operation, operands: operands)
         switch operation {
         case "tree":
-            if !operands.isEmpty {
-                guard operands.count == 1, let pid = Int32(operands[0]), pid > 0 else {
-                    throw CommandFailure.usage("Simulator tree accepts one PID in 1...2147483647, or no PID for the foreground application.")
-                }
-                operands = [String(pid)]
-            }
+            let tree = try TreeBound.parse(operands, subject: "Simulator")
+            operands = TreeBound.operands(pid: tree.pid, maxNodes: tree.maxNodes)
         case let value where Self.selectorActions.contains(value):
             _ = try DirectAccessibilityAction(probe)
         case let value where DirectAccessibilitySetValue.operations.contains(value):
@@ -132,7 +128,9 @@ struct SimulatorInput: Sendable, Equatable {
         let route = "In-process CoreSimulator: archived AXPTranslatorRequest objects through -[SimDevice sendAccessibilityRequestAsync:], one request at a time, no subscription."
         if operation == "tree" {
             plan["backend"] = AccessibilityPlatform.simulator.backend
-            plan["pid"] = operands.first.flatMap(Int.init).map { $0 as Any } ?? NSNull()
+            let tree = try TreeBound.parse(operands, subject: "Simulator")
+            plan["pid"] = tree.pid.map { Int($0) as Any } ?? NSNull()
+            plan["maxNodes"] = tree.maxNodes.map { $0 as Any } ?? NSNull()
             plan["deviceLease"] = "not taken (observation)"
             plan["execution"] = "\(route) Omitted PID selects and rechecks the foreground application: the frontmost application (request type 4), or the element under the screen centre (client type 2) when the simulator reports none; application, snapshot and application identity recheck as on physical devices. On an Apple TV simulator one more read-only request (attribute 19, the application's focused element) marks that node focused. No helper or fallback."
         } else if Self.selectorActions.contains(operation) {
@@ -324,8 +322,8 @@ enum DirectSimulatorAccessibility {
         } else if let wait {
             bytes = try await wait.execute(device: input.device, resolved: info.uuid, session: session, display: display, clock: ContinuousClock())
         } else {
-            let pid = input.operands.first.flatMap { Int32($0) }
-            bytes = try DirectPhysicalAccessibility.capture(device: input.device, resolved: info.uuid, pid: pid,
+            let tree = try TreeBound.parse(input.operands, subject: "Simulator")
+            bytes = try DirectPhysicalAccessibility.capture(device: input.device, resolved: info.uuid, pid: tree.pid, maxNodes: tree.maxNodes,
                                                             session: session, display: display, readFocus: info.isAppleTV)
         }
         let screen = (try? SimulatorDisplay.read(input.device, environment: environment))?.screenJSON(info)

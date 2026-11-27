@@ -179,8 +179,12 @@ extension CommandRequest {
         }
     }
 
-    /// The accessibility tree of the foreground application, as `screen` reads it.
-    static func tree(platform: String, device: String) throws -> Self {
-        try input(Target(platform: platform == "simulator" ? .simulator : .physical, identifier: device), "tree")
+    /// The accessibility tree of the foreground application. Without
+    /// `maxNodes` it is whole or refused, as a command that looks an element
+    /// up in it needs; `screen` passes the default bound and shows a larger
+    /// tree in part.
+    static func tree(platform: String, device: String, maxNodes: Int? = nil) throws -> Self {
+        try input(Target(platform: platform == "simulator" ? .simulator : .physical, identifier: device), "tree",
+                  TreeBound.operands(pid: nil, maxNodes: maxNodes))
     }
 }

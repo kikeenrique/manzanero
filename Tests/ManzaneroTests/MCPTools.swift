@@ -175,8 +175,9 @@ struct MCPToolsTests {
     /// Every simulator operation an agent can reach over MCP routes to the
     /// simulator command that SimulatorInput accepts.
     static let simulatorRoutes: [(String, [String: Value], [String])] = [
-        ("get_ui_tree", ["platform": Value.string("simulator")], ["tree"]),
-        ("get_ui_tree", ["platform": Value.string("simulator"), "pid": 42], ["tree", "42"]),
+        ("get_ui_tree", ["platform": Value.string("simulator")], ["tree", "--max-nodes", "512"]),
+        ("get_ui_tree", ["platform": Value.string("simulator"), "pid": 42], ["tree", "42", "--max-nodes", "512"]),
+        ("get_ui_tree", ["platform": Value.string("simulator"), "max_nodes": 1500], ["tree", "--max-nodes", "1500"]),
         ("press_element", ["platform": Value.string("simulator"), "by": "identifier", "text": "probe.touch.reset"], ["press-id", "probe.touch.reset"]),
         ("scroll_to_element", ["platform": Value.string("simulator"), "by": "label", "text": "General"], ["scroll-label", "General"]),
         ("wait_for_element", ["platform": Value.string("simulator"), "by": "label", "text": "General", "timeout_seconds": 2], ["wait-label", "General", "--timeout", "2"]),
@@ -237,7 +238,7 @@ struct MCPToolsTests {
     }
 
     @Test(arguments: [("type_text", ["device": Value.string("fixture"), "text": "a"], ["physical", "fixture", "type", "a", "us"]),
-                      ("get_ui_tree", ["device": Value.string("fixture")], ["physical", "fixture", "tree"])])
+                      ("get_ui_tree", ["device": Value.string("fixture")], ["physical", "fixture", "tree", "--max-nodes", "512"])])
     func optionalPlatformDefaultsToPhysical(_ name: String, _ arguments: [String: Value], _ expected: [String]) throws {
         let definition = try #require(MCPTools.definitions.first { $0.name == name })
         #expect(summary(try request(definition.command(arguments))) == expected)

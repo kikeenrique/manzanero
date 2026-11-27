@@ -6,6 +6,8 @@ import Foundation
 /// NSKeyedUnarchiver or device-specified Objective-C class is instantiated.
 struct KeyedArchiveInspector {
     static let maximumBytes = 16 * 1024 * 1024
+    /// The most values one archive may expand to.
+    static let maximumValues = 100_000
     private(set) var archives = 0
     private(set) var values = 0
     private var expandedBytes = 0
@@ -182,7 +184,10 @@ struct KeyedArchiveInspector {
                 output.append(.object(className: name, fields: Dictionary(uniqueKeysWithValues: zip(keys, entries))))
             case .visit(let item, let stack, let depth):
                 values += 1
-                guard values <= 100_000, depth <= maximumDepth else { throw Self.invalid("value or depth limit exceeded") }
+                guard values <= Self.maximumValues else {
+                    throw Self.invalid("value limit exceeded: more than \(Self.maximumValues) values, as an accessibility snapshot of about 1,600 nodes or more has")
+                }
+                guard depth <= maximumDepth else { throw Self.invalid("depth limit exceeded") }
                 if let index = try uid(item) {
                     guard objects.indices.contains(index), !stack.contains(index) else { throw Self.invalid("cyclic or out-of-range reference") }
                     if index == 0, objects[index] as? String == "$null" { output.append(.null) }

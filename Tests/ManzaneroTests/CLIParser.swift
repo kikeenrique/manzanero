@@ -45,8 +45,9 @@ struct CLIParserTests {
         (["paste", "mañana", "--device", device], ["physical", device, "paste", "mañana"]),
         (["wake", "--device", device], ["physical", device, "wake"]),
         (["wake", "--no-dismiss", "--device", device], ["physical", device, "wake", "--no-dismiss"]),
-        (["tree", "--device", device], ["physical", device, "tree"]),
-        (["tree", "--pid", "42", "--simulator", simulator], ["simulator", simulator, "tree", "42"]),
+        (["tree", "--device", device], ["physical", device, "tree", "--max-nodes", "512"]),
+        (["tree", "--pid", "42", "--simulator", simulator], ["simulator", simulator, "tree", "42", "--max-nodes", "512"]),
+        (["tree", "--max-nodes", "2048", "--device", device], ["physical", device, "tree", "--max-nodes", "2048"]),
         (["press", "--id", "probe.button", "--device", device], ["physical", device, "press-id", "probe.button"]),
         (["press", "--label", "General", "--pid", "7", "--simulator", simulator], ["simulator", simulator, "press-label", "7", "General"]),
         (["press", "--label", "Username", "--index", "2", "--device", device], ["physical", device, "press-label", "Username", "--index", "2"]),
@@ -314,6 +315,6 @@ struct CLIParserTests {
     /// MCP's command lines never take the target from the environment.
     @Test func toolInvocationsIgnoreTheEnvironmentTarget() throws {
         #expect(throws: CommandFailure.self) { try CLI.invocation(["tree"]) }
-        #expect(summary(try CLI.invocation(["tree", "--device=\(Self.device)"]).request) == ["physical", Self.device, "tree"])
+        #expect(summary(try CLI.invocation(["tree", "--device=\(Self.device)"]).request) == ["physical", Self.device, "tree", "--max-nodes", "512"])
     }
 }

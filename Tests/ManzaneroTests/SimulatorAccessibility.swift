@@ -51,6 +51,9 @@ final class SimulatorAXFixture: @unchecked Sendable {
     var hitHandle: Int?
     var hitHandleIdentifier: String?
     var hitHandleLabel: String?
+    /// The element whose live attributes (type 5) every query answers; nil
+    /// answers the first element's.
+    var liveElement: Int?
     /// Attribute lists of live-attribute requests (type 5), in order.
     private(set) var attributeQueries: [[UInt64]] = []
 
@@ -160,7 +163,7 @@ final class SimulatorAXFixture: @unchecked Sendable {
                 response = Response(kind: 5, result: (focusedElement.map { [19: Token($0, pid: pid)] } ?? [:]) as NSDictionary)
                 break
             }
-            let element = elements.first ?? Element()
+            let element = liveElement.map { elements[$0] } ?? elements.first ?? Element()
             var live: [Int: Any] = [21: NSValue(rect: element.frame)]
             if queried.contains(28), let focused = element.focused { live[28] = NSNumber(value: focused) }
             if let enabled = element.enabled { live[27] = NSNumber(value: enabled) }
@@ -294,8 +297,9 @@ struct SimulatorAccessibilityTests {
     @Test func treeParsesWithAnOptionalPIDAndRequiresAUUID() throws {
         #expect(try SimulatorInput(device: Self.uuid.lowercased(), operation: "tree", operands: []).device == Self.uuid)
         #expect(try SimulatorInput(device: Self.uuid, operation: "tree", operands: ["0042"]).operands == ["42"])
-        #expect(try simulatorInput(["tree", "--pid", "0042", "--simulator", Self.uuid])?.operands == ["42"])
-        for invalid in [["0"], ["x"], ["1", "2"]] {
+        #expect(try simulatorInput(["tree", "--pid", "0042", "--simulator", Self.uuid])?.operands == ["42", "--max-nodes", "512"])
+        #expect(try simulatorInput(["tree", "--max-nodes", "2048", "--simulator", Self.uuid])?.operands == ["--max-nodes", "2048"])
+        for invalid in [["0"], ["x"], ["1", "2"], ["--max-nodes", "0"], ["--max-nodes", "2049"]] {
             #expect(throws: CommandFailure.self) { try SimulatorInput(device: Self.uuid, operation: "tree", operands: invalid) }
         }
         let alias = try #require(throws: CommandFailure.self) { try SimulatorInput(device: "booted", operation: "tree", operands: []) }

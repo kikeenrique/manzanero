@@ -21,8 +21,11 @@ struct PhysicalTreeTests {
         #expect(try tree.command(["device": "phone-fixture"]) == ["tree", "--device=phone-fixture"])
         #expect(try tree.command(["device": "simulator-fixture", "platform": "simulator"]) == ["tree", "--simulator=simulator-fixture"])
         let args = try tree.command(["device": "phone-fixture", "platform": "physical", "pid": 123])
-        #expect(summary(try request(args)) == ["physical", "phone-fixture", "tree", "123"])
-        #expect(try physicalInput(args)?.operands == ["123"])
+        #expect(summary(try request(args)) == ["physical", "phone-fixture", "tree", "123", "--max-nodes", "512"])
+        #expect(try physicalInput(args)?.operands == ["123", "--max-nodes", "512"])
+        let bounded = try tree.command(["device": "phone-fixture", "max_nodes": 2048])
+        #expect(try physicalInput(bounded)?.operands == ["--max-nodes", "2048"])
+        #expect(throws: CommandFailure.self) { try request(tree.command(["device": "phone-fixture", "max_nodes": 2049])) }
         #expect(try physicalInput(tree.command(["device": "fixture", "platform": "physical"]))?.operation == "tree")
         // A simulator tree needs a simulator UUID.
         #expect(throws: CommandFailure.self) { try request(tree.command(["device": "fixture", "platform": "simulator"])) }

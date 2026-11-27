@@ -1,5 +1,55 @@
 import Foundation
 
+/// How many nodes a tree may hold (docs/guides/direct-accessibility.md#how-large-a-tree-can-be).
+/// A device answers a snapshot whole, whatever this bound, so the bound
+/// protects the tool's own normalization and what a tree prints, not the
+/// device's work.
+enum TreeBound {
+    /// The option of `tree` (MCP `max_nodes`) that sets how many nodes it returns.
+    static let option = "--max-nodes"
+    /// How many nodes `tree` and `screen` return unless told otherwise.
+    static let defaultNodes = 512
+    /// The most any read takes: `tree --max-nodes` at most, and the bound in
+    /// which a selector command needs the whole tree. Set from the budget that
+    /// stops a snapshot first: the archive decoder takes at most 100,000
+    /// values (`KeyedArchiveInspector`), and a node with every attribute the
+    /// request asks for is about 62 of them, so a snapshot of about 1,600
+    /// such nodes is refused before it is normalized; nodes with fewer
+    /// attributes go further. 2,048 nodes print as about 1.3 MB of JSON, and
+    /// their archive is far inside the 16 MiB a DTX message may carry.
+    static let maximumNodes = 2048
+    static let nodeRange = 1...maximumNodes
+    /// The deepest level a node may sit at; the request asks the device for 48.
+    static let maximumDepth = 32
+
+    /// A tree's operands: an optional positive PID, then optionally
+    /// `--max-nodes <n>`. Without the bound a read is whole or refused, as a
+    /// selector command needs it; `tree` itself always carries one.
+    static func parse(_ operands: [String], subject: String) throws -> (pid: Int32?, maxNodes: Int?) {
+        var rest = operands
+        var maxNodes: Int?
+        if rest.count >= 2, rest[rest.count - 2] == option {
+            guard let value = Int(rest[rest.count - 1]), nodeRange.contains(value) else {
+                throw CommandFailure.usage("\(option) must be a whole number in \(nodeRange.lowerBound)...\(nodeRange.upperBound).")
+            }
+            maxNodes = value
+            rest.removeLast(2)
+        }
+        guard rest.count <= 1 else {
+            throw CommandFailure.usage("\(subject) tree accepts one PID in 1...2147483647 and \(option) <n>.")
+        }
+        guard let text = rest.first else { return (nil, maxNodes) }
+        guard let pid = Int32(text), pid > 0 else {
+            throw CommandFailure.usage("\(subject) tree accepts one PID in 1...2147483647, or no PID for the foreground application.")
+        }
+        return (pid, maxNodes)
+    }
+
+    static func operands(pid: Int32?, maxNodes: Int?) -> [String] {
+        (pid.map { [String($0)] } ?? []) + (maxNodes.map { [option, String($0)] } ?? [])
+    }
+}
+
 /// Normalization of one native descendant snapshot. This does not select the
 /// foreground app, prove root stability, or establish complete screen coverage.
 enum AccessibilitySnapshot {
@@ -56,13 +106,16 @@ enum AccessibilitySnapshot {
         /// True on the application's focused element when focus was read
         /// (Apple TV simulators); absent otherwise.
         var focused: Bool?
+        /// How many of this node's children a truncated tree left out; absent
+        /// when it kept them all.
+        var childrenOmitted: Int?
         // Fresh in-session identity, excluded from encoded agent observations.
         let token: AccessibilityRequest.Token
 
         enum CodingKeys: String, CodingKey {
             case id, parentId, depth, children, attributeSource, label, hint, identifier, value
             case frame, frameUnavailable, traits, visible, nativeAttributes, processIdentifier, externalProcessReference, focused
-            case handle
+            case childrenOmitted, handle
         }
 
         /// The live element this node was read from: its process and the
@@ -88,19 +141,54 @@ enum AccessibilitySnapshot {
             try container.encodeIfPresent(processIdentifier, forKey: .processIdentifier)
             try container.encodeIfPresent(externalProcessReference, forKey: .externalProcessReference)
             try container.encodeIfPresent(focused, forKey: .focused)
+            try container.encodeIfPresent(childrenOmitted, forKey: .childrenOmitted)
             try container.encode(handle, forKey: .handle)
         }
     }
 
+    /// What a tree left out when it held more nodes than its bound.
+    struct Truncation: Encodable, Sendable, Equatable {
+        /// The bound in force.
+        let maxNodes: Int
+        let nodesKept: Int
+        /// Every record in the snapshot the device sent, counted without being
+        /// read; nil when a record past the kept ones is malformed.
+        let totalNodes: Int?
+        /// Some nodes were left out because they sit deeper than the deepest level kept.
+        let depthLimited: Bool
+        let note: String
+    }
+
+    struct Bounded {
+        var nodes: [Node]
+        var truncation: Truncation?
+    }
+
+    /// The whole tree, or a refusal when it holds more than
+    /// `TreeBound.maximumNodes` nodes or sits deeper than
+    /// `TreeBound.maximumDepth`: what every selector command reads, so that
+    /// no element is found unique or absent in part of a tree.
     static func normalize(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token) throws -> [Node] {
+        try normalize(snapshot, root: root, maxNodes: TreeBound.maximumNodes, truncating: false).nodes
+    }
+
+    /// The nodes in breadth-first order, the tree's own node order. With
+    /// `truncating`, a tree larger than `maxNodes` (or deeper than the deepest
+    /// level) is cut there: what is kept is the first nodes in that order, so
+    /// each kept node's parent is kept, and the result says what was left out.
+    /// Without it such a tree is refused.
+    static func normalize(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token,
+                          maxNodes: Int, truncating: Bool) throws -> Bounded {
         guard root.isApplicationElement else { throw invalid("expected root is not an application") }
+        let maxNodes = min(max(maxNodes, 1), TreeBound.maximumNodes)
         var pending: [(AccessibilityArchiveValue, Int?, Int)] = [(snapshot, nil, 0)]
         var cursor = 0
         var nodes: [Node] = []
+        var cutByCount = false, cutByDepth = false
         while cursor < pending.count {
             let (value, parent, depth) = pending[cursor]
             cursor += 1
-            guard nodes.count < 512, depth <= 32, case .dictionary(let record) = value,
+            guard nodes.count < maxNodes, depth <= TreeBound.maximumDepth, case .dictionary(let record) = value,
                   let element = record["UIAccessibilitySnapshotKeyElement"],
                   case .array(let children) = record["UIAccessibilitySnapshotKeyChildren"],
                   record["UIAccessibilitySnapshotKeyChildrenCount"]?.unsignedInteger == UInt64(children.count),
@@ -129,8 +217,15 @@ enum AccessibilitySnapshot {
             }
             // Bound pending storage before appending, not after expanding a
             // device-provided children array into an unbounded traversal queue.
-            guard children.count <= 512 - pending.count, depth < 32 || children.isEmpty else {
-                throw invalid("snapshot exceeds 512 nodes or depth 32; no partial tree")
+            var queued = children.count
+            if depth >= TreeBound.maximumDepth, !children.isEmpty {
+                guard truncating else { throw tooLarge(depth: true, maxNodes: maxNodes) }
+                queued = 0
+                cutByDepth = true
+            } else if children.count > maxNodes - pending.count {
+                guard truncating else { throw tooLarge(depth: false, maxNodes: maxNodes) }
+                queued = maxNodes - pending.count
+                cutByCount = true
             }
             let index = nodes.count
             var node = Node(id: "n\(index)", parentId: parent.map { "n\($0)" }, depth: depth, token: token)
@@ -162,12 +257,48 @@ enum AccessibilitySnapshot {
                 }
             }
             if !metadata.isEmpty { node.nativeAttributes = metadata }
+            if queued < children.count { node.childrenOmitted = children.count - queued }
             if token.pid != root.pid { node.processIdentifier = token.pid; node.externalProcessReference = true }
             if let parent { nodes[parent].children.append(node.id) }
             nodes.append(node)
-            pending.append(contentsOf: children.map { ($0, index, depth + 1) })
+            pending.append(contentsOf: children.prefix(queued).map { ($0, index, depth + 1) })
         }
-        return nodes
+        guard cutByCount || cutByDepth else { return Bounded(nodes: nodes, truncation: nil) }
+        let total = recordCount(snapshot)
+        let reason = cutByCount && cutByDepth ? "more than \(maxNodes) nodes and levels deeper than \(TreeBound.maximumDepth)"
+            : cutByCount ? "more than \(maxNodes) nodes" : "levels deeper than \(TreeBound.maximumDepth)"
+        let note = "The application's tree has \(reason); the first \(nodes.count) nodes in the tree's order are listed"
+            + (total.map { " of \($0)" } ?? "") + ", and childrenOmitted counts what each listed node lost. "
+            + "An element missing here may be in the part left out. \(TreeBound.option) up to \(TreeBound.maximumNodes) reads more; "
+            + "--pid of a narrower process (a web page's own) reads less."
+        return Bounded(nodes: nodes, truncation: Truncation(maxNodes: maxNodes, nodesKept: nodes.count, totalNodes: total,
+                                                            depthLimited: cutByDepth, note: note))
+    }
+
+    /// Every record of a snapshot as the device sent it, counted without
+    /// reading their attributes; nil when one is malformed. The snapshot is
+    /// already in memory, bounded by the DTX message size.
+    static func recordCount(_ snapshot: AccessibilityArchiveValue) -> Int? {
+        var stack = [snapshot]
+        var count = 0
+        while let value = stack.popLast() {
+            guard case .dictionary(let record) = value, case .array(let children) = record["UIAccessibilitySnapshotKeyChildren"] else {
+                return nil
+            }
+            count += 1
+            stack.append(contentsOf: children)
+        }
+        return count
+    }
+
+    /// A tree that a selector command, or any read without a bound, cannot
+    /// take whole. Nothing is resolved in part of it.
+    private static func tooLarge(depth: Bool, maxNodes: Int) -> CommandFailure {
+        let what = depth ? "levels deeper than \(TreeBound.maximumDepth)" : "more than \(maxNodes) nodes"
+        return CommandFailure(.targetUnresolved, "The application's accessibility tree has \(what), more than one read takes whole. "
+            + "An element is never looked for in part of a tree (it could read as unique or absent there), so nothing was resolved. "
+            + "tree \(TreeBound.option) <n> lists the first nodes in part; --pid of a narrower process (a web page's own) may be small enough.",
+                              inputSent: .unknown)
     }
 
     private static func scalar(_ value: AccessibilityArchiveValue?) throws -> Scalar? {

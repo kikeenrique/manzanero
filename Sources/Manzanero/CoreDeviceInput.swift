@@ -36,12 +36,8 @@ struct CoreDeviceInput: Sendable, Equatable {
             guard (1...2).contains(operands.count) else { throw CommandFailure.usage(DigitalCrown.usage) }
             _ = try DigitalCrown.events(operands.count == 2 ? operands[1] : nil, units: try DigitalCrown.units(operands[0]))
         } else if operation == "tree" {
-            if !operands.isEmpty {
-                guard operands.count == 1, let pid = Int32(operands[0]), pid > 0 else {
-                    throw CommandFailure.usage("Direct physical tree accepts one PID in 1...2147483647, or no PID for primary display-centre selection.")
-                }
-                operands = [String(pid)]
-            }
+            let tree = try TreeBound.parse(operands, subject: "Direct physical")
+            operands = TreeBound.operands(pid: tree.pid, maxNodes: tree.maxNodes)
         } else if operation == "type" {
             operands = try DirectPhysicalTyping.operands(operands, subject: "Physical")
         } else if operation == "paste" {
