@@ -37,24 +37,23 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | --- | --- |
 | Typing in a named keyboard layout built from the Mac's own layouts (`type`, `keyboard-layouts`; MCP `type_text`, `detect_keyboard_layout`) ([guide](guides/physical-typing.md#layouts)) | iPhone in several layouts chosen in Settings, over the CLI and MCP; simulators in five |
 | The keyboard type, ANSI, ISO or JIS (`type --keyboard-type`) ([guide](guides/physical-typing.md#the-keyboard-type)) | iPhone set to each of the three; simulators (ISO only) |
-| Finding the layout and its keyboard type by typing a probe (`detect-layout`) ([guide](guides/physical-typing.md#finding-the-layout-detect-layout)) | iPhone, simulators |
+| Finding the layout and its keyboard type by typing a probe into a field named exactly (`detect-layout`; MCP `detect_keyboard_layout`) ([guide](guides/physical-typing.md#finding-the-layout-detect-layout)) | iPhone, over the CLI and MCP; simulators |
 | Any Unicode text into a named element (`set-value`), and by the clipboard (`paste`) ([set-value](guides/simulator-input.md#unicode-text-set-value), [paste](guides/native-input.md#direct-unicode-paste)) | `set-value` on iPhone, iPad, Apple TV and the Duo, and simulators; `paste` on iPhone and the Duo |
 | Press, empty, enter and read back a field in one command (`fill`, by set-value or `--keys`) ([guide](guides/direct-accessibility.md#filling-a-field-fill)) | iPhone, including a web input; a simulator |
 | Typing on an Apple Watch by its on-screen keys ([guide](guides/apple-watch.md#digital-crown-and-side-button-apple-watch)) | Apple Watch; simulators in three languages |
-| A simulator kept from showing its software keyboard (`settings --hardware-keyboard`) ([guide](guides/device-settings.md#a-simulated-hardware-keyboard)) | iPhone and iPad simulators |
-| A device kept from showing its software keyboard while a command or a `batch` holds a keyboard service of the tool's own (`settings --hardware-keyboard` with `--hardware-keyboard-seconds`, or `on` and `off` steps) ([guide](guides/device-settings.md#a-hardware-keyboard-on-a-device)) | iPhone, to its deadline, interrupted, and in batches that ended and failed |
+| The software keyboard kept away while text still goes in (`settings --hardware-keyboard`): a state on a simulator; on a device while a command (`--hardware-keyboard-seconds`) or a `batch` (`on` and `off` steps) holds a keyboard service of the tool's own ([simulator](guides/device-settings.md#a-simulated-hardware-keyboard), [device](guides/device-settings.md#a-hardware-keyboard-on-a-device)) | iPhone, to its deadline, interrupted, and in batches that ended and failed; iPhone and iPad simulators, held forms too |
 
 ### Accessibility
 
 | Capability | Checked on |
 | --- | --- |
 | Trees and guarded actions in process: `tree`, `press`, `scroll`, `set-value`, in any orientation ([guide](guides/direct-accessibility.md)) | Every device family; simulators |
-| A tree larger than its bound returned in part and marked, `--max-nodes` up to 2048, selector commands reading the whole tree or refusing ([guide](guides/direct-accessibility.md#how-large-a-tree-can-be)) | A simulator, up to 1,553 nodes |
+| A tree larger than its bound returned in part and marked, `--max-nodes` up to 2048 (MCP `max_nodes`), selector commands reading the whole tree or refusing; the probe's `-ProbeMany` screen to test it ([guide](guides/direct-accessibility.md#how-large-a-tree-can-be)) | A simulator, up to 1,553 nodes |
 | Selectors by identifier, label, current value or handle, exact or loose (`--match`), with `--index` for ties ([guide](guides/direct-accessibility.md#current-guarded-native-press)) | iPhone, Apple TV; simulators |
 | Bounded waits up to ten minutes, `--until present`, and a timeout that says why (`wait`) ([guide](guides/direct-accessibility.md#bounded-wait-for-a-selector-condition)) | iPhone, Apple TV; simulators |
 | A search through a list that loads its rows, four directions (`scroll --search`) ([guide](guides/direct-accessibility.md#searching-a-list-that-loads-its-rows---search)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
 | Web pages in browsers and in an app's own web view, `--pid` for a page a remote element shows ([guide](guides/direct-accessibility.md#web-content)) | iPhone, simulators |
-| A tap at the frame's centre for content accessibility misreads as hidden (`press --tap-if-hidden`) ([guide](guides/direct-accessibility.md#tapping-the-frames-centre-press---tap-if-hidden)) | iPhone in portrait and both landscapes; a simulator |
+| A tap at the frame's centre for content accessibility misreads as hidden, such as a list in a panel or a system sheet over a map (`press --tap-if-hidden`) ([guide](guides/direct-accessibility.md#tapping-the-frames-centre-press---tap-if-hidden)) | iPhone in portrait and both landscapes, both sheet forms; a simulator |
 | A slider dragged to a percentage and read back (`slider`) ([guide](guides/direct-accessibility.md#setting-a-slider-slider)) | iPhone, iPhone simulator |
 | System overlays read and pressed: permission prompts, Control Centre by identifier ([guide](guides/direct-accessibility.md#current-native-tree-route)) | iPhone, simulators |
 
@@ -120,15 +119,18 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 ### Next, in the order suggested
 
-The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name.
+The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Cheapest and most useful first: a small change that ends a wrong "no match", then phone runs that need no new code, then the decoder; the rest wait on events.
 
-1. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
-2. **Waiting for something outside this repository.**
+1. **The selector commands on a simulator's shallow snapshot.** When a full-depth snapshot comes back empty the simulator's tree is read at depth 10 (`shallowSnapshot`), and the selector commands are not refused there as they are past the bound, so an element deeper than ten levels reads as no match ([simulator input](guides/simulator-input.md#how-it-works)). Refuse, or say so, instead.
+2. **The short runs owed on the iPhone 13 mini** ([below](#hardware-runs-owed)): `settings --hardware-keyboard` in a web input, a tree past 512 nodes on the phone, and the first read after a load into a new content process.
+3. **A tree whose snapshot cannot be decoded.** Past the archive decoder's 100,000 values (about 1,600 to 2,200 nodes) a tree is refused whole, `tree` included ([how large a tree can be](guides/direct-accessibility.md#how-large-a-tree-can-be)). Reading it in part needs a decoder that stops early.
+4. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
+5. **Waiting for something outside this repository.**
    - The `.xcappdata` export: it waits for a sample that Xcode's Devices window downloads from a phone (the human owner's step), whose `AppDataInfo.plist` keys the export then copies. No binary of Xcode 27.2, CoreDevice or `devicectl` names the format, and one written by guess could be refused by Xcode.
-   - A press at a point of the first-generation Siri Remote's touch surface: it needs a touch held on the touch-pad service while select is pressed, two connections at once, and waits for a case that needs it ([remote touch surface](guides/apple-tv.md#remote-touch-surface)).
+   - A press at a point of the first-generation Siri Remote's touch surface (a click there is not built): it needs a touch held on the touch-pad service while select is pressed, two connections at once, and waits for a case that needs it ([remote touch surface](guides/apple-tv.md#remote-touch-surface)).
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime.
    - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
-3. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
+6. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
 
 ### Hardware runs owed
 
@@ -139,6 +141,7 @@ On the iPhone 13 mini:
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
 - `settings --hardware-keyboard` in a web input (the probe's `-ProbeWeb YES`), where the phone also shows its software keyboard; only the probe's SwiftUI field has been run.
+- A tree past 512 nodes (the probe's `-ProbeMany <n>`): `tree` in part, `tree --max-nodes`, and a press past the 512th node; only a simulator has run them, and Apple's iPhone page, refused whole before the bound existed, has not been read since.
 - With a keyboard service held: the nine layouts whose ANSI and ISO tables differ that Spanish's list does not offer (Russian – PC, the two Arabic, Lithuanian – ĄŽERTY, Uzbek Cyrillic, Persian, Guarani, Kaingang, Nheengatu, Wixárika) need another keyboard language on the phone, which is a setting of the human owner's ([record](verification/iphone.md#the-keyboard-type-under-iso-and-jis-a-us-like-layout-under-jis-and-the-layouts-spanish-offers-2026-11-27)).
 - Web content: the first read after a load into a new content process (another site, or a new tab). Within one site in Safari no read of 27 selected the browser ([record](verification/iphone.md#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27)). And a press on a browser's own controls by `--pid` of the page's host, which is unit-tested only.
 
@@ -150,7 +153,8 @@ On the Apple TV 4K (tell the human owner before the first command; the room stay
 On other devices, each only when the human owner names it:
 
 - Anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
-- An iPad's multitasking and windowed apps.
+- An iPad's multitasking and windowed apps; on an iPad simulator, the hardware keyboard with the floating or split keyboard, in landscape and in a Stage Manager window.
+- `settings --hardware-keyboard` on an iPad, inside the probe; only the iPhone 13 mini has run it.
 - `logs` on a device other than the iPhone 13 mini, the Apple TV 4K and the Apple Watch.
 - `build-run`'s device registration, its CoreDevice UUID resolution and its cancellation.
 - `type` on an Apple Watch that offers handwriting instead of keys.
@@ -177,12 +181,10 @@ If every query to a connected device times out, read the state of Apple's device
 - `mirror` (a task, not the next one, by the human owner's decision of 2026-11-27): a page served on the loopback address, with a one-time token, where a person watches a device's screen and clicks, drags and types in it. The pieces exist (the stream behind `frames`, `tap`, `key`, and the live contact stream behind `hold` for a drag that follows the mouse); the page and the mapping from mouse to contacts do not. It would hold the device's lease, so an agent in another process is refused input meanwhile, and it takes the screen from a running recording.
 - `battery`, or the same fields in `details`: level, charging state and storage. Apple's `devicectl` reports none of them except a device's storage capacity, which `details` already carries ([record](verification/apps-and-logs.md#what-apples-devicectl-reports-of-battery-and-storage-2026-11-27)); the rest would need another interface, to be chosen first.
 - Web view inspection: Safari's tabs and an app's inspectable web views, by the Web Inspector's route. Today a page is read and acted on through accessibility only. Research first.
-- `views`, parked on the branch `research/views` by the human owner's decision of 2026-11-27: the view hierarchy of the developer's own debug build, with classes, frames, constraints and a picture per layer, through a scripted `lldb` attach. The research is recorded ([simulator](verification/simulators.md), [phone](verification/iphone.md)) and the command built from it is on that branch, not on `main`. It works, in about 4 s on a simulator and 20 to 25 s on a phone with the app stopped meanwhile, but a SwiftUI screen comes out as hosting views with no view for its text, buttons or shapes, it is for debug builds only, and on a device an attach cut short can end the app. To take it up again: a UIKit app that needs it, then the branch brought up to `main`.
-- A tree whose snapshot cannot be decoded: past the decoder's 100,000 values (about 1,600 to 2,200 nodes) a tree is refused whole, `tree` included ([how large a tree can be](guides/direct-accessibility.md#how-large-a-tree-can-be)). Reading it in part needs a decoder that stops early.
-- The selector commands on a simulator's shallow snapshot (depth 10, after a full-depth one came back empty): they are not refused there as they are past the bound, so an element deeper than ten levels reads as no match ([simulator input](guides/simulator-input.md#how-it-works)).
+- `views`, parked on the branch `research/views` by the human owner's decision of 2026-11-27: the view hierarchy of the developer's own debug build, with classes, frames, constraints and a picture per layer, through a scripted `lldb` attach. The research is recorded ([simulator](verification/simulators.md#views-stage-1-one-capture-that-returns-everything-2026-11-27), [phone](verification/iphone.md#views-stage-4-a-debugger-attach-to-the-probe-on-the-phone-2026-11-27)) and the command built from it is on that branch, not on `main`. It works, in about 4 s on a simulator and 20 to 25 s on a phone with the app stopped meanwhile, but a SwiftUI screen comes out as hosting views with no view for its text, buttons or shapes, it is for debug builds only, and on a device an attach cut short can end the app. To take it up again: a UIKit app that needs it, then the branch brought up to `main`.
+- `hide-keyboard` as an action: nothing the tool can send dismissed an iPhone's software keyboard in every field tried ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)); `settings --hardware-keyboard` keeps it away instead, which is built.
 - Noticing a permission, Face ID or purchase prompt without being told to watch for it. A caller asks: `handoff --until gone` on the prompt's button.
 - Release on the device after an input whose outcome is unknown. Quarantine is host-side only and sends the device nothing; a held key or button has never been observed and cannot be produced from the CLI.
-- A click of the Apple TV remote's touch surface (item 2 of the [next list](#next-in-the-order-suggested)).
 - Accented letters in `type` on an Apple Watch: their long-press row is not in the keyboard's tree.
 - Deleting a saved report, and replacing a whole app container.
 - A complete assertion system.
