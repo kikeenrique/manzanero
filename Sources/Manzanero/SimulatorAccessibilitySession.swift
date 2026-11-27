@@ -157,7 +157,24 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
                 let result = try exchange(AccessibilityRequest.snapshot(token, maxDepth: Self.shallowDepth), expected: .snapshot(token),
                                           keepOpenOnEmptySnapshot: true)
                 shallowWait += started.duration(to: now())
-                return Self.closingTruncatedRecords(result, count: &truncatedRecords)
+                var cut = 0
+                let closed = Self.closingTruncatedRecords(result, count: &cut)
+                truncatedRecords += cut
+                // Nothing cut: the shallow answer is the whole tree.
+                guard cut > 0, !returnsCutSnapshots else { return closed }
+                // A lookup needs the whole tree. A full-depth snapshot can
+                // come back empty once and answer on the next read (a large
+                // screen right after a launch, and the Home Screen from one
+                // read to the next), and the shallow answer shows the app is
+                // answering again: ask at full depth once more, then refuse.
+                do {
+                    let whole = try exchange(AccessibilityRequest.snapshot(token), expected: .snapshot(token), keepOpenOnEmptySnapshot: true)
+                    shallowPIDs.remove(token.pid)
+                    truncatedRecords -= cut
+                    return whole
+                } catch SnapshotEmpty.empty {
+                    throw Self.cutSnapshot(records: cut)
+                }
             } catch SnapshotEmpty.empty {
                 guard started.duration(to: now()) < Self.shallowRetryWindow else {
                     _ = close()
@@ -170,6 +187,23 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     }
 
     private enum SnapshotEmpty: Error { case empty }
+
+    /// Whether a snapshot cut at the shallow depth is returned. Only a
+    /// bounded `tree` sets it, and says so in `shallowSnapshot`; every read
+    /// that looks an element up refuses a cut snapshot, as it refuses a tree
+    /// past `TreeBound.maximumNodes`: an element deeper than the cut would
+    /// read as absent, or a match as unique.
+    var returnsCutSnapshots = false
+
+    /// A shallow snapshot with records cut: a tree in part, which no selector
+    /// resolves in. Callers refine inputSent by stage, as for a tree too large.
+    static func cutSnapshot(records: Int) -> CommandFailure {
+        CommandFailure(.targetUnresolved, "The simulator answered this application's accessibility tree only to depth \(shallowDepth) "
+            + "(its full-depth snapshot came back empty, twice), with \(records) element(s) cut there whose children are not listed. "
+            + "An element is never looked for in part of a tree (it could read as unique or absent there), so nothing was resolved. "
+            + "tree lists the part that was read, with shallowSnapshot; a tap at a point from it, or --pid of a narrower process, acts without the lookup.",
+                       inputSent: .unknown)
+    }
 
     /// Records at the shallow depth limit that report children the snapshot
     /// does not include, summed over this session's shallow snapshots.

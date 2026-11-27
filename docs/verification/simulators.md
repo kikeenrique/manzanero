@@ -653,3 +653,19 @@ Later: the command built from these stages is on the branch `research/views`, no
 So: input sent during the stop is not lost on a simulator, it waits and arrives when the app runs again, with its timing; a screenshot or a recording shows the frozen screen; accessibility reads fail, and say the wrong reason. What the command must do follows from it. It takes the device's lease for the capture, as input and recording do, so that no other command of the tool sends input into a stopped app or waits on its tree meanwhile; quarantine does not apply, since nothing is pressed. On an interrupt or a deadline it sends `lldb` SIGINT and waits for the detach, never SIGTERM or SIGKILL first, and afterwards it checks that the app runs and resumes it if it was left stopped.
 
 Later: the command was built that way and is on the branch `research/views`, not on `main` ([roadmap](../roadmap.md#not-built)).
+
+## Lookups refuse a shallow snapshot (2026-11-27)
+
+`manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52), with the Home Screen in front after `button home`. Until this change a lookup ran in a snapshot read only to depth 10, where an element deeper than the cut read as absent.
+
+| Command | Result |
+| --- | --- |
+| `tree`, first read of the Home Screen | 150 nodes, `shallowSnapshot` with `maxDepth: 10`, 16 records cut, 7.8 s waited |
+| `tree`, eight later reads | Seven at full depth, 200 nodes each, no `shallowSnapshot`; one between them shallow again, 150 nodes and 16 records cut |
+| `wait --label Maps --timeout 20` | Refused after 14.5 s on its second poll, exit 1, `ambiguous-or-missing-target`, `inputSent: none`: "The simulator answered this application's accessibility tree only to depth 10 …, with 16 element(s) cut there … An element is never looked for in part of a tree …". Its first poll had a full-depth answer, in which two elements matched |
+| `wait --label NoSuchIcon --until gone --timeout 20` | Met in 2.9 s at full depth, in the whole tree |
+| `press --label Maps` | Refused at full depth: two matches, both hidden with empty frames, which the 150-node read may not have listed |
+| `wait --label Calendar --timeout 20`, four times | Timed out each time, exit 124, six polls at full depth: two elements matched in the whole tree |
+| `wait --label Search --timeout 30`, five times, a `tree` after each | Met in one poll each, 2.9 to 3.1 s, at full depth; each tree 200 nodes |
+
+So a Home Screen's full-depth snapshot is at the edge of the simulator's three-second budget on this simulator: it answered in most reads and came back empty in three, two of them a `tree`'s and one the second poll of a wait whose first had been answered. That refusal was seen before the lookups asked at full depth a second time; the second read was added because of it, and in the nine waits run after (29 polls) no full-depth read came back empty, so the second read and the refusal that follows it are covered by unit tests only (`aLookupAsksAtFullDepthAgainBeforeRefusing`, `aLookupRefusesAShallowSnapshotWithRecordsCut`). The probe was put back in front with `launch` afterwards; the simulator was not restarted.

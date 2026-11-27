@@ -68,8 +68,13 @@ final class SimulatorAXFixture: @unchecked Sendable {
     var emptySnapshot = false
     /// Full-depth (48) snapshots come back empty, as SpringBoard's do.
     var emptyAtFullDepth = false
+    /// Full-depth snapshots that come back empty before one answers.
+    var emptyFullDepthAnswers = 0
     /// Shallow snapshots still empty before one answers.
     var emptyShallowAnswers = 0
+    /// A shallow snapshot has a record cut at the depth limit, as the Home
+    /// Screen's has; false makes it the whole tree.
+    var cutAtShallowDepth = true
     /// Depths requested by snapshots, in order.
     private(set) var snapshotDepths: [UInt64] = []
     /// The frontmost request answers without an application.
@@ -132,6 +137,7 @@ final class SimulatorAXFixture: @unchecked Sendable {
             snapshotDepths.append(depth)
             var empty = emptySnapshot || (emptyAtFullDepth && depth == 48)
             if depth < 48, emptyShallowAnswers > 0 { emptyShallowAnswers -= 1; empty = true }
+            if depth == 48, emptyFullDepthAnswers > 0 { emptyFullDepthAnswers -= 1; empty = true }
             let shift = hostPID != nil && hostedReads > 0 ? hostOffset : .zero
             if hostPID != nil { hostedReads += 1 }
             var children = elements.map { record(Token($0.id, pid: pid), label: $0.label, identifier: $0.identifier,
@@ -143,7 +149,7 @@ final class SimulatorAXFixture: @unchecked Sendable {
                 break
             }
             // A depth-limited snapshot cuts records: their count stays, their children go.
-            if depth < 48 {
+            if depth < 48, cutAtShallowDepth {
                 children.append(record(Token(99, pid: pid), label: "Cut", identifier: nil, visible: true,
                                        frame: NSRect(x: 0, y: 0, width: 10, height: 10), reportedChildren: 3))
             }
@@ -466,12 +472,54 @@ struct SimulatorAccessibilityTests {
         let press = SimulatorAXFixture()
         press.elements = [.init(identifier: "fixture.target", label: "Settings")]
         press.emptyAtFullDepth = true
+        press.cutAtShallowDepth = false
         let receipt = try Self.json(await Self.service(press, leases: Self.usableLeases()).run(["press", "--label", "Settings", "--simulator", Self.uuid]))
         #expect(receipt["status"] as? String == "accepted" && press.snapshotDepths == [48, 10, 10])
         // A process with a full answer is never read shallower.
         let normal = SimulatorAXFixture()
         let plain = try Self.json(await Self.service(normal).run(["tree", "--simulator", Self.uuid]))
         #expect(normal.snapshotDepths == [48] && plain["shallowSnapshot"] == nil && normal.clock.slept == .zero)
+    }
+
+    /// A shallow snapshot with records cut is a tree in part: an element
+    /// deeper than the cut would read as absent, and a match as unique. Only
+    /// a bounded `tree` returns it; every lookup refuses it, with nothing sent.
+    @Test(arguments: [["press", "--label", "Settings"], ["press", "--label", "Absent"], ["scroll", "--id", "fixture.target"],
+                      ["set-value", "--id", "fixture.target", "text"], ["wait", "--label", "Settings", "--timeout", "5"],
+                      ["wait", "--label", "Absent", "--until", "gone", "--timeout", "5"]])
+    func aLookupRefusesAShallowSnapshotWithRecordsCut(_ command: [String]) async throws {
+        let fixture = SimulatorAXFixture()
+        fixture.elements = [.init(identifier: "fixture.target", label: "Settings")]
+        fixture.emptyAtFullDepth = true
+        let failure = try #require(await #expect(throws: CommandFailure.self) {
+            _ = try await Self.service(fixture, leases: Self.usableLeases()).run(command + ["--simulator", Self.uuid])
+        })
+        #expect(failure.code == .targetUnresolved && failure.inputSent == .none)
+        #expect(failure.description.contains("only to depth 10") && failure.description.contains("never looked for in part of a tree"))
+        // Full depth, the shallow read, full depth once more, and no action or value.
+        #expect(fixture.snapshotDepths == [48, 10, 48] && fixture.setValues.isEmpty)
+        #expect(!fixture.requests.contains { $0.action != 0 })
+    }
+
+    /// A full-depth snapshot that comes back empty once answers on the next
+    /// read: the lookup runs in that whole tree and the result names no
+    /// shallow snapshot.
+    @Test func aLookupAsksAtFullDepthAgainBeforeRefusing() async throws {
+        let fixture = SimulatorAXFixture()
+        fixture.elements = [.init(identifier: "fixture.target", label: "Settings")]
+        fixture.emptyFullDepthAnswers = 1
+        let met = try Self.json(await Self.service(fixture).run(["wait", "--label", "Settings", "--timeout", "5", "--simulator", Self.uuid]))
+        #expect(met["status"] as? String == "condition-met" && fixture.snapshotDepths == [48, 10, 48] && met["shallowSnapshot"] == nil)
+    }
+
+    /// A shallow snapshot with nothing cut is the whole tree, and a lookup runs in it.
+    @Test func aLookupRunsInAShallowSnapshotWithNothingCut() async throws {
+        let fixture = SimulatorAXFixture()
+        fixture.elements = [.init(identifier: "fixture.target", label: "Settings")]
+        fixture.emptyAtFullDepth = true
+        fixture.cutAtShallowDepth = false
+        let met = try Self.json(await Self.service(fixture).run(["wait", "--label", "Settings", "--timeout", "5", "--simulator", Self.uuid]))
+        #expect(met["status"] as? String == "condition-met" && fixture.snapshotDepths == [48, 10])
     }
 
     /// The probe's inset web view on an iOS 27.2 simulator, 2026-11-22: the

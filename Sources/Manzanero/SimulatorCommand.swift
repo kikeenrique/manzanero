@@ -301,6 +301,10 @@ enum DirectSimulatorAccessibility {
         do { session = try environment.accessibility(input.device, lifetime) }
         catch let failure as CommandFailure { throw failure.noInputSent() }
         (session as? SimulatorAccessibilitySession)?.hitMapping = mapping
+        // A bounded tree may be a part and says so; a whole read (an internal
+        // tree without a bound) and every lookup refuse a cut snapshot.
+        let bound = action == nil && setValue == nil && wait == nil ? try TreeBound.parse(input.operands, subject: "Simulator") : nil
+        (session as? SimulatorAccessibilitySession)?.returnsCutSnapshots = bound?.maxNodes != nil
         let bytes: Data
         if let setValue {
             guard let setter = session as? any AccessibilityValueSetting else {
@@ -322,7 +326,7 @@ enum DirectSimulatorAccessibility {
         } else if let wait {
             bytes = try await wait.execute(device: input.device, resolved: info.uuid, session: session, display: display, clock: ContinuousClock())
         } else {
-            let tree = try TreeBound.parse(input.operands, subject: "Simulator")
+            guard let tree = bound else { throw CommandFailure(.internal, "Simulator tree without a parsed bound.", inputSent: .none) }
             bytes = try DirectPhysicalAccessibility.capture(device: input.device, resolved: info.uuid, pid: tree.pid, maxNodes: tree.maxNodes,
                                                             session: session, display: display, readFocus: info.isAppleTV)
         }
