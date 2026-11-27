@@ -1029,3 +1029,37 @@ Later: a list read on another connection does not show a keyboard service even w
 **What the Mac can read of the service.** The opt-in check (`KeyboardServiceProbeTests` with `MANZANERO_KEYBOARD_SERVICE_CREATE=1`, a 5 s hold) opened the service, which the list of its own connection showed, and read the list on a second connection while it was held: five services, the device's own, and no `CD-Manzanero keyboard`; the same after the close. So a created service is listed only on the connection that created it, and the Mac cannot read the release back. The first build read the list on a new connection after each release and reported `confirmed-by-listing`, which therefore proved nothing; the receipts now say `release: connection-closed` and `releaseVerified: false`, and the keyboard coming back on the screen is the check. That build's runs above are recorded with what they showed on the screen, which is unaffected.
 
 **Nothing left behind.** No `manzanero` process of these runs was left (a `mcp` server started on an earlier day was running and was left alone). `reports list` after the runs had the same reports as before them. The probe was relaunched without options and left in front on its default screen, in portrait.
+
+## `views` stage 4: a debugger attach to the probe on the phone, 2026-11-27
+
+**2026-11-27**, the iPhone 13 mini (iOS 27.2.1, 24B156; `readiness`: Developer Mode on, developer disk image services available, no passcode), Xcode 27.2 (27B52, `lldb-2103.0.34.407`), macOS 27.2.1, the probe as installed (a debug build), launched with `launch` and nothing else on the phone touched. The capture is the expression of the [simulator stages](simulators.md#views-stage-1-one-capture-that-returns-everything-2026-11-27), read back from the app's memory over the debugger's own link, so the app's container (`files`) is not needed.
+
+**The route.** `lldb`'s `device select <CoreDevice identifier>` and `device process attach -p <pid>`, the identifiers from `lldb`'s own `device list`. Three things were learnt on the way, in this order:
+
+| Step | Observed |
+| --- | --- |
+| `device select` with the hardware UDID, then `device process attach -p` and a script reading the target | `device select` printed nothing; the script found no attached process, `process detach` said "Process must be launched", and `lldb` quit. A minute later the probe was gone: not in `lldb`'s `device process list`, the Home Screen in front, and no crash report (`last-crash --process ProbeApp` found none) |
+| The same with the CoreDevice identifier, then `process status` at once | `device process attach` returns before the attach is done. The attach completed on `lldb`'s private state thread while `process status` unwound a frame on the main thread, and the two deadlocked (a `sample` of `lldb` showed both waiting on the same mutex, in `Process::CompleteAttach` and in `Process::GetLanguageRuntime`). SIGINT did nothing; SIGKILL ended `lldb`, and the probe was then running and answering `tree` |
+| `device process attach`, then a script that only polls the process state every 0.1 s until it is stopped | Attached after 12.6 to 14.0 s (platform `remote-ios`), in seven runs of seven |
+| `lldb` left to quit right after `device process attach` (`--batch` with nothing after it), once on purpose | The probe was gone five seconds later. So the first row was this: quitting while a device attach is still in progress ends the app |
+
+Asked with `HandleCommand`, `device select` answers status 5 (started) for both the CoreDevice identifier and the UDID, and fails ("The specified device was not found") only for an unknown one.
+
+**Captures.**
+
+| Run | Observed |
+| --- | --- |
+| Without pictures | Exit 0 in 25.4 s: attach 13.2 s, `@import UIKit` 2.2 s, the expression 8.1 s, reading 0.01 s. 10 views, the same classes as on the simulator; `probe.text.field` at 16, 580, 343 x 40 in the window, as `tree` read it |
+| With pictures, three times | 22.3, 20.3 and 20.3 s: attach about 13 s, import 0.1 s, the expression 5.8 to 6.0 s (the walk and the rendering 0.13 s of it, in the app), reading 0.05 s; 8 pictures, 297 KB. The surface view's picture showed the readouts and the reset box without the field |
+| After each | The probe running in the same session: `tree` answered and a `tap` was recorded (`began` 0 to 1) |
+
+**In flight and interrupted.**
+
+| Step | Observed |
+| --- | --- |
+| `tap 0.3 0.3` sent 2 s into the expression (the probe stopped) | `dispatched`; delivered after the detach: `gesture 2` at (0.300, 0.300), 0.083 s, the tap's own duration |
+| SIGINT to `lldb` 16 s in (during the expression) | The capture finished, the detach followed, `lldb` exited 0 5.1 s after the signal; the probe ran on |
+| SIGINT 5 s in (during the attach) | The script went on waiting, captured and detached; `lldb` exited 15.3 s after the signal; the probe ran on |
+| SIGKILL 6 s in (during the attach) | The probe ran on, in the same process |
+
+So the device route holds, at about 20 s a capture of which the app is presumably stopped for most (inferred: an attach stops the process first and `lldb` then loads its images; the stop itself was not timed on the phone), and with one rule beyond the simulator's: `lldb` must never end while a device attach is in progress, by quitting or by a failed command in `--batch`. The probe was left running in front on its default screen.
