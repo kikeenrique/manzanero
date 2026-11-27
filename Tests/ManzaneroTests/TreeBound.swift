@@ -14,12 +14,14 @@ struct TreeBoundTests {
     /// default frame, and every other one sits in a corner no hit reaches.
     /// The others have no label (`plain`: no identifier or visibility either,
     /// so that a tree past the maximum still fits the archive decoder's values).
-    static func fixture(_ count: Int, plain: Bool = false) -> Fixture {
+    /// `full`: a label and a value too, so that fewer elements than the
+    /// maximum are already more values than the decoder takes.
+    static func fixture(_ count: Int, plain: Bool = false, full: Bool = false) -> Fixture {
         let fixture = Fixture()
         fixture.elements = (0..<count).map { index in
             index == count - 1 ? .init(id: index + 2)
-                : .init(id: index + 2, identifier: plain ? nil : "other.\(index)", label: nil, visible: plain ? nil : true,
-                        frame: NSRect(x: 0, y: 0, width: 1, height: 1))
+                : .init(id: index + 2, identifier: plain ? nil : "other.\(index)", label: full ? "Other \(index)" : nil,
+                        value: full ? "value \(index)" : nil, visible: plain ? nil : true, frame: NSRect(x: 0, y: 0, width: 1, height: 1))
         }
         fixture.liveElement = count - 1
         return fixture
@@ -130,5 +132,38 @@ struct TreeBoundTests {
         let tree = try await run(Self.fixture(TreeBound.maximumNodes + 10, plain: true), ["tree", "--max-nodes", String(TreeBound.maximumNodes)])
         #expect(tree["nodeCount"] as? Int == TreeBound.maximumNodes && tree["truncated"] as? Bool == true)
         #expect((tree["truncation"] as? [String: Any])?["totalNodes"] as? Int == TreeBound.maximumNodes + 11)
+    }
+
+    // MARK: - More values than one read decodes
+
+    /// 2,300 elements with every attribute the fixture has are more values
+    /// than the archive decoder takes. `tree` lists the first of them, and
+    /// says when the value budget, not its bound, ended the list.
+    @Test func treeReadsATreeOfMoreValuesThanTheDecoderTakesInPart() async throws {
+        let tree = try await run(Self.fixture(2300, full: true), ["tree"])
+        let truncation = try #require(tree["truncation"] as? [String: Any])
+        #expect(tree["nodeCount"] as? Int == 512 && tree["truncated"] as? Bool == true)
+        #expect(truncation["totalNodes"] as? Int == 2301 && truncation["valueLimited"] as? Bool == false)
+        let most = try await run(Self.fixture(2300, full: true), ["tree", "--max-nodes", String(TreeBound.maximumNodes)])
+        let limited = try #require(most["truncation"] as? [String: Any])
+        let kept = try #require(most["nodeCount"] as? Int)
+        #expect(kept > 512 && kept < TreeBound.maximumNodes && most["truncated"] as? Bool == true)
+        #expect(limited["nodesKept"] as? Int == kept && limited["totalNodes"] as? Int == 2301 && limited["valueLimited"] as? Bool == true)
+        let note = try #require(limited["note"] as? String)
+        #expect(note.contains("more values than one read decodes") && note.contains("first \(kept) nodes") && note.contains("of 2301"))
+        // The root says how many of its children were left out.
+        let root = try #require((most["nodes"] as? [[String: Any]])?.first)
+        #expect(root["childrenOmitted"] as? Int == 2301 - kept)
+    }
+
+    /// The selector commands refuse it as they refuse a tree past the bound.
+    @Test(arguments: [["press", "--id", "fixture.target"], ["set-value", "--id", "fixture.target", "x"],
+                      ["wait", "--id", "missing", "--until", "gone", "--timeout", "0"]])
+    func aTreeOfMoreValuesThanTheDecoderTakesIsRefusedBySelectorCommands(_ arguments: [String]) async throws {
+        let fixture = Self.fixture(2300, full: true)
+        let failure = try await failure(fixture, arguments)
+        #expect(failure.code == .targetUnresolved && failure.inputSent == .none)
+        #expect(failure.description.contains("more values than one read decodes") && failure.description.contains("never looked for in part of a tree"))
+        #expect(!fixture.kinds.contains(7) && !fixture.kinds.contains(8) && !fixture.kinds.contains(6))
     }
 }

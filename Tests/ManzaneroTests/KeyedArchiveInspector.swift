@@ -118,6 +118,90 @@ struct KeyedArchiveInspectorTests {
         #expect(mcp.isError == false)
     }
 
+    // MARK: - Snapshot records, breadth first
+
+    /// A snapshot-shaped record: an element number, attributes and children.
+    private func snapshotRecord(_ id: Int, children: [NSDictionary] = [], attributes: Int = 1) -> NSDictionary {
+        let values = Dictionary(uniqueKeysWithValues: (0..<attributes).map { ("\(2000 + $0)", "value \(id) \($0)") })
+        return [KeyedArchiveInspector.childrenKey: children as NSArray, KeyedArchiveInspector.childrenCountKey: children.count,
+                "UIAccessibilitySnapshotKeyElement": id, "UIAccessibilitySnapshotKeyAttributes": values as NSDictionary]
+    }
+
+    private func decodeSnapshot(_ root: NSDictionary) throws -> AccessibilityArchiveValue {
+        try KeyedArchiveInspector.decodeProtocol(NSKeyedArchiver.archivedData(withRootObject: root, requiringSecureCoding: true))
+    }
+
+    /// The decoded records in the tree's order, breadth first.
+    private func breadthFirst(_ root: AccessibilityArchiveValue) -> [[String: AccessibilityArchiveValue]] {
+        var records: [[String: AccessibilityArchiveValue]] = []
+        var queue = [root]
+        var cursor = 0
+        while cursor < queue.count {
+            guard case .dictionary(let record) = queue[cursor] else { Issue.record("not a record"); return records }
+            cursor += 1
+            records.append(record)
+            if case .array(let children) = record[KeyedArchiveInspector.childrenKey] { queue.append(contentsOf: children) }
+        }
+        return records
+    }
+
+    private func element(_ record: [String: AccessibilityArchiveValue]) -> UInt64? {
+        record["UIAccessibilitySnapshotKeyElement"]?.unsignedInteger
+    }
+
+    private func omitted(_ record: [String: AccessibilityArchiveValue]) -> UInt64? {
+        record[KeyedArchiveInspector.omittedChildrenKey]?.unsignedInteger
+    }
+
+    @Test func aSnapshotInsideItsBudgetsIsDecodedWholeAndUnmarked() throws {
+        let sections = (0..<3).map { section in snapshotRecord(10 + section, children: (0..<4).map { snapshotRecord(100 * (section + 1) + $0) }) }
+        let records = breadthFirst(try decodeSnapshot(snapshotRecord(1, children: sections)))
+        #expect(records.map(element) == [1, 10, 11, 12, 100, 101, 102, 103, 200, 201, 202, 203, 300, 301, 302, 303])
+        #expect(records.allSatisfy { omitted($0) == nil && $0[KeyedArchiveInspector.cutKey] == nil && $0[KeyedArchiveInspector.totalRecordsKey] == nil })
+        #expect(records[0][KeyedArchiveInspector.childrenCountKey]?.unsignedInteger == 3)
+        #expect(records[1]["UIAccessibilitySnapshotKeyAttributes"] == .dictionary(["2000": .string("value 10 0")]))
+        // Children that are not records are decoded as any other value.
+        let odd: NSDictionary = [KeyedArchiveInspector.childrenKey: ["a", "b"] as NSArray, "UIAccessibilitySnapshotKeyElement": 1]
+        #expect(try decodeSnapshot(odd) == .dictionary([KeyedArchiveInspector.childrenKey: .array([.string("a"), .string("b")]),
+                                                       "UIAccessibilitySnapshotKeyElement": .signed(1)]))
+    }
+
+    /// Past the record bound the first records in the tree's order are kept,
+    /// each with its parent, and what was left out is counted, not decoded.
+    @Test func aSnapshotPastTheRecordBoundStopsThereBreadthFirst() throws {
+        let sections = (0..<3).map { section in snapshotRecord(10 + section, children: (0..<1000).map { snapshotRecord(10_000 * (section + 1) + $0) }) }
+        let records = breadthFirst(try decodeSnapshot(snapshotRecord(1, children: sections)))
+        #expect(records.count == KeyedArchiveInspector.maximumRecords)
+        // The root, three sections, two sections' rows whole and 45 of the third's.
+        var expected: [UInt64?] = [1, 10, 11, 12]
+        for (section, rows) in [(1, 1000), (2, 1000), (3, 45)] {
+            for row in 0..<rows { expected.append(UInt64(10_000 * section + row)) }
+        }
+        #expect(records.map(element) == expected)
+        #expect(records[0][KeyedArchiveInspector.cutKey] == .string("records"))
+        #expect(records[0][KeyedArchiveInspector.totalRecordsKey]?.unsignedInteger == 3004)
+        #expect(omitted(records[1]) == nil && omitted(records[2]) == nil && omitted(records[3]) == 955)
+        // The count beside a shortened list is the count of what is listed.
+        #expect(records[3][KeyedArchiveInspector.childrenCountKey]?.unsignedInteger == 45)
+        #expect(records[2][KeyedArchiveInspector.childrenCountKey]?.unsignedInteger == 1000)
+    }
+
+    /// A snapshot of more values than the budget is not refused whole: the
+    /// records decoded before the budget ended are returned and marked.
+    @Test func aSnapshotPastTheValueBudgetStopsBeforeIt() throws {
+        let rows = (0..<1000).map { snapshotRecord(100 + $0, attributes: 60) }
+        let records = breadthFirst(try decodeSnapshot(snapshotRecord(1, children: rows)))
+        #expect(records.count > 300 && records.count < 500)
+        var expected: [UInt64?] = [1]
+        for row in 0..<(records.count - 1) { expected.append(UInt64(100 + row)) }
+        #expect(records.map(element) == expected)
+        #expect(records[0][KeyedArchiveInspector.cutKey] == .string("values"))
+        #expect(records[0][KeyedArchiveInspector.totalRecordsKey]?.unsignedInteger == 1001)
+        #expect(omitted(records[0]) == UInt64(1001 - records.count))
+        // One record larger than the whole budget is still refused.
+        #expect(throws: CommandFailure.self) { try decodeSnapshot(snapshotRecord(1, attributes: 30_000)) }
+    }
+
     /// An invalid archive is a malformed reply when it came from a device and
     /// a usage error when it is the caller's own file, as is a missing file.
     @Test func invalidArchivesAreClassifiedByWhereTheyCameFrom() async throws {

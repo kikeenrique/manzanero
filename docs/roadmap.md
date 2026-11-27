@@ -49,6 +49,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | --- | --- |
 | Trees and guarded actions in process: `tree`, `press`, `scroll`, `set-value`, in any orientation ([guide](guides/direct-accessibility.md)) | Every device family; simulators |
 | A tree larger than its bound returned in part and marked, `--max-nodes` up to 2048 (MCP `max_nodes`), selector commands reading the whole tree or refusing; the probe's `-ProbeMany` screen to test it ([guide](guides/direct-accessibility.md#how-large-a-tree-can-be)) | A simulator, up to 1,553 nodes |
+| A tree of more values than the decoder takes listed in part instead of refused whole, and refused by every lookup ([guide](guides/direct-accessibility.md#how-large-a-tree-can-be)) | A simulator, 1,728 of 1,961 nodes |
 | A simulator's tree read only to depth 10 refused by every lookup, after one more full-depth read ([guide](guides/simulator-input.md#how-it-works)) | A simulator's Home Screen, the refusal; the second read by unit tests only |
 | Selectors by identifier, label, current value or handle, exact or loose (`--match`), with `--index` for ties ([guide](guides/direct-accessibility.md#current-guarded-native-press)) | iPhone, Apple TV; simulators |
 | Bounded waits up to ten minutes, `--until present`, and a timeout that says why (`wait`) ([guide](guides/direct-accessibility.md#bounded-wait-for-a-selector-condition)) | iPhone, Apple TV; simulators |
@@ -120,17 +121,16 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 ### Next, in the order suggested
 
-The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Cheapest and most useful first: phone runs that need no new code, then the decoder; the rest wait on events.
+The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Cheapest and most useful first: phone runs that need no new code; the rest wait on events.
 
 1. **The short runs owed on the iPhone 13 mini** ([below](#hardware-runs-owed)): `settings --hardware-keyboard` in a web input, a tree past 512 nodes on the phone, and the first read after a load into a new content process.
-2. **A tree whose snapshot cannot be decoded.** Past the archive decoder's 100,000 values (about 1,600 to 2,200 nodes) a tree is refused whole, `tree` included ([how large a tree can be](guides/direct-accessibility.md#how-large-a-tree-can-be)). Reading it in part needs a decoder that stops early.
-3. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
-4. **Waiting for something outside this repository.**
+2. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
+3. **Waiting for something outside this repository.**
    - The `.xcappdata` export: it waits for a sample that Xcode's Devices window downloads from a phone (the human owner's step), whose `AppDataInfo.plist` keys the export then copies. No binary of Xcode 27.2, CoreDevice or `devicectl` names the format, and one written by guess could be refused by Xcode.
    - A press at a point of the first-generation Siri Remote's touch surface (a click there is not built): it needs a touch held on the touch-pad service while select is pressed, two connections at once, and waits for a case that needs it ([remote touch surface](guides/apple-tv.md#remote-touch-surface)).
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime.
    - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
-5. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
+4. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
 
 ### Hardware runs owed
 
@@ -141,7 +141,7 @@ On the iPhone 13 mini:
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
 - `settings --hardware-keyboard` in a web input (the probe's `-ProbeWeb YES`), where the phone also shows its software keyboard; only the probe's SwiftUI field has been run.
-- A tree past 512 nodes (the probe's `-ProbeMany <n>`): `tree` in part, `tree --max-nodes`, and a press past the 512th node; only a simulator has run them, and Apple's iPhone page, refused whole before the bound existed, has not been read since.
+- A tree past 512 nodes (the probe's `-ProbeMany <n>`): `tree` in part, `tree --max-nodes`, and a press past the 512th node; only a simulator has run them, and Apple's iPhone page, refused whole before the bound existed, has not been read since. And a tree of more values than the decoder takes (`-ProbeMany 2500` or more), read in part with `valueLimited`: a simulator's own time budget lets only a narrow range of sizes through.
 - With a keyboard service held: the nine layouts whose ANSI and ISO tables differ that Spanish's list does not offer (Russian – PC, the two Arabic, Lithuanian – ĄŽERTY, Uzbek Cyrillic, Persian, Guarani, Kaingang, Nheengatu, Wixárika) need another keyboard language on the phone, which is a setting of the human owner's ([record](verification/iphone.md#the-keyboard-type-under-iso-and-jis-a-us-like-layout-under-jis-and-the-layouts-spanish-offers-2026-11-27)).
 - Web content: the first read after a load into a new content process (another site, or a new tab). Within one site in Safari no read of 27 selected the browser ([record](verification/iphone.md#press---tap-if-hidden-in-landscape-a-wait-of-ten-minutes-and-the-first-read-after-a-page-load-in-safari-2026-11-27)). And a press on a browser's own controls by `--pid` of the page's host, which is unit-tested only.
 

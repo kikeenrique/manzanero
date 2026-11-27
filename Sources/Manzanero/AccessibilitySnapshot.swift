@@ -156,6 +156,9 @@ enum AccessibilitySnapshot {
         let totalNodes: Int?
         /// Some nodes were left out because they sit deeper than the deepest level kept.
         let depthLimited: Bool
+        /// The list ends where the archive decoder's value budget did, before
+        /// the bound asked for: no `--max-nodes` reads more of this tree.
+        let valueLimited: Bool
         let note: String
     }
 
@@ -184,7 +187,15 @@ enum AccessibilitySnapshot {
         var pending: [(AccessibilityArchiveValue, Int?, Int)] = [(snapshot, nil, 0)]
         var cursor = 0
         var nodes: [Node] = []
-        var cutByCount = false, cutByDepth = false
+        var cutByCount = false, cutByDepth = false, cutByDecoder = false
+        // A snapshot the decoder stopped in: which budget ended it, and how
+        // many records the device sent (`KeyedArchiveInspector.records`).
+        var decoderCut: String?, decoderTotal: Int?
+        if case .dictionary(let record) = snapshot, case .string(let cut) = record[KeyedArchiveInspector.cutKey] {
+            decoderCut = cut
+            decoderTotal = record[KeyedArchiveInspector.totalRecordsKey]?.unsignedInteger.flatMap { Int(exactly: $0) }
+        }
+        let valuesEnded = decoderCut == "values"
         while cursor < pending.count {
             let (value, parent, depth) = pending[cursor]
             cursor += 1
@@ -218,12 +229,18 @@ enum AccessibilitySnapshot {
             // Bound pending storage before appending, not after expanding a
             // device-provided children array into an unbounded traversal queue.
             var queued = children.count
+            // Children the decoder left out of this record.
+            let undecoded = record[KeyedArchiveInspector.omittedChildrenKey]?.unsignedInteger.flatMap { Int(exactly: $0) } ?? 0
+            if undecoded > 0 {
+                guard truncating else { throw tooLarge(depth: false, maxNodes: maxNodes, valuesEnded: valuesEnded) }
+                cutByDecoder = true
+            }
             if depth >= TreeBound.maximumDepth, !children.isEmpty {
                 guard truncating else { throw tooLarge(depth: true, maxNodes: maxNodes) }
                 queued = 0
                 cutByDepth = true
             } else if children.count > maxNodes - pending.count {
-                guard truncating else { throw tooLarge(depth: false, maxNodes: maxNodes) }
+                guard truncating else { throw tooLarge(depth: false, maxNodes: maxNodes, valuesEnded: valuesEnded) }
                 queued = maxNodes - pending.count
                 cutByCount = true
             }
@@ -257,22 +274,29 @@ enum AccessibilitySnapshot {
                 }
             }
             if !metadata.isEmpty { node.nativeAttributes = metadata }
-            if queued < children.count { node.childrenOmitted = children.count - queued }
+            if queued < children.count || undecoded > 0 { node.childrenOmitted = children.count - queued + undecoded }
             if token.pid != root.pid { node.processIdentifier = token.pid; node.externalProcessReference = true }
             if let parent { nodes[parent].children.append(node.id) }
             nodes.append(node)
             pending.append(contentsOf: children.prefix(queued).map { ($0, index, depth + 1) })
         }
-        guard cutByCount || cutByDepth else { return Bounded(nodes: nodes, truncation: nil) }
-        let total = recordCount(snapshot)
-        let reason = cutByCount && cutByDepth ? "more than \(maxNodes) nodes and levels deeper than \(TreeBound.maximumDepth)"
-            : cutByCount ? "more than \(maxNodes) nodes" : "levels deeper than \(TreeBound.maximumDepth)"
-        let note = "The application's tree has \(reason); the first \(nodes.count) nodes in the tree's order are listed"
+        guard cutByCount || cutByDepth || cutByDecoder else { return Bounded(nodes: nodes, truncation: nil) }
+        // What the decoder left out is not in the snapshot to be counted.
+        let total = decoderCut == nil ? recordCount(snapshot) : decoderTotal
+        // The value budget, not the bound asked for, ended the list.
+        let valueLimited = valuesEnded && cutByDecoder && nodes.count < maxNodes
+        var reasons: [String] = []
+        if valueLimited { reasons.append("more values than one read decodes (\(KeyedArchiveInspector.maximumValues))") }
+        else if cutByCount || cutByDecoder { reasons.append("more than \(maxNodes) nodes") }
+        if cutByDepth { reasons.append("levels deeper than \(TreeBound.maximumDepth)") }
+        let more = valueLimited ? "No \(TreeBound.option) reads more of it; "
+            : "\(TreeBound.option) up to \(TreeBound.maximumNodes) reads more; "
+        let note = "The application's tree has \(reasons.joined(separator: " and ")); the first \(nodes.count) nodes in the tree's order are listed"
             + (total.map { " of \($0)" } ?? "") + ", and childrenOmitted counts what each listed node lost. "
-            + "An element missing here may be in the part left out. \(TreeBound.option) up to \(TreeBound.maximumNodes) reads more; "
+            + "An element missing here may be in the part left out. \(more)"
             + "--pid of a narrower process (a web page's own) reads less."
         return Bounded(nodes: nodes, truncation: Truncation(maxNodes: maxNodes, nodesKept: nodes.count, totalNodes: total,
-                                                            depthLimited: cutByDepth, note: note))
+                                                            depthLimited: cutByDepth, valueLimited: valueLimited, note: note))
     }
 
     /// Every record of a snapshot as the device sent it, counted without
@@ -293,8 +317,9 @@ enum AccessibilitySnapshot {
 
     /// A tree that a selector command, or any read without a bound, cannot
     /// take whole. Nothing is resolved in part of it.
-    private static func tooLarge(depth: Bool, maxNodes: Int) -> CommandFailure {
-        let what = depth ? "levels deeper than \(TreeBound.maximumDepth)" : "more than \(maxNodes) nodes"
+    private static func tooLarge(depth: Bool, maxNodes: Int, valuesEnded: Bool = false) -> CommandFailure {
+        let what = depth ? "levels deeper than \(TreeBound.maximumDepth)"
+            : valuesEnded ? "more values than one read decodes (\(KeyedArchiveInspector.maximumValues))" : "more than \(maxNodes) nodes"
         return CommandFailure(.targetUnresolved, "The application's accessibility tree has \(what), more than one read takes whole. "
             + "An element is never looked for in part of a tree (it could read as unique or absent there), so nothing was resolved. "
             + "tree \(TreeBound.option) <n> lists the first nodes in part; --pid of a narrower process (a web page's own) may be small enough.",

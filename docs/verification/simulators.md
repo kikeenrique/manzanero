@@ -669,3 +669,19 @@ Later: the command was built that way and is on the branch `research/views`, not
 | `wait --label Search --timeout 30`, five times, a `tree` after each | Met in one poll each, 2.9 to 3.1 s, at full depth; each tree 200 nodes |
 
 So a Home Screen's full-depth snapshot is at the edge of the simulator's three-second budget on this simulator: it answered in most reads and came back empty in three, two of them a `tree`'s and one the second poll of a wait whose first had been answered. That refusal was seen before the lookups asked at full depth a second time; the second read was added because of it, and in the nine waits run after (29 polls) no full-depth read came back empty, so the second read and the refusal that follows it are covered by unit tests only (`aLookupAsksAtFullDepthAgainBeforeRefusing`, `aLookupRefusesAShallowSnapshotWithRecordsCut`). The probe was put back in front with `launch` afterwards; the simulator was not restarted.
+
+## A tree of more values than the decoder takes, read in part (2026-11-27)
+
+`manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52), the probe launched with `-ProbeMany <n>` through `simctl launch --terminate-running-process`. Until this change a snapshot of more than 100,000 archive values was refused whole, `tree` included ("value limit exceeded"). The decoder now reads a snapshot's records breadth first and stops before the budget.
+
+| Screen | Command | Result |
+| --- | --- | --- |
+| 2,200 labels | `tree`, `tree --max-nodes 2048`, four reads | The simulator returned no snapshot, at full depth and at depth 10 for 12 s: its own time budget, before any decoding. On 2026-11-27 earlier this size had arrived once |
+| 2,100 labels | `tree --max-nodes 2048`, twice | The same |
+| 1,900 labels | `tree --max-nodes 2048`, twice | 1,728 nodes each, `truncated: true`, `truncation` with `maxNodes` 2048, `nodesKept` 1728, `totalNodes` 1960 or 1961, `valueLimited: true`, and the note "The application's tree has more values than one read decodes (100000); the first 1728 nodes in the tree's order are listed of 1961 … No --max-nodes reads more of it …"; `childrenOmitted` on seven nodes; the deep button, the last node in the tree's order, not listed. 1.08 MB of JSON |
+| 1,900 labels | `tree` | 512 nodes, `truncated: true`, `totalNodes` 1961, `valueLimited: false` (the bound ended the list, not the budget). 318 KB |
+| 1,900 labels | `screen tree` | `method: accessibility`, the same 512 of 1,961 |
+| 1,900 labels | `wait --id probe.many.item.1 --timeout 5` | Refused after 4.7 s on its first poll, `ambiguous-or-missing-target`, `inputSent: none`: "The application's accessibility tree has more values than one read decodes (100000), more than one read takes whole. An element is never looked for in part of a tree …" |
+| 1,900 labels | `press --id probe.many.deep`, four times | Each time the simulator returned no snapshot for 12 s, so the press was refused as `transport-failed` with nothing sent; the refusal by the value budget was not reached by a press |
+
+So on a simulator the window is narrow: at 1,900 labels the snapshot arrived in five reads of nine, and at 2,100 and more in none. What the decoder kept, 1,728 nodes, is where 98,000 values ended for this screen's plain labels. The refusal of a lookup was seen for `wait`; for `press`, `scroll` and `set-value` it is unit-tested only (`aTreeOfMoreValuesThanTheDecoderTakesIsRefusedBySelectorCommands`). The probe was relaunched without options afterwards; the simulator was not restarted.

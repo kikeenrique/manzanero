@@ -152,6 +152,161 @@ struct KeyedArchiveInspector {
         }
     }
 
+    // MARK: Snapshot records, breadth first
+
+    /// The key of a snapshot record's children, by which a record is known.
+    static let childrenKey = "UIAccessibilitySnapshotKeyChildren"
+    static let childrenCountKey = "UIAccessibilitySnapshotKeyChildrenCount"
+    /// Added by this decoder to a record whose last children it left out: how
+    /// many. The record's children count is then the count of those kept.
+    static let omittedChildrenKey = "ManzaneroSnapshotChildrenOmitted"
+    /// Added to the root record of a snapshot decoded in part: `values` when
+    /// the value budget ended it, `records` when the record bound did.
+    static let cutKey = "ManzaneroSnapshotCut"
+    /// Added beside `cutKey`: every record the device sent, counted in the
+    /// archive without being decoded; absent when they could not be counted.
+    static let totalRecordsKey = "ManzaneroSnapshotRecordTotal"
+    /// The most records of one snapshot that are decoded: one more than any
+    /// read keeps, so that a reader can tell a tree of exactly its bound from
+    /// a larger one.
+    static let maximumRecords = TreeBound.maximumNodes + 1
+    /// Values kept back from the records: no record is started within this
+    /// many of the budget, which leaves room for it and for the rest of the
+    /// reply around the snapshot.
+    static let recordReserve = 2_000
+    private static let maximumPendingRecords = 100_000
+    private static let arrayClasses: Set = ["NSArray", "NSMutableArray", "__NSArrayI", "__NSArrayM"]
+    private static let dictionaryClasses: Set = ["NSDictionary", "NSMutableDictionary", "__NSDictionaryI", "__NSDictionaryM"]
+    private var insideRecords = false
+
+    private typealias RawRecord = (index: Int, keys: [Any], entries: [Any])
+
+    /// A keyed object as the archive holds it, with its class name; nil when
+    /// the item is not a reference to one.
+    private func rawObject(_ item: Any, objects: [Any]) throws -> (index: Int, fields: [String: Any], className: String)? {
+        guard let index = try uid(item), objects.indices.contains(index), let fields = objects[index] as? [String: Any],
+              let reference = fields["$class"], let classIndex = try uid(reference), objects.indices.contains(classIndex),
+              let name = (objects[classIndex] as? [String: Any])?["$classname"] as? String else { return nil }
+        return (index, fields, name)
+    }
+
+    private func isRecord(_ keys: [Any], objects: [Any]) throws -> Bool {
+        // A record has four keys; an attribute dictionary is not searched.
+        guard keys.count <= 8 else { return false }
+        for key in keys {
+            if let index = try uid(key), objects.indices.contains(index), objects[index] as? String == Self.childrenKey { return true }
+        }
+        return false
+    }
+
+    /// A record's children as the archive holds them: an array of
+    /// dictionaries. Nil for any other shape, which is then decoded whole.
+    private func rawChildren(_ entry: Any, objects: [Any]) throws -> (container: Int, records: [RawRecord])? {
+        guard let array = try rawObject(entry, objects: objects), Self.arrayClasses.contains(array.className),
+              let items = array.fields["NS.objects"] as? [Any] else { return nil }
+        var records: [RawRecord] = []
+        records.reserveCapacity(items.count)
+        for item in items {
+            guard let record = try rawObject(item, objects: objects), Self.dictionaryClasses.contains(record.className),
+                  let keys = record.fields["NS.keys"] as? [Any], let entries = record.fields["NS.objects"] as? [Any],
+                  keys.count == entries.count else { return nil }
+            records.append((record.index, keys, entries))
+        }
+        return (array.index, records)
+    }
+
+    /// Every record under one, counted in the archive without decoding any;
+    /// nil when the count cannot be trusted (a shape this does not follow, or
+    /// more than a tree can hold).
+    private func rawRecordCount(keys: [Any], entries: [Any], objects: [Any]) -> Int? {
+        var stack: [(keys: [Any], entries: [Any])] = [(keys, entries)]
+        var count = 0
+        while let next = stack.popLast() {
+            count += 1
+            guard count <= 1_000_000 else { return nil }
+            for (key, entry) in zip(next.keys, next.entries) {
+                guard let index = try? uid(key), objects.indices.contains(index), objects[index] as? String == Self.childrenKey else { continue }
+                guard let children = try? rawChildren(entry, objects: objects), children.records.count <= 1_000_000 - stack.count else { return nil }
+                stack.append(contentsOf: children.records.map { ($0.keys, $0.entries) })
+            }
+        }
+        return count
+    }
+
+    /// A snapshot's records decoded in the tree's own order, breadth first,
+    /// until the record bound or the value budget: what is decoded is then
+    /// the first records in that order, each with its parent, and each record
+    /// that lost children says how many. A snapshot inside both is decoded
+    /// whole, to the same value the depth-first walk gives.
+    private mutating func records(keys: [Any], entries: [Any], objects: [Any], stack: Set<Int>, depth: Int) throws -> AccessibilityArchiveValue {
+        struct Pending { let keys: [Any], entries: [Any], stack: Set<Int>, depth: Int, parent: Int? }
+        struct Shell { var fields: [String: AccessibilityArchiveValue] = [:]; var children: [Int]?; var omitted = 0 }
+        var queue = [Pending(keys: keys, entries: entries, stack: stack, depth: depth, parent: nil)]
+        var cursor = 0
+        var shells: [Shell] = []
+        var cut: String?
+        while cursor < queue.count {
+            if shells.count >= Self.maximumRecords { cut = "records"; break }
+            if !shells.isEmpty, values > Self.maximumValues - Self.recordReserve { cut = "values"; break }
+            let next = queue[cursor]
+            cursor += 1
+            guard next.depth <= maximumDepth else { throw Self.invalid("depth limit exceeded") }
+            var shell = Shell()
+            for (key, entry) in zip(next.keys, next.entries) {
+                guard let name = try value(key, objects: objects, stack: next.stack, depth: next.depth + 1).dictionaryKey else {
+                    throw Self.invalid("unsupported dictionary key")
+                }
+                try charge(name.utf8.count)
+                guard shell.fields[name] == nil, name != Self.childrenKey || shell.children == nil else {
+                    throw Self.invalid("duplicate decoded dictionary key")
+                }
+                guard name == Self.childrenKey, let children = try rawChildren(entry, objects: objects) else {
+                    shell.fields[name] = try value(entry, objects: objects, stack: next.stack, depth: next.depth + 1)
+                    continue
+                }
+                guard !next.stack.contains(children.container) else { throw Self.invalid("cyclic or out-of-range reference") }
+                let room = max(0, Self.maximumPendingRecords - queue.count)
+                shell.children = []
+                for child in children.records.prefix(room) {
+                    guard !next.stack.contains(child.index) else { throw Self.invalid("cyclic or out-of-range reference") }
+                    queue.append(Pending(keys: child.keys, entries: child.entries, stack: next.stack.union([children.container, child.index]),
+                                         depth: next.depth + 5, parent: shells.count))
+                }
+                if children.records.count > room {
+                    shell.omitted = children.records.count - room
+                    cut = "records"
+                }
+            }
+            let index = shells.count
+            if let parent = next.parent { shells[parent].children?.append(index) }
+            shells.append(shell)
+        }
+        for left in queue[cursor...] { if let parent = left.parent { shells[parent].omitted += 1 } }
+        var built = [AccessibilityArchiveValue](repeating: .null, count: shells.count)
+        for index in shells.indices.reversed() {
+            var fields = shells[index].fields
+            if let children = shells[index].children {
+                fields[Self.childrenKey] = .array(children.map { built[$0] })
+                let omitted = shells[index].omitted
+                if omitted > 0 {
+                    fields[Self.omittedChildrenKey] = .unsigned(UInt64(omitted))
+                    // A count that disagrees with the archive stays as sent,
+                    // for the reader to refuse.
+                    if fields[Self.childrenCountKey]?.unsignedInteger == UInt64(children.count + omitted) {
+                        fields[Self.childrenCountKey] = .unsigned(UInt64(children.count))
+                    }
+                }
+            }
+            if index == 0, let cut {
+                fields[Self.cutKey] = .string(cut)
+                if let total = rawRecordCount(keys: keys, entries: entries, objects: objects) { fields[Self.totalRecordsKey] = .unsigned(UInt64(total)) }
+            }
+            built[index] = .dictionary(fields)
+        }
+        guard let root = built.first else { throw Self.invalid("incomplete value assembly") }
+        return root
+    }
+
     private mutating func value(_ item: Any, objects: [Any], stack: Set<Int>, depth: Int) throws -> AccessibilityArchiveValue {
         enum Work {
             case visit(Any, Set<Int>, Int)
@@ -239,9 +394,17 @@ struct KeyedArchiveInspector {
                 if let storageKey {
                     guard let stored = fields[storageKey] else { throw Self.invalid("missing \(storageKey)") }
                     work.append(.visit(stored, stack, depth + 1))
-                } else if ["NSDictionary", "NSMutableDictionary", "__NSDictionaryI", "__NSDictionaryM"].contains(className) {
+                } else if Self.dictionaryClasses.contains(className) {
                     guard let keys = fields["NS.keys"] as? [Any], let entries = fields["NS.objects"] as? [Any], keys.count == entries.count else {
                         throw Self.invalid("dictionary key/value count mismatch")
+                    }
+                    // A snapshot's outermost record: its tree is decoded
+                    // breadth first, so a large one can stop early.
+                    if !inspectNestedArchives, !responseTypeOnly, !insideRecords, try isRecord(keys, objects: objects) {
+                        insideRecords = true
+                        defer { insideRecords = false }
+                        output.append(try records(keys: keys, entries: entries, objects: objects, stack: stack, depth: depth))
+                        continue
                     }
                     guard keys.count < (100_000 - work.count) / 2 else { throw Self.invalid("pending work limit exceeded") }
                     work.append(.dictionary(keys.count))

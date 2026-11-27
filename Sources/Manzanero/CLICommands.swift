@@ -335,8 +335,9 @@ extension ManzaneroCLI {
             A tree of more than --max-nodes nodes (default \(TreeBound.defaultNodes), at most \(TreeBound.maximumNodes)), or deeper \
             than \(TreeBound.maximumDepth) levels, is returned in part: the first nodes in the tree's own order (breadth first, so \
             every listed node's parent is listed), with truncated true and a truncation object (maxNodes, nodesKept, totalNodes, \
-            depthLimited, note); each listed node that lost children says how many in childrenOmitted. An element missing from \
-            a truncated tree may be in the part left out. Commands that look an element up (press, scroll, set-value, wait, fill, \
+            depthLimited, valueLimited, note); each listed node that lost children says how many in childrenOmitted. A tree \
+            of more values than one read decodes ends where that budget does, with valueLimited true; no --max-nodes reads \
+            more of it. An element missing from a truncated tree may be in the part left out. Commands that look an element up (press, scroll, set-value, wait, fill, \
             slider, detect-layout, handoff --until) never do so in part of a tree: they read it whole, up to \
             \(TreeBound.maximumNodes) nodes, or refuse.
             """)

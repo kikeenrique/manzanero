@@ -136,7 +136,7 @@ struct AccessibilitySnapshotTests {
         #expect(bounded.nodes[2].children.count == 209 && bounded.nodes[2].childrenOmitted == 91)
         #expect(bounded.nodes.last?.token.objectID == 1208)
         let truncation = try #require(bounded.truncation)
-        #expect(truncation == AccessibilitySnapshot.Truncation(maxNodes: 512, nodesKept: 512, totalNodes: 603, depthLimited: false,
+        #expect(truncation == AccessibilitySnapshot.Truncation(maxNodes: 512, nodesKept: 512, totalNodes: 603, depthLimited: false, valueLimited: false,
                                                                note: truncation.note))
         #expect(truncation.note.contains("first 512 nodes") && truncation.note.contains("of 603") && truncation.note.contains(TreeBound.option))
         // The same tree within its bound: whole and unmarked.
