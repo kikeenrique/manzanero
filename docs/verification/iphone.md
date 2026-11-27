@@ -1065,3 +1065,39 @@ Asked with `HandleCommand`, `device select` answers status 5 (started) for both 
 So the device route holds, at about 20 s a capture of which the app is presumably stopped for most (inferred: an attach stops the process first and `lldb` then loads its images; the stop itself was not timed on the phone), and with one rule beyond the simulator's: `lldb` must never end while a device attach is in progress, by quitting or by a failed command in `--batch`. The probe was left running in front on its default screen.
 
 Later: the `views` command built on this route is on the branch `research/views`, not on `main` ([roadmap](../roadmap.md#not-built)).
+
+## Trees past 512 nodes and past the decoder's value budget on the phone, 2026-11-27
+
+**2026-11-27, evening**, the iPhone 13 mini (iOS 27.2.1, on its cable, display on, no passcode), Xcode 27.2 (27B52), macOS 27.2.1, every command on the tool's own tunnel (`serviceDirectory: own-tunnel`, `ownTunnelLink: cable`). The probe installed on the phone was a build from before its many-elements screen: `launch … -- -ProbeMany 600` failed once with CoreDevice error 10004 and then launched the default screen. The current probe was installed with `build-run` (the signing assets already on the Mac, no provisioning option) and launched with `launch --relaunch … -- -ProbeMany <n>`.
+
+| Screen | Command | Result |
+| --- | --- | --- |
+| 600 labels | `tree` | 512 nodes, `truncated: true`, `nodesKept` 512, `totalNodes` 635, `depthLimited: false`, `valueLimited: false`; `childrenOmitted` 21, 50, 50 and 1; neither the deep button nor the last label listed. 319 KB |
+| 600 labels | `tree --max-nodes 2048` | 635 nodes, `truncated: false`; the deep button and `probe.many.item.600` listed. 395 KB |
+| 600 labels | `press --id probe.many.deep` | `accepted`; the next tree read the label "Presses: 1" |
+| 600 labels | `wait --id probe.many.item.600 --until present` | Met, 4.4 s |
+| 600 labels | `press --id probe.many.item.600` | Refused, nothing sent: not visible (below the screen), the guard every press has |
+| 1,500 labels | `tree`, `tree --max-nodes 2048`, `press --id probe.many.deep` | 512 of 1,553; all 1,553 (968 KB); `accepted` |
+| 2,500 labels | `tree --max-nodes 2048`, the first read after the launch | 1,730 nodes in 13 s, `truncated: true`, `nodesKept` 1730, `totalNodes` 2573, `valueLimited: true`. 1.08 MB. Before the decoder stopped early this snapshot was refused whole |
+| 2,500 labels | `wait --id probe.many.item.1 --until present`, twice | Refused (the second in 10 s), `ambiguous-or-missing-target`, `inputSent: none`: "The application's accessibility tree has more values than one read decodes (100000) …" |
+| 2,500 labels | `press --id probe.many.deep`, the second time | Refused the same way in 9 s, nothing sent |
+| 2,500 labels | `tree` and `tree --max-nodes 2048`, four reads in all, and one `press` | "Accessibility socket deadline exceeded", on both of a tree's two attempts (about 13 s each in the later reads); nothing sent |
+| 3,500 labels | A `wait`, two trees and a `press` | The same deadline, every one (the wait after 4.3 s, at the session's start) |
+
+So the phone matches the simulator up to 1,553 nodes, and a tree past the value budget is listed in part and refused by lookups there too. At 2,500 labels the phone answered four commands of nine, and at 3,500 none: each read of such a screen takes the phone about ten seconds, and the failures were at a request's own deadline, at the session's start or before the snapshot, not in the decoder. Which request ran out was not isolated. After the 3,500-label run the probe was relaunched without options and a tree of its 15 nodes read in 3 s; `reports list` had no `axauditd` report newer than that afternoon's.
+
+## `settings --hardware-keyboard` with a web input focused on the phone, 2026-11-27
+
+The same phone, session and versions, the probe launched with `-ProbeWeb YES` (its own `WKWebView`, a local page). `press --label "Web field" --index 2` was `accepted` and focused the input: the screenshot showed the software keyboard with the web form's accessory bar (previous, next, done) above it, and the app's tree (`tree --pid <probe>`, 114 nodes) had the keys, "Q" `visible: true`.
+
+One batch: `[["settings","--hardware-keyboard","on"],["screenshot",…],["tree","--pid","<probe>","--max-nodes","2048"],["type","hola web","--layout","spanish-iso"],["screenshot",…],["tree","--max-nodes","2048"],["settings","--hardware-keyboard","off"]]`. Exit 0, `completed`.
+
+| Step | Observed |
+| --- | --- |
+| `on` | `status: on`, `listedOnItsConnection: true` |
+| The looks while held | No software keyboard; the accessory bar alone, at the bottom edge; the field focused with its caret. The keys in the app's tree at y 863, `visible: false` |
+| `type "hola web"` | `dispatched`; the field and the probe's readout held "Hola web" ("Last: web-field:Hola web"): iOS capitalised the first letter of the field's text |
+| `off` | `released`, `releasedBy: off-step`, `release: connection-closed`, `releaseVerified: false`, about 8.8 s held |
+| A look after the batch | The software keyboard back by itself on the focused field, with predictions for its text; "q" at y 526, `visible: true` |
+
+So a web input behaves as the SwiftUI field did, with one difference on the screen: the web form's accessory bar stays while the keyboard is away. The probe was relaunched without options and left in front on its default screen.
