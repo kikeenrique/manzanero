@@ -39,13 +39,13 @@ struct SimulatorHardwareKeyboardTests {
         #expect(!DeviceQuarantine.canLeaveInputHeld(SimulatorHardwareKeyboard.operation))
     }
 
-    @Test func aPhysicalDeviceIsRefusedBeforeContact() throws {
+    /// A device's bare on and off parse (they are batch steps) and are its
+    /// own command, not the simulator's call.
+    @Test func aPhysicalDeviceParsesToItsOwnCommand() throws {
         for state in ["on", "off"] {
-            let failure = try #require(throws: CommandFailure.self) {
-                try request(["settings", "--hardware-keyboard", state, "--device", Self.device])
-            }
-            #expect(failure.code == .unsupportedOperation && failure.inputSent == .none)
-            #expect(failure.description.contains("is for a simulator"))
+            let parsed = try request(["settings", "--hardware-keyboard", state, "--device", Self.device])
+            guard case .hardwareKeyboard(let keyboard) = parsed else { Issue.record("Parsed as \(parsed)"); continue }
+            #expect(keyboard.on == (state == "on") && keyboard.seconds == nil && keyboard.target.platform == .physical)
         }
     }
 

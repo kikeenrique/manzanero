@@ -128,6 +128,9 @@ func summary(_ request: CommandRequest) -> [String] {
         return [slider.target.platform.rawValue, slider.target.identifier, SliderCommand.operation, slider.selector.text, String(slider.percent)]
     case .tapIfHidden(let tap):
         return summary(tap.locate) + [TapIfHiddenCommand.option]
+    case .hardwareKeyboard(let keyboard):
+        return [keyboard.target.platform.rawValue, keyboard.target.identifier, HardwareKeyboardCommand.operation, keyboard.on ? "on" : "off"]
+            + option(HardwareKeyboardCommand.secondsOption, keyboard.seconds.map(String.init))
     }
 }
 

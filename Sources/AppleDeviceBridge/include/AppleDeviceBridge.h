@@ -175,13 +175,43 @@ typedef void (^ADCDigitizerSink)(const uint8_t *report);
 /// Callbacks run synchronously on the calling thread and are never retained.
 int ADCRunDigitizerSchedule(const uint64_t *nanoseconds, const uint8_t *reports, size_t count,
                             ADCInputShouldStop shouldStop, ADCDigitizerSink sendReport);
-/// Experiment, opt-in checks only: lists a physical device's Universal HID
-/// services and, when `create` is set, asks it to create a keyboard service
-/// (Generic Desktop, Keyboard) in the touch-pad request's shape, keeps the
-/// connection open for `holdSeconds` and lists the services again. No key
-/// is sent. `report` receives the replies as text.
-int ADCProbeKeyboardService(const char *uuid, const char *version, int create, unsigned holdSeconds,
-                            char *report, size_t reportCapacity, char *error, size_t capacity);
+/// The hardware keyboard on a physical device (`settings --hardware-keyboard`):
+/// a keyboard service of the tool's own (Generic Desktop, Keyboard) that the
+/// device's Universal HID service creates on request, in the touch-pad
+/// request's shape. While the connection that created it is open, iOS counts
+/// a hardware keyboard as attached; when it closes, for whatever reason (a
+/// close, the process's exit), the device takes the service away. No key is
+/// ever sent through it: the tool's keys go through Apple's own keyboard
+/// service as before.
+#define ADCKeyboardServiceID 0x701ULL
+/// The product name asked for; the device lists it as "CD-Manzanero keyboard".
+#define ADCKeyboardServiceProduct "Manzanero keyboard"
+/// Opens a Universal HID connection, creates the service, waits for a
+/// barrier and requires the device's own list to show it. Zero with an
+/// owner that holds the connection; any other status: nothing is held and
+/// the connection, if one was made, is closed.
+int ADCOpenKeyboardService(const char *uuid, const char *version, uint64_t *serviceID, void **owner,
+                           char *error, size_t errorCapacity);
+/// 1 while the owner's connection is open and has reported no error.
+int ADCKeyboardServiceIsOpen(void *owner);
+/// Closes the connection, which takes the service away, and consumes owner.
+void ADCCloseKeyboardService(void *owner);
+/// Read-only: the Universal HID services a physical device lists, read on a
+/// connection of its own that creates nothing; `sink` (may be NULL) gets one
+/// call per service, and `keyboardListed` says whether the tool's keyboard
+/// service is among them. Returns zero. A service created on another
+/// connection is not in this list, even while it is held: the device lists
+/// its own services and those created on the asking connection only. So
+/// this cannot tell whether a keyboard service is held elsewhere; the opt-in
+/// check uses it.
+int ADCListUniversalHIDServices(const char *uuid, const char *version, void (^sink)(uint64_t serviceID, const char *product),
+                                int *keyboardListed, char *error, size_t errorCapacity);
+/// The checks those calls make on a reply, for tests: whether a
+/// createService reply created the keyboard service (1 or 0), and, for a
+/// connectedServices reply, -1 when it is not a valid list, else whether the
+/// keyboard service is listed (1 or 0), calling `sink` (may be NULL) per service.
+int ADCKeyboardServiceCreated(const void *reply);
+int ADCForEachUniversalHIDService(const void *reply, void (^sink)(uint64_t serviceID, const char *product));
 /// The same schedule sent to a touch-pad service created for the call on a
 /// physical device's Universal HID service: the Apple TV remote's surface.
 int ADCPerformCancellableRemoteTouch(const char *uuid, const char *version,

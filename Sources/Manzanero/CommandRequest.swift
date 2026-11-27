@@ -54,6 +54,9 @@ enum CommandRequest: Sendable, Equatable {
     /// `press --tap-if-hidden`: the press's guards read, then a tap at the
     /// element's frame centre (`TapIfHiddenCommand`).
     indirect case tapIfHidden(TapIfHiddenCommand)
+    /// `settings --hardware-keyboard` held for a while: on a device always,
+    /// on a simulator in its timed form (`HardwareKeyboardCommand`).
+    case hardwareKeyboard(HardwareKeyboardCommand)
 }
 
 /// A wrapped Apple tool invocation and the operation it implements.
@@ -128,6 +131,7 @@ extension CommandRequest {
         case .fill(let fill): (fill.target.platform.rawValue, fill.target.identifier, FillCommand.operation)
         case .slider(let slider): (slider.target.platform.rawValue, slider.target.identifier, SliderCommand.operation)
         case .tapIfHidden(let tap): (tap.target.platform.rawValue, tap.target.identifier, "press")
+        case .hardwareKeyboard(let keyboard): (keyboard.target.platform.rawValue, keyboard.target.identifier, HardwareKeyboardCommand.operation)
         case .decodeArchive, .ocr, .devices, .createSimulator, .doctor, .keyboardLayouts: nil
         }
     }
@@ -165,6 +169,20 @@ extension CommandRequest {
         case .fill(let fill): fill.target.platform == .simulator ? "simulator input" : "physical input"
         case .slider(let slider): slider.target.platform == .simulator ? "simulator input" : "physical input"
         case .tapIfHidden(let tap): tap.target.platform == .simulator ? "simulator input" : "physical input"
+        // It owns a connection (or a simulator's setting) until it ends: an
+        // interrupt must let it go before the process exits.
+        case .hardwareKeyboard: "hardware keyboard"
+        default: nil
+        }
+    }
+
+    /// A batch's hardware-keyboard switch: true for `settings
+    /// --hardware-keyboard on`, false for `off`, on either platform; nil for
+    /// any other step, the timed form included.
+    var hardwareKeyboardSwitch: Bool? {
+        switch self {
+        case .hardwareKeyboard(let keyboard) where keyboard.seconds == nil: keyboard.on
+        case .simulatorInput(let input) where input.operation == SimulatorHardwareKeyboard.operation: input.operands.first == "on"
         default: nil
         }
     }

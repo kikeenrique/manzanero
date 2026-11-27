@@ -5,7 +5,9 @@ Five commands that change or read a target's state through Apple's `devicectl`, 
 ```sh
 manzanero rotate landscape-left --simulator <UUID>          # portrait, portrait-upside-down, landscape-left, landscape-right
 manzanero settings --appearance dark --text-size accessibility-large --increase-contrast on --reduce-motion off --simulator <UUID>
-manzanero settings --hardware-keyboard on --simulator <UUID>   # simulators only; off puts it back
+manzanero settings --hardware-keyboard on --simulator <UUID>   # a simulator: stays on; off puts it back
+manzanero settings --hardware-keyboard on --hardware-keyboard-seconds 120 --device <UDID>   # a device: held 120 s, or until Ctrl-C
+manzanero batch --device <UDID> '[["settings","--hardware-keyboard","on"],["fill","--id","name","Ada"],["settings","--hardware-keyboard","off"]]'
 manzanero location 40.4168,-3.7038 --simulator <UUID>
 manzanero location --simulator <UUID> -- -33.8688,151.2093  # a coordinate that begins with '-' goes after --
 manzanero location --clear --simulator <UUID>
@@ -24,7 +26,7 @@ MCP: `device_settings` (`operation`: `rotate`, `settings`, `location`, `status-b
 | `settings --voiceover on\|off` | `device settings voiceover --enable` / `--disable` | Alone, in a call of its own (since 2026-11-23). VoiceOver changes how every touch is taken, so turn it off again after a check |
 | `settings --standby show\|hide` | `device settings standby --show` / `--hide` | Alone, in a call of its own (since 2026-11-23); `--standby-seconds 1…600` with `show` keeps StandBy up that long and waits (devicectl's own timeout is set 30 s longer). Apple presents StandBy only from the lock screen |
 | `settings --biometrics on\|off\|state` | `device settings biometrics --enable` / `--disable` / no switch | Alone, in a call of its own (since 2026-11-24). `on` enrols Face ID (or Touch ID), so an app's biometric prompt can appear, for example to be answered by a person in a `handoff`; `off` removes it; `state` reads each type and whether it is enabled, read-only (MCP `read_settings` with `biometrics: true`). On a simulator only, `match` and `nomatch` answer the prompt on its screen with a matching or a non-matching face (or finger): `simctl spawn <UUID> notifyutil -p com.apple.BiometricKit_Sim.fingerTouch.<outcome> -p com.apple.BiometricKit_Sim.pearl.<outcome>`, the notifications the simulator's BiometricKit listens for; a device is refused, since its sensor takes only a real face. A failed match leaves Face ID's own alert, in `LocalAuthenticationUIService`'s tree with identifiers that do not depend on the language: `com.apple.localauthentication.ax.authentication.button.cancel` and `….button.try-again`, pressed with `--pid` of that process |
-| `settings --hardware-keyboard on\|off` | Not devicectl: CoreSimulator's own call | Simulators only, alone in a call of its own (since 2026-11-26); a device is refused before it is contacted. See [below](#a-simulated-hardware-keyboard). MCP `device_settings` with `hardware_keyboard` |
+| `settings --hardware-keyboard on\|off` | Not devicectl: CoreSimulator's own call on a simulator; on a device a keyboard service of the tool's own | Alone, in a call of its own. On a simulator a state that stays (since 2026-11-26, [below](#a-simulated-hardware-keyboard)); on a device only while held, with `--hardware-keyboard-seconds` or as a pair of `batch` steps (since 2026-11-27, [below](#a-hardware-keyboard-on-a-device)). MCP `device_settings` with `hardware_keyboard` on a simulator; on a device, the steps of `run_batch` |
 | `location` | `device simulate location coordinate` / `clear` | Decimal degrees, latitude −90…90 and longitude −180…180 |
 | `status-bar` | `device simulate statusBar override` / `clear`, simulators only: the iPhone 13 mini answered that the capability is not supported, so a device is refused before it is contacted | `--time` (text), `--battery-level 0…100`, `--battery-state draining\|charging\|charged`, `--wifi-bars 1…3`, `--cellular-bars 1…5` (each also sets its mode to active), `--data-network` (hide, wifi, hotspot, 1x, GPRS, Edge, UMTS, 4G, LTE, LTEA, LTEPlus, 5G, 5GPlus, 5GUWB, 5GUC) |
 | `clipboard` | `device pasteboard paste` | The first item's text, at most 1 MiB, with `contentType` and `bytes`; `empty: true` when there is nothing. devicectl writes the text to its stdout and its JSON to a file of the run, which is deleted afterwards |
@@ -40,9 +42,36 @@ Every command has a `--dry-run` plan, the invocation above, and each value is ch
 - Settings › General › Keyboard lists a Hardware Keyboard page while it is on.
 - It stays on until `off` or until the simulator shuts down; a reboot starts with it off. CoreSimulator has no call that reads it, so the result says `stateReadable: false`; with it on, a focused field's keyboard elements are in the tree but below the screen and not `visible`.
 - The call is `-[SimDevice setHardwareKeyboardEnabled:keyboardType:error:]`; the simulator's CoreSimulatorBridge turns it into GraphicsServices' attach call, with the byte as the HID standard keyboard type (0 ANSI, 1 ISO, 2 JIS). The tool sends 0. The byte does not change what keys type: with each of the three the simulator applied the ISO table ([simulator input](simulator-input.md#keyboard-layouts)), so it is not offered as an option. `doctor` lists it as `simulator-hardware-keyboard`.
-- A physical device is refused before it is contacted. A phone's Universal HID service does create a keyboard service on request, and iOS then counts a hardware keyboard as attached while that connection is held ([record](../verification/iphone.md#a-keyboard-service-created-on-the-phone-and-no-software-keyboard-to-hide)), but no command is built on it.
+- The held forms of the [next section](#a-hardware-keyboard-on-a-device) work on a simulator too: `--hardware-keyboard-seconds` switches it on, waits and switches it off, and in a `batch` an `on` is switched off again at its `off` step, the end of the batch, a failed step or a cancellation. A bare `on` or `off` outside a batch keeps the meaning above.
 
 Observed on an iPhone simulator ([record](../verification/simulators.md#a-simulated-hardware-keyboard-hides-the-software-keyboard)) and an iPad simulator ([record](../verification/simulators.md#a-simulated-hardware-keyboard-on-an-ipad-simulator-2026-11-27)).
+
+## A hardware keyboard on a device
+
+A physical iPhone or iPad has no such setting. Its Universal HID service creates a keyboard service on request, and iOS counts a hardware keyboard as attached for as long as the connection that created it stays open; when the connection closes, for whatever reason, the device takes the service away and the software keyboard is back. So on a device the state lasts only while a command holds that connection, in one of two forms:
+
+- **In the foreground**: `settings --hardware-keyboard on --hardware-keyboard-seconds <1…600> --device <UDID>` holds it for that many seconds, printing a line on stderr when it is on, then lets it go and prints its receipt. SIGINT or SIGTERM (Ctrl-C) lets it go sooner and exits 130 or 143, as other commands that own something on a device do. Meanwhile other commands, from this terminal's neighbours or an agent in another process, act on the device as usual.
+- **In a batch**: `["settings","--hardware-keyboard","on"]` holds it while the following steps run and `["settings","--hardware-keyboard","off"]` lets it go; the end of the batch, a failed step and a cancellation also let it go. One at a time; an `off` without an `on` before it, and `--hardware-keyboard-seconds` as a step, are refused when the batch is built. This is the form for an agent (keyboard away, fill a form, keyboard back), and from MCP the only one: `run_batch` takes the two steps, and `device_settings` refuses `hardware_keyboard` on a device.
+
+A bare `on` or `off` on a device outside a batch is refused before it is contacted (exit 64): the state would end with the command that set it, and there is no state left for another process to switch off.
+
+While it is on:
+
+- iOS shows no software keyboard: a focused field loses its keyboard and keeps its caret, and a field focused later gets none. Its key elements stay in a tree below the screen, `visible: false`. When it is let go, the keyboard comes back by itself on a field that still has focus.
+- An app lays itself out as if no keyboard were on screen, so a check of keyboard avoidance sees other behaviour.
+- `type`, `set-value`, `fill` (by either route) and `key` enter text as before: the tool's keys still go through Apple's own `CoreDevice keyboard` service. Nothing is ever typed through the created service.
+- Settings › General › Keyboard shows a Hardware Keyboard page. Its keyboard type and layouts are the device's own settings; this command does not touch them, and what is chosen there stays after the service is gone ([record](../verification/iphone.md#the-hardware-keyboards-type-row-and-a-layout-after-the-service-is-gone-2026-11-27)).
+
+How it is held and let go:
+
+- Opening it is `ADCOpenKeyboardService`: a Universal HID connection, `createService` for a keyboard (Generic Desktop 1, Keyboard 6; `_ServiceID` 0x701, product `Manzanero keyboard`, which the device lists as `CD-Manzanero keyboard`), a barrier, and the service list read on that connection must show it (`listedOnItsConnection: true`), or the connection is closed and nothing is held. `doctor` lists it as `hardware-keyboard`.
+- It takes no input lease, so `type`, `press` and the rest are not refused while it is held, from this process or another; a lock of its own beside the lease refuses a second holder of the same device (`device-busy`). It presses nothing, so it neither checks nor sets quarantine.
+- Letting it go is closing the connection: `release: connection-closed`, `releaseVerified: false`. The Mac cannot read the end back, because the device lists a created service only on the connection that created it: a list read on another connection does not show it even while it is held. What shows it is the screen: a focused field's software keyboard comes back by itself (in a batch, `["wait","--label","q","--until","visible"]` after the `off` on a Latin keyboard). A connection that the device or the link closed earlier ends the foreground form with `releasedBy: connection-lost` (exit 1). A process that dies holding it closes the connection with it, so nothing is left on the device.
+- An Apple TV and an Apple Watch are refused before the service is asked for.
+
+`--dry-run` plans each form without contacting the device; in a batch the receipt has a `hardwareKeyboard` entry per `on` with its steps, how it was let go, and how long it was held.
+
+Observed on the iPhone 13 mini in the probe's SwiftUI form: the foreground form to its deadline with `type` from a second process, an interrupt, a batch with `fill` and a screenshot inside, and a batch that failed in the middle ([record](../verification/iphone.md#settings---hardware-keyboard-on-the-phone-2026-11-27)).
 
 ## Observed on the simulator
 

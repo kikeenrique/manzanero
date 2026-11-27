@@ -72,6 +72,27 @@ final class DeviceLeaseRegistry: Sendable {
         return DeviceLease(registry: self, key: key)
     }
 
+    /// A lock of its own beside the device's lease, for a state that one
+    /// holder at a time may keep and that sends no input (the hardware
+    /// keyboard's service, `purpose` `hardware-keyboard`). Refused while held
+    /// by any process, this one included; it is not the lease, so input from
+    /// this and other processes goes on meanwhile. Quarantine neither refuses
+    /// it nor follows from it: its holder presses nothing, and the device
+    /// ends its state when the holder's connection closes, crash included.
+    func exclusive(device: String, purpose: String) throws -> DeviceLease {
+        guard !purpose.isEmpty, purpose.unicodeScalars.allSatisfy({ CharacterSet.lowercaseLetters.contains($0) || $0 == "-" }) else {
+            throw CommandFailure(.internal, "Invalid lock purpose; nothing sent.", inputSent: .none)
+        }
+        let key = try Self.key(device) + "." + purpose
+        try entries.withLock { entries in
+            guard entries[key] == nil else {
+                throw CommandFailure(.deviceBusy, "This process already holds the device's \(purpose); nothing sent.", inputSent: .none)
+            }
+            entries[key] = Entry(descriptor: try open(key: key, operation: purpose, marksStaleOwner: false), holders: 1)
+        }
+        return DeviceLease(registry: self, key: key)
+    }
+
     /// Marks `device` after an input whose release is unknown. Returns false
     /// when the mark could not be written.
     @discardableResult
@@ -178,7 +199,7 @@ final class DeviceLeaseRegistry: Sendable {
         return device.uppercased()
     }
 
-    private func open(key: String, operation: String) throws -> Int32 {
+    private func open(key: String, operation: String, marksStaleOwner: Bool = true) throws -> Int32 {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                     attributes: [.posixPermissions: 0o700])
@@ -209,7 +230,7 @@ final class DeviceLeaseRegistry: Sendable {
                 // A note under a free lock was left by an owner that exited
                 // without releasing. If it was sending input, its contacts,
                 // keys or buttons may still be held.
-                if let stale = Self.readHolder(descriptor),
+                if marksStaleOwner, let stale = Self.readHolder(descriptor),
                    !Self.streamOperations.contains(where: { stale.hasSuffix(", \($0)") }) {
                     _ = mark(key, reason: "the previous owner (\(stale)) exited without releasing the device")
                 }

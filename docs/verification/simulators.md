@@ -578,3 +578,14 @@ So the iPad simulator behaves as the iPhone simulator does: the software keyboar
 **Larger screens.** With 1,500 labels (1,553 nodes) `tree` returned 512 of 1,553, `tree --max-nodes 2048` all 1,553 (969 KB), and `press --id probe.many.deep` was `accepted`. With 2,000 labels the simulator's full-depth snapshot and its depth-10 retries came back empty for 12 s and `tree --max-nodes 2048` was refused; a `press` then got no answer from the simulator within its 5 s request timeout. With 2,200 labels (about 2,250 nodes) the snapshot arrived and was refused by the archive decoder, `press` included: "value limit exceeded: more than 100000 values". With 2,500 and 3,500 labels the simulator answered nothing within its time budget. On a screen of 600 labels just launched, one full-depth snapshot came back empty and the tree was read at depth 10 (`shallowSnapshot`); the next reads were whole.
 
 So the bound behaves as built: a larger tree is listed in part from its top with the count of what was left out, `--max-nodes` reads it whole, and the selector commands find elements past the 512th node. What stops a read before the 2048 nodes is the simulator's own time budget and the decoder's 100,000 values. The refusal of a tree past 2048 nodes by the selector commands is unit-tested only: no screen reached it here without being refused first by one of those budgets. The probe was relaunched without options afterwards.
+
+## The held forms of `settings --hardware-keyboard` on a simulator, 2026-11-27
+
+**2026-11-27, about 15:10 local time**, `manzanero-research-phone` (iOS 27.2), macOS 27.2.1 (26B131), Xcode 27.2 (27B52), with the build that gives a device `settings --hardware-keyboard` in two held forms and maps them onto the simulator's own call ([guide](../guides/device-settings.md#a-hardware-keyboard-on-a-device)). The probe's SwiftUI form, its field pressed and the software keyboard up (`q` `visible: true`). The simulator was not restarted.
+
+| Command | Observed |
+| --- | --- |
+| `batch` `settings --hardware-keyboard on`, `tree --max-nodes 2048`, `fill --id probe.swiftui.field Sim`, `settings --hardware-keyboard off`, `wait --label q --until visible --timeout 10` | Exit 0, `completed`; the tree had `q` `visible: false`; the `off` step `release: switched-off`; the wait met with `q` visible |
+| `settings --hardware-keyboard on --hardware-keyboard-seconds 3` | `status: released`, `releasedBy: deadline`, `release: switched-off`. A tree read at once still had `q` `visible: false`; a `wait --label q --until visible` right after met in 0.17 s: the keyboard was still animating back |
+
+A first try of the batch failed at its `wait` because the field had been pressed before the relaunched probe was up, so no keyboard had been showing; the keyboard was switched on and off as above all the same. The simulator was left with its hardware keyboard off (the last call made was off) and the probe relaunched without options.

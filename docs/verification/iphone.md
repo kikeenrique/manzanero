@@ -1002,3 +1002,30 @@ While the service was held, text went in by every route the tool has, each read 
 So a held keyboard service takes away the software keyboard the phone shows in a SwiftUI field: at once from a field that already has focus, which keeps its caret, and from a field focused afresh, and the keyboard's elements stay in the tree below the screen and not `visible`, as on a simulator ([record](simulators.md#a-simulated-hardware-keyboard-hides-the-software-keyboard)). When the connection closes, the keyboard comes back by itself on the focused field, without a new focus. The keys the tool types still go through Apple's own `CoreDevice keyboard` service and arrive.
 
 **Nothing left behind.** The check's listing, read on its own afterwards (no `MANZANERO_KEYBOARD_SERVICE_CREATE`), named the device's five services and no `CD-Manzanero keyboard`; while held, the list had had it as a sixth (`_ServiceID` 1793), and the connection reported no failure through the 240 s. `reports list` afterwards had no report newer than an hour before the run.
+
+Later: a list read on another connection does not show a keyboard service even while it is held ([below](#settings---hardware-keyboard-on-the-phone-2026-11-27)), so the listing above, read afterwards on a connection of its own, could not have shown one left behind. What it shows is the device's own five services.
+
+## `settings --hardware-keyboard` on the phone, 2026-11-27
+
+**2026-11-27, from about 15:01 local time**, the same phone, session and versions as [the check above](#the-software-keyboard-and-a-held-keyboard-service-in-the-probes-swiftui-field-2026-11-27), with the build of `settings --hardware-keyboard` for a device. Only the probe's SwiftUI form (`-ProbeSwiftUI YES`), its field focused by `press --id probe.swiftui.field`, the software keyboard on screen before each run (a screenshot, and `q` at y 526 `visible: true` in a tree). No setting was changed and Settings was not opened. Each look was a screenshot and a `tree --max-nodes 2048`.
+
+**The foreground form to its deadline**, `settings --hardware-keyboard on --hardware-keyboard-seconds 60`, started in the background:
+
+| When | Observed |
+| --- | --- |
+| About 2 s after the start | stderr "Hardware keyboard on for 60 s; SIGINT or SIGTERM switches it off sooner." The keyboard gone, the caret in the field; the keys in the tree at y 863, `visible: false` |
+| Meanwhile, from a second process | `type 'Desde otro proceso' --layout spanish-iso`: `dispatched`, the field and `probe.swiftui.bound` held exactly that text, and no keyboard on the screenshot. The hold takes no input lease, so nothing refused it |
+| The deadline | Exit 0, `status: released`, `releasedBy: deadline`, `connection: closed`, `serviceID` 1793, about 61 s held |
+| Right after | The keyboard back by itself on the focused field, with predictions for its text; `q` `visible: true` |
+
+**An interrupt**: the same with `--hardware-keyboard-seconds 300`, the keyboard gone in a look 4 s after the start, then `kill -INT` to the process. It printed the signal scope's line ("Interrupted by SIGINT; stopping hardware keyboard and attempting release…") and exited 130 within the same second, with no receipt on stdout, as other commands that own something do. A look 7 s later: the keyboard back by itself.
+
+**A batch**: `[["settings","--hardware-keyboard","on"],["fill","--id","probe.swiftui.field","Lote uno"],["screenshot",…],["tree"],["settings","--hardware-keyboard","off"]]`. Exit 0, `completed`; `fill` by its `set-value` route answered `filled`; the screenshot step showed "Lote uno" in the field and no keyboard; the tree step had the keys `visible: false`; the `off` step answered `released`, `releasedBy: off-step`, after about 8.4 s held. A look afterwards: the keyboard back.
+
+**A batch that fails in the middle**: `on`, `type ' dos'`, `wait --id probe.no.such.element --until present --timeout 3`, `off`. Exit 1, `failedStep: 3` (the wait's exit 124, `no-match`), the `off` step in `notRun`; the `hardwareKeyboard` entry said `releasedBy: failed-step 3`, `offStep: null`, about 6.3 s held. The field held "Lote uno dos". The look right after caught the keyboard rising at the bottom edge, and the tree had `q` `visible: true`.
+
+**The final build, run again** after the receipts were changed (below): `--hardware-keyboard-seconds 15` exited 0 with `release: connection-closed`, `releaseVerified: false`, `listedOnItsConnection: true`; a batch `on`, `tree`, `fill … Final`, `off`, `wait --label q --until visible --timeout 10` completed, its tree with `q` `visible: false` and its wait met 1.5 s after the `off`.
+
+**What the Mac can read of the service.** The opt-in check (`KeyboardServiceProbeTests` with `MANZANERO_KEYBOARD_SERVICE_CREATE=1`, a 5 s hold) opened the service, which the list of its own connection showed, and read the list on a second connection while it was held: five services, the device's own, and no `CD-Manzanero keyboard`; the same after the close. So a created service is listed only on the connection that created it, and the Mac cannot read the release back. The first build read the list on a new connection after each release and reported `confirmed-by-listing`, which therefore proved nothing; the receipts now say `release: connection-closed` and `releaseVerified: false`, and the keyboard coming back on the screen is the check. That build's runs above are recorded with what they showed on the screen, which is unaffected.
+
+**Nothing left behind.** No `manzanero` process of these runs was left (a `mcp` server started on an earlier day was running and was left alone). `reports list` after the runs had the same reports as before them. The probe was relaunched without options and left in front on its default screen, in portrait.

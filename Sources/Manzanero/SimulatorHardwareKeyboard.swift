@@ -13,7 +13,8 @@ import Foundation
 /// reaches the simulator's CoreSimulatorBridge, which calls GraphicsServices'
 /// attach call with the byte as the HID standard keyboard type (0 ANSI, 1 ISO,
 /// 2 JIS). CoreSimulator has no matching getter, so the state is not read
-/// back. A physical device has no known route and is refused before contact.
+/// back. A physical device's hardware keyboard, and the held forms on a
+/// simulator, are `HardwareKeyboardCommand`.
 enum SimulatorHardwareKeyboard {
     static let operation = "hardware-keyboard"
     static let option = "--hardware-keyboard"
@@ -25,14 +26,6 @@ enum SimulatorHardwareKeyboard {
     static let keyboardType: UInt8 = 0
     static let call = "-[SimDevice setHardwareKeyboardEnabled:keyboardType:error:]"
     static let usage = "settings --hardware-keyboard takes on or off, alone in a call of its own; no input sent."
-
-    /// The request: refused on a physical device before any contact.
-    static func request(_ target: Target, _ state: String) throws -> CommandRequest {
-        guard target.platform == .simulator else {
-            throw CommandFailure.unsupported("settings --hardware-keyboard is for a simulator: no known interface makes a physical device count a keyboard as attached. No device was contacted.")
-        }
-        return try .input(target, operation, [state])
-    }
 
     static func validated(_ operands: [String]) throws -> [String] {
         guard operands.count == 1, states.contains(operands[0]) else { throw CommandFailure.usage(usage) }

@@ -80,6 +80,8 @@ Typing acts at the current focus. It does not focus a field, select all, inspect
 
 Tab may move focus; LF generates Return and can submit a form. Choose a non-sensitive field and inspect the result before issuing follow-up actions.
 
+The software keyboard does not need to be on screen for typing to arrive, and it can be kept away while text is entered: `settings --hardware-keyboard on` makes iOS count a hardware keyboard as attached, on a device only while a command or a `batch` holds it ([device settings](device-settings.md#a-hardware-keyboard-on-a-device)). An app then lays itself out as if no keyboard were on screen.
+
 ## Scheduling and cleanup
 
 The complete string is validated before device access. Each character maps to one or two Keyboard/Keypad HID usages; Left Shift and Left Option bracket a key that needs them, and every key is released before the next. A dead-key character is two such strokes.

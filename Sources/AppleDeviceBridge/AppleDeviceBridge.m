@@ -1335,93 +1335,205 @@ int ADCPerformTwoContactTouch(const char *uuid, const char *version, const ADCTo
     return ADCValidateAndPerformTouch(uuid, version, samples, secondPoints, count, shouldCancel, error, capacity);
 }
 
-static NSString *ADCProbeDescription(xpc_object_t value) {
-    char *text = value ? xpc_copy_description(value) : NULL;
-    NSString *result = text ? [NSString stringWithUTF8String:text] : @"no reply";
-    free(text);
-    return result ?: @"unreadable reply";
+// The hardware keyboard on a physical device (`settings --hardware-keyboard`):
+// a keyboard service of the tool's own on the device's Universal HID
+// service, kept for as long as the connection that created it is open.
+
+/// One open Universal HID connection: CoreDevice's service socket and the
+/// RemoteXPC connection on it. `status.failed` turns on when the connection
+/// reports an error.
+@interface ADCUniversalHIDConnection : NSObject
+@property(nonatomic, strong) dispatch_queue_t queue;
+@property(nonatomic, strong) xpc_connection_t connection;
+@property(nonatomic, strong) id remote;
+@property(nonatomic, strong) ADCReplyState *status;
+@property(nonatomic) ADCActivate cancel;
+@property(nonatomic) ADCReply request;
+@property(atomic) BOOL closed;
+@end
+@implementation ADCUniversalHIDConnection
+/// Cancels the RemoteXPC connection and CoreDevice's, once. The device takes
+/// away any service created on it.
+- (void)close {
+    @synchronized(self) {
+        if (self.closed) return;
+        self.closed = YES;
+    }
+    self.cancel((__bridge ADCRemote)self.remote);
+    xpc_connection_cancel(self.connection);
+}
+/// One request with its reply, or nil after the timeout.
+- (xpc_object_t)ask:(xpc_object_t)message seconds:(int64_t)seconds {
+    ADCReplyState *state = [ADCReplyState new];
+    self.request((__bridge ADCRemote)self.remote, message, self.queue, ^(xpc_object_t response) {
+        state.reply = response;
+        dispatch_semaphore_signal(state.semaphore);
+    });
+    if (dispatch_semaphore_wait(state.semaphore, dispatch_time(DISPATCH_TIME_NOW, seconds * (int64_t)NSEC_PER_SEC))) return nil;
+    return state.reply;
+}
+@end
+
+static ADCUniversalHIDConnection *ADCOpenUniversalHID(const char *uuid, const char *version, char *error, size_t capacity) {
+    if (!uuid || !version || ![[NSUUID alloc] initWithUUIDString:[NSString stringWithUTF8String:uuid]]) {
+        ADCFail(error, capacity, @"Invalid device identity; nothing sent.");
+        return nil;
+    }
+    if (ADCPrepareCoreDevice(error, capacity)) return nil;
+    ADCCreate create = dlsym(RTLD_DEFAULT, "xpc_remote_connection_create_with_connected_fd");
+    ADCHandler handler = dlsym(RTLD_DEFAULT, "xpc_remote_connection_set_event_handler");
+    ADCActivate activate = dlsym(RTLD_DEFAULT, "xpc_remote_connection_activate");
+    ADCActivate cancel = dlsym(RTLD_DEFAULT, "xpc_remote_connection_cancel");
+    ADCReply request = dlsym(RTLD_DEFAULT, "xpc_remote_connection_send_message_with_reply");
+    if (!create || !handler || !activate || !cancel || !request) {
+        ADCFail(error, capacity, @"Required Apple CoreDevice/RemoteXPC symbols are unavailable; nothing sent.");
+        return nil;
+    }
+    dispatch_queue_t queue = dispatch_queue_create("manzanero.coredevice.universal-hid", DISPATCH_QUEUE_SERIAL);
+    xpc_connection_t connection = xpc_connection_create("com.apple.CoreDevice.CoreDeviceService", queue);
+    xpc_connection_set_event_handler(connection, ^(xpc_object_t event) {});
+    xpc_connection_resume(connection);
+    xpc_object_t input = xpc_dictionary_create_empty();
+    xpc_dictionary_set_string(input, "featureIdentifier", "com.apple.coredevice.feature.remote.universalhidservice");
+    ADCReplyState *socketReply = [ADCReplyState new];
+    xpc_connection_send_message_with_reply(connection, ADCEnvelope(uuid, version, input), queue, ^(xpc_object_t reply) {
+        socketReply.reply = reply;
+        dispatch_semaphore_signal(socketReply.semaphore);
+    });
+    if (dispatch_semaphore_wait(socketReply.semaphore, dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC))) {
+        xpc_connection_cancel(connection);
+        ADCFail(error, capacity, @"Apple CoreDevice service socket request timed out; nothing sent.");
+        return nil;
+    }
+    xpc_object_t socket = socketReply.reply;
+    xpc_object_t output = socket && xpc_get_type(socket) == XPC_TYPE_DICTIONARY ? xpc_dictionary_get_dictionary(socket, "CoreDevice.output") : NULL;
+    int fd = output ? xpc_dictionary_dup_fd(output, "fileDescriptor") : -1;
+    if (fd < 0) {
+        xpc_connection_cancel(connection);
+        ADCFail(error, capacity, @"Apple CoreDevice refused the Universal HID service socket; nothing sent.");
+        return nil;
+    }
+    ADCRemote remote = create(fd, queue, xpc_dictionary_get_uint64(output, "remoteXPCVersionFlags"), 0);
+    if (!remote) {
+        close(fd); xpc_connection_cancel(connection);
+        ADCFail(error, capacity, @"Apple RemoteXPC connection creation failed; nothing sent.");
+        return nil;
+    }
+    ADCUniversalHIDConnection *owner = [ADCUniversalHIDConnection new];
+    owner.queue = queue;
+    owner.connection = connection;
+    owner.remote = CFBridgingRelease(remote);
+    owner.cancel = cancel;
+    owner.request = request;
+    ADCReplyState *status = [ADCReplyState new];
+    owner.status = status;
+    handler(remote, ^(xpc_object_t event) { if (xpc_get_type(event) == XPC_TYPE_ERROR) status.failed = YES; });
+    activate(remote);
+    return owner;
 }
 
-int ADCProbeKeyboardService(const char *uuid, const char *version, int create, unsigned holdSeconds,
-                            char *report, size_t reportCapacity, char *error, size_t capacity) {
+/// The keyboard service's request: the touch-pad request's shape with the
+/// keyboard's usage (Generic Desktop 1, Keyboard 6).
+static xpc_object_t ADCKeyboardServiceCreateRequest(void) {
+    xpc_object_t description = xpc_dictionary_create_empty(), pairs = xpc_array_create_empty(), pair = xpc_dictionary_create_empty();
+    xpc_dictionary_set_int64(pair, "DeviceUsagePage", 1);
+    xpc_dictionary_set_int64(pair, "DeviceUsage", 6);
+    xpc_array_append_value(pairs, pair);
+    xpc_dictionary_set_uint64(description, "_ServiceID", ADCKeyboardServiceID);
+    xpc_dictionary_set_uint64(description, "PrimaryUsagePage", 1);
+    xpc_dictionary_set_uint64(description, "PrimaryUsage", 6);
+    xpc_dictionary_set_string(description, "Product", ADCKeyboardServiceProduct);
+    xpc_dictionary_set_value(description, "DeviceUsagePairs", pairs);
+    xpc_object_t arguments = xpc_dictionary_create_empty();
+    xpc_dictionary_set_value(arguments, "_0", description);
+    return ADCUniversalRequest("createService", arguments);
+}
+
+int ADCKeyboardServiceCreated(const void *reply) {
+    xpc_object_t value = (__bridge xpc_object_t)reply;
+    return value && xpc_get_type(value) == XPC_TYPE_DICTIONARY &&
+        !xpc_dictionary_get_value(value, "error") && !xpc_dictionary_get_value(value, "errorContainer") &&
+        !xpc_dictionary_get_value(value, "CoreDevice.error") &&
+        xpc_dictionary_get_uint64(value, "serviceID") == ADCKeyboardServiceID;
+}
+
+/// Whether one listed service is the tool's keyboard: the device lists it
+/// under its product name with CoreDevice's "CD-" in front.
+static BOOL ADCIsToolKeyboard(const char *product) {
+    if (!product) return NO;
+    size_t length = strlen(product), suffix = strlen(ADCKeyboardServiceProduct);
+    return length >= suffix && strcmp(product + length - suffix, ADCKeyboardServiceProduct) == 0;
+}
+
+int ADCForEachUniversalHIDService(const void *reply, void (^sink)(uint64_t serviceID, const char *product)) {
+    xpc_object_t value = (__bridge xpc_object_t)reply;
+    if (!value || xpc_get_type(value) != XPC_TYPE_DICTIONARY || !ADCValidHIDReply(value)) return -1;
+    xpc_object_t services = xpc_dictionary_get_array(value, "connectedServices");
+    if (!services || xpc_array_get_count(services) > 128) return -1;
+    int listed = 0;
+    for (size_t i = 0; i < xpc_array_get_count(services); i++) {
+        xpc_object_t descriptor = xpc_array_get_value(services, i);
+        if (xpc_get_type(descriptor) != XPC_TYPE_DICTIONARY) continue;
+        xpc_object_t identifier = xpc_dictionary_get_value(descriptor, "_ServiceID");
+        uint64_t number = identifier && xpc_get_type(identifier) == XPC_TYPE_UINT64 ? xpc_uint64_get_value(identifier) : 0;
+        const char *product = xpc_dictionary_get_string(descriptor, "Product");
+        if (ADCIsToolKeyboard(product)) listed = 1;
+        if (sink) sink(number, product ?: "");
+    }
+    return listed;
+}
+
+int ADCOpenKeyboardService(const char *uuid, const char *version, uint64_t *serviceID, void **owner, char *error, size_t capacity) {
     @autoreleasepool {
-        if (report && reportCapacity) report[0] = 0;
-        if (!uuid || !version || ![[NSUUID alloc] initWithUUIDString:[NSString stringWithUTF8String:uuid]] || holdSeconds > 900)
-            return ADCFail(error, capacity, @"Invalid keyboard service probe request.");
-        if (ADCPrepareCoreDevice(error, capacity)) return 1;
-        ADCCreate createConnection = dlsym(RTLD_DEFAULT, "xpc_remote_connection_create_with_connected_fd");
-        ADCHandler handler = dlsym(RTLD_DEFAULT, "xpc_remote_connection_set_event_handler");
-        ADCActivate activate = dlsym(RTLD_DEFAULT, "xpc_remote_connection_activate");
-        ADCActivate cancel = dlsym(RTLD_DEFAULT, "xpc_remote_connection_cancel");
-        ADCReply request = dlsym(RTLD_DEFAULT, "xpc_remote_connection_send_message_with_reply");
-        if (!createConnection || !handler || !activate || !cancel || !request)
-            return ADCFail(error, capacity, @"Required Apple CoreDevice/RemoteXPC symbols are unavailable.");
-        dispatch_queue_t queue = dispatch_queue_create("manzanero.coredevice.keyboard-probe", DISPATCH_QUEUE_SERIAL);
-        xpc_connection_t connection = xpc_connection_create("com.apple.CoreDevice.CoreDeviceService", queue);
-        xpc_connection_set_event_handler(connection, ^(xpc_object_t event) {});
-        xpc_connection_resume(connection);
-        xpc_object_t input = xpc_dictionary_create_empty();
-        xpc_dictionary_set_string(input, "featureIdentifier", "com.apple.coredevice.feature.remote.universalhidservice");
-        ADCReplyState *socketReply = [ADCReplyState new];
-        xpc_connection_send_message_with_reply(connection, ADCEnvelope(uuid, version, input), queue, ^(xpc_object_t reply) {
-            socketReply.reply = reply;
-            dispatch_semaphore_signal(socketReply.semaphore);
-        });
-        if (dispatch_semaphore_wait(socketReply.semaphore, dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC))) {
-            xpc_connection_cancel(connection);
-            return ADCFail(error, capacity, @"Apple CoreDevice service socket request timed out; nothing sent.");
+        if (serviceID) *serviceID = 0;
+        if (!owner) return ADCFail(error, capacity, @"A keyboard service needs an owner to hold it; nothing sent.");
+        *owner = NULL;
+        ADCUniversalHIDConnection *hid = ADCOpenUniversalHID(uuid, version, error, capacity);
+        if (!hid) return 1;
+        xpc_object_t created = [hid ask:ADCKeyboardServiceCreateRequest() seconds:3];
+        if (hid.status.failed || !ADCKeyboardServiceCreated((__bridge const void *)created)) {
+            char *text = created ? xpc_copy_description(created) : NULL;
+            NSString *detail = text ? [[NSString stringWithUTF8String:text] substringToIndex:MIN((size_t)500, strlen(text))] : @"no reply";
+            free(text);
+            [hid close];
+            return ADCFail(error, capacity, [@"Apple Universal HID did not create a keyboard service; its connection was closed, and no key was sent. " stringByAppendingString:detail]);
         }
-        xpc_object_t socket = socketReply.reply;
-        xpc_object_t output = socket && xpc_get_type(socket) == XPC_TYPE_DICTIONARY ? xpc_dictionary_get_dictionary(socket, "CoreDevice.output") : NULL;
-        int fd = output ? xpc_dictionary_dup_fd(output, "fileDescriptor") : -1;
-        if (fd < 0) {
-            xpc_connection_cancel(connection);
-            return ADCFail(error, capacity, @"Apple CoreDevice refused the Universal HID service socket; nothing sent.");
+        xpc_object_t ready = [hid ask:ADCUniversalBarrier() seconds:3];
+        xpc_object_t listing = [hid ask:ADCUniversalRequest("connectedServices", xpc_dictionary_create_empty()) seconds:3];
+        if (hid.status.failed || !ADCValidHIDReply(ready) || ADCForEachUniversalHIDService((__bridge const void *)listing, nil) != 1) {
+            [hid close];
+            return ADCFail(error, capacity, @"The device did not list the keyboard service it created; its connection was closed, which takes the service away. No key was sent.");
         }
-        ADCRemote remote = createConnection(fd, queue, xpc_dictionary_get_uint64(output, "remoteXPCVersionFlags"), 0);
-        if (!remote) {
-            close(fd); xpc_connection_cancel(connection);
-            return ADCFail(error, capacity, @"Apple RemoteXPC connection creation failed; nothing sent.");
-        }
-        __attribute__((objc_precise_lifetime)) id remoteOwner = CFBridgingRelease(remote);
-        (void)remoteOwner;
-        ADCReplyState *status = [ADCReplyState new];
-        handler(remote, ^(xpc_object_t event) { if (xpc_get_type(event) == XPC_TYPE_ERROR) status.failed = YES; });
-        activate(remote);
-        NSMutableString *text = [NSMutableString string];
-        xpc_object_t (^ask)(xpc_object_t) = ^xpc_object_t(xpc_object_t message) {
-            ADCReplyState *state = [ADCReplyState new];
-            request(remote, message, queue, ^(xpc_object_t response) {
-                state.reply = response;
-                dispatch_semaphore_signal(state.semaphore);
-            });
-            if (dispatch_semaphore_wait(state.semaphore, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC))) return nil;
-            return state.reply;
-        };
-        [text appendFormat:@"== connectedServices before\n%@\n", ADCProbeDescription(ask(ADCUniversalRequest("connectedServices", xpc_dictionary_create_empty())))];
-        if (create) {
-            // The touch-pad request's shape with the keyboard's usage
-            // (Generic Desktop, Keyboard).
-            xpc_object_t description = xpc_dictionary_create_empty(), pairs = xpc_array_create_empty(), pair = xpc_dictionary_create_empty();
-            xpc_dictionary_set_int64(pair, "DeviceUsagePage", 1);
-            xpc_dictionary_set_int64(pair, "DeviceUsage", 6);
-            xpc_array_append_value(pairs, pair);
-            xpc_dictionary_set_uint64(description, "_ServiceID", ADCRemoteTouchServiceID + 1);
-            xpc_dictionary_set_uint64(description, "PrimaryUsagePage", 1);
-            xpc_dictionary_set_uint64(description, "PrimaryUsage", 6);
-            xpc_dictionary_set_string(description, "Product", "Manzanero keyboard");
-            xpc_dictionary_set_value(description, "DeviceUsagePairs", pairs);
-            xpc_object_t arguments = xpc_dictionary_create_empty();
-            xpc_dictionary_set_value(arguments, "_0", description);
-            [text appendFormat:@"== createService\n%@\n", ADCProbeDescription(ask(ADCUniversalRequest("createService", arguments)))];
-            [text appendFormat:@"== barrier\n%@\n", ADCProbeDescription(ask(ADCUniversalBarrier()))];
-            [text appendFormat:@"== connectedServices after create\n%@\n", ADCProbeDescription(ask(ADCUniversalRequest("connectedServices", xpc_dictionary_create_empty())))];
-            for (unsigned second = 0; second < holdSeconds && !status.failed; second++) sleep(1);
-            [text appendFormat:@"== connection failed during hold: %d\n", status.failed];
-        }
-        cancel(remote);
-        xpc_connection_cancel(connection);
-        if (report && reportCapacity) snprintf(report, reportCapacity, "%s", text.UTF8String);
+        if (serviceID) *serviceID = ADCKeyboardServiceID;
+        *owner = (void *)CFBridgingRetain(hid);
+        return 0;
+    }
+}
+
+int ADCKeyboardServiceIsOpen(void *owner) {
+    if (!owner) return 0;
+    ADCUniversalHIDConnection *hid = (__bridge ADCUniversalHIDConnection *)owner;
+    return !hid.closed && !hid.status.failed;
+}
+
+void ADCCloseKeyboardService(void *owner) {
+    if (!owner) return;
+    ADCUniversalHIDConnection *hid = CFBridgingRelease(owner);
+    [hid close];
+}
+
+int ADCListUniversalHIDServices(const char *uuid, const char *version, void (^sink)(uint64_t serviceID, const char *product),
+                                int *keyboardListed, char *error, size_t capacity) {
+    @autoreleasepool {
+        if (keyboardListed) *keyboardListed = 0;
+        ADCUniversalHIDConnection *hid = ADCOpenUniversalHID(uuid, version, error, capacity);
+        if (!hid) return 1;
+        xpc_object_t listing = [hid ask:ADCUniversalRequest("connectedServices", xpc_dictionary_create_empty()) seconds:5];
+        BOOL failed = hid.status.failed;
+        [hid close];
+        int listed = failed ? -1 : ADCForEachUniversalHIDService((__bridge const void *)listing, sink);
+        if (listed < 0) return ADCFail(error, capacity, @"Apple Universal HID did not list its services.");
+        if (keyboardListed) *keyboardListed = listed;
         return 0;
     }
 }

@@ -15,6 +15,9 @@ struct BatchCommand: Sendable, Equatable {
     /// The batch's holds (`hold` ... `release`), in order; at most one is
     /// down at a time.
     let holds: [HoldSpan]
+    /// The batch's hardware keyboards (`settings --hardware-keyboard on` ...
+    /// `off`), in order; at most one is on at a time.
+    let keyboards: [HardwareKeyboardSpan]
 
     static let maximumSteps = 30
     static let usage = "batch takes a JSON array of 1...\(maximumSteps) steps, each an array of the words of one command without its target, for example '[[\"tap\",\"0.5\",\"0.5\"],[\"wait\",\"--id\",\"done\"]]'."
@@ -56,6 +59,9 @@ struct BatchCommand: Sendable, Equatable {
                 throw CommandFailure.usage("batch step \(number): frames --stdout writes pictures to standard output, which carries the batch's receipt; save them to a directory instead. Nothing was run.")
             }
             if case .handoff = request { throw CommandFailure.usage("batch step \(number): handoff waits for a person and runs on its own, not inside a batch. Nothing was run.") }
+            if case .hardwareKeyboard(let keyboard) = request, keyboard.seconds != nil {
+                throw CommandFailure.usage("batch step \(number): \(HardwareKeyboardCommand.notInBatch) Nothing was run.")
+            }
             guard let addressed = request.addressed, addressed.device == target.identifier, addressed.platform == target.platform.rawValue else {
                 throw CommandFailure.usage("batch step \(number) (\(step[0])) does not act on the batch's device. Nothing was run.")
             }
@@ -65,6 +71,39 @@ struct BatchCommand: Sendable, Equatable {
         self.steps = steps
         self.requests = requests
         holds = try Self.holds(steps: steps, requests: requests)
+        keyboards = try Self.keyboards(requests: requests)
+    }
+
+    /// Checks the batch's hardware-keyboard steps before anything runs: one
+    /// on at a time, and an off only after an on.
+    private static func keyboards(requests: [CommandRequest]) throws -> [HardwareKeyboardSpan] {
+        var spans: [HardwareKeyboardSpan] = []
+        var open: Int?
+        for (index, request) in requests.enumerated() {
+            let number = index + 1
+            switch request.hardwareKeyboardSwitch {
+            case true?:
+                if let open {
+                    throw CommandFailure.usage("batch step \(number): settings --hardware-keyboard on while the one of step \(spans[open].step) is still on. Switch it off first. Nothing was run.")
+                }
+                spans.append(HardwareKeyboardSpan(step: number))
+                open = spans.count - 1
+            case false?:
+                guard let current = open else {
+                    throw CommandFailure.usage("batch step \(number): settings --hardware-keyboard off without an on before it in the batch; it ends that on. (On a simulator, run off alone to switch off a setting left on.) Nothing was run.")
+                }
+                spans[current].offStep = number
+                open = nil
+            case nil:
+                if let open { spans[open].stepsWhileOn.append(number) }
+            }
+        }
+        return spans
+    }
+
+    /// The hardware keyboard a step runs under, if any (1-based).
+    func keyboard(containing step: Int) -> HardwareKeyboardSpan? {
+        keyboards.first { $0.stepsWhileOn.contains(step) }
     }
 
     /// Checks the batch's holds and touch steps inside them before anything
@@ -120,10 +159,11 @@ struct BatchCommand: Sendable, Equatable {
     /// `holdFailed` says that a release at the end of the batch was not
     /// confirmed although every step succeeded.
     static func receipt(_ batch: BatchCommand, results: [[String: Any]], failedStep: Int?, dryRun: Bool,
-                        holds: [[String: Any]] = [], holdFailed: Bool = false) -> [String: Any] {
+                        holds: [[String: Any]] = [], holdFailed: Bool = false, keyboards: [[String: Any]] = [],
+                        keyboardFailed: Bool = false) -> [String: Any] {
         var receipt: [String: Any] = ["operation": "batch", "platform": batch.target.platform.rawValue, "device": batch.target.identifier,
             "stepCount": batch.steps.count, "completedSteps": failedStep.map { $0 - 1 } ?? results.count,
-            "status": failedStep == nil && !holdFailed ? (dryRun ? "planned" : "completed") : "failed",
+            "status": failedStep == nil && !holdFailed && !keyboardFailed ? (dryRun ? "planned" : "completed") : "failed",
             "failedStep": failedStep.map { $0 as Any } ?? NSNull(), "steps": results,
             "notRun": batch.steps.dropFirst(results.count).map { $0 as Any }]
         if failedStep != nil {
@@ -134,6 +174,15 @@ struct BatchCommand: Sendable, Equatable {
             if batch.holds.contains(where: { $0.releaseStep == nil }) {
                 receipt["holdNote"] = "A hold without a release step is released when the batch ends."
             }
+        }
+        if !batch.keyboards.isEmpty {
+            receipt["hardwareKeyboard"] = keyboards
+            if batch.keyboards.contains(where: { $0.offStep == nil }) {
+                receipt["hardwareKeyboardNote"] = "A hardware keyboard without an off step is switched off when the batch ends."
+            }
+        }
+        if keyboardFailed {
+            receipt["note"] = "Every step ran, but the hardware keyboard on at the end of the batch could not be switched off (see hardwareKeyboard): it may still be on."
         }
         if holdFailed {
             receipt["note"] = "Every step ran, but the release of a hold at the end of the batch was not confirmed: a contact may still be down. Inspect the device before continuing."

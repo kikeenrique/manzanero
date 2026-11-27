@@ -687,8 +687,12 @@ extension ManzaneroCLI {
     }
 
     struct Settings: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "settings", abstract: "Read, or set, appearance, text size, contrast, reduced motion, VoiceOver, StandBy, biometric enrolment or a simulator's hardware keyboard.",
-            discussion: "Without options it reads the current values (devicectl device info appearance: userInterfaceStyle, textSize, increaseContrast, reduceMotion and others), read-only, so a change can be put back as it was. With options it changes them: \(settingsCaveat) An accessibility text size also turns Larger Accessibility Sizes on. --hardware-keyboard is not devicectl but CoreSimulator's own call, for a booted simulator only; a physical device is refused before it is contacted.")
+        static let configuration = CommandConfiguration(commandName: "settings", abstract: "Read, or set, appearance, text size, contrast, reduced motion, VoiceOver, StandBy, biometric enrolment or the hardware keyboard.",
+            discussion: """
+            Without options it reads the current values (devicectl device info appearance: userInterfaceStyle, textSize, increaseContrast, reduceMotion and others), read-only, so a change can be put back as it was. With options it changes them: \(settingsCaveat) An accessibility text size also turns Larger Accessibility Sizes on.
+
+            --hardware-keyboard is not devicectl. While it is on, iOS counts a hardware keyboard as attached and shows no software keyboard: a focused field keeps its focus and takes type, set-value and fill, and an app lays itself out as if no keyboard were on screen, so a check of keyboard avoidance sees other behaviour. Settings shows a Hardware Keyboard page meanwhile; its keyboard type and layouts are the device's own settings and this command does not touch them. On a booted simulator on and off are CoreSimulator's own call, and the state lasts until switched off or a shutdown. On a physical iPhone or iPad it lasts only while something holds it: the device's Universal HID service creates a keyboard service of the tool's own, and the state ends when that connection closes. So on a device take one of two forms: --hardware-keyboard on --hardware-keyboard-seconds <n> holds it in the foreground until the time is up or SIGINT or SIGTERM (exit 130 or 143, released first), and settings --hardware-keyboard on and off as steps of a batch hold it while the steps between run (also let go at the end of the batch, a failed step or a cancellation). A bare on or off on a device is refused before it is contacted. The timed form and the batch pair work on a simulator too, switching its setting off again at the end. No key is sent through the service and it takes no input lease, so type and press go on meanwhile, from other processes too; an Apple TV and an Apple Watch are refused.
+            """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Option(help: ArgumentHelp("light or dark.", valueName: "style")) var appearance: String?
@@ -701,8 +705,9 @@ extension ManzaneroCLI {
         @Option(help: ArgumentHelp("With --standby show: keep StandBy up this long, 1...600 seconds, and wait for it.", valueName: "seconds")) var standbySeconds: String?
         @Option(help: ArgumentHelp("on or off enrols or removes Face ID (Touch ID) biometrics, so an app's biometric prompt can appear; state reads the enrolment, read-only; match or nomatch answers the prompt on a simulator's screen with a matching or a non-matching face (simulators only). Alone, in a call of its own.", valueName: "state"),
                 completion: .list(["on", "off", "state", "match", "nomatch"])) var biometrics: String?
-        @Option(help: ArgumentHelp("on or off, simulators only: the simulator counts a hardware keyboard as attached, so iOS shows no software keyboard and an app lays itself out as if none were on screen; type, set-value and fill still enter text. It stays on until switched off or the simulator shuts down, and cannot be read back. Alone, in a call of its own.", valueName: "state"),
+        @Option(help: ArgumentHelp("on or off: iOS counts a hardware keyboard as attached, so it shows no software keyboard and an app lays itself out as if none were on screen; type, set-value and fill still enter text. On a simulator it stays until switched off or a shutdown and cannot be read back; on a device it lasts only while held, with --hardware-keyboard-seconds or as a pair of batch steps (see below). Alone, in a call of its own.", valueName: "state"),
                 completion: .list(SimulatorHardwareKeyboard.states)) var hardwareKeyboard: String?
+        @Option(help: ArgumentHelp("With --hardware-keyboard on: hold it this long, 1...600 seconds, in the foreground, and switch it off at the end or on SIGINT or SIGTERM.", valueName: "seconds")) var hardwareKeyboardSeconds: String?
         func request(_ target: Target) throws -> CommandRequest {
             let own = [("--voiceover", voiceover), ("--standby", standby), ("--standby-seconds", standbySeconds), ("--biometrics", biometrics)]
                 .flatMap { name, value in value.map { [name, $0] } ?? [] }
@@ -710,8 +715,9 @@ extension ManzaneroCLI {
                 .flatMap { name, value in value.map { [name, $0] } ?? [] }
             if let hardwareKeyboard {
                 guard own.isEmpty, appearancePairs.isEmpty else { throw CommandFailure.usage(SimulatorHardwareKeyboard.usage) }
-                return try SimulatorHardwareKeyboard.request(target, hardwareKeyboard)
+                return try HardwareKeyboardCommand.request(target, hardwareKeyboard, seconds: hardwareKeyboardSeconds)
             }
+            guard hardwareKeyboardSeconds == nil else { throw CommandFailure.usage(HardwareKeyboardCommand.secondsUsage) }
             if !own.isEmpty, !appearancePairs.isEmpty {
                 throw CommandFailure.usage("settings takes --voiceover, --standby or --biometrics alone, in a call of its own: each is a devicectl subcommand of its own.")
             }

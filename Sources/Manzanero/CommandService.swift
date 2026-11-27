@@ -37,7 +37,10 @@ actor CommandService {
     }, handoffWatchPause: Duration = .seconds(2), connectionState: @escaping @Sendable () throws -> Data = StaleDeviceConnection.liveDump,
        tunnelLinks: @escaping @Sendable () -> [String: String] = DeviceTunnelLinks.live,
        inspector: @escaping InspectorRoute.Open = InspectorRoute.live, holdTransport: HoldTransport = .live,
-       simulatorHoldTransport: HoldTransport = .simulator) {
+       simulatorHoldTransport: HoldTransport = .simulator, keyboardService: KeyboardServiceTransport = .live,
+       keyboardWait: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
+        self.keyboardService = keyboardService
+        self.keyboardWait = keyboardWait
         self.inspector = inspector
         self.holdTransport = holdTransport
         self.simulatorHoldTransport = simulatorHoldTransport
@@ -62,6 +65,10 @@ actor CommandService {
     /// Runs a `hold` step's live digitizer stream, on a device or a simulator.
     private let holdTransport: HoldTransport
     private let simulatorHoldTransport: HoldTransport
+    /// A device's keyboard service for `settings --hardware-keyboard`.
+    private let keyboardService: KeyboardServiceTransport
+    /// The foreground hardware keyboard's wait, in slices.
+    private let keyboardWait: @Sendable (Duration) async throws -> Void
 
     private nonisolated func staleConnection(_ failure: CommandFailure) -> CommandFailure {
         StaleDeviceConnection.annotate(failure, dump: connectionState)
@@ -258,6 +265,8 @@ actor CommandService {
             }
         case .hold, .release:
             throw CommandFailure.usage(HoldStep.batchOnly)
+        case .hardwareKeyboard(let keyboard):
+            return try await executeHardwareKeyboard(keyboard, dryRun: dryRun)
         case .keyboardLayouts:
             guard !dryRun else { throw CommandFailure.usage(CLI.noPlanMessage) }
             let groups = KeyboardLayout.installedTypeGroups()
@@ -376,6 +385,17 @@ actor CommandService {
         var holdSummaries: [[String: Any]] = dryRun ? batch.holds.map(\.plan) : []
         var holdFailed = false
         var session: HoldSession?
+        // The hardware keyboard on in the batch, and what each one ended as.
+        var keyboard: HardwareKeyboardSession?
+        var keyboardSummaries: [[String: Any]] = dryRun ? batch.keyboards.map(\.plan) : []
+        var keyboardFailed = false
+        func endKeyboard(by reason: String, offStep: Int?) -> [String: Any]? {
+            guard let current = keyboard else { return nil }
+            keyboard = nil
+            let summary = finishHardwareKeyboard(current, reason: reason, offStep: offStep)
+            keyboardSummaries.append(summary)
+            return summary
+        }
         // Ends the hold, quarantines the device when the end is unknown, and
         // keeps its summary for the receipt.
         func endHold(by reason: String, releaseStep: Int?, stop: Bool = false) -> (HoldSession, HoldStream.Outcome)? {
@@ -395,9 +415,32 @@ actor CommandService {
                 let number = index + 1
                 var result: [String: Any] = ["step": number, "command": batch.steps[index]]
                 if let session, !batch.holds.contains(where: { $0.releaseStep == number }) { session.stepsWhileHeld.append(number) }
+                if let keyboard, step.hardwareKeyboardSwitch == nil { keyboard.stepsWhileOn.append(number) }
                 do {
                     let output: CommandOutput
                     switch step {
+                    case _ where step.hardwareKeyboardSwitch == true:
+                        if dryRun {
+                            output = try await hardwareKeyboardStepPlan(step)
+                        } else {
+                            let started = try await startHardwareKeyboard(batch.target, step: number)
+                            keyboard = started
+                            var receipt = started.onReceipt()
+                            receipt["offBy"] = batch.keyboards.first { $0.step == number }?.offStep.map { "step \($0)" } ?? "the end of the batch"
+                            output = try json(receipt)
+                        }
+                    case _ where step.hardwareKeyboardSwitch == false:
+                        if dryRun {
+                            output = try await hardwareKeyboardStepPlan(step)
+                        } else {
+                            guard var summary = endKeyboard(by: "off-step", offStep: number) else {
+                                throw CommandFailure(.internal, "off found no hardware keyboard on; nothing was sent.", inputSent: .none)
+                            }
+                            summary.merge(["operation": "settings", "hardwareKeyboard": "off", "platform": batch.target.platform.rawValue,
+                                           "device": batch.target.identifier]) { _, new in new }
+                            output = CommandOutput(data: try JSONSerialization.data(withJSONObject: summary, options: [.prettyPrinted, .sortedKeys]),
+                                                   exitCode: summary["status"] as? String == "released" ? 0 : 1)
+                        }
                     case .hold(let hold):
                         guard let span = batch.holds.first(where: { $0.step == number }) else {
                             throw CommandFailure(.internal, "The batch lost its hold plan; nothing was sent.", inputSent: .none)
@@ -412,7 +455,7 @@ actor CommandService {
                     case .release:
                         if dryRun {
                             output = try json(["backend": "coredevice-direct", "operation": HoldStep.releaseOperation,
-                                "holdStep": batch.holds.first { $0.releaseStep == number }?.step ?? NSNull(),
+                                "holdStep": batch.holds.first { $0.releaseStep == number }.map { $0.step as Any } ?? NSNull(),
                                 "execution": "End the hold's live stream: every active contact released in one report, then the service barrier and the drain, as for other touch input. Nothing is queried by this dry run."])
                         } else {
                             guard let (ended, outcome) = endHold(by: "release-step", releaseStep: number) else {
@@ -457,18 +500,117 @@ actor CommandService {
             // Cancelled: the handler has already stopped the stream; wait
             // for its release before the cancellation goes on.
             _ = endHold(by: "cancelled", releaseStep: nil, stop: true)
+            _ = endKeyboard(by: "cancelled", offStep: nil)
             throw error
         }
+        let reason = failedStep.map { "failed-step \($0)" } ?? "end-of-batch"
         if session != nil {
-            let reason = failedStep.map { "failed-step \($0)" } ?? "end-of-batch"
             if let (_, outcome) = endHold(by: reason, releaseStep: nil), outcome.failure != nil, failedStep == nil {
                 holdFailed = true
             }
         }
+        if let summary = endKeyboard(by: reason, offStep: nil), summary["status"] as? String != "released", failedStep == nil {
+            keyboardFailed = true
+        }
         let receipt = BatchCommand.receipt(batch, results: results, failedStep: failedStep, dryRun: dryRun,
-                                           holds: holdSummaries, holdFailed: holdFailed)
+                                           holds: holdSummaries, holdFailed: holdFailed, keyboards: keyboardSummaries,
+                                           keyboardFailed: keyboardFailed)
         return CommandOutput(data: try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]),
-                             exitCode: failedStep == nil && !holdFailed ? 0 : 1)
+                             exitCode: failedStep == nil && !holdFailed && !keyboardFailed ? 0 : 1)
+    }
+
+    /// A hardware-keyboard batch step's plan: a device's own, or a
+    /// simulator's existing setting.
+    private func hardwareKeyboardStepPlan(_ step: CommandRequest) async throws -> CommandOutput {
+        if case .hardwareKeyboard(let keyboard) = step {
+            return try json(keyboard.plan(identity: try CoreDeviceInput(device: keyboard.target.identifier, operation: HardwareKeyboardCommand.operation,
+                                                                        operands: []).identityPlan().arguments))
+        }
+        return try await execute(step, dryRun: true)
+    }
+
+    /// The foreground form, `--hardware-keyboard on --hardware-keyboard-seconds
+    /// <n>`: on, a wait in half-second slices that a cancellation (SIGINT,
+    /// SIGTERM) ends, then off. A bare on or off on a device is a batch step only.
+    private func executeHardwareKeyboard(_ command: HardwareKeyboardCommand, dryRun: Bool) async throws -> CommandOutput {
+        guard let seconds = command.seconds else {
+            throw CommandFailure.usage(command.on ? HardwareKeyboardCommand.batchOnly : HardwareKeyboardCommand.nothingToSwitchOff)
+        }
+        if dryRun {
+            let identity = command.target.platform == .physical
+                ? try CoreDeviceInput(device: command.target.identifier, operation: HardwareKeyboardCommand.operation, operands: []).identityPlan().arguments
+                : nil
+            return try json(command.plan(identity: identity))
+        }
+        let session = try await startHardwareKeyboard(command.target, step: nil)
+        FileHandle.standardError.write(Data("Hardware keyboard on for \(seconds) s; SIGINT or SIGTERM switches it off sooner.\n".utf8))
+        var reason = "deadline"
+        do {
+            var remaining = Duration.seconds(seconds)
+            while remaining > .zero {
+                let slice = min(remaining, .milliseconds(500))
+                try await keyboardWait(slice)
+                remaining -= slice
+                if !session.isOpen { reason = "connection-lost"; break }
+            }
+        } catch {
+            _ = finishHardwareKeyboard(session, reason: "cancelled", offStep: nil)
+            throw error
+        }
+        var receipt = session.onReceipt()
+        receipt.merge(finishHardwareKeyboard(session, reason: reason, offStep: nil)) { _, new in new }
+        receipt["seconds"] = seconds
+        if reason == "connection-lost" {
+            receipt["note"] = "The keyboard service's connection closed before the time was up, and the device took the hardware keyboard away then."
+        }
+        return CommandOutput(data: try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]),
+                             exitCode: reason == "deadline" && receipt["status"] as? String == "released" ? 0 : 1)
+    }
+
+    /// Switches the hardware keyboard on and returns what holds it: on a
+    /// device a keyboard service (its own lock, not the input lease), on a
+    /// simulator its existing setting under the simulator's lease for the
+    /// call only.
+    private func startHardwareKeyboard(_ target: Target, step: Int?) async throws -> HardwareKeyboardSession {
+        try checkHandoffPause(.hardwareKeyboard(HardwareKeyboardCommand(target: target, on: true, seconds: nil)))
+        if target.platform == .simulator {
+            let output = try await executeSimulator(try SimulatorInput(device: target.identifier, operation: SimulatorHardwareKeyboard.operation, operands: ["on"]))
+            let uuid = ((try? JSONSerialization.jsonObject(with: output.data)) as? [String: Any])?["resolvedSimulatorUUID"] as? String ?? target.identifier
+            return HardwareKeyboardSession(holder: .simulator(uuid: uuid), target: target, step: step)
+        }
+        let identity: (uuid: String, version: String)
+        let lock: DeviceLease
+        do {
+            let details = try readinessQuery(target.identifier)
+            if let family = AppleTVRemote.deviceType(details), ["appleTV", "appleWatch"].contains(family) {
+                throw CommandFailure.unsupported("settings --hardware-keyboard is for an iPhone or iPad; an Apple TV and an Apple Watch are refused. Nothing was sent.")
+            }
+            identity = try DirectPhysicalInput.identity(CoreDeviceInput(device: target.identifier, operation: HardwareKeyboardCommand.operation, operands: []),
+                                                        query: { _ in details })
+            do {
+                lock = try leases.exclusive(device: identity.uuid, purpose: HardwareKeyboardCommand.lockPurpose)
+            } catch let failure as CommandFailure where failure.code == .deviceBusy {
+                throw CommandFailure(.deviceBusy, "The device's hardware keyboard is already held by another command or batch; it ends when that one ends. (\(failure.description))", inputSent: .none)
+            }
+        } catch let failure as CommandFailure {
+            throw failure.noInputSent()
+        }
+        let owner: KeyboardServiceOwner
+        do {
+            try Task.checkCancellation()
+            owner = try keyboardService.open(identity.uuid, identity.version)
+        } catch {
+            lock.release()
+            if let failure = error as? CommandFailure { throw failure.noInputSent() }
+            throw error
+        }
+        return HardwareKeyboardSession(holder: .device(owner: owner, lock: lock, uuid: identity.uuid, version: identity.version), target: target, step: step)
+    }
+
+    /// Lets the hardware keyboard go once and returns its summary.
+    private func finishHardwareKeyboard(_ session: HardwareKeyboardSession, reason: String, offStep: Int?) -> [String: Any] {
+        let environment = simulator
+        return session.finish(releasedBy: reason, offStep: offStep, switchOff: { try environment.hardwareKeyboard($0, false) })
     }
 
     private func holdPlan(_ hold: HoldStep, span: HoldSpan) throws -> [String: Any] {
