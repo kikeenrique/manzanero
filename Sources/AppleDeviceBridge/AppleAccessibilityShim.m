@@ -28,6 +28,12 @@ typedef struct {
     int (*serviceSocket)(void *);
     void *(*secureContext)(void *);
     void (*invalidate)(void *);
+    // AMDeviceCopyValueWithError(device, domain, key, &status): read from
+    // the framework's code on 2026-11-28 (AMDeviceCopyValue is the same
+    // call with a NULL status). The domain and key are CFStrings, a NULL key
+    // asks for the whole domain, the status is a 32-bit code and the value
+    // is returned retained. Optional: the accessibility shim does not need it.
+    CFTypeRef (*copyValue)(void *, CFStringRef, CFStringRef, int32_t *);
 } ADCShimFunctions;
 
 static const ADCShimFunctions *ADCLoadShimFunctions(void) {
@@ -50,6 +56,8 @@ static const ADCShimFunctions *ADCLoadShimFunctions(void) {
         functions.serviceSocket = dlsym(mobile, "AMDServiceConnectionGetSocket");
         functions.secureContext = dlsym(mobile, "AMDServiceConnectionGetSecureIOContext");
         functions.invalidate = dlsym(mobile, "AMDServiceConnectionInvalidate");
+        // Mirrored in doctor's table under "lockdown-values".
+        functions.copyValue = dlsym(mobile, "AMDeviceCopyValueWithError");
         available = functions.copyRemoteDevice && functions.createDevice && functions.connect && functions.startSession &&
             functions.stopSession && functions.disconnect && functions.startService && functions.serviceSocket &&
             functions.secureContext && functions.invalidate;
@@ -118,6 +126,77 @@ int ADCOpenAccessibilityShim(const char *remoteUUID, int *descriptor, void **own
         *owner = (void *)CFBridgingRetain(lifetime);
         return 0;
     }
+}
+
+// One lockdown domain of the device, through the same open sequence: the
+// framework asks remoted, and no service directory connection of this
+// process is opened. Read-only.
+int ADCCopyLockdownValue(const char *remoteUUID, const char *domain, uint8_t **bytes, size_t *length,
+                         int32_t *status, char *error, size_t capacity) {
+    @autoreleasepool {
+        if (bytes) *bytes = NULL;
+        if (length) *length = 0;
+        if (status) *status = 0;
+        uuid_t uuid;
+        if (!remoteUUID || !domain || !*domain || !bytes || !length || uuid_parse(remoteUUID, uuid) != 0)
+            return ADCShimFail(error, capacity, @"A lockdown read requires the device's identifier in remoted and a domain; nothing was contacted.");
+        const ADCShimFunctions *f = ADCLoadShimFunctions();
+        if (!f || !f->copyValue)
+            return ADCShimFail(error, capacity, @"Apple's RemoteServiceDiscovery or MobileDevice interfaces for lockdown values are unavailable; nothing was contacted.");
+        NSString *domainName = [NSString stringWithUTF8String:domain];
+        if (!domainName) return ADCShimFail(error, capacity, @"The lockdown domain is not UTF-8; nothing was contacted.");
+        id remote = (__bridge_transfer id)f->copyRemoteDevice(uuid);
+        if (!remote) return ADCShimFail(error, capacity, @"remoted does not know the device under that identifier; nothing was contacted.");
+        CFErrorRef created = NULL;
+        id device = CFBridgingRelease(f->createDevice((__bridge void *)remote, &created));
+        if (!device) {
+            NSString *reason = created ? CFBridgingRelease(CFErrorCopyDescription(created)) : @"no reason given";
+            if (created) CFRelease(created);
+            return ADCShimFail(error, capacity, [NSString stringWithFormat:@"Apple's MobileDevice framework did not accept the device (%@); nothing was contacted.", reason]);
+        }
+        void *handle = (__bridge void *)device;
+        int code = f->connect(handle);
+        if (code) {
+            if (status) *status = code;
+            return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The device refused the connection (0x%x); nothing was read.", code]);
+        }
+        code = f->startSession(handle);
+        if (code) {
+            f->disconnect(handle);
+            if (status) *status = code;
+            return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The device did not start a session (0x%x); nothing was read.", code]);
+        }
+        int32_t readStatus = 0;
+        CFTypeRef value = f->copyValue(handle, (__bridge CFStringRef)domainName, NULL, &readStatus);
+        f->stopSession(handle);
+        f->disconnect(handle);
+        if (!value) {
+            if (status) *status = readStatus;
+            return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The device returned no value for %@ (0x%x).", domainName, readStatus]);
+        }
+        CFErrorRef serialized = NULL;
+        CFDataRef data = CFPropertyListCreateData(kCFAllocatorDefault, value, kCFPropertyListBinaryFormat_v1_0, 0, &serialized);
+        CFRelease(value);
+        if (!data) {
+            if (serialized) CFRelease(serialized);
+            return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The value the device returned for %@ is not a property list.", domainName]);
+        }
+        size_t count = (size_t)CFDataGetLength(data);
+        uint8_t *copy = malloc(count ? count : 1);
+        if (!copy) {
+            CFRelease(data);
+            return ADCShimFail(error, capacity, @"Out of memory for the lockdown value.");
+        }
+        memcpy(copy, CFDataGetBytePtr(data), count);
+        CFRelease(data);
+        *bytes = copy;
+        *length = count;
+        return 0;
+    }
+}
+
+void ADCFreeLockdownValue(uint8_t *bytes) {
+    free(bytes);
 }
 
 void ADCReleaseAccessibilityShim(void *owner) {

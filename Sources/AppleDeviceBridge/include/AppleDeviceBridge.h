@@ -504,10 +504,6 @@ long ADCDeviceTunnelReceive(void *owner, uint8_t *buffer, size_t capacity);
 /// stays valid until ADCReleaseDeviceTunnel.
 void ADCCloseDeviceTunnel(void *owner);
 void ADCReleaseDeviceTunnel(void *owner);
-/// The devices a tunnel of the tool's own could be opened to: one call per
-/// entry Apple's usbmuxd lists, with its UDID and 1 for the cable or 2 for
-/// the network. Asks the Mac's daemon only; no device is contacted. Returns
-/// zero, or one when the MobileDevice framework is unavailable.
 /// The device's accessibility daemon through the Mac's own remoted, by the
 /// shim Apple's MobileDevice framework is served (AppleAccessibilityShim.m).
 /// `remoteUUID` is the device's identifier in remoted, as `remotectl
@@ -516,5 +512,20 @@ void ADCReleaseDeviceTunnel(void *owner);
 /// Experimental: no command uses it yet.
 int ADCOpenAccessibilityShim(const char *remoteUUID, int *descriptor, void **owner, char *error, size_t errorCapacity);
 void ADCReleaseAccessibilityShim(void *owner);
+/// One lockdown domain of the device (`AMDeviceCopyValue(device, domain,
+/// NULL)`), through the same open sequence as ADCOpenAccessibilityShim: the
+/// MobileDevice framework asks the Mac's remoted, and no service directory
+/// connection of this process is opened. Read-only. On success returns zero
+/// and `*bytes` holds the value as a binary property list of `*length` bytes,
+/// freed with ADCFreeLockdownValue. On failure returns one with the message
+/// in `error` and, when the device or framework gave one, its code in
+/// `*status`. The session is stopped and the device disconnected on every path.
+int ADCCopyLockdownValue(const char *remoteUUID, const char *domain, uint8_t **bytes, size_t *length,
+                         int32_t *status, char *error, size_t errorCapacity);
+void ADCFreeLockdownValue(uint8_t *bytes);
+/// The devices a tunnel of the tool's own could be opened to: one call per
+/// entry Apple's usbmuxd lists, with its UDID and 1 for the cable or 2 for
+/// the network. Asks the Mac's daemon only; no device is contacted. Returns
+/// zero, or one when the MobileDevice framework is unavailable.
 int ADCListDeviceTunnelLinks(__attribute__((noescape)) void (^sink)(const char *udid, int link));
 #endif

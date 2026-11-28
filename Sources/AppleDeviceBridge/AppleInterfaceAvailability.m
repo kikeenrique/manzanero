@@ -214,6 +214,25 @@ static const ADCRequirementSpec ADCAccessibilityShim[] = {
     ADC_SYMBOL("AMDServiceConnectionInvalidate"),
 };
 
+// ADCCopyLockdownValue (AppleAccessibilityShim.m): the shim's open sequence
+// and loader, then one AMDeviceCopyValueWithError.
+static const ADCRequirementSpec ADCLockdownValues[] = {
+    ADC_FRAMEWORK("/System/Library/PrivateFrameworks/RemoteServiceDiscovery.framework/RemoteServiceDiscovery", RTLD_NOW),
+    ADC_SYMBOL("remote_device_copy_device_with_uuid"),
+    ADC_FRAMEWORK("/System/Library/PrivateFrameworks/MobileDevice.framework/MobileDevice", RTLD_NOW | RTLD_GLOBAL),
+    ADC_SYMBOL("AMDeviceCreateWithRemoteDeviceWithError"),
+    ADC_SYMBOL("AMDeviceConnect"),
+    ADC_SYMBOL("AMDeviceStartSession"),
+    ADC_SYMBOL("AMDeviceStopSession"),
+    ADC_SYMBOL("AMDeviceDisconnect"),
+    // The shim's loader requires these too before it hands out any function.
+    ADC_SYMBOL("AMDeviceSecureStartService"),
+    ADC_SYMBOL("AMDServiceConnectionGetSocket"),
+    ADC_SYMBOL("AMDServiceConnectionGetSecureIOContext"),
+    ADC_SYMBOL("AMDServiceConnectionInvalidate"),
+    ADC_SYMBOL("AMDeviceCopyValueWithError"),
+};
+
 // ADCOpenDeviceTunnel (AppleDeviceTunnel.m).
 static const ADCRequirementSpec ADCDeviceTunnel[] = {
     ADC_FRAMEWORK("/System/Library/PrivateFrameworks/MobileDevice.framework/MobileDevice", RTLD_NOW | RTLD_GLOBAL),
@@ -250,6 +269,8 @@ static const ADCCapabilitySpec ADCCapabilities[] = {
       ADCDeviceTunnel, ADC_COUNT(ADCDeviceTunnel) },
     { "accessibility-shim", "press on a physical Apple TV by the Inspector's cursor, after the tool's own tunnel and with no route after it (MANZANERO_INSPECTOR_PRESS=0 turns it off): the device's accessibility daemon through the Mac's own remoted, by the shim Apple's MobileDevice framework is served, as Accessibility Inspector reaches it", 0, 1,
       ADCAccessibilityShim, ADC_COUNT(ADCAccessibilityShim) },
+    { "lockdown-values", "A physical device's lockdown values (the battery and disk-usage domains) through the Mac's own remoted, by Apple's MobileDevice framework and the accessibility shim's open sequence; read-only, and no service directory connection of the tool's own", 0, 0,
+      ADCLockdownValues, ADC_COUNT(ADCLockdownValues) },
     { "media-inspection", "Read-only native media support and status through a CoreDevice RemoteXPC media socket", 0, 1,
       ADCMediaInspectionRequirements, ADC_COUNT(ADCMediaInspectionRequirements) },
     { "native-recording", "record --backend coredevice and frames: AVConference negotiation over the media socket, standard-RTP packets decoded in process", 26, 1,

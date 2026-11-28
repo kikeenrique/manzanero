@@ -142,3 +142,44 @@ The archived Release probe stayed installed on the phone in place of the develop
 - `device info details` on the simulator: no battery key, and no storage capacity either (`reality: simulated`).
 
 So `devicectl` reports the storage capacity of a device and nothing of its battery or free space. `battery` was not built: what it asks for would need another interface, which this task did not reach for.
+
+## Battery and storage from lockdown values on the phone, 2026-11-28
+
+**2026-11-28, 11:36 and 11:37**, the iPhone 13 mini (iPhone14,4, iOS 27.2.1, 24B156), on its cable, display on, no passcode (`readiness`); macOS 27.2.1 (26B131), Xcode 27.2 (27B52). The first route of the [research](../archive/battery-interface-research.md): `ADCCopyLockdownValue`, which runs the accessibility shim's open sequence (`remote_device_copy_device_with_uuid`, `AMDeviceCreateWithRemoteDeviceWithError`, `AMDeviceConnect`, `AMDeviceStartSession`), then `AMDeviceCopyValueWithError(device, domain, NULL, &status)`, then stops the session and disconnects. The call's form was read first from the MobileDevice framework's code (`xcrun otool -tV`): `AMDeviceCopyValue` is `AMDeviceCopyValueWithError` with a NULL status; the domain and key are CFStrings turned into C strings, a NULL key asks for the whole domain, and the status is a 32-bit code. Run by the opt-in `LockdownValuesProbeTests` (`MANZANERO_LOCKDOWN_DEVICE=<UDID>`), twice, a minute apart. Read-only.
+
+Both domains answered, in about 0.3 s for the two, each run.
+
+`com.apple.mobile.battery`:
+
+| Key | Type | Value |
+| --- | --- | --- |
+| `BatteryCurrentCapacity` | integer | 100 |
+| `BatteryIsCharging` | boolean | false |
+| `ExternalChargeCapable` | boolean | true |
+| `ExternalConnected` | boolean | true |
+| `FullyCharged` | boolean | true |
+| `GasGaugeCapability` | boolean | true |
+| `HasBattery` | boolean | true |
+
+`com.apple.disk_usage` (first run; the second differed only in the free-space values, by a few MB):
+
+| Key | Type | Value |
+| --- | --- | --- |
+| `TotalDiskCapacity` | integer | 128000000000 |
+| `TotalDataCapacity` | integer | 111398379520 |
+| `TotalDataAvailable` | integer | 102118559744 |
+| `AmountDataAvailable` | integer | 91537281024 |
+| `AmountDataReserved` | integer | 209715200 |
+| `AmountRestoreAvailable` | integer | 100136108032 |
+| `TotalSystemCapacity` | integer | 8389111808 |
+| `TotalSystemAvailable` | integer | 0 |
+| `CalculateDiskUsage` | string | `OkilyDokily` |
+| `NANDInfo` | data | 53296 bytes |
+
+The comparison, without opening another app:
+
+- The storage capacity: `TotalDiskCapacity` equals `details`' `internalStorageCapacity`, 128000000000.
+- The cable: `ExternalConnected` true, as the phone was on its cable; at 100 % `FullyCharged` true and `BatteryIsCharging` false.
+- The level could not be compared on the screen: the probe hides the status bar on every screen (its view controller and its `Info.plist`), so a screenshot with the probe in front, taken after the reads, shows no battery. Settings was not opened, so neither the level against Settings › Battery nor which of `TotalDataAvailable` (102.1 GB) and `AmountDataAvailable` (91.5 GB) Settings › General › Storage counts as available was compared. They differ by 10.6 GB.
+
+`remoted`, read with `/usr/bin/log` over each run's minute: for the phone's connection (`coredevice-<n>` in `remotectl dumpstate`) only the heartbeats every 30 s, each answered; no "lacks privilege", no "Device connection interrupted", and the connection `connected` after both runs. The framework's helper `MDRemoteServiceSupport` was given `com.apple.mobile.lockdown.remote.trusted` by `remoted` (`device_get_service: Returning service …`), so the framework reaches the device's lockdown through `remoted`, and the tool opened no directory connection of its own. One error line in the window, "No local identity available", belongs to `remotectl dumpstate`, which the test runs first to find the device's identifier in `remoted`. `reports list .` on the phone listed the same reports before the first run and after the second, and `reports list Retired` nothing from that day after 01:00.
