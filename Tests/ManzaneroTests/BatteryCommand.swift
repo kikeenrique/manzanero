@@ -130,6 +130,11 @@ struct BatteryCommandTests {
         #expect(throws: CommandFailure.self) { try BatteryReport.outcome([1, 2]) }
     }
 
+    @Test func batteryHelpPointsAtTheHealthCommand() {
+        let help = ManzaneroCLI.Battery.helpMessage(columns: 400)
+        #expect(help.contains("diagnostics battery"))
+    }
+
     // MARK: The receipts
 
     @Test func batteryAsksForTheBatteryDomainOnly() throws {
@@ -140,6 +145,8 @@ struct BatteryCommandTests {
         #expect(receipt["readOnly"] as? Bool == true && receipt["device"] as? String == Self.udid)
         #expect((receipt["battery"] as? [String: Any])?["level"] as? Int == 100)
         #expect(receipt["storage"] == nil && receipt["note"] == nil)
+        // The pointer to the health command, present whenever a battery was read.
+        #expect(receipt["more"] as? String == "The battery's health (cycle count, capacities, temperature, voltage) is read with diagnostics battery.")
         #expect(device.asked == [LockdownValues.batteryDomain])
         // A hardware UDID needs no details.
         #expect(device.detailsAsked.isEmpty)
@@ -163,6 +170,7 @@ struct BatteryCommandTests {
         #expect(receipt["note"] as? String == "This device has no battery.")
         #expect(receipt["battery"] == nil && receipt["level"] == nil && receipt["charging"] == nil && receipt["present"] == nil)
         #expect((receipt["sourceKeys"] as? [String: String])?["status"] == "HasBattery")
+        #expect(receipt["more"] == nil)
     }
 
     @Test func aRefusedOrSilentBatteryDomainIsNotAvailableNotNoBattery() throws {

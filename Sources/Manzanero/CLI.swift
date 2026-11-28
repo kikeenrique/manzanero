@@ -226,7 +226,7 @@ struct ManzaneroCLI: ParsableCommand {
             CommandGroup(name: "Apps and files", subcommands: [
                 Apps.self, Launch.self, Terminate.self, Install.self, Uninstall.self, OpenURL.self,
                 Files.self, Reports.self, Web.self, BuildRun.self]),
-            CommandGroup(name: "Diagnostics", subcommands: [Logs.self, Console.self, LastCrash.self]),
+            CommandGroup(name: "Diagnostics", subcommands: [Logs.self, Console.self, LastCrash.self, Diagnostics.self]),
             CommandGroup(name: "Device state", subcommands: [
                 Devices.self, CreateSimulator.self, Details.self, Processes.self, Readiness.self, Battery.self, Storage.self,MediaStatus.self, Boot.self, Shutdown.self, Reboot.self, Profile.self, Handoff.self, ClearQuarantine.self, Pair.self,
                 Batch.self]),

@@ -81,6 +81,7 @@ Physical touch coordinates are normalized `0...1`, with the origin at the top le
 | A physical iPhone Duo: every command follows the display in use, folded or unfolded, with touch on each display's own touchscreen | [Other families](docs/guides/iphone-duo.md#a-physical-iphone-duo) |
 | A new simulator of a named type and runtime | `manzanero create-simulator --help` |
 | A device's battery level and charging state, read-only | [Battery](docs/guides/battery.md) (`battery`, MCP `read_battery`) |
+| A device's battery health (cycle count, capacities, voltage), read-only | [Diagnostics](docs/guides/diagnostics.md) (`diagnostics battery`, MCP `read_battery_diagnostics`) |
 | A device's storage capacity and free space, read-only | [Storage](docs/guides/storage.md) (`storage`, MCP `read_storage`) |
 | A simulator's inspectable web pages, and one page's title, address, ready state and visible text, read-only through its Web Inspector | [Web pages](docs/guides/web-pages.md) (`web pages`, `web read`; MCP `list_web_pages`, `read_web_page`) |
 | Restarting a device or a simulator | `manzanero reboot --help` (MCP `reboot_device`) |
@@ -132,7 +133,7 @@ Configure your host to launch the executable by absolute path with argument `mcp
 }
 ```
 
-Host configuration formats vary. Set a suitable working directory: relative files and temporary artifacts are created there. The host controls approvals; the server has no approval UI of its own. The server has 58 tools; see [MCP tools and lifecycle](docs/guides/mcp.md).
+Host configuration formats vary. Set a suitable working directory: relative files and temporary artifacts are created there. The host controls approvals; the server has no approval UI of its own. The server has 62 tools; see [MCP tools and lifecycle](docs/guides/mcp.md).
 
 ## Limits that matter
 

@@ -17,6 +17,9 @@ import Foundation
 /// docs/internals/dependencies.md; the framing, a property list behind a
 /// 4-byte big-endian length, is the lockdown framing the log relay uses.
 final class DiagnosticsRelay {
+    /// The service, as receipts and plans name it. The bridge opens it by
+    /// its own constant (`ADCOpenDiagnosticsRelay` takes no service name).
+    static let service = "com.apple.mobile.diagnostics_relay"
     /// The one request this tool ever sends the service: the IORegistry entry
     /// of class `IOPMPowerSource`. Do not add another, nor a parameter.
     static let powerSourceRequest: [String: String] = ["Request": "IORegistry", "EntryClass": "IOPMPowerSource"]

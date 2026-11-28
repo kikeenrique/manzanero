@@ -122,7 +122,13 @@ struct DiagnosticsRelayTests {
         // takes no service, request or entry, and only the client opens it.
         for (path, text) in files {
             if text.contains("com.apple.mobile.diagnostics_relay\"") {
-                #expect(path == "AppleDeviceBridge/AppleAccessibilityShim.m", "the service is named in \(path)")
+                #expect(["AppleDeviceBridge/AppleAccessibilityShim.m", "Manzanero/DiagnosticsRelay.swift"].contains(path),
+                        "the service is named in \(path)")
+            }
+            // Only the client and the command's environment construct the client.
+            if text.contains("DiagnosticsRelay(") && path.hasPrefix("Manzanero/") {
+                #expect(["Manzanero/DiagnosticsRelay.swift", "Manzanero/BatteryDiagnosticsCommand.swift"].contains(path),
+                        "the relay is constructed in \(path)")
             }
             if text.contains("ADCOpenDiagnosticsRelay(") {
                 #expect(["AppleDeviceBridge/AppleAccessibilityShim.m", "AppleDeviceBridge/include/AppleDeviceBridge.h",

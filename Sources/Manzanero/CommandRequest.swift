@@ -14,6 +14,9 @@ enum CommandRequest: Sendable, Equatable {
     case battery(BatteryCommand)
     /// `storage`: a device's storage from its lockdown values.
     case storage(StorageCommand)
+    /// `diagnostics battery`: a device's battery health from the one fixed
+    /// read its diagnostics relay is sent (`BatteryDiagnosticsCommand`).
+    case batteryDiagnostics(BatteryDiagnosticsCommand)
     /// `web pages`: a simulator's inspectable web pages (`WebPagesCommand`).
     case webPages(WebPagesCommand)
     /// `web read`: fixed reads of one page through the Web Inspector (`WebReadCommand`).
@@ -122,6 +125,7 @@ extension CommandRequest {
         case .readiness(let device): ("physical", device, "readiness")
         case .battery(let battery): ("physical", battery.device, BatteryCommand.operation)
         case .storage(let storage): ("physical", storage.device, StorageCommand.operation)
+        case .batteryDiagnostics(let diagnostics): ("physical", diagnostics.device, BatteryDiagnosticsCommand.operation)
         case .webPages(let web): ("simulator", web.device, WebPagesCommand.operation)
         case .webRead(let web): ("simulator", web.device, WebReadCommand.operation)
         case .handoff(let handoff): (handoff.platform, handoff.device, "handoff")

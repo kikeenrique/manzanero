@@ -81,6 +81,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | An app's output and its newest crash, symbolicated (`console`, `last-crash`) ([guide](guides/app-logs.md)) | iPhone, Apple TV, Apple Watch; simulators |
 | A device's battery level and charging state, read-only, from its battery lockdown domain over the Mac's own `remoted` (`battery`; MCP `read_battery`) ([guide](guides/battery.md)) | iPhone, on its cable |
 | A device's storage capacity and free space, read-only, from its disk-usage lockdown domain over the same route (`storage`; MCP `read_storage`) ([guide](guides/storage.md)) | iPhone |
+| A device's battery health (cycle count, capacities, voltage, current), read-only, from the one fixed request its diagnostics relay is sent over the same route (`diagnostics battery`; MCP `read_battery_diagnostics`) ([guide](guides/diagnostics.md)) | iPhone |
 | Orientation, appearance and text size, VoiceOver, biometric enrolment, location, status bar, clipboard (`rotate`, `settings`, `location`, `status-bar`, `clipboard`) ([guide](guides/device-settings.md)) | iPhone, simulators |
 
 ### Other families
@@ -150,14 +151,14 @@ On the iPhone 13 mini:
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
 
 - The tool's own pairing over a session of hours (thirty minutes is the longest so far).
-- `battery` and `storage`: this is where `battery`'s `no-battery` answer is checked (what the battery domain answers on a device with no battery), `storage`'s reading, and whether either read switches the television on.
+- `battery`, `storage` and `diagnostics battery`: this is where `battery`'s `no-battery` answer is checked (what the battery domain answers on a device with no battery), `storage`'s reading, what the diagnostics relay answers for a power source there, and whether any of the reads switches the television on.
 - Through the accessibility shim: the cursor put on an element with `deviceInspectorFocusOnElement:`, a press of a row inside a list, a screen other than the probe's, and why one walk of ten entered the lists ([record](verification/transport.md#the-inspectors-cursor-the-whole-hierarchy-and-a-press-through-the-shim)).
 
 On other devices, each only when the human owner names it:
 
 - An iPad, inside the probe: `settings --hardware-keyboard`, which only the iPhone 13 mini has run, and multitasking and windowed apps, whose window places the physical route does not read.
 - An Apple Watch that offers handwriting instead of keys: `type`.
-- `battery` and `storage` on an Apple Watch (with the probe launched first, as its sleeping link needs) and on an iPad, inside the probe.
+- `battery`, `storage` and `diagnostics battery` on an Apple Watch (with the probe launched first, as its sleeping link needs) and on an iPad, inside the probe.
 - Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration, CoreDevice UUID resolution and cancellation; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
 
 #### Before and during a run

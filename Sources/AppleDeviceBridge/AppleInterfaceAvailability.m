@@ -233,6 +233,23 @@ static const ADCRequirementSpec ADCLockdownValues[] = {
     ADC_SYMBOL("AMDeviceCopyValueWithError"),
 };
 
+// ADCOpenDiagnosticsRelay (AppleAccessibilityShim.m): the shim's open
+// sequence and loader with the diagnostics relay's name fixed in the bridge.
+static const ADCRequirementSpec ADCDiagnosticsRelay[] = {
+    ADC_FRAMEWORK("/System/Library/PrivateFrameworks/RemoteServiceDiscovery.framework/RemoteServiceDiscovery", RTLD_NOW),
+    ADC_SYMBOL("remote_device_copy_device_with_uuid"),
+    ADC_FRAMEWORK("/System/Library/PrivateFrameworks/MobileDevice.framework/MobileDevice", RTLD_NOW | RTLD_GLOBAL),
+    ADC_SYMBOL("AMDeviceCreateWithRemoteDeviceWithError"),
+    ADC_SYMBOL("AMDeviceConnect"),
+    ADC_SYMBOL("AMDeviceStartSession"),
+    ADC_SYMBOL("AMDeviceStopSession"),
+    ADC_SYMBOL("AMDeviceDisconnect"),
+    ADC_SYMBOL("AMDeviceSecureStartService"),
+    ADC_SYMBOL("AMDServiceConnectionGetSocket"),
+    ADC_SYMBOL("AMDServiceConnectionGetSecureIOContext"),
+    ADC_SYMBOL("AMDServiceConnectionInvalidate"),
+};
+
 // ADCOpenDeviceTunnel (AppleDeviceTunnel.m).
 static const ADCRequirementSpec ADCDeviceTunnel[] = {
     ADC_FRAMEWORK("/System/Library/PrivateFrameworks/MobileDevice.framework/MobileDevice", RTLD_NOW | RTLD_GLOBAL),
@@ -271,6 +288,8 @@ static const ADCCapabilitySpec ADCCapabilities[] = {
       ADCAccessibilityShim, ADC_COUNT(ADCAccessibilityShim) },
     { "lockdown-values", "battery and storage: a physical device's lockdown values (the battery domain for battery, the disk-usage domain for storage) through the Mac's own remoted, by Apple's MobileDevice framework and the accessibility shim's open sequence; read-only, and no service directory connection of the tool's own", 0, 1,
       ADCLockdownValues, ADC_COUNT(ADCLockdownValues) },
+    { "diagnostics-relay", "diagnostics battery: the device's diagnostics relay through the Mac's own remoted, by Apple's MobileDevice framework and the accessibility shim's open sequence, sent its one fixed request (the IORegistry entry of class IOPMPowerSource); read-only, and no service directory connection of the tool's own", 0, 1,
+      ADCDiagnosticsRelay, ADC_COUNT(ADCDiagnosticsRelay) },
     { "media-inspection", "Read-only native media support and status through a CoreDevice RemoteXPC media socket", 0, 1,
       ADCMediaInspectionRequirements, ADC_COUNT(ADCMediaInspectionRequirements) },
     { "native-recording", "record --backend coredevice and frames: AVConference negotiation over the media socket, standard-RTP packets decoded in process", 26, 1,

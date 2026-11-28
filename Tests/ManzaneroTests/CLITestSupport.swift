@@ -63,6 +63,8 @@ func summary(_ request: CommandRequest) -> [String] {
         return ["physical", battery.device, BatteryCommand.operation]
     case .storage(let storage):
         return ["physical", storage.device, StorageCommand.operation]
+    case .batteryDiagnostics(let diagnostics):
+        return ["physical", diagnostics.device, BatteryDiagnosticsCommand.operation]
     case .webPages(let web):
         return ["simulator", web.device, WebPagesCommand.operation]
     case .webRead(let web):

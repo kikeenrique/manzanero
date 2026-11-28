@@ -1099,8 +1099,9 @@ extension ManzaneroCLI {
             returns), each with the lockdown key it came from, and lists in notReturned every fact the device did \
             not return; nothing is guessed. Status no-battery, with the note "This device has no battery.", is the \
             device's own HasBattery false. Status not-available is an answer that cannot tell: the device refused \
-            the domain, or answered it with neither HasBattery nor a level. Storage is the storage command's. A \
-            simulator is refused.
+            the domain, or answered it with neither HasBattery nor a level. Storage is the storage command's. The \
+            battery's health (cycle count, capacities, temperature, voltage) is read with diagnostics battery; a read \
+            receipt says so in its more field. A simulator is refused.
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
@@ -1122,6 +1123,40 @@ extension ManzaneroCLI {
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         func request(_ target: Target) throws -> CommandRequest { .storage(try StorageCommand(target)) }
+    }
+
+    struct Diagnostics: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "diagnostics",
+            abstract: "Read a device's diagnostics: today its battery's health (physical devices).",
+            discussion: """
+            Read-only, through the device's diagnostics relay (com.apple.mobile.diagnostics_relay), opened by Apple's \
+            MobileDevice framework over the Mac's own remoted. That service also restarts, shuts down and sleeps a \
+            device, so the tool sends it one fixed request, a constant in its source, and nothing a caller chooses: no \
+            operand, option, environment variable or MCP field carries a request, an entry or a plane to it. A \
+            simulator is refused.
+            """,
+            subcommands: [Battery.self])
+
+        struct Battery: TargetedCommand {
+            static let configuration = CommandConfiguration(commandName: "battery",
+                abstract: "Read the battery's health: cycle count, capacities, temperature, voltage and current.",
+                discussion: """
+                Sends the diagnostics relay its one request, the IORegistry entry of class IOPMPowerSource, reads the \
+                reply and closes the connection. Status read gives battery: cycleCount; designCapacityMAh, \
+                maximumCapacityMAh and currentCapacityMAh; healthPercent, the maximum over the design capacity, only \
+                when both were returned (healthBasis says so; it is not Settings' figure); temperatureCelsius with \
+                temperatureRaw and the conversion; voltageMV and currentMA; charging, fullyCharged, externalPower and \
+                present as this service says them. sourceKeys names the entry's key for each fact, and notReturned \
+                lists every fact the device did not return; nothing is guessed. Other keys of the entry, identifying \
+                ones such as serial numbers among them, are left out. Status no-battery, with the note "This device has \
+                no battery.", is the entry's own BatteryInstalled false; status not-available is an answer that cannot \
+                tell (no power-source entry, or a Status other than Success). The level and charging state alone are \
+                the battery command's.
+                """)
+            @OptionGroup var target: TargetOptions
+            @OptionGroup var common: CommonOptions
+            func request(_ target: Target) throws -> CommandRequest { .batteryDiagnostics(try BatteryDiagnosticsCommand(target)) }
+        }
     }
 
     struct Web: ParsableCommand {

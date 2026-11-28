@@ -1,0 +1,76 @@
+# Diagnostics
+
+`diagnostics` reads what a physical device's diagnostics relay reports. It is a group with one subcommand today, `diagnostics battery`, so that other diagnostics can be added later under the same name. Both are read-only and change nothing on the device.
+
+```sh
+manzanero diagnostics battery --device <UDID>
+```
+
+MCP has the same as `read_battery_diagnostics`, with `device` only. It is an observation: it takes no input lease, sends no input, does not touch quarantine, runs while a handoff is pending for the device, and is accepted as a `batch` step (`["diagnostics", "battery"]`). A simulator is refused before anything is contacted (exit 64). `--dry-run` prints the plan, the request included, and contacts nothing.
+
+[`battery`](battery.md) stays the command for the level and the charging state, from the device's lockdown values; its result points here in its `more` field.
+
+## The route, and the one request
+
+The command opens the device's diagnostics relay, `com.apple.mobile.diagnostics_relay` (in the device's service directory as `com.apple.mobile.diagnostics_relay.shim.remote`), through Apple's MobileDevice framework over the Mac's own `remoted`, the same open sequence as `battery`'s lockdown read and the accessibility shim (`ADCOpenDiagnosticsRelay`): the framework asks `remoted`, `remoted` serves the service to the framework's helper, and the tool opens no service directory connection of its own, so the device does not reset the connection `remoted` holds ([transport](../internals/transport.md#the-cost-of-this-route)). The result's `route` is `mobiledevice-diagnostics-relay`.
+
+On that connection the tool sends one request and reads one reply, then closes it:
+
+```json
+{ "Request": "IORegistry", "EntryClass": "IOPMPowerSource" }
+```
+
+as an XML property list behind a 4-byte big-endian length. The reply is `Status` (`Success`) with the power-source entry under `Diagnostics` › `IORegistry`. Where each part of the request and of the reply was read is in the [record](../verification/apps-and-logs.md#the-diagnostics-relays-power-source-entry-on-the-phone-2026-11-28).
+
+**Why it is fixed.** The same service also accepts `Restart`, `Shutdown` and `Sleep`. So the request is a constant in the source (`DiagnosticsRelay.powerSourceRequest`), the bridge function that opens the service takes no service name and no request, and the client's one method that writes takes no argument. No operand, option, environment variable or MCP field carries a request name, an entry class, an entry name or a plane to the service. Unit tests hold the bytes sent and fail if another request name appears where the service is spoken to (`DiagnosticsRelayTests`). Reading another entry, or adding another request, is a change to that constant and its tests, and the human owner's decision.
+
+## The result
+
+`status` is one of three values, and the command exits 0 with each.
+
+### `read`: the battery's health
+
+```json
+{
+  "battery": {
+    "charging": false, "currentCapacityMAh": 2088, "currentMA": 2, "cycleCount": 724,
+    "designCapacityMAh": 2392, "externalPower": true, "fullyCharged": true,
+    "healthBasis": "maximumCapacityMAh / designCapacityMAh (FullChargeCapacity / DesignCapacity), as a percentage to one decimal",
+    "healthPercent": 88.3, "maximumCapacityMAh": 2113, "notReturned": ["temperatureRaw", "temperatureCelsius"],
+    "present": true, "sourceKeys": { "cycleCount": "CycleCount", "designCapacityMAh": "BatteryData.DesignCapacity", "…": "…" },
+    "voltageMV": 4378
+  },
+  "device": "<UDID>", "operation": "diagnostics-battery", "readOnly": true,
+  "request": { "EntryClass": "IOPMPowerSource", "Request": "IORegistry" },
+  "route": "mobiledevice-diagnostics-relay", "status": "read"
+}
+```
+
+| Field | Entry key | Meaning |
+| --- | --- | --- |
+| `battery.cycleCount` | `CycleCount` | Charge cycles |
+| `battery.designCapacityMAh` | `DesignCapacity` | The capacity the battery was designed for, mAh |
+| `battery.maximumCapacityMAh` | `FullChargeCapacity` | What it holds when full now, mAh |
+| `battery.currentCapacityMAh` | `AppleRawCurrentCapacity` | What it holds now, mAh |
+| `battery.healthPercent` | (computed) | `maximumCapacityMAh` over `designCapacityMAh`, to one decimal, only when both were returned; `healthBasis` says so. It is not the figure Settings › Battery shows, which has not been compared |
+| `battery.temperatureCelsius`, `battery.temperatureRaw` | `Temperature` | The raw value is hundredths of a degree Celsius, so `temperatureCelsius` is it divided by 100; `temperatureConversion` says so |
+| `battery.voltageMV` | `Voltage` | Millivolts |
+| `battery.currentMA` | `InstantAmperage` | Milliamperes; negative while discharging |
+| `battery.charging`, `battery.fullyCharged`, `battery.externalPower` | `IsCharging`, `FullyCharged`, `ExternalConnected` | As this service says them, which can differ in timing from `battery`'s lockdown values |
+| `battery.present` | `BatteryInstalled` | |
+
+Each key is looked up on the entry first and then in its `BatteryData`, where some iOS versions keep the capacities; `sourceKeys` names where each fact came from (`BatteryData.DesignCapacity`). A fact the device did not return is listed in `notReturned` and left out; nothing is guessed. A fact of the wrong type (a number where a boolean is expected, a real or a string where an integer is, a negative capacity, count or voltage) refuses the answer with `transport-failed`. The entry holds about 60 other keys (charger and adapter details, power telemetry, boot data, and identifying values such as the battery's serial number): none of them is reported.
+
+### `no-battery`
+
+`"note": "This device has no battery."`, with `"sourceKeys": {"status": "BatteryInstalled"}` and no battery section: only the entry's own `BatteryInstalled` false decides this.
+
+### `not-available`
+
+`"note": "The battery's health is not available from this device."` with a `reason`: the relay answered a `Status` other than `Success`, the reply had no `Status`, or it had no power-source entry. None of them is read as "no battery". A failed connection is not this: the command fails, with nothing sent.
+
+## Limits
+
+- No temperature on the iPhone tried: iOS 27 keeps none on the `IOPMPowerSource` entry. Another entry (`AppleSmartBatteryPack`) carries it, according to a reference project; reading it would be a second fixed request, which is not built.
+- It ran on an iPhone on its cable at 100 %; a discharging device (a negative current), the `no-battery` and `not-available` answers, an Apple TV, an Apple Watch and an iPad have not been read. [Status](../status.md) says where it has run.
+- Whether a locked device answers has not been tried.

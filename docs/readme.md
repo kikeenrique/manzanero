@@ -24,6 +24,7 @@ Start with [status](status.md): what works on which device, and the limits that 
 | [Build & Run](guides/build-run.md) | `build-run` |
 | [App logs](guides/app-logs.md) | `logs`, `console`, `last-crash` |
 | [Battery](guides/battery.md) | `battery`: level and charging state from a device's battery lockdown domain, or that it has no battery |
+| [Diagnostics](guides/diagnostics.md) | `diagnostics battery`: a device's battery health (cycle count, capacities, voltage) from the one fixed read its diagnostics relay is sent |
 | [Storage](guides/storage.md) | `storage`: capacity and free space from a device's disk-usage lockdown domain |
 | [Web pages](guides/web-pages.md) | `web pages` and `web read`: a simulator's inspectable web pages and fixed reads of one, through its Web Inspector |
 | [Human handoff](guides/handoff.md) | `handoff` and its three ways to end |
