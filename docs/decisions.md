@@ -216,4 +216,4 @@ Which hardware comes next and when to release are the human owner's to name, as 
 
 - Web view inspection: whether the tool may evaluate script in a page at all, which pages a listing may show, and whether a device stage is wanted.
 - `battery`: a command of its own or fields in `details`, and the word for the read-only check on the iPhone 13 mini.
-- Whether a request beside a large snapshot gets more than 4 s.
+- `slider --pid`: whether a tree read with `--pid` may read the display.

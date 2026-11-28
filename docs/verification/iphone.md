@@ -1096,6 +1096,19 @@ So the phone matches the simulator up to 1,553 nodes, and a tree past the value 
 
 So the snapshot is not what runs out: at 3,500 labels it arrived in 7 to 8 s, inside its 40 s allowance. What ran out is a request with the standard 4 s allowance beside it: the centre hit that selects the process, once, and for `tree` a request after the snapshot, which is inferred from its 12 s an attempt (a snapshot's 8 s and one 4 s allowance), because a tree's error names no stage; after its snapshot a tree asks for the application again and for the centre hit again. The deadlines at 2,500 labels earlier that evening did not come back in eleven commands. Nothing was changed in the tool for it.
 
+## The stage that runs out on a screen of 3,500 elements, and a longer allowance tried, 2026-11-28
+
+**2026-11-28, morning**, the iPhone 13 mini (iOS 27.2.1, on its cable, awake, no passcode), Xcode 27.2 (27B52), on the tool's own tunnel, the probe launched with `-ProbeMany 3500`. A failed `tree` names its stage since that day, so what [the night before](#trees-past-512-nodes-and-past-the-decoders-value-budget-on-the-phone-2026-11-27) had to be inferred from timing could be read.
+
+| Build | Commands | Result |
+| --- | --- | --- |
+| As committed (4 s for a request, 40 s for a snapshot) | `tree` and `tree --max-nodes 2048`, six in all | All failed in 10 to 12 s, "Accessibility socket deadline exceeded": `AX tree stage=start` in eleven of their twelve attempts, `stage=application-recheck` in one |
+| The same | `wait`, `press`, `tree`, `wait`, `tree` | The first `wait` refused by the value budget in 9 s (`stage=snapshot`, its snapshot read); the `press` failed at `stage=select-process`; the other three at `stage=start` on both attempts |
+| A temporary build with 20 s for every request, never committed | Five trees, a `wait` and a `press` | All failed at `stage=start`: about 42 s for the two attempts of a tree or a wait, 22 s for the press |
+| As committed, the probe relaunched without options | `tree` | 15 nodes in 3 s |
+
+So the inference of the night before was wrong in its detail: what runs out is the start of the session (the two requests that open it, before any element is asked for), not a request after the snapshot. And it is not slowness that a longer allowance would cover: with 20 s the start still got no answer, while the same service answered in 3 s once the large screen was gone. With that screen in front the phone's accessibility service stops answering new sessions after the first reads; why is not known. No `axauditd` report was added by the run. The allowance was put back to 4 s and nothing in the tool was changed.
+
 ## `settings --hardware-keyboard` with a web input focused on the phone, 2026-11-27
 
 The same phone, session and versions, the probe launched with `-ProbeWeb YES` (its own `WKWebView`, a local page). `press --label "Web field" --index 2` was `accepted` and focused the input: the screenshot showed the software keyboard with the web form's accessory bar (previous, next, done) above it, and the app's tree (`tree --pid <probe>`, 114 nodes) had the keys, "Q" `visible: true`.

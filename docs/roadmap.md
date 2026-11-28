@@ -127,7 +127,6 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
 1. **Decisions that open work** (each is described under [not built](#not-built)):
    - Web view inspection, second stage: whether the tool may evaluate script in a page at all, and which pages a listing may show. With them, `web pages` and a read command are about two days on a simulator.
    - `battery`: a command of its own or fields in `details`, and the word for the read-only check on the iPhone 13 mini that confirms or refutes the interface chosen on paper.
-   - Whether a request beside a large snapshot gets more than 4 s ([open question](#questions-still-open)).
 2. **The runs owed on the iPhone 13 mini** ([below](#hardware-runs-owed)), each of which needs the human owner's hands: a cable pulled, a passcode set, another keyboard language.
 3. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
 4. **Waiting for something outside this repository.**
@@ -143,8 +142,6 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
 Results go in [verification](verification/readme.md); a run leaves this list once it is recorded there.
 
 On the iPhone 13 mini:
-
-- A `tree` of a screen of 3,500 elements (the probe's `-ProbeMany 3500`), now that its error names the stage: which request runs out.
 
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
@@ -173,7 +170,7 @@ If every query to a connected device times out, read the state of Apple's device
 
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
 - With two windows on an iPad simulator, the frontmost request does not follow the window in front (taps, window controls and launches leave it as it was, in Windowed Apps and under Stage Manager), and none of the reads the session makes says reliably which window is in front; what does, beyond the status bar's app name, which no tree read shows ([record](verification/simulators.md#windowed-apps-under-stage-manager-and-the-frontmost-answer-with-two-windows-ipad-simulator-2026-11-28))?
-- Should a request beside a large snapshot get more than 4 s? On the phone, with a screen of 3,500 elements, the snapshot arrives in 8 s and the centre hit or the recheck after it runs out, so `tree` fails where a lookup is answered; a tree's error names its stage since 2026-11-28 (`AX tree stage=…`), so the next run says which request it is ([record](verification/iphone.md#trees-past-512-nodes-and-past-the-decoders-value-budget-on-the-phone-2026-11-27)).
+- Why does the phone's accessibility service stop answering new sessions while a screen of 3,500 elements is in front? Commands fail at `stage=start`, with 4 s and with 20 s alike, and answer again as soon as the screen is replaced; a longer allowance is not the cure ([record](verification/iphone.md#the-stage-that-runs-out-on-a-screen-of-3500-elements-and-a-longer-allowance-tried-2026-11-28)).
 
 ### Not built
 

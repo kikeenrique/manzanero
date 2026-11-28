@@ -67,7 +67,7 @@ A result says which accessibility route a command took: `serviceDirectory: own-t
 
 ## What is open
 
-The roadmap's [pending](roadmap.md#pending) part is the list. In short: three decisions of the human owner's that open work (script evaluation in web view inspection, the form of `battery`, a longer allowance beside a large snapshot); the runs owed on devices; on the Apple TV, a few faults to diagnose only if they happen again; four items waiting for something outside the repository (an `.xcappdata` sample, a case for a press on the first-generation remote's surface, the next iOS runtime for the Duo simulator's Home Screen, the next install of Apple's watchOS logging profile); the [hardware runs owed](roadmap.md#hardware-runs-owed); and what is [not built](roadmap.md#not-built), among it `mirror`, `battery` (Apple's `devicectl` does not report it; an interface is chosen on paper and no device has answered it), web view inspection (the Web Inspector's route lists pages and answers a read on a simulator; no command exists), and `views`, parked on the branch `research/views`.
+The roadmap's [pending](roadmap.md#pending) part is the list. In short: the decisions of the human owner's that open work (script evaluation in web view inspection, the form of `battery`); the runs owed on devices; on the Apple TV, a few faults to diagnose only if they happen again; four items waiting for something outside the repository (an `.xcappdata` sample, a case for a press on the first-generation remote's surface, the next iOS runtime for the Duo simulator's Home Screen, the next install of Apple's watchOS logging profile); the [hardware runs owed](roadmap.md#hardware-runs-owed); and what is [not built](roadmap.md#not-built), among it `mirror`, `battery` (Apple's `devicectl` does not report it; an interface is chosen on paper and no device has answered it), web view inspection (the Web Inspector's route lists pages and answers a read on a simulator; no command exists), and `views`, parked on the branch `research/views`.
 
 A release is one command, `mise run release <version>`, whenever the human owner chooses; its binaries are signed with the Developer ID and notarized on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-beta)).
 
@@ -104,7 +104,7 @@ Accessibility:
 - An Apple TV's accessibility commands need `manzanero pair`; without it only `press` works, by the Inspector's cursor (the routes above).
 - The iPhone Duo simulator's Home Screen tree is empty; other simulators' Home Screen trees take 3 to 12 s. A tree a simulator answers only to depth 10, as a Home Screen's is at times, is listed by `tree` with `shallowSnapshot` and refused by every lookup ([simulator input](guides/simulator-input.md#how-it-works)).
 - An app in a window on an iPad simulator is read and acted on with its frames on the screen; with two windows open a lookup reaches only the app the simulator calls frontmost. A physical iPad's windowed apps have not been run ([applications in windows](guides/direct-accessibility.md#applications-in-windows)).
-- On a phone, a screen of some thousands of elements can fail at a request's 4 s allowance although its snapshot arrives; a failed `tree` names the stage (`AX tree stage=…`).
+- On a phone, with a screen of some thousands of elements in front, the device's accessibility service can stop answering new sessions: commands fail at `stage=start` until the screen is replaced, and a longer allowance does not help.
 
 Pictures, video and sound:
 
