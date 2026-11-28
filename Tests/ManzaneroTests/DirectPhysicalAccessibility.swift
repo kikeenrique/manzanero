@@ -242,7 +242,7 @@ struct DirectPhysicalAccessibilityTests {
         let foreground = try await service.run(["tree", "--device", "fixture"], dryRun: true)
         let foregroundPlan = try #require(JSONSerialization.jsonObject(with: foreground.data) as? [String: Any])
         #expect(foregroundPlan["pid"] is NSNull)
-        for invalid in [["tree", "--pid", "42", "--simulator", "fixture"],
+        for invalid in [["tree", "--pid", "0", "--simulator", "fixture"],
                         ["tree", "--pid", "0", "--device", "fixture"]] {
             await #expect(throws: CommandFailure.self) { try await service.run(invalid, dryRun: true) }
         }

@@ -80,13 +80,16 @@ struct LogCaptureParsingTests {
         #expect { try logs(operands) } throws: { ($0 as? CommandFailure)?.code == .usage }
     }
 
-    @Test func physicalLogsStreamAndSimulatorsNeedAUUID() throws {
+    @Test func physicalLogsStreamAndSimulatorsNeedAUUIDOrAName() throws {
         guard case .logs(let capture) = try diagnostics(["logs", "--seconds", "5", "--pid", "1", "--device", "phone"]) else {
             Issue.record("not logs"); return
         }
         #expect(capture.physical && capture.source == "os-trace-relay" && capture.device == "phone")
-        #expect { try diagnostics(["logs", "--seconds", "5", "--pid", "1", "--simulator", "booted"]) } throws: {
-            ($0 as? CommandFailure)?.code == .usage
+        // 'booted' is a name like any other, and no simulator has it.
+        try withSimulators {
+            #expect { try diagnostics(["logs", "--seconds", "5", "--pid", "1", "--simulator", "booted"]) } throws: {
+                ($0 as? CommandFailure)?.code == .targetUnresolved
+            }
         }
         #expect(try simulatorInput(["tap", "0.5", "0.5", "--simulator", uuid])?.operation == "tap")
     }

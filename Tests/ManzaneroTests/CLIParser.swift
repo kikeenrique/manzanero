@@ -1,4 +1,5 @@
 import Foundation
+import MCP
 import Testing
 @testable import Manzanero
 
@@ -163,12 +164,105 @@ struct CLIParserTests {
         let ambiguous = try usageFailure(["tree"], environment: both)
         #expect(ambiguous.description == "Both MANZANERO_DEVICE and MANZANERO_SIMULATOR are set; pass --device or --simulator to choose one.")
         let missing = try usageFailure(["tree"])
-        #expect(missing.description.hasPrefix("Name a target: --device <UDID> or --simulator <UUID>"))
+        #expect(missing.description.hasPrefix("Name a target: --device <UDID> or --simulator <UUID|name>"))
         let twice = try usageFailure(["tree", "--device", Self.device, "--simulator", Self.simulator])
         #expect(twice.description == "Give exactly one of --device or --simulator.")
         // Commands without a target ignore the variables.
         #expect(try invocation(["doctor"], environment: both).request == .doctor)
         #expect(try invocation(["keyboard-layouts"], environment: both).request == .keyboardLayouts)
+    }
+
+    // MARK: A simulator by name
+
+    static let other = "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE"
+    static let third = "99999999-8888-7777-6666-555555555555"
+    static let listing = [
+        SimulatorListing(name: "phone", udid: simulator, state: "Booted", runtime: "iOS 27.2"),
+        SimulatorListing(name: "twin", udid: other, state: "Shutdown", runtime: "iOS 27.2"),
+        SimulatorListing(name: "twin", udid: third, state: "Booted", runtime: "iOS 26.6"),
+        // A simulator whose name looks like a UUID: a UUID is never a name.
+        SimulatorListing(name: other, udid: third, state: "Shutdown", runtime: "iOS 27.2"),
+    ]
+
+    @Test func aSimulatorNameThatOneSimulatorHasResolvesToItsUUID() throws {
+        try withSimulators(Self.listing) {
+            let parsed = try invocation(["tap", "0.5", "0.5", "--simulator", "phone"])
+            #expect(summary(parsed.request)[0...1] == ["simulator", Self.simulator] && parsed.simulatorName == "phone")
+            // The environment variable takes a name too.
+            let fromEnvironment = try invocation(["tree"], environment: [Target.simulatorVariable: "phone"])
+            #expect(summary(fromEnvironment.request)[0...1] == ["simulator", Self.simulator] && fromEnvironment.simulatorName == "phone")
+            // A launch goes to simctl with the UUID, not the name simctl would resolve itself.
+            guard case .tool(let launch) = try invocation(["launch", "a.b", "--simulator", "phone"]).request else { Issue.record("not a tool"); return }
+            #expect(launch.command.arguments == ["simctl", "launch", Self.simulator, "a.b"])
+        }
+    }
+
+    @Test func theListingIsReadFromSimctlsJSON() throws {
+        let json = #"{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-2":[{"name":"phone","udid":"\#(Self.simulator)","state":"Booted"}],"com.apple.CoreSimulator.SimRuntime.watchOS-26-0":[{"name":"watch","udid":"\#(Self.other)","state":"Shutdown"}],"other":[{"udid":"x"}]}}"#
+        #expect(try SimulatorListing.parse(Data(json.utf8)) == [
+            SimulatorListing(name: "phone", udid: Self.simulator, state: "Booted", runtime: "iOS 27.2"),
+            SimulatorListing(name: "watch", udid: Self.other, state: "Shutdown", runtime: "watchOS 26.0"),
+        ])
+        #expect(throws: CommandFailure.self) { try SimulatorListing.parse(Data("[]".utf8)) }
+        #expect(SimulatorListing.runtimeName("com.apple.CoreSimulator.SimRuntime.xrOS-27-0") == "xrOS 27.0")
+    }
+
+    @Test func aSimulatorNameIsComparedExactlyAndNeverGuessed() throws {
+        try withSimulators(Self.listing) {
+            let several = try #require(throws: CommandFailure.self) { try CLI.parse(["tree", "--simulator", "twin"], environment: [:]) }
+            #expect(several.code == .targetUnresolved && several.inputSent == .none)
+            #expect(several.description == "2 available simulators are named \"twin\": twin (iOS 27.2, Shutdown, \(Self.other)); twin (iOS 26.6, Booted, \(Self.third)). Give the UUID of the one meant; nothing was sent.")
+            for name in ["nowhere", "Phone", "phone "] {
+                let none = try #require(throws: CommandFailure.self) { try CLI.parse(["tree", "--simulator", name], environment: [:]) }
+                #expect(none.code == .targetUnresolved && none.inputSent == .none)
+                #expect(none.description == "No available simulator is named \"\(name)\" (names are compared exactly, case and spaces included). See devices --simulators, or give the simulator's UUID; nothing was sent.")
+            }
+        }
+    }
+
+    @Test func aUUIDShapedValueIsTakenAsAUUIDWithoutALookup() throws {
+        try SimulatorTarget.$listing.withValue({ throw CommandFailure(.internal, "listed", inputSent: .none) }) {
+            let parsed = try invocation(["tree", "--simulator", Self.other])
+            #expect(summary(parsed.request)[0...1] == ["simulator", Self.other] && parsed.simulatorName == nil)
+        }
+    }
+
+    @Test func aDryRunPlansWithTheNameAndLooksNothingUp() async throws {
+        try await SimulatorTarget.$listing.withValue({ throw CommandFailure(.internal, "listed", inputSent: .none) }) {
+            let parsed = try invocation(["tree", "--simulator", "phone", "--dry-run"])
+            #expect(summary(parsed.request)[1] == SimulatorTarget.placeholder && parsed.simulatorName == "phone")
+            for output in [try await CommandService().run(["tree", "--simulator", "phone"], dryRun: true),
+                           parsed.annotate(try await CommandService().execute(parsed.request, dryRun: true))] {
+                let plan = try #require(JSONSerialization.jsonObject(with: output.data) as? [String: Any])
+                #expect(plan["device"] as? String == "phone" && plan["simulatorName"] as? String == "phone")
+                #expect(plan["simulatorResolution"] as? String == SimulatorTarget.resolution)
+                #expect(!String(decoding: output.data, as: UTF8.self).contains(SimulatorTarget.placeholder))
+            }
+            // A batch's steps carry the name in the plan too.
+            let batch = try await CommandService().run(["batch", #"[["tap","0.5","0.5"]]"#, "--simulator", "phone"], dryRun: true)
+            let text = String(decoding: batch.data, as: UTF8.self)
+            #expect(!text.contains(SimulatorTarget.placeholder) && text.contains("\"device\" : \"phone\""))
+        }
+    }
+
+    @Test func aNameAndItsUUIDAreOneDeviceToBatchesLeasesQuarantineAndOrdering() throws {
+        try withSimulators(Self.listing) {
+            let byName = try invocation(["tap", "0.5", "0.5", "--simulator", "phone"]).request
+            let byUUID = try invocation(["tap", "0.5", "0.5", "--simulator", Self.simulator]).request
+            // The lease and the quarantine mark key on the request's device.
+            #expect(byName == byUUID && byName.addressed?.device == Self.simulator)
+            guard case .simulatorInput(let input) = byName else { Issue.record("not simulator input"); return }
+            #expect(input.device == Self.simulator)
+            guard case .clearQuarantine(let target) = try invocation(["clear-quarantine", "--simulator", "phone"]).request else { Issue.record("not clear-quarantine"); return }
+            #expect(target.identifier == Self.simulator)
+            guard case .batch(let batch) = try invocation(["batch", #"[["tap","0.5","0.5"],["tree"]]"#, "--simulator", "phone"]).request else { Issue.record("not batch"); return }
+            #expect(batch.target.identifier == Self.simulator && batch.requests.allSatisfy { $0.addressed?.device == Self.simulator })
+            guard case .handoff(let handoff) = try invocation(["handoff", "Approve", "--simulator", "phone"]).request else { Issue.record("not handoff"); return }
+            #expect(handoff.device == Self.simulator)
+            // MCP orders a name's calls with its UUID's.
+            let lane = { (device: String) in MCPCallLane.of(.init(name: "tap", arguments: ["platform": "simulator", "device": .string(device), "x": 0.5, "y": 0.5])) }
+            #expect(lane("phone") == lane(Self.simulator) && lane("phone") != .free)
+        }
     }
 
     @Test func typingLayoutComesFromTheOptionThenTheEnvironment() throws {
@@ -323,4 +417,14 @@ struct CLIParserTests {
         #expect(throws: CommandFailure.self) { try CLI.invocation(["tree"]) }
         #expect(summary(try CLI.invocation(["tree", "--device=\(Self.device)"]).request) == ["physical", Self.device, "tree", "--max-nodes", "512"])
     }
+}
+
+/// Runs `body` with `simulators` as the listing a simulator's name is
+/// resolved against, so a test never reads this Mac's simulators.
+func withSimulators<T>(_ simulators: [SimulatorListing] = [], _ body: () throws -> T) rethrows -> T {
+    try SimulatorTarget.$listing.withValue({ simulators }, operation: body)
+}
+
+func withSimulators<T>(_ simulators: [SimulatorListing] = [], _ body: () async throws -> T) async rethrows -> T {
+    try await SimulatorTarget.$listing.withValue({ simulators }, operation: body)
 }

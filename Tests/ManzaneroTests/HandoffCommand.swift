@@ -91,6 +91,12 @@ struct HandoffCommandTests {
     }
 
     @Test(.timeLimit(.minutes(1))) func pendingHandoffPausesMutationsAndUnpausesAfterResponse() async throws {
+        try await withSimulators([SimulatorListing(name: "handoff-phone", udid: device, state: "Booted", runtime: "iOS 27.2")]) {
+            try await pendingHandoffPauses()
+        }
+    }
+
+    private func pendingHandoffPauses() async throws {
         let service = CommandService(), gate = Gate()
         let pending = Task { try await service.run(["handoff", "fixture", "--simulator", device], handoffConfirmation: { _ in await gate.wait() }) }
         try #require(await gate.entered.wait())
@@ -99,10 +105,15 @@ struct HandoffCommandTests {
             _ = try await service.run(["type", "hello", "--simulator", device])
             Issue.record("Device mutation was not paused")
         } catch { #expect(String(describing: error).contains("Automation is paused")) }
+        // The simulator's name is its UUID to the pause.
+        do {
+            _ = try await service.run(["type", "hello", "--simulator", "handoff-phone"])
+            Issue.record("Device mutation by name was not paused")
+        } catch { #expect(String(describing: error).contains("Automation is paused")) }
         do {
             _ = try await service.run(["shutdown", "--simulator", "booted"])
             Issue.record("Alias bypassed pending handoff")
-        } catch { #expect(String(describing: error).contains("explicit device ID")) }
+        } catch { #expect(String(describing: error).contains("No available simulator is named \"booted\"")) }
         do {
             _ = try await service.run(["handoff", "duplicate", "--simulator", device], handoffConfirmation: { _ in Issue.record("Duplicate prompted"); return .acknowledged })
             Issue.record("Duplicate handoff was accepted")

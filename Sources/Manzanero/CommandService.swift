@@ -95,9 +95,11 @@ actor CommandService {
     /// supplies the target.
     func run(_ arguments: [String], dryRun: Bool = false, allowInteractive: Bool = false,
              handoffConfirmation: (@Sendable (HandoffCommand) async throws -> HandoffStatus)? = nil) async throws -> CommandOutput {
-        let invocation = try CLI.invocation(arguments)
-        return try await execute(invocation.request, dryRun: dryRun || invocation.dryRun, allowInteractive: allowInteractive,
-                                 handoffConfirmation: handoffConfirmation)
+        // A dry run asked for by the caller is parsed as one, so a
+        // simulator's name is not looked up.
+        let invocation = try CLI.invocation(arguments, dryRun: dryRun)
+        return invocation.annotate(try await execute(invocation.request, dryRun: dryRun || invocation.dryRun, allowInteractive: allowInteractive,
+                                                     handoffConfirmation: handoffConfirmation))
     }
 
     func execute(_ request: CommandRequest, dryRun: Bool = false, allowInteractive: Bool = false,

@@ -115,8 +115,8 @@ struct SimulatorDisplaysTests {
             let failure = try #require(throws: CommandFailure.self) { try request(["screenshot", "tmp/a.png", "--simulator", Self.uuid, "--display=\(value)"]) }
             #expect(failure.code == .usage)
         }
-        let named = try #require(throws: CommandFailure.self) { try request(["displays", "--simulator", "booted"]) }
-        #expect(named.code == .usage)
+        let named = try withSimulators { try #require(throws: CommandFailure.self) { try request(["displays", "--simulator", "booted"]) } }
+        #expect(named.code == .targetUnresolved && named.inputSent == .none)
     }
 
     // MARK: - Execution

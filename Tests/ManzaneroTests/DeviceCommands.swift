@@ -144,8 +144,10 @@ struct DeviceCommandsTests {
         for dryRun in [false, true] {
             let message = try #require(await failure(targeted(simulator), dryRun: dryRun))
             #expect(!message.lowercased().contains("axe") && !message.contains("not available"))
-            let alias = try #require(await failure(targeted("booted"), dryRun: dryRun))
-            #expect(alias.contains("requires the simulator's UUID"))
+            // 'booted' is a name: refused when it runs, as no simulator has it,
+            // and planned as a name, so the dry run fails as the UUID's does.
+            let alias = try #require(await withSimulators { await failure(targeted("booted"), dryRun: dryRun) })
+            #expect(dryRun ? alias == message : alias.hasPrefix("No available simulator is named \"booted\""))
         }
     }
 

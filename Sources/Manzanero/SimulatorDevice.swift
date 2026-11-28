@@ -24,16 +24,108 @@ struct SimulatorDeviceInfo: Sendable, Equatable {
     }
 }
 
-/// Simulator lookup through CoreSimulator in process. Simulator commands
-/// address a simulator by its UUID only: CoreSimulator's device set is keyed by
-/// UUID, and names or `booted` can match several simulators.
+/// One simulator as `simctl list devices available --json` lists it: what a
+/// name given to `--simulator` is resolved against, and what
+/// `devices --simulators --booted --name` filters. Reading it sends nothing to
+/// any simulator.
+struct SimulatorListing: Sendable, Equatable {
+    let name: String
+    let udid: String
+    let state: String
+    /// The runtime, readable: `iOS 27.2` for `com.apple.CoreSimulator.SimRuntime.iOS-27-2`.
+    let runtime: String
+
+    var booted: Bool { state == "Booted" }
+
+    static let arguments = ["simctl", "list", "devices", "available", "--json"]
+
+    /// Every simulator in simctl's JSON, in runtime order and then as listed.
+    static func parse(_ data: Data) throws -> [SimulatorListing] {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let devices = root["devices"] as? [String: Any] else {
+            throw CommandFailure(.toolFailed, "simctl list devices did not return its JSON device list; nothing was sent.", inputSent: .none)
+        }
+        return devices.keys.sorted().flatMap { runtime in
+            (devices[runtime] as? [[String: Any]] ?? []).compactMap { entry -> SimulatorListing? in
+                guard let name = entry["name"] as? String, let udid = entry["udid"] as? String else { return nil }
+                return SimulatorListing(name: name, udid: udid, state: entry["state"] as? String ?? "", runtime: runtimeName(runtime))
+            }
+        }
+    }
+
+    /// `iOS 27.2` for `com.apple.CoreSimulator.SimRuntime.iOS-27-2`; an
+    /// identifier of another shape is returned as it is.
+    static func runtimeName(_ identifier: String) -> String {
+        let prefix = "com.apple.CoreSimulator.SimRuntime."
+        guard identifier.hasPrefix(prefix) else { return identifier }
+        let parts = identifier.dropFirst(prefix.count).split(separator: "-")
+        guard let platform = parts.first, parts.count > 1 else { return String(identifier.dropFirst(prefix.count)) }
+        return "\(platform) \(parts.dropFirst().joined(separator: "."))"
+    }
+
+    static func live() throws -> [SimulatorListing] {
+        try parse(ToolRunner().run(arguments, timeout: 30))
+    }
+}
+
+/// What `--simulator` (and `MANZANERO_SIMULATOR`, and an MCP tool's simulator
+/// device) names: a UUID, taken as it is, or a simulator's exact name,
+/// resolved here to the one available simulator that has it. The resolution
+/// never guesses: a name that several simulators share (the same name under
+/// two runtimes is common) and a name that none has are refused, and the
+/// comparison is exact, case and spaces included. It runs once, where the
+/// command line is parsed, so every request, the lease, the quarantine mark,
+/// a batch's steps and a handoff see the UUID.
+enum SimulatorTarget {
+    /// The listing names are resolved against; tests replace it.
+    @TaskLocal static var listing: @Sendable () throws -> [SimulatorListing] = { try SimulatorListing.live() }
+    /// Set while a `--dry-run` is parsed: a name is then not looked up, and
+    /// the request is built for `placeholder`, which the plan shows as the name.
+    @TaskLocal static var planning = false
+
+    /// Stands for a name in a dry run's request; never a real simulator's UUID.
+    static let placeholder = "00000000-0000-0000-0000-00000000A3E5"
+
+    static let resolution = "A name is resolved when the command runs: exactly one available simulator must have this exact name (see devices --simulators); none, or several (the same name under two runtimes), is refused and nothing is sent. Not looked up by this dry run."
+
+    /// Whether a `--simulator` value is a name rather than a UUID.
+    static func isName(_ value: String) -> Bool {
+        UUID(uuidString: value) == nil && !value.isEmpty && !value.hasPrefix("-")
+    }
+
+    /// The identifier a simulator target carries: the value itself when it
+    /// is a UUID (or not a usable name, which later validation refuses),
+    /// the placeholder in a dry run, else the resolved UUID.
+    static func identifier(_ value: String) throws -> String {
+        guard isName(value) else { return value }
+        if planning { return placeholder }
+        return try resolve(value, in: listing())
+    }
+
+    static func resolve(_ name: String, in simulators: [SimulatorListing]) throws -> String {
+        let matches = simulators.filter { $0.name == name }
+        switch matches.count {
+        case 1:
+            return matches[0].udid
+        case 0:
+            throw CommandFailure(.targetUnresolved, "No available simulator is named \"\(name)\" (names are compared exactly, case and spaces included). See devices --simulators, or give the simulator's UUID; nothing was sent.", inputSent: .none, retry: .no)
+        default:
+            let list = matches.map { "\($0.name) (\($0.runtime), \($0.state), \($0.udid))" }.joined(separator: "; ")
+            throw CommandFailure(.targetUnresolved, "\(matches.count) available simulators are named \"\(name)\": \(list). Give the UUID of the one meant; nothing was sent.", inputSent: .none, retry: .no)
+        }
+    }
+}
+
+/// Simulator lookup through CoreSimulator in process. Below the parser a
+/// simulator is addressed by its UUID only: CoreSimulator's device set is
+/// keyed by UUID, and the parser resolves a name to one (`SimulatorTarget`).
 enum SimulatorDevice {
     /// Buttons, keys and typing do not depend on orientation and do not read it.
     static let orientation = "not-read"
 
     static func requireUUID(_ device: String, operation: String) throws -> String {
         guard let uuid = UUID(uuidString: device) else {
-            throw CommandFailure.usage("Simulator \(operation) requires the simulator's UUID (see devices --simulators); names and 'booted' are not accepted.")
+            throw CommandFailure.usage("Simulator \(operation) requires the simulator's UUID or exact name (see devices --simulators); 'booted' is not accepted.")
         }
         return uuid.uuidString
     }

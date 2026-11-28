@@ -207,7 +207,7 @@ struct CommandFailureTests {
     @Test(arguments: [
         (["tap", "2", "0.5", "--device", "U"], "Physical input coordinates must be normalized numbers from 0 to 1.", "usage"),
         (["button", "power", "--device", "U"], "Supported physical buttons: home, lock, volume-up, volume-down, and side and action on an Apple Watch.", "usage"),
-        (["tap", "0.5", "0.5", "--simulator", "U"], "Simulator tap requires the simulator's UUID (see devices --simulators); names and 'booted' are not accepted.", "usage"),
+        (["tap", "0.5", "0.5", "--simulator", "U"], "No available simulator is named \"U\" (names are compared exactly, case and spaces included). See devices --simulators, or give the simulator's UUID; nothing was sent.", "ambiguous-or-missing-target"),
         (["wake", "--simulator", "11111111-2222-3333-4444-555555555555"], "Simulator wake is not implemented yet; simulator input covers touch with one to five contacts, gesture sequences, button, key and type. Wake remains physical-only. No input sent.", "unsupported-operation"),
         (["boot", "--device", "U"], "Unsupported physical-device operation: boot.", "unsupported-operation"),
         (["wait", "--id", "sel", "--timeout", "999", "--device", "U"], "--timeout must be a number of seconds in 0...600. Native AX wait usage: wait (--id <identifier> | --label <label> | --with-value <value>) [--pid <positive-pid>] [--match exact|contains|regex] [--index <position 1...512>] [--until visible|gone|enabled|disabled|value|focused|present] [--value <exact-text>] [--timeout <seconds 0...600, default 10>] [--interval <seconds 0.25...5, default 0.5>].", "usage"),
@@ -215,7 +215,7 @@ struct CommandFailureTests {
     ])
     func parseFailuresKeepTheirTextAndSayNothingWasSent(_ args: [String], _ message: String, _ code: String) async throws {
         // Parsing fails before any device query, so these run without a dry run.
-        let error = try #require(await failure { _ = try await CommandService().run(args) } as? CommandFailure)
+        let error = try #require(await withSimulators { await failure { _ = try await CommandService().run(args) } } as? CommandFailure)
         #expect(error.description == message)
         #expect(error.code.rawValue == code && error.inputSent == .none && error.retry == .no)
     }
@@ -256,12 +256,12 @@ struct CommandFailureTests {
 
     @Test func readOnlyCommandsAreRecognisedAndMutationsAreNot() throws {
         for args in [["tree", "--device", "U"], ["wait", "--id", "x", "--device", "U"], ["screen", "--device", "U"], ["details", "--device", "U"],
-                     ["apps", "--simulator", "U"], ["media-status", "--device", "U"],
+                     ["apps", "--simulator", "11111111-2222-3333-4444-555555555555"], ["media-status", "--device", "U"],
                      ["doctor"], ["ocr", "x.png"], ["devices"], ["decode-ax-archive", "x"]] {
             #expect(try request(args).isReadOnly, "\(args)")
         }
         for args in [["tap", "0.5", "0.5", "--device", "U"], ["launch", "a.b", "--device", "U"], ["wake", "--device", "U"],
-                     ["press", "--id", "x", "--device", "U"], ["files", "push", "a", "b", "c", "--device", "U"], ["boot", "--simulator", "U"],
+                     ["press", "--id", "x", "--device", "U"], ["files", "push", "a", "b", "c", "--device", "U"], ["boot", "--simulator", "11111111-2222-3333-4444-555555555555"],
                      ["record", "a.mp4", "5", "--device", "U"], ["handoff", "m", "--device", Self.udid]] {
             #expect(try !request(args).isReadOnly, "\(args)")
         }

@@ -18,10 +18,13 @@ struct LayoutDetectionTests {
         guard case .detectLayout(let detection) = parsed else { Issue.record("not detect-layout"); return }
         #expect(detection.setValueOperation == "set-value-label" && detection.selectorOperands == ["7", "Field"])
         for bad in [["detect-layout", "--device", Self.device], ["detect-layout", "--id", "a", "--label", "b", "--device", Self.device],
-                    ["detect-layout", "--id", "a", "--pid", "-2", "--device", Self.device], ["detect-layout", "--id", "a", "--simulator", "phone"]] {
+                    ["detect-layout", "--id", "a", "--pid", "-2", "--device", Self.device]] {
             let failure = try #require(throws: CommandFailure.self) { try request(bad) }
             #expect(failure.code == .usage && failure.inputSent == .none, "\(bad)")
         }
+        // A simulator name that no simulator has is refused before anything runs.
+        let unnamed = try withSimulators { try #require(throws: CommandFailure.self) { try request(["detect-layout", "--id", "a", "--simulator", "phone"]) } }
+        #expect(unnamed.code == .targetUnresolved && unnamed.inputSent == .none)
     }
 
     @Test func mcpToolDefaultsToPhysicalAndParsesLikeTheCLI() throws {

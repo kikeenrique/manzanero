@@ -28,6 +28,17 @@ Every selector command also takes `--handle`, `--match` and `--index` as on a de
 
 `MANZANERO_SIMULATOR=<UUID>` in the environment stands in for `--simulator` when no target option is given.
 
+### A simulator by name
+
+`--simulator`, `MANZANERO_SIMULATOR` and an MCP tool's `device` (with `platform: simulator`) take a simulator's exact name as well as its UUID: `tree --simulator <name>`. The name is resolved once, when the command line is parsed, against the available simulators (`devices --simulators`), and it never guesses:
+
+- a value that parses as a UUID is always taken as a UUID;
+- a name that exactly one simulator has resolves to that simulator's UUID (the comparison is exact, case and spaces included);
+- a name that several simulators share (the same name under two runtimes is common) is refused with each match's name, runtime, state and UUID, and the advice to give the UUID;
+- a name that no simulator has is refused. `booted` is a name like any other.
+
+Both refusals have the code `ambiguous-or-missing-target`, send nothing and exit 1. Everything below the parser (each request, the lease, the quarantine mark, a `batch`'s steps, a `handoff` and the MCP server's per-device ordering) sees the resolved UUID, so a name and its UUID are one device. Results keep reporting the UUID (`device`, `resolvedSimulatorUUID`) and add `simulatorName`, the name given. A `--dry-run` looks nothing up: its plan shows the name where the UUID would be, with `simulatorName` and `simulatorResolution`, which says the name is resolved when the command runs.
+
 Arguments, ranges, coordinate space (normalized `0...1`, origin top left), receipts, dry-run plans, exit codes and error categories are those of the physical commands in [physical input](native-input.md), [physical typing](physical-typing.md) and [native accessibility](direct-accessibility.md). The selectors, the press and scroll guards, the wait conditions and the tree JSON are the same code. Every command has a `--dry-run` plan that does not look the simulator up.
 
 MCP tools take `platform: simulator` for the same operations: `get_ui_tree`, `press_element`, `scroll_to_element`, `wait_for_element`, `set_element_value`, `fill_element`, `set_slider`, `tap`, `double_tap`, `drag`, `long_press`, `pinch`, `multi_drag`, `multi_tap`, `perform_gesture`, `press_button`, `press_key`, `type_text`, `detect_keyboard_layout` and `get_screen`. See [MCP](mcp.md).

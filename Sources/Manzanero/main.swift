@@ -22,7 +22,7 @@ do {
     }
     errorFormat = try ErrorFormat.select(invocation.errorFormat, environment: environment)
     let request = invocation.request
-    let result: CommandOutput
+    var result: CommandOutput
     if !invocation.dryRun, let context = request.signalContext {
         result = try await CLIInputSignals.run(context: context) {
             try await CommandService().execute(request, allowInteractive: true)
@@ -30,6 +30,7 @@ do {
     } else {
         result = try await CommandService().execute(request, dryRun: invocation.dryRun, allowInteractive: true)
     }
+    result = invocation.annotate(result)
     if result.data.isEmpty, result.exitCode != 0 { exit(result.exitCode) }
     if result.receiptOnStandardError {
         // Standard output carried a stream (frames --stdout); nothing more goes there.

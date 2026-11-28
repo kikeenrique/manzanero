@@ -18,7 +18,8 @@ enum CLI {
         case run(CLIInvocation)
     }
 
-    static func parse(_ arguments: [String], environment: [String: String]) throws -> Parsed {
+    /// `dryRun` adds to a parsed `--dry-run` (MCP callers that plan).
+    static func parse(_ arguments: [String], environment: [String: String], dryRun forced: Bool = false) throws -> Parsed {
         var command: any ParsableCommand
         do {
             command = try ManzaneroCLI.parseAsRoot(arguments)
@@ -35,14 +36,20 @@ enum CLI {
             do { try command.run() } catch { return try outcome(of: error) }
             return .output("")
         }
-        return .run(CLIInvocation(request: try operation.request(environment: environment),
-                                  dryRun: operation.common.dryRun, errorFormat: operation.common.errorFormat))
+        // A simulator named by name is resolved to its UUID while the request
+        // is built (`SimulatorTarget`), except in a dry run, which looks
+        // nothing up and plans with the name.
+        let dryRun = operation.common.dryRun || forced
+        let request = try SimulatorTarget.$planning.withValue(dryRun) { try operation.request(environment: environment) }
+        let given = (operation as? any TargetedCommand)?.target.simulatorValue(environment)
+        return .run(CLIInvocation(request: request, dryRun: dryRun, errorFormat: operation.common.errorFormat,
+                                  simulatorName: given.flatMap { SimulatorTarget.isName($0) ? $0 : nil }))
     }
 
     /// An MCP tool's argument array, parsed exactly as the CLI parses it.
     /// The environment does not supply a target: tools always name one.
-    static func invocation(_ arguments: [String]) throws -> CLIInvocation {
-        guard case .run(let invocation) = try parse(arguments, environment: [:]) else {
+    static func invocation(_ arguments: [String], dryRun: Bool = false) throws -> CLIInvocation {
+        guard case .run(let invocation) = try parse(arguments, environment: [:], dryRun: dryRun) else {
             throw CommandFailure(.internal, "The tool's arguments did not name an operation.", inputSent: .none)
         }
         return invocation
@@ -72,6 +79,42 @@ struct CLIInvocation: Sendable, Equatable {
     let request: CommandRequest
     let dryRun: Bool
     let errorFormat: ErrorFormat?
+    /// The simulator's name when the target was given by name; the request
+    /// carries its UUID (or, in a dry run, `SimulatorTarget.placeholder`).
+    var simulatorName: String? = nil
+
+    /// The output as the caller sees it: with a simulator given by name, a
+    /// JSON object result says so in `simulatorName`, and a dry run's plan
+    /// shows the name where the request carried the placeholder, and says
+    /// when it is resolved.
+    func annotate(_ output: CommandOutput) -> CommandOutput {
+        guard let name = simulatorName else { return output }
+        var output = output
+        guard var object = (try? JSONSerialization.jsonObject(with: output.data)) as? [String: Any] else {
+            if dryRun {
+                output = CommandOutput(data: Data(String(decoding: output.data, as: UTF8.self)
+                    .replacingOccurrences(of: SimulatorTarget.placeholder, with: name).utf8),
+                    exitCode: output.exitCode, note: output.note, receiptOnStandardError: output.receiptOnStandardError)
+            }
+            return output
+        }
+        if dryRun {
+            object = Self.replacing(object, name) as? [String: Any] ?? object
+            object["simulatorResolution"] = SimulatorTarget.resolution
+        }
+        object["simulatorName"] = name
+        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]) else { return output }
+        return CommandOutput(data: data, exitCode: output.exitCode, note: output.note, receiptOnStandardError: output.receiptOnStandardError)
+    }
+
+    private static func replacing(_ value: Any, _ name: String) -> Any {
+        switch value {
+        case let text as String: text.replacingOccurrences(of: SimulatorTarget.placeholder, with: name)
+        case let array as [Any]: array.map { replacing($0, name) }
+        case let object as [String: Any]: object.mapValues { replacing($0, name) }
+        default: value
+        }
+    }
 }
 
 /// `--dry-run` and `--error-format`, accepted by every command in any position.
@@ -101,11 +144,25 @@ struct TargetOptions: ParsableArguments {
                                valueName: "UDID"))
     var device: String?
 
-    @Option(help: ArgumentHelp("A simulator, by UUID (default: $\(Target.simulatorVariable)).", valueName: "UUID"))
+    @Option(help: ArgumentHelp("A simulator: UUID, or exact name when exactly one available simulator has it; a name several share is refused with the list (default: $\(Target.simulatorVariable)).", valueName: "UUID|name"))
     var simulator: String?
 
     /// An explicit option wins; otherwise exactly one environment variable.
+    /// A simulator's name is resolved to its UUID (`SimulatorTarget`).
     func resolve(_ environment: [String: String]) throws -> Target {
+        let target = try given(environment)
+        guard target.platform == .simulator else { return target }
+        return Target(platform: .simulator, identifier: try SimulatorTarget.identifier(target.identifier))
+    }
+
+    /// The simulator value as given, by option or environment, before any
+    /// resolution; nil for a physical target or none.
+    func simulatorValue(_ environment: [String: String]) -> String? {
+        guard let target = try? given(environment), target.platform == .simulator else { return nil }
+        return target.identifier
+    }
+
+    private func given(_ environment: [String: String]) throws -> Target {
         switch (device, simulator) {
         case (let device?, nil): return Target(platform: .physical, identifier: device)
         case (nil, let simulator?): return Target(platform: .simulator, identifier: simulator)
@@ -120,7 +177,7 @@ struct TargetOptions: ParsableArguments {
         case (.some, .some):
             throw CommandFailure.usage("Both \(Target.deviceVariable) and \(Target.simulatorVariable) are set; pass --device or --simulator to choose one.")
         case (nil, nil):
-            throw CommandFailure.usage("Name a target: --device <UDID> or --simulator <UUID> (or set \(Target.deviceVariable) or \(Target.simulatorVariable)).")
+            throw CommandFailure.usage("Name a target: --device <UDID> or --simulator <UUID|name> (or set \(Target.deviceVariable) or \(Target.simulatorVariable)).")
         }
     }
 }
@@ -207,7 +264,8 @@ struct ManzaneroCLI: ParsableCommand {
         abstract: "Apple device tools for terminals and agents.",
         discussion: """
         Every device command takes exactly one target, --device <UDID> for a physical device or \
-        --simulator <UUID> for a booted simulator; MANZANERO_DEVICE or MANZANERO_SIMULATOR supplies \
+        --simulator <UUID|name> for a booted simulator (an exact name that one simulator alone has); \
+        MANZANERO_DEVICE or MANZANERO_SIMULATOR supplies \
         it when neither option is given. Coordinates are normalized 0...1 from the top left of the \
         current interface. A receipt reports what was sent, not what the app did: inspect afterward.
 
