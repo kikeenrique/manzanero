@@ -128,7 +128,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither a decision of the human owner's, nor the human owner's hands, nor an event.
 
 1. **Decisions that open work** (`battery` and `storage` are described in their guides, [battery](guides/battery.md) and [storage](guides/storage.md)):
-   - `battery` and `storage`, two commands of their own since the human owner's word of 2026-11-28 (the battery alone; the storage alone): whether the same facts should also appear in `details`; which free-space value Settings › General › Storage shows (a look at Settings on the iPhone 13 mini, the human owner's word, decides whether `storage`'s `availableBytes` stays `AmountDataAvailable`); whether the diagnostics relay's extra detail (maximum capacity, cycle count, temperature) is wanted; and the second route, the remote lockdown service spoken over the tool's own tunnel, only if a device refuses the first ([research](archive/battery-interface-research.md)).
+   - `storage`: which free-space value Settings › General › Storage shows (a look at Settings on the iPhone 13 mini, the human owner's word, decides whether `availableBytes` stays `AmountDataAvailable`). The second route for `battery` and `storage`, the remote lockdown service spoken over the tool's own tunnel, is taken up only if a device refuses the first ([research](archive/battery-interface-research.md)).
 2. **The runs owed on the iPhone 13 mini** ([below](#hardware-runs-owed)), each of which needs the human owner's hands: a cable pulled, a passcode set, another keyboard language.
 3. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
 4. **Waiting for something outside this repository.**
@@ -171,7 +171,6 @@ If every query to a connected device times out, read the state of Apple's device
 ### Questions still open
 
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
-- With two windows on an iPad simulator, the frontmost request does not follow the window in front (taps, window controls and launches leave it as it was, in Windowed Apps and under Stage Manager), and none of the reads the session makes says reliably which window is in front; what does, beyond the status bar's app name, which no tree read shows ([record](verification/simulators.md#windowed-apps-under-stage-manager-and-the-frontmost-answer-with-two-windows-ipad-simulator-2026-11-28))?
 - Why does the phone's accessibility service stop answering new sessions while a screen of 3,500 elements is in front? Commands fail at `stage=start`, with 4 s and with 20 s alike, and answer again as soon as the screen is replaced; a longer allowance is not the cure ([record](verification/iphone.md#the-stage-that-runs-out-on-a-screen-of-3500-elements-and-a-longer-allowance-tried-2026-11-28)).
 
 ### Not built
@@ -195,6 +194,8 @@ Each is recorded with its reason in [decisions](decisions.md).
 - A stapled notarization ticket, which a bare executable cannot hold.
 - Anything for the Apple TV HD paired with the same Mac.
 - The items [closed by triage on 2026-11-25](decisions.md#closed-by-triage-2026-11-25): reopen one only if it happens again or new equipment arrives.
+- Battery and storage facts in `details`, which stays Apple's own answer with no extras (the human owner, 2026-11-28).
+- Working out which of two windows is in front on an iPad simulator: with two windows open, name the application with `--pid` (the human owner, 2026-11-28; [simulator input](guides/simulator-input.md#observed-limits)).
 - Web view inspection beyond `web pages` and `web read` on a simulator, which stay as they are (the human owner, 2026-11-28): no evaluation of a caller's script, no acting on a page, and no device stage, until someone asks ([guide](guides/web-pages.md#not-built), [research](archive/web-inspection-research.md)).
 - The items [closed by triage on 2026-11-28](decisions.md#closed-by-triage-2026-11-28): four questions that have not come back, and five capabilities nobody has asked for (noticing a prompt unasked, a release on the device after an unknown input, deleting a report and replacing a container, an assertion system, MCP over HTTP with an activity view). Reopen a question if it happens again, a capability when someone asks for it.
 
