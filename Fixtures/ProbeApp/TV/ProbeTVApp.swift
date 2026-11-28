@@ -30,7 +30,11 @@ final class RemoteRecord {
 
     static let kinds = ["up", "down", "left", "right", "select", "select-long", "menu", "play-pause"]
 
+    /// Told of every select, so the touch surface's position can be kept with it.
+    var onSelect: ((String) -> Void)?
+
     func note(_ kind: String, detail: String? = nil) {
+        if kind.hasPrefix("select") { onSelect?(detail.map { "\(kind):\($0)" } ?? kind) }
         count += 1
         counts[kind, default: 0] += 1
         last = detail.map { "\(kind):\($0)" } ?? kind
@@ -56,6 +60,7 @@ final class RemoteRecord {
 
 struct ProbeTVView: View {
     @State private var record = RemoteRecord()
+    @State private var surface = SurfaceRecord()
     @State private var text = ""
 
     var body: some View {
@@ -94,6 +99,11 @@ struct ProbeTVView: View {
         .onExitCommand { record.note("menu") }
         .onPlayPauseCommand { record.note("play-pause") }
         .onOpenURL { record.noteURL($0) }
+        .background(SurfaceTouchCatcher(record: surface))
+        .onAppear {
+            record.onSelect = { [surface] source in surface.noteSelect(source) }
+            surface.start()
+        }
     }
 
     private var controls: some View {
@@ -127,6 +137,11 @@ struct ProbeTVView: View {
             readout("probe.tv.count", "Count", String(record.count))
             readout("probe.tv.summary", "Summary", record.summary)
             readout("probe.tv.url", "URL", record.url)
+            // Where on the remote's touch surface the finger was (ProbeTVSurface.swift).
+            readout("probe.tv.surface", "Surface", surface.position)
+            readout("probe.tv.surface.touch", "Surface touch", surface.touch)
+            readout("probe.tv.surface.select", "Surface at select", surface.atSelect)
+            readout("probe.tv.surface.events", "Surface events", surface.events)
         }
     }
 

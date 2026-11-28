@@ -79,7 +79,9 @@ static const ADCRequirementSpec ADCPhysicalInput[] = {
     ADC_SYMBOL("xpc_remote_connection_send_message_with_reply"),
 };
 // ADCPerformCancellableDigitizerReports and ADCPerformLiveDigitizerReports
-// (a batch hold): Universal HID touchscreen reports on one connection.
+// (a batch hold): Universal HID touchscreen reports on one connection;
+// ADCPerformCancellableRemoteTouch and ADCPerformLiveRemoteTouch (remote
+// select --at): the same reports to a touch-pad service created for the call.
 static const ADCRequirementSpec ADCMultiContactInput[] = {
     ADC_COREDEVICE_PREPARE, ADC_REMOTE_XPC_DESCRIPTOR_CONTROL,
     ADC_SYMBOL("xpc_remote_connection_send_message"),
@@ -272,7 +274,7 @@ static const ADCRequirementSpec ADCDeviceTunnel[] = {
 static const ADCCapabilitySpec ADCCapabilities[] = {
     { "physical-input", "button, key, type, paste, tap, long-press, drag, swipe, pinch and two-contact multi-drag through CoreDevice Indigo HID", 0, 1,
       ADCPhysicalInput, ADC_COUNT(ADCPhysicalInput) },
-    { "multi-contact-input", "gesture, multi-tap, multi-contact multi-drag, a batch's hold (with the touch steps inside it) and an Apple TV remote's swipes through CoreDevice Universal HID digitizer reports", 0, 1,
+    { "multi-contact-input", "gesture, multi-tap, multi-contact multi-drag, a batch's hold (with the touch steps inside it), an Apple TV remote's swipes and the held contact of remote select --at through CoreDevice Universal HID digitizer reports", 0, 1,
       ADCMultiContactInput, ADC_COUNT(ADCMultiContactInput) },
     { "hardware-keyboard", "settings --hardware-keyboard on a physical iPhone or iPad: a keyboard service the device's Universal HID service creates on request, held by one connection while the command or batch runs; no key is sent through it", 0, 1,
       ADCPhysicalHardwareKeyboard, ADC_COUNT(ADCPhysicalHardwareKeyboard) },

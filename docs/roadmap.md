@@ -90,6 +90,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | --- | --- |
 | The Siri Remote: eight buttons, held keys, swipes, the focus in a receipt (`remote`) ([guide](guides/apple-tv.md#siri-remote-apple-tv)) | Apple TV 4K, simulators |
 | Sleep and wake as checked sequences (`remote sleep`, `remote wake`) ([guide](guides/apple-tv.md#sleep-and-wake)) | Apple TV 4K |
+| A click at a point of the remote's touch surface, a contact held there while select is pressed (`remote select --at`) ([guide](guides/apple-tv.md#remote-touch-surface)) | An Apple TV simulator |
 | Seeking in Apple's player (`scrub`) ([guide](guides/apple-tv.md#seeking-in-apples-player)) | Apple TV 4K, a simulator |
 | The Digital Crown (`crown`) ([guide](guides/apple-watch.md#digital-crown-and-side-button-apple-watch)) | Apple Watch, simulators |
 | Fold, unfold, the hinge angle and the displays (`fold`, `unfold`, `hinge`, `displays`) ([guide](guides/iphone-duo.md#fold-iphone-duo)) | iPhone Duo simulator |
@@ -130,18 +131,19 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
 
 1. **Decisions that open work** (`battery` and `storage` are described in their guides, [battery](guides/battery.md) and [storage](guides/storage.md)):
    - The second route for `battery` and `storage`, the remote lockdown service spoken over the tool's own tunnel, is taken up only if a device refuses the first ([research](archive/battery-interface-research.md)).
-2. **A click at a point of the Siri Remote's touch surface**, being built on 2026-11-28 by the human owner's word ([remote touch surface](guides/apple-tv.md#remote-touch-surface)).
-3. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
-4. **Waiting for something outside this repository.**
+2. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
+3. **Waiting for something outside this repository.**
    - The `.xcappdata` export: it waits for a sample that Xcode's Devices window downloads from a phone (the human owner's step), whose `AppDataInfo.plist` keys the export then copies. No binary of Xcode 27.2, CoreDevice or `devicectl` names the format, and one written by guess could be refused by Xcode.
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).
-5. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
+4. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
 
 ### Hardware runs owed
 
 Results go in [verification](verification/readme.md); a run leaves this list once it is recorded there. The runs once owed on the iPhone 13 mini and on the Apple TV 4K were closed by the human owner on 2026-11-28 ([decisions](decisions.md#closed-by-triage-2026-11-28)).
 
 On other devices, each only when the human owner names it:
+
+- The Apple TV 4K, inside the tvOS probe: `remote select --at` at the centre and the four edges, built on 2026-11-28 and run only on a simulator, where no reading of the probe saw the point; whether a device's GameController direction pad does is the question.
 
 - An iPad, inside the probe: `settings --hardware-keyboard`, which only the iPhone 13 mini has run, and multitasking and windowed apps, whose window places the physical route does not read.
 - An Apple Watch that offers handwriting instead of keys: `type`.

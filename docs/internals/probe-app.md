@@ -488,6 +488,7 @@ A second, separate app in the same Tuist project: target and scheme `ProbeTV`, s
 | `probe.tv.last` | The last command received | value: `up`, `down`, `left`, `right`, `select:<button>`, `select-long`, `menu`, `play-pause`, or `none` |
 | `probe.tv.count` | How many commands arrived | value |
 | `probe.tv.summary` | A count per kind | value: `up=1 down=0 left=0 right=0 select=0 select-long=0 menu=0 play-pause=0` |
+| `probe.tv.surface`, `probe.tv.surface.touch`, `probe.tv.surface.select`, `probe.tv.surface.events` | Where on the remote's touch surface the finger was | [below](#where-on-the-touch-surface) |
 
 Arrows are recorded through `onMoveCommand`, so one arrives only when focus could not move further in that direction inside the app, as SwiftUI reports it. Menu is recorded and kept (`onExitCommand`), so it does not leave the app: leave with the Home button. Each command also goes to the unified log, category `remote`.
 
@@ -498,6 +499,19 @@ xcodebuild build -workspace tmp/probe-app/generated/ProbeApp.xcworkspace -scheme
 manzanero install tmp/probe-app/DerivedData/Build/Products/Debug-appletvsimulator/ProbeTV.app --simulator <UUID>
 manzanero launch com.lemambo.manzanero.probetv --simulator <UUID>
 ```
+
+### Where on the touch surface
+
+Added on 2026-11-28 for `remote select --at` (`TV/ProbeTVSurface.swift`): four readouts of what the app is told about the Siri Remote's touch surface, by the two ways an app can read it, and each also logged, category `surface`.
+
+| Identifier | Reads as |
+| --- | --- |
+| `probe.tv.surface` | GameController: the last absolute position of a micro gamepad's direction pad (`reportsAbsoluteDpadValues`), `x,y` with x from -1 (left) to 1 (right) and y from -1 (bottom) to 1 (top); `none` before any. The centre and a lifted finger both read `0.000,0.000` |
+| `probe.tv.surface.touch` | UIKit: the last indirect touch a watching recognizer on the window saw, as `<phase> from <x>,<y> at <x>,<y>` in the window's points (where it began and where it was last); `none` before any |
+| `probe.tv.surface.select` | Both of the above as they stood at the last select, from a button's action or the gamepad's button A |
+| `probe.tv.surface.events` | Counts: `dpad=<n> buttonA=<n> touches=<n> presses=<the last eight press types> controllers=<names>` |
+
+The recognizer never recognizes and is never prevented by another, so the app's buttons and focus behave as before. UIKit starts an indirect touch in the middle of the screen whatever its place on the surface and reports only its movement, so `probe.tv.surface.touch` shows that a contact was down and how it moved, not where it was; GameController's direction pad is the reading that gives a place. On `manzanero-research-tv-4k` (tvOS 27.2) on 2026-11-28 the contact of `remote select --at` reached UIKit, always at 960,540, and the direction pad reported nothing ([record](../verification/apple-tv.md#a-click-at-a-point-of-the-remotes-touch-surface-on-a-simulator-2026-11-28)).
 
 ### A silent video
 

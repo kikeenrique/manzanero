@@ -156,7 +156,7 @@ extension ManzaneroCLI {
 
     struct Remote: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "remote", abstract: "Press one Siri Remote button (Apple TV).",
-            discussion: "The arrows move focus and select clicks the focused item (keyboard usages); menu goes back, home opens the Home Screen and play-pause toggles playback (consumer buttons). swipe-up, swipe-down, swipe-left and swipe-right draw one finger across the remote's touch surface: focus moves several items, where an arrow moves one; --travel and --seconds set a swipe's length and duration, and how far the focus then goes is the app's doing. sleep and wake are for a physical Apple TV: sleep opens Control Centre with the power button and presses Power Off there by accessibility, by its identifier, with no remote select; wake presses Home once on a device that gives no screenshot; each sends nothing when the device is already so. Apple TV has no touch screen, so touch commands are refused there. Any command to a sleeping Apple TV may switch it on, and its television with it. \(receiptCaveat)")
+            discussion: "The arrows move focus and select clicks the focused item (keyboard usages); menu goes back, home opens the Home Screen and play-pause toggles playback (consumer buttons). swipe-up, swipe-down, swipe-left and swipe-right draw one finger across the remote's touch surface: focus moves several items, where an arrow moves one; --travel and --seconds set a swipe's length and duration, and how far the focus then goes is the app's doing. select --at <x> <y> clicks at a point of the first-generation remote's touch surface: one contact held at the point on a touch-pad service, select pressed and released on its key meanwhile, then the contact lifted; a release that cannot be confirmed quarantines the device. sleep and wake are for a physical Apple TV: sleep opens Control Centre with the power button and presses Power Off there by accessibility, by its identifier, with no remote select; wake presses Home once on a device that gives no screenshot; each sends nothing when the device is already so. Apple TV has no touch screen, so touch commands are refused there. Any command to a sleeping Apple TV may switch it on, and its television with it. \(receiptCaveat)")
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Argument(help: ArgumentHelp("select, menu, home, play-pause, up, down, left, right, or swipe-up, swipe-down, swipe-left, swipe-right; sleep or wake on a physical Apple TV.", valueName: "button"),
@@ -164,10 +164,14 @@ extension ManzaneroCLI {
         @Option(help: ArgumentHelp("Hold the button this long, 0.08...3 seconds. On a simulator a 1.5 s hold on home opens Control Centre; on a device home cannot be held.", valueName: "seconds")) var hold: String?
         @Option(help: ArgumentHelp("A swipe's length as a share of the touch surface, 0.05...0.9 (default 0.5).", valueName: "share")) var travel: String?
         @Option(help: ArgumentHelp("A swipe's duration, 0.04...2 seconds (default 0.4; on a physical Apple TV a swipe of 0.2 s or less often moves nothing).", valueName: "seconds")) var seconds: String?
+        @Option(name: .customLong("at"), parsing: .upToNextOption,
+                help: ArgumentHelp("With select only: click at this point of the first-generation remote's touch surface, x and y each 0...1 from its top-left corner. A contact is held there on a touch-pad service while select is pressed and released, then lifted; where on the surface the click was is the app's to read.", valueName: "x y")) var at: [String] = []
         @Flag(name: .customLong("report-focus"), help: "After the press, read a fresh tree and add the focused element (label, identifier, value, frame) to the receipt as focus. On a physical Apple TV it needs the tool's own tunnel (manzanero pair); without it the receipt says why in focusUnavailable. Not for sleep or wake.") var reportFocus = false
         func request(_ target: Target) throws -> CommandRequest {
+            if !at.isEmpty, at.count != 2 { throw CommandFailure.usage(RemoteClick.usage) }
             let press = try CommandRequest.input(target, "remote", [name] + (hold.map { [AppleTVRemote.holdOption, $0] } ?? [])
-                + (travel.map { [AppleTVRemote.travelOption, $0] } ?? []) + (seconds.map { [AppleTVRemote.secondsOption, $0] } ?? []))
+                + (travel.map { [AppleTVRemote.travelOption, $0] } ?? []) + (seconds.map { [AppleTVRemote.secondsOption, $0] } ?? [])
+                + (at.isEmpty ? [] : [RemoteClick.option] + at))
             guard reportFocus else { return press }
             if AppleTVPower.handles([name]) { throw CommandFailure.usage("\(RemoteFocusReport.flag) is for a button or a swipe, not for sleep or wake; no input sent.") }
             return .reportingFocus(press: press, tree: try .input(target, "tree"))

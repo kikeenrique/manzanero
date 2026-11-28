@@ -279,6 +279,29 @@ final class HoldStream: @unchecked Sendable {
         }
     }
 
+    /// What a bounded wait for the held contact found.
+    enum Holding: Equatable {
+        case holding
+        /// The stream ended before its first report was confirmed sent.
+        case ended(Outcome)
+        /// Neither happened within the wait.
+        case waiting
+    }
+
+    /// `waitUntilHolding`, for at most `seconds`, so that the caller can look
+    /// at its own cancellation between waits.
+    func waitUntilHolding(seconds: Double) -> Holding {
+        let deadline = Date(timeIntervalSinceNow: seconds)
+        return condition.withLock {
+            while !holding && outcome == nil {
+                if !condition.wait(until: deadline) { break }
+            }
+            if holding { return .holding }
+            if let outcome { return .ended(outcome) }
+            return .waiting
+        }
+    }
+
     /// Sends a segment in the stream and blocks until its last frame was
     /// sent (nil), or the stream ended first (its outcome).
     func perform(_ segment: HoldSegment) -> Outcome? {
@@ -312,6 +335,12 @@ final class HoldStream: @unchecked Sendable {
             while outcome == nil { condition.wait() }
             return outcome!
         }
+    }
+
+    /// `end()`, after `stop()` when `stopping`.
+    func end(stopping: Bool) -> Outcome {
+        if stopping { stop() }
+        return end()
     }
 
     /// Stops the stream at once (cancellation): the bridge releases every
@@ -363,6 +392,30 @@ struct HoldTransport: Sendable {
         }
         let status = ADCSimulatorPerformLiveDigitizerReports(owner.pointer, display, next, shouldStop, &surface, &error, error.count)
         return HoldStream.Outcome(status: status, surface: surface, message: DirectSimulatorInput.message(error))
+    }
+
+    /// A physical Apple TV remote's touch surface (`remote select --at`): the
+    /// stream goes to a touch-pad service created for the connection, as a
+    /// swipe's reports do; `touchscreen` does not apply.
+    static let remoteTouch = HoldTransport { uuid, version, next, shouldStop in
+        var error = [CChar](repeating: 0, count: 1024)
+        let status = ADCPerformLiveRemoteTouch(uuid, version, next, shouldStop, &error, error.count)
+        return HoldStream.Outcome(status: status, surface: 0,
+                                  message: String(decoding: error.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self))
+    }
+
+    /// An Apple TV simulator's remote touch surface: `uuid` is the
+    /// simulator's; `version` is not used.
+    static let simulatorRemoteTouch = HoldTransport { uuid, _, next, shouldStop in
+        var error = [CChar](repeating: 0, count: 1024)
+        let owner: SimulatorBridgeOwner
+        do {
+            owner = try SimulatorBridgeOwner(uuid: uuid, developerDirectory: SimulatorDevice.developerDirectory(), accessibility: false)
+        } catch {
+            return HoldStream.Outcome(status: 1, surface: 0, message: "\(CommandFailure.classify(error).description) No input sent.")
+        }
+        let status = ADCSimulatorPerformLiveRemoteTouch(owner.pointer, next, shouldStop, &error, error.count)
+        return HoldStream.Outcome(status: status, surface: 0, message: DirectSimulatorInput.message(error))
     }
 
     /// The C live scheduler with a local sink instead of a device, mapped

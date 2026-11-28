@@ -256,6 +256,12 @@ int ADCRunLiveDigitizer(ADCDigitizerProvider next, ADCInputShouldStop shouldStop
 int ADCPerformLiveDigitizerReports(const char *uuid, const char *version, const char *touchscreen, ADCDigitizerProvider next,
                                    ADCInputShouldStop shouldCancel, uint64_t *surface,
                                    char *error, size_t errorCapacity);
+/// The live scheduler on a touch-pad service created for the connection on a
+/// physical device's Universal HID service, as ADCPerformCancellableRemoteTouch
+/// creates it: a contact held on an Apple TV remote's surface while select is
+/// pressed on another service (`remote select --at`). Same status contract.
+int ADCPerformLiveRemoteTouch(const char *uuid, const char *version, ADCDigitizerProvider next,
+                              ADCInputShouldStop shouldCancel, char *error, size_t errorCapacity);
 
 /// Returns zero only after sending one down/up pair and a service barrier.
 /// This is transport dispatch, never verification of device UI or key release.
@@ -388,6 +394,13 @@ int ADCSimulatorPerformLiveDigitizerReports(void *owner, const char *displayUUID
                                             char *error, size_t errorCapacity);
 int ADCSimulatorPerformRemoteTouch(void *owner, const uint64_t *nanoseconds, const uint8_t *reports, size_t count,
                                    ADCInputShouldStop shouldCancel, char *error, size_t errorCapacity);
+/// The live scheduler (ADCRunLiveDigitizer) on a touch-pad service created
+/// for the connection as ADCSimulatorPerformRemoteTouch creates it, for as
+/// long as the provider keeps the stream going: a contact held on the Siri
+/// Remote's surface while select is pressed on another service (`remote
+/// select --at`). Same status contract as ADCPerformLiveDigitizerReports.
+int ADCSimulatorPerformLiveRemoteTouch(void *owner, ADCDigitizerProvider next, ADCInputShouldStop shouldCancel,
+                                       char *error, size_t errorCapacity);
 /// One read-only CoreDevice display-information request to the simulator's
 /// dtdeviceinfod. The sink receives JSON in devicectl's shape,
 /// {"info":{"outcome":"success"},"result":{displays, orientation, …}}, borrowed

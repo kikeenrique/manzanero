@@ -1259,6 +1259,14 @@ int ADCPerformCancellableRemoteTouch(const char *uuid, const char *version, cons
     return ADCPerformInput(uuid, version, ADCRemoteTouchServiceID, 0, NO, NULL, NULL, NULL, times, reports, NULL, count, NULL, NULL, shouldCancel, error, capacity);
 }
 
+int ADCPerformLiveRemoteTouch(const char *uuid, const char *version, ADCDigitizerProvider next,
+                              ADCInputShouldStop shouldCancel, char *error, size_t capacity) {
+    if (!next) return ADCFail(error, capacity, @"A live remote-touch stream needs a report provider; no input sent.");
+    // The touch-pad service a swipe creates (the usage names it), fed by the
+    // live scheduler a hold uses.
+    return ADCPerformInput(uuid, version, ADCRemoteTouchServiceID, 0, NO, NULL, NULL, NULL, NULL, NULL, NULL, 0, next, NULL, shouldCancel, error, capacity);
+}
+
 BOOL ADCDigitizerReportActive(const uint8_t *bytes) {
     for (size_t id = 0; id < bytes[1] && id < 5; id++)
         if (bytes[3 + id * 5] & 0xc0) return YES;
