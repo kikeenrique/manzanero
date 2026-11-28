@@ -130,13 +130,12 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
 
 1. **Decisions that open work** (`battery` and `storage` are described in their guides, [battery](guides/battery.md) and [storage](guides/storage.md)):
    - The second route for `battery` and `storage`, the remote lockdown service spoken over the tool's own tunnel, is taken up only if a device refuses the first ([research](archive/battery-interface-research.md)).
-2. **The runs owed on the iPhone 13 mini** ([below](#hardware-runs-owed)), each of which needs the human owner's hands: a cable pulled, a passcode set, another keyboard language.
+2. **The runs owed on the iPhone 13 mini** ([below](#hardware-runs-owed)), each of which needs the human owner's hands: a passcode set, another keyboard language.
 3. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
 4. **Waiting for something outside this repository.**
    - The `.xcappdata` export: it waits for a sample that Xcode's Devices window downloads from a phone (the human owner's step), whose `AppDataInfo.plist` keys the export then copies. No binary of Xcode 27.2, CoreDevice or `devicectl` names the format, and one written by guess could be refused by Xcode.
    - A press at a point of the first-generation Siri Remote's touch surface (a click there is not built): it needs a touch held on the touch-pad service while select is pressed, two connections at once, and waits for a case that needs it ([remote touch surface](guides/apple-tv.md#remote-touch-surface)).
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime.
-   - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
 5. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
 ### Hardware runs owed
 
@@ -145,7 +144,6 @@ Results go in [verification](verification/readme.md); a run leaves this list onc
 On the iPhone 13 mini:
 
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
-- The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.
 - With a keyboard service held: the nine layouts whose ANSI and ISO tables differ that Spanish's list does not offer (Russian – PC, the two Arabic, Lithuanian – ĄŽERTY, Uzbek Cyrillic, Persian, Guarani, Kaingang, Nheengatu, Wixárika) need another keyboard language on the phone, which is a setting of the human owner's ([record](verification/iphone.md#the-keyboard-type-under-iso-and-jis-a-us-like-layout-under-jis-and-the-layouts-spanish-offers-2026-11-27)).
 
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
@@ -172,7 +170,6 @@ If every query to a connected device times out, read the state of Apple's device
 ### Questions still open
 
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
-- Why does the phone's accessibility service stop answering new sessions while a screen of 3,500 elements is in front? Commands fail at `stage=start`, with 4 s and with 20 s alike, and answer again as soon as the screen is replaced; a longer allowance is not the cure ([record](verification/iphone.md#the-stage-that-runs-out-on-a-screen-of-3500-elements-and-a-longer-allowance-tried-2026-11-28)).
 
 ### Not built
 
@@ -198,6 +195,7 @@ Each is recorded with its reason in [decisions](decisions.md).
 - Battery and storage facts in `details`, which stays Apple's own answer with no extras (the human owner, 2026-11-28).
 - Working out which of two windows is in front on an iPad simulator: with two windows open, name the application with `--pid` (the human owner, 2026-11-28; [simulator input](guides/simulator-input.md#observed-limits)).
 - Web view inspection beyond `web pages` and `web read` on a simulator, which stay as they are (the human owner, 2026-11-28): no evaluation of a caller's script, no acting on a page, and no device stage, until someone asks ([guide](guides/web-pages.md#not-built), [research](archive/web-inspection-research.md)).
+- More runs of the tool's own tunnel across a pulled cable, a real `profile remove`, the question of why a phone's accessibility service stops answering with a 3,500-element screen in front, and the battery's temperature in `diagnostics battery` (the human owner, 2026-11-28, [decisions](decisions.md#closed-by-triage-2026-11-28)).
 - The items [closed by triage on 2026-11-28](decisions.md#closed-by-triage-2026-11-28): four questions that have not come back, and five capabilities nobody has asked for (noticing a prompt unasked, a release on the device after an unknown input, deleting a report and replacing a container, an assertion system, MCP over HTTP with an activity view). Reopen a question if it happens again, a capability when someone asks for it.
 
 ### To be looked at again later

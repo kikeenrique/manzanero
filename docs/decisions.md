@@ -215,6 +215,10 @@ On the human owner's go-ahead of 2026-11-28, after the pending list stood at 39 
 | Deleting a saved report, and replacing a whole app container | Nobody has asked for either |
 | A complete assertion system | No design and no request; `wait` and the receipts' checks cover what runs today |
 | MCP over HTTP, and an activity view | No request; the host controls approvals over stdio |
+| More runs of the tool's own tunnel with the cable pulled, and an MCP session across a change of link | The human owner, later on 2026-11-28: no more cable-removing tests, they make no sense. The tunnel's recovery across a pulled cable and a lost network is recorded ([transport](internals/transport.md#a-tunnel-of-the-tools-own)) |
+| A real `profile remove` through the tool | The human owner, the same day: not doing it |
+| Why a phone's accessibility service stops answering new sessions with a 3,500-element screen in front | The human owner, the same day: not doing it. What was seen stays recorded ([record](verification/iphone.md#the-stage-that-runs-out-on-a-screen-of-3500-elements-and-a-longer-allowance-tried-2026-11-28)) |
+| The battery's temperature in `diagnostics battery` | The human owner, the same day: leave it. The phone's power-source entry does not return it, and a second request to the diagnostics relay is not added |
 
 ## Waiting for the human owner
 
