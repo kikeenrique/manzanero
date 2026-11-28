@@ -140,6 +140,31 @@ struct SliderCommandTests {
         #expect((scripted.travels.first ?? 0) < 0 && receipt["startPercent"] as? Double == 50)
     }
 
+    /// The percentage compared with the tolerance is the element's own
+    /// accessibility value, as precise as the element gives it. A SwiftUI
+    /// slider gives a whole, rounded percentage: on a simulator on 2026-11-28
+    /// it read "72%" while the app's value was 72.4, so 70 with the default
+    /// tolerance of 2 is reached at "72%" although the app holds more than 72.
+    /// An element that gives decimals is compared with them.
+    @Test func comparesTheElementsOwnValueWithItsDecimals() async throws {
+        func run(_ readings: [String], target: String) async throws -> (receipt: [String: Any], exit: Int32) {
+            var remaining = readings
+            let steps = SliderCommand.Steps(perform: { request in
+                guard case .simulatorInput(let input) = request else { throw CommandFailure(.internal, "unexpected", inputSent: .none) }
+                if input.operation == "gesture" { remaining.removeFirst(); return CommandOutput(data: Data("{}".utf8)) }
+                return CommandOutput(data: Self.tree([Self.node(remaining[0])]))
+            }, settle: {})
+            let output = try await Self.slider(["--id", "level", target, "--simulator", Self.simulator]).run(steps)
+            return (try #require(try JSONSerialization.jsonObject(with: output.data) as? [String: Any]), output.exitCode)
+        }
+        let rounded = try await run(["25%", "72%"], target: "70")
+        #expect(rounded.receipt["status"] as? String == "reached" && rounded.exit == 0 && rounded.receipt["observedPercent"] as? Double == 72)
+        let precise = try await run(["25%", "72,5 %", "70.4%"], target: "70")
+        let drags = try #require(precise.receipt["drags"] as? [[String: Any]])
+        #expect(drags.first?["afterPercent"] as? Double == 72.5 && drags.count == 2)
+        #expect(precise.receipt["status"] as? String == "reached" && precise.receipt["observedPercent"] as? Double == 70.4)
+    }
+
     @Test func sendsNothingWhenAlreadyThereAndStopsWhenTheThumbIsNotCaught() async throws {
         let there = Scripted(value: 51, surplus: 0)
         let already = try await Self.slider(["--id", "level", "50", "--simulator", Self.simulator]).run(there.steps())

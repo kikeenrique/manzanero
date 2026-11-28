@@ -1040,3 +1040,22 @@ Put back afterwards: the data tab closed (its close button answered a hit test w
 | Five pairs of separate commands, `launch … --relaunch` then `tree` | The probe all five times: the second process starts late enough |
 | `launch … --relaunch` alone, without the option | `com.lemambo.manzanero.probeapp: <pid>` and the line `note: The app may not be in front yet: …` |
 | Ten `batch` runs of `[["launch","com.lemambo.manzanero.probeapp","--relaunch","--wait-front"],["tree","--max-nodes","3"]]` | Status `in-front` all ten times, after 2 looks and 0.67 to 0.72 s; `processesObserved` was SpringBoard's PID then the probe's every time, and the tree that followed was the probe's (`application.pid` the launched PID, label "Probe") |
+
+**5. `slider` and its tolerance** ([guide](../guides/direct-accessibility.md#setting-a-slider-slider)). The agent's report: 70 with the default tolerance of 2 gave `reached` and `observedPercent` 72 while the probe's readout said 72.5. `SliderCommand` reads the slider element's accessibility value (text such as `72%`) with its decimals when there are any (`72,5 %` is 72.5) and compares that number with the tolerance; it rounds nothing. The question was therefore whether the element gives the decimals. The probe launched with `--relaunch --wait-front -- -ProbeSwiftUI YES`, then `slider --id probe.swiftui.slider <target>` and a `tree` after each, reading `probe.swiftui.slider`'s value and `probe.swiftui.level`'s (the app's value, with one decimal):
+
+| Target | Status, `observedPercent` | Slider element's value | App's value |
+| --- | --- | --- | --- |
+| 70 (from 25) | reached, 72, one drag | `72%` | 72.4 |
+| 70 again | already-there, 72, no drag | `72%` | 72.4 |
+| 33 | reached, 31 | `31%` | 31.5 |
+| 70 | reached, 72 | `72%` | 72.2 |
+| 50 | reached, 52 | `52%` | 52.1 |
+| 45 | reached, 46 | `46%` | 45.8 |
+| 60 | reached, 59 | `59%` | 58.6 |
+| 85 | reached, 86 | `86%` | 85.7 |
+| 20 | reached, 20 | `20%` | 20.3 |
+| 64 | reached, 65 | `65%` | 64.9 |
+
+The SwiftUI slider's accessibility value is a whole percentage, rounded to the nearest (45.8 is `46%`, 58.6 `59%`; 31.5 read `31%`, which the one-decimal readout leaves undecided). The tool is right by what it can read, so this was not a fault and no logic changed: `slider`'s help, `set_slider`'s `tolerance` and the guide now say that the percentage is the element's own value, which an app may round, so the app's value can sit up to half a point beyond the tolerance, and a unit test pins the comparison with and without decimals.
+
+Left on the simulator: the probe relaunched without options and in front; the simulator then shut down.

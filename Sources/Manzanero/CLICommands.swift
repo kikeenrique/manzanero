@@ -474,8 +474,10 @@ extension ManzaneroCLI {
             reads the value again and corrects at most twice by how far the last drag moved it. The receipt gives \
             the requested, start and observed percentages and each drag; status reached or already-there (exit 0), \
             not-reached (a stepped slider may have no step within --tolerance) or not-moved (the drag did not catch \
-            the thumb), exit 1. Accessibility set-value is not used: system sliders acknowledged it without changing \
-            their value. A slider whose ends are drawn inset (with images at its ends) is reached by the corrections. \
+            the thumb), exit 1. The percentage compared with --tolerance is the element's own accessibility value, \
+            as precise as the element gives it; an app may round it to a whole percentage, so the app's own value \
+            can sit up to half a point beyond the tolerance. Accessibility set-value is not used: system sliders \
+            acknowledged it without changing their value. A slider whose ends are drawn inset (with images at its ends) is reached by the corrections. \
             Not as a batch step while a hold is down. \(receiptCaveat)
             """)
         @OptionGroup var target: TargetOptions
