@@ -100,6 +100,22 @@ final class SimulatorAXFixture: @unchecked Sendable {
     /// simulator answers (2026-11-22).
     var hostOffset = NSPoint.zero
     private var hostedReads = 0
+    /// An application in a window smaller than the screen, as an iPad's
+    /// Windowed Apps show it (2026-11-28): the elements sit in a `UIWindow`
+    /// record of this size at (0, 0), their frames in the window's own
+    /// coordinates, while hits land on them at `windowOrigin` (interface points).
+    var window: NSSize?
+    var windowOrigin = NSPoint.zero
+    /// One element in a screen-sized window of the same process, framed in
+    /// screen points, as the software keyboard's window is.
+    var screenElement: Element?
+    /// SpringBoard: container hits outside the window answer it, and its
+    /// snapshot holds these cards (identifier, frame in native points).
+    var springBoardPID: Int32?
+    var cards: [(identifier: String, frame: NSRect)] = []
+    /// Element hits that answer no element are refused (thrown), as the
+    /// simulator refuses a point over no element (error 8).
+    var refuseMissedElementHits = false
     /// Hit points as sent (after the interface-to-native mapping).
     private(set) var hitPoints: [NSPoint] = []
     /// The client type of each hit test as archived (the bridge keeps it).
@@ -129,11 +145,25 @@ final class SimulatorAXFixture: @unchecked Sendable {
         let response: Response
         switch kind {
         case 1:
-            response = Response(kind: 1, result: Token(1, pid: pid, application: true))
+            var asked = pid
+            if let springBoardPID, case .dictionary(let parameters) = fields["parameters"],
+               parameters["pid"]?.unsignedInteger == UInt64(springBoardPID) { asked = springBoardPID }
+            response = Response(kind: 1, result: Token(1, pid: asked, application: true))
         case 2:
-            let root = Token(1, pid: pid, application: true)
             guard case .dictionary(let parameters) = fields["parameters"], case .dictionary(let parameter) = parameters["parameter"] ?? .null,
                   let depth = parameter["maxDepth"]?.unsignedInteger else { throw CommandFailure(description: "Bad fixture snapshot") }
+            if let springBoardPID, case .object(_, let translation) = fields["translation"] ?? .null,
+               translation["pid"]?.unsignedInteger == UInt64(springBoardPID) {
+                let root = Token(1, pid: springBoardPID, application: true)
+                let children = cards.enumerated().map { index, card in
+                    record(Token(71 + index, pid: springBoardPID), label: "Probe", identifier: card.identifier, visible: true, frame: card.frame,
+                           bundle: "com.apple.springboard")
+                }
+                response = Response(kind: 2, translation: root, result: record(root, label: " ", identifier: nil, visible: true,
+                    frame: NSRect(x: 0, y: 0, width: 390, height: 844), children: children, bundle: "com.apple.springboard"))
+                break
+            }
+            let root = Token(1, pid: pid, application: true)
             snapshotDepths.append(depth)
             var empty = emptySnapshot || (emptyAtFullDepth && depth == 48)
             if depth < 48, emptyShallowAnswers > 0 { emptyShallowAnswers -= 1; empty = true }
@@ -152,6 +182,16 @@ final class SimulatorAXFixture: @unchecked Sendable {
             if depth < 48, cutAtShallowDepth {
                 children.append(record(Token(99, pid: pid), label: "Cut", identifier: nil, visible: true,
                                        frame: NSRect(x: 0, y: 0, width: 10, height: 10), reportedChildren: 3))
+            }
+            if let window {
+                children = [record(Token(50, pid: pid), label: nil, identifier: nil, visible: true,
+                                   frame: NSRect(origin: .zero, size: window), children: children)]
+                if let screenElement {
+                    let element = record(Token(screenElement.id, pid: pid), label: screenElement.label, identifier: screenElement.identifier,
+                                         visible: screenElement.visible, frame: screenElement.frame)
+                    children.append(record(Token(60, pid: pid), label: nil, identifier: nil, visible: true,
+                                           frame: NSRect(x: 0, y: 0, width: 390, height: 844), children: [element]))
+                }
             }
             response = Response(kind: 2, translation: root, result: empty ? nil :
                 record(root, label: "App", identifier: nil, visible: true, frame: rootFrame,
@@ -197,9 +237,20 @@ final class SimulatorAXFixture: @unchecked Sendable {
                   case .string(let text) = point["NS.pointval"] ?? .null else { throw CommandFailure(description: "Bad fixture hit") }
             hitPoints.append(NSPointFromString(text))
             hitClientTypes.append(fields["clientType"]?.unsignedInteger ?? 99)
-            // Elements are hit in native portrait points, as the simulator does.
+            // Elements are hit in native portrait points, as the simulator
+            // does, and a windowed application's at the window's place.
+            let asked = NSPointFromString(text)
             let hit = elements.first { element in
-                NSPointInRect(NSPointFromString(text), nativeFrame(element.frame))
+                NSPointInRect(asked, nativeFrame(window == nil ? element.frame : element.frame.offsetBy(dx: windowOrigin.x, dy: windowOrigin.y)))
+            } ?? screenElement.flatMap { NSPointInRect(asked, nativeFrame($0.frame)) ? $0 : nil }
+            let container = fields["clientType"]?.unsignedInteger == 2
+            if hit == nil, container, let springBoardPID, let window,
+               !NSPointInRect(asked, nativeFrame(NSRect(origin: windowOrigin, size: window))) {
+                response = Response(kind: 6, result: Token(70, pid: springBoardPID))
+                break
+            }
+            if hit == nil, !container, refuseMissedElementHits {
+                throw CommandFailure(.transportFailed, "Invalid accessibility response: semantic refusal or notification in request response (error 8).", inputSent: .unknown)
             }
             response = Response(kind: 6, result: Token(hit.map { hitHandle ?? $0.id } ?? 1, pid: pid, application: hit == nil))
         case 7:
@@ -228,8 +279,9 @@ final class SimulatorAXFixture: @unchecked Sendable {
     }
 
     private func record(_ token: Token, label: String?, identifier: String?, value: String? = nil, visible: Bool?,
-                        frame: NSRect, children: [NSDictionary] = [], reportedChildren: Int? = nil, remote: Bool = false) -> NSDictionary {
-        var attributes: [Int: Any] = [3003: "com.example.fixture"]
+                        frame: NSRect, children: [NSDictionary] = [], reportedChildren: Int? = nil, remote: Bool = false,
+                        bundle: String = "com.example.fixture") -> NSDictionary {
+        var attributes: [Int: Any] = [3003: bundle]
         if remote { attributes[5003] = "AXRemoteElement" }
         attributes[2001] = label
         attributes[5019] = identifier
@@ -254,8 +306,12 @@ struct SimulatorAccessibilityTests {
     static let capturedEmptySnapshot = Data(base64Encoded: "YnBsaXN0MDDUAQIDBAUGBwpYJHZlcnNpb25ZJGFyY2hpdmVyVCR0b3BYJG9iamVjdHMSAAGGoF8QD05TS2V5ZWRBcmNoaXZlctEICVRyb290gAGmCwwcKisyVSRudWxs2A0ODxAREhMUFRYWGBkaGhtWJGNsYXNzXxAcYXNzb2NpYXRlZE5vdGlmaWNhdGlvbk9iamVjdFpyZXN1bHREYXRhWWF0dHJpYnV0ZV8QG2Fzc29jaWF0ZWRUcmFuc2xhdGlvbk9iamVjdFxub3RpZmljYXRpb25VZXJyb3JfEBVhc3NvY2lhdGVkUmVxdWVzdFR5cGWABYAAgAAQNIACEAAQAtcNHR4fICEiIyQWJiYWKVNwaWRecmF3RWxlbWVudERhdGFfEBRpc0FwcGxpY2F0aW9uRWxlbWVudF8QE2RpZFBvcHVsZGF0ZUFwcEluZm9fEBNicmlkZ2VEZWxlZ2F0ZVRva2VuWG9iamVjdElEgAQSAAE+v4AACQmAAIADFAAAAAAAAAAAmrDfdZHxa4/SLC0uL1okY2xhc3NuYW1lWCRjbGFzc2VzXxAUQVhQVHJhbnNsYXRpb25PYmplY3SiMDFfEBRBWFBUcmFuc2xhdGlvbk9iamVjdFhOU09iamVjdNIsLTM0XxAVQVhQVHJhbnNsYXRvclJlc3BvbnNlojUxXxAVQVhQVHJhbnNsYXRvclJlc3BvbnNlAAgAEQAaACQAKQAyADcASQBMAFEAUwBaAGAAcQB4AJcAogCsAMoA1wDdAPUA9wD5APsA/QD/AQEBAwESARYBJQE8AVIBaAFxAXMBeAF6AXsBfAF+AYABkQGWAaEBqgHBAcQB2wHkAekCAQIEAAAAAAAAAgEAAAAAAAAANgAAAAAAAAAAAAAAAAAAAhw=")!
 
     static func environment(_ fixture: SimulatorAXFixture, state: String = "Booted",
-                            sessions: SessionCounter = SessionCounter()) -> SimulatorEnvironment {
-        var environment = SimulatorEnvironment(lookup: { _ in SimulatorDeviceTests.info(state) },
+                            sessions: SessionCounter = SessionCounter(), family: String = "") -> SimulatorEnvironment {
+        var environment = SimulatorEnvironment(lookup: { _ in
+            var info = SimulatorDeviceTests.info(state)
+            info.family = family
+            return info
+        },
                              accessibility: { _, lifetime in sessions.count += 1; sessions.lifetimes.append(lifetime); return fixture.session(lifetime: lifetime) })
         environment.displayInfo = { _ in fixture.displayInfo }
         return environment
@@ -289,8 +345,8 @@ struct SimulatorAccessibilityTests {
     }
 
     static func service(_ fixture: SimulatorAXFixture, state: String = "Booted", leases: DeviceLeaseRegistry? = nil,
-                        sessions: SessionCounter = SessionCounter()) throws -> CommandService {
-        CommandService(leases: try leases ?? unusableLeases(), simulator: environment(fixture, state: state, sessions: sessions),
+                        sessions: SessionCounter = SessionCounter(), family: String = "") throws -> CommandService {
+        CommandService(leases: try leases ?? unusableLeases(), simulator: environment(fixture, state: state, sessions: sessions, family: family),
                        readinessQuery: { _ in Issue.record("Simulator command queried CoreDevice"); return Data() })
     }
 
@@ -416,6 +472,126 @@ struct SimulatorAccessibilityTests {
         // Interface (140, 220) unmoved; rot90 maps (x, y) to native (y, 844 - x).
         let hit = try #require(fixture.hitPoints.last)
         #expect(abs(hit.x - 220) < 1e-9 && abs(hit.y - 704) < 1e-9)
+    }
+
+    // MARK: - Applications in windows (an iPad's Windowed Apps)
+
+    static let cardIdentifier = "card:com.example.fixture:sceneID:com.example.fixture-default"
+
+    /// The probe as a 200 x 300 window at (100, 400) of a portrait screen,
+    /// with SpringBoard's card for it and one key of a screen-sized window.
+    static func windowed() -> SimulatorAXFixture {
+        let fixture = SimulatorAXFixture()
+        fixture.rootFrame = NSRect(x: 0, y: 0, width: 200, height: 300)
+        fixture.window = NSSize(width: 200, height: 300)
+        fixture.windowOrigin = NSPoint(x: 100, y: 400)
+        fixture.elements = [.init(identifier: "fixture.target", label: "Target", frame: NSRect(x: 20, y: 30, width: 80, height: 40))]
+        fixture.screenElement = .init(id: 9, identifier: nil, label: "q", frame: NSRect(x: 4, y: 700, width: 30, height: 40))
+        fixture.springBoardPID = 30
+        fixture.cards = [(cardIdentifier, NSRect(x: 100, y: 400, width: 200, height: 300))]
+        return fixture
+    }
+
+    static func node(_ tree: [String: Any], label: String) throws -> [String: Any] {
+        try #require((tree["nodes"] as? [[String: Any]])?.first { $0["label"] as? String == label })
+    }
+
+    static func frame(_ node: [String: Any]) -> [Double] {
+        let frame = node["frame"] as? [String: Any] ?? [:]
+        return ["x", "y", "width", "height"].map { (frame[$0] as? NSNumber)?.doubleValue ?? .nan }
+    }
+
+    /// The window's elements are reported on the screen, the screen-sized
+    /// window's are left as they are, and a press hits the target where it is drawn.
+    @Test func aWindowedApplicationOnAnIPadIsReportedAndHitOnTheScreen() async throws {
+        let fixture = Self.windowed()
+        let tree = try Self.json(await Self.service(fixture, family: "iPad").run(["tree", "--simulator", Self.uuid]))
+        #expect(Self.frame(try Self.node(tree, label: "Target")) == [120, 430, 80, 40])
+        #expect(Self.frame(try Self.node(tree, label: "q")) == [4, 700, 30, 40])
+        #expect(Self.frame(try Self.node(tree, label: "App")) == [100, 400, 200, 300])
+        let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect(window["placed"] as? Bool == true && window["source"] as? String == "springboard-card")
+        let press = try Self.json(await Self.service(fixture, leases: Self.usableLeases(), family: "iPad")
+            .run(["press", "--id", "fixture.target", "--simulator", Self.uuid]))
+        #expect(press["status"] as? String == "accepted")
+        let hit = try #require(fixture.hitPoints.last)
+        #expect(hit == NSPoint(x: 160, y: 450))
+    }
+
+    /// In landscape the root reports the window's size in the display's
+    /// native orientation and SpringBoard its card in native points; the
+    /// window is placed in interface points and is never taken as letterboxed.
+    @Test func aWindowedApplicationInLandscapeIsPlacedInInterfacePoints() async throws {
+        let fixture = Self.windowed()
+        fixture.displayInfo = SimulatorInputTests.displayJSON(current: "rot270", sensor: "landscapeLeft")
+        fixture.rootFrame = NSRect(x: 0, y: 0, width: 300, height: 200)
+        fixture.windowOrigin = NSPoint(x: 400, y: 50)
+        fixture.screenElement = nil
+        // Interface (400, 50, 200, 300); rot270 maps (x, y) to native (390 - y, x).
+        fixture.cards = [(Self.cardIdentifier, NSRect(x: 40, y: 400, width: 300, height: 200))]
+        let tree = try Self.json(await Self.service(fixture, family: "iPad").run(["tree", "--simulator", Self.uuid]))
+        #expect(Self.frame(try Self.node(tree, label: "Target")) == [420, 80, 80, 40])
+        let press = try Self.json(await Self.service(fixture, leases: Self.usableLeases(), family: "iPad")
+            .run(["press", "--id", "fixture.target", "--simulator", Self.uuid]))
+        #expect(press["status"] as? String == "accepted")
+        // Centre (460, 100) in native points, with no letterbox offset added.
+        let hit = try #require(fixture.hitPoints.last)
+        #expect(abs(hit.x - 290) < 1e-9 && abs(hit.y - 460) < 1e-9)
+    }
+
+    /// A card that matches no window (a window behind another is drawn
+    /// scaled) leaves the frames as they are, says why, and the refused hit
+    /// says that the window's place was not read.
+    @Test func aWindowWhosePlaceIsNotReadIsLeftAsItIsAndTheRefusalSaysSo() async throws {
+        let fixture = Self.windowed()
+        fixture.cards = [(Self.cardIdentifier, NSRect(x: 100, y: 400, width: 198, height: 297))]
+        fixture.refuseMissedElementHits = true
+        let tree = try Self.json(await Self.service(fixture, family: "iPad").run(["tree", "--simulator", Self.uuid]))
+        #expect(Self.frame(try Self.node(tree, label: "Target")) == [20, 30, 80, 40])
+        let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect(window["placed"] as? Bool == false)
+        #expect((window["reason"] as? String)?.contains("no window of the application has that size") == true)
+        let failure = try #require(await #expect(throws: CommandFailure.self) {
+            _ = try await Self.service(fixture, leases: Self.usableLeases(), family: "iPad").run(["press", "--id", "fixture.target", "--simulator", Self.uuid])
+        })
+        #expect(failure.inputSent == .none && fixture.kinds.filter { $0 == 7 }.isEmpty)
+        #expect(failure.description.contains("error 8). The application is in a window whose place on the screen was not read"))
+        #expect(failure.description.contains("stage=target-hit"))
+    }
+
+    @Test func twoCardsForTheApplicationLeaveItsWindowUnplaced() async throws {
+        let fixture = Self.windowed()
+        fixture.cards.append(("card:com.example.fixture:sceneID:com.example.fixture-second", NSRect(x: 0, y: 0, width: 200, height: 300)))
+        let tree = try Self.json(await Self.service(fixture, family: "iPad").run(["tree", "--simulator", Self.uuid]))
+        #expect(Self.frame(try Self.node(tree, label: "Target")) == [20, 30, 80, 40])
+        let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect((window["reason"] as? String)?.contains("2 cards") == true)
+    }
+
+    /// Only an iPad simulator reads window places: elsewhere the same
+    /// snapshot is read as before, with no request to SpringBoard; and a
+    /// full-screen iPad application costs no extra request either.
+    @Test(arguments: [("", true), ("iPhone", true), ("iPad", false)])
+    func windowPlacesAreReadOnlyForAWindowedIPadApplication(_ family: String, _ windowed: Bool) async throws {
+        let fixture = windowed ? Self.windowed() : SimulatorAXFixture()
+        if !windowed { fixture.springBoardPID = 30 }
+        let tree = try Self.json(await Self.service(fixture, family: family).run(["tree", "--simulator", Self.uuid]))
+        #expect(fixture.kinds == [4, 1, 2, 1, 4])
+        #expect(tree["applicationWindows"] == nil)
+        if windowed { #expect(Self.frame(try Self.node(tree, label: "Target")) == [20, 30, 80, 40]) }
+    }
+
+    @Test(arguments: [0, 90, 180, 270])
+    func theHitMappingsInverseTurnsNativePointsBackIntoInterfacePoints(_ rotation: Int) {
+        let mapping = SimulatorHitMapping()
+        #expect(mapping.interfaceSize == nil)
+        let quarter = rotation == 90 || rotation == 270
+        mapping.update(rotation: rotation, interface: quarter ? (844, 390) : (390, 844), native: (390, 844))
+        for point in [(10.0, 20.0), (300.0, 100.0), (0.0, 0.0)] {
+            let native = mapping.native(point.0, point.1)
+            let back = mapping.interface(native.0, native.1)
+            #expect(abs(back.0 - point.0) < 1e-9 && abs(back.1 - point.1) < 1e-9)
+        }
     }
 
     @Test func treeWithAPIDSkipsForegroundSelection() async throws {

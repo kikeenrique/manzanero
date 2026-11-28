@@ -21,11 +21,44 @@ protocol AccessibilityExchange: AnyObject {
     /// Physical devices hit-test the display centre.
     func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token
     @discardableResult func close() -> AccessibilitySession.Cleanup
+    /// Whether the application `pid` runs in a window smaller than the
+    /// screen, as this session's latest snapshot of it found, and where that
+    /// window is; nil for a full-screen application and on every route that
+    /// does not read window places (all but an iPad simulator's).
+    func window(pid: Int32) -> ApplicationWindow?
 }
 
 extension AccessibilityExchange {
     func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token {
         try hit(x: display.center.x, y: display.center.y)
+    }
+
+    func window(pid: Int32) -> ApplicationWindow? { nil }
+}
+
+/// An application in a window smaller than the screen (an iPad's Windowed
+/// Apps or Stage Manager). Its elements' frames arrive in the window's own
+/// coordinates, while hit tests take screen points (an iPad simulator on
+/// iOS 27.2, 2026-11-28). `placed` carries the window's place in interface
+/// points, read from SpringBoard's card for the application; a session that
+/// has it reports the window's elements in screen points. `unplaced` says
+/// why the place could not be read: frames then stay the window's own, and
+/// a hit test at a frame's centre asks about another point.
+enum ApplicationWindow: Equatable, Sendable {
+    case placed(AccessibilitySnapshot.Frame)
+    case unplaced(String)
+
+    /// For results: the window and how its place was read.
+    var json: [String: Any] {
+        switch self {
+        case .placed(let frame):
+            return ["placed": true, "source": "springboard-card",
+                    "frame": ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height],
+                    "note": "The application is in a window. Its elements' frames are given in screen points: the window's own coordinates moved by the window's place, read from SpringBoard's card for the application once per command."]
+        case .unplaced(let reason):
+            return ["placed": false, "reason": reason,
+                    "note": "The application is in a window whose place on the screen was not read: its elements' frames are in the window's own coordinates, not on the screen, and selector commands are refused at the hit test."]
+        }
     }
 }
 

@@ -763,3 +763,55 @@ Docked in portrait, as a reference: host 756 x 340 at y 818, 38 of 43 keys visib
 Put back afterwards: Windowed Apps chosen again (`press --id com.apple.settings.multitaskingAndGestures.windowedApps`); the page then also listed a Menu Bar section ("Automatically Show And Hide Menu Bar", on) that its first reading had not shown, and nothing was changed in it. The probe's window was dragged out to the full screen again, after which `press --id probe.swiftui.field` was `accepted`. The keyboard was docked, the interface in portrait, the hardware keyboard switched off once more and the probe relaunched without options before the shutdown. While the probe's window was over a full-screen Settings, one `wait --id probe.swiftui.field --until present` timed out; that was not looked into.
 
 So the state does the same in every arrangement tried: whichever form the software keyboard has, floating, split, docked in landscape, or under a windowed app in either multitasking mode, it leaves the screen with `on`, the field keeps focus, `type`, `set-value` and `fill` enter text (where the window lets selectors work at all), and with `off` it comes back in the form it had: floating at its place, split as split. Hidden, the keys stay in the tree below the screen with `visible: false`, laid out at the docked size for a floating keyboard and in halves for a split one; in a window they leave the tree altogether. A floating keyboard leaves a 14-point band of its host drawn at the bottom edge while the tree says it is not visible. Apart from the keyboard, a windowed app's elements come with frames in the window's coordinates, so `press`, `set-value` and `fill` are refused there at the hit test; a `tap` at a place read from a screenshot works.
+
+## Element lookups in a windowed app on an iPad simulator, 2026-11-28
+
+`manzanero-research-ipad` (iPad mini (A20 Pro), iOS 27.2), Xcode 27.2, the simulator and settings of [the section before](#the-simulated-hardware-keyboard-with-the-floating-and-split-keyboards-in-landscape-and-in-a-window-on-an-ipad-simulator-2026-11-28): Windowed Apps chosen, apps opening full screen. laia-LLM booted it for this run and shut it down at the end. The probe was launched with `-ProbeSwiftUI YES` and made a window by dragging its corner (`drag 0.972 0.982 0.70 0.62 1.0`); a window was moved by dragging its top edge. Each look is a screenshot and a `tree --max-nodes 2048`; a window's place on the screen was read off the screenshot (pixels halved) only to check the tool's numbers, never as an input. The coordinate questions were settled first with a temporary opt-in test that opened the simulator session and sent single hit tests, snapshots and attribute reads (no input); it was removed before the commit.
+
+**What is in which space.** The probe in a 375 x 486 window at (191, 279) of the 756 x 1158 portrait screen:
+
+| Read | Observed |
+| --- | --- |
+| Snapshot frames of the probe's own windows (`UIWindow`, `UITextEffectsWindow`, the root's children) and of everything under them | The window's own coordinates: each window at (0, 0), 375 x 486; the field at (24, 70.5), 327 x 34 |
+| The probe's `UIRemoteKeyboardWindow`, with the software keyboard up | (0, 0), 756 x 1158, with its keyboard host at (0, 818), 756 x 340: screen points, as recorded before |
+| The probe's root (`UIApplication`) | 375 x 486 at (0, 0) in portrait; in landscape 486 x 375, the window's size in the display's native orientation, while its windows were 375 x 486 |
+| The live frame attribute (21) of the element a hit test answered | (24, 70.5), 327 x 34: the window's coordinates, as the snapshot |
+| A hit test (client type 0) at the field's centre on the screen, (378.5, 366.5) | Answered the field itself |
+| The same at the field's centre in the window's coordinates, (187.5, 87.5) | Refused, error 8; with client type 2 it answered SpringBoard's `AppSwitcherContentView` |
+| What the application or window elements say of the window's place | Nothing, in the attributes the tool reads (label, frame, identifier, visibility) |
+| SpringBoard's tree, reached by a container hit at a screen corner (`com.apple.springboard`, 87 to 129 nodes, 0.6 to 1.3 s per snapshot) | An `SBReusableSnapshotItemContainer` labelled with the app's name, identifier `card:<bundle id>:sceneID:<bundle id>-default`, visible, frame (191, 279, 375, 486); several views around it carry the same rectangle, some half a point off |
+
+With the window moved to (56, 529), the card read (56, 529, 375, 486), the probe's frames were unchanged, and a hit test at the field's centre on the screen, (243.5, 616.5), answered the field. While the probe's keyboard was up, container hits at the two bottom corners answered the probe (its keyboard window covers the screen) and the top corners SpringBoard.
+
+In landscape left (`rot270`), with the window at about (392.5, 78.5) and portrait-shaped (374 x 485 in the screenshot), the card read (192, 392, 486, 375): native portrait points, the space hit tests take, which the hit mapping's inverse turns into interface (392, 78, 375, 486). Turning the simulator with the probe in a window brought the probe up full screen in landscape the first time; it was windowed again by its corner.
+
+**Two windows.** Settings launched over the windowed probe and made a window in front at (191, 279); the probe's window, behind it, was drawn scaled: its card was 371.9 x 482 while its windows were 375 x 486. A hit test on the probe's visible part answered the probe's element, framed in its window's coordinates. The frontmost-application request named the probe while Settings was in front, also after a tap on Settings' window, so `tree` and every lookup went to the probe; this was not looked into further.
+
+**The fix.** So the simulator's answer is self-consistent and the fault was the tool's: it hit-tested a window point as a screen point. The window's place is read once per command from SpringBoard's card for the application, and only where it was measured: on an iPad simulator, for an application whose root is smaller than the display (`SimulatorAccessibilitySession.placingWindow`). The window's elements are then reported in screen points (each of the application's windows of the card's size, with its subtree, is moved by the card's place in interface points; the root's frame becomes the window's rectangle; a screen-sized window such as the keyboard's is left alone), and their live frame attribute is moved the same way, so a hit test at a frame's centre, a `tap` at a frame's centre from a tree, `scroll`'s checks, `slider`'s drags and the point `press --tap-if-hidden` taps are all on the screen. `applicationWindows` in the result gives the window's frame and its source. Nothing is inferred: without exactly one card for the application whose size is that of one of its windows (a window behind another, drawn scaled, has none) frames stay the window's, `applicationWindows` says why, and a refused hit test says that the window's place was not read. Such an application is never taken as letterboxed either. An iPhone, an iPhone Duo (whose letterboxed windows keep their centred offset), an Apple TV, a watch and every physical device read as before. A physical iPad was not run.
+
+**Windowed, with the fix.**
+
+| Command | Observed |
+| --- | --- |
+| `tree`, the window in landscape at (392, 78) | `applicationWindows` placed, frame (392, 78, 375, 486); the field at (416, 148.5), where the screenshot has it |
+| `press --id probe.swiftui.field` | `accepted`; the caret in the field and the keyboard up; the form moved up above the keyboard (field at (416, 119)), and the keys kept their screen frames (`q` at (4, 393)) |
+| `set-value … 'Año win'`; `fill … 'fill win'`; `fill … --keys 'keys win'` | `acknowledged`; `filled` (route `set-value`, `valueMatches: true`); `filled` (route `keys`) |
+| `slider --id probe.swiftui.slider 70` | `reached`, 72 |
+| `scroll --id probe.swiftui.level` | `postcondition-verified` |
+| `press --label 'Hide keyboard'` | `accepted`, the keyboard gone |
+| `press --id probe.swiftui.bound --tap-if-hidden` | Refused, nothing sent: accessibility reports the label visible and its hit test at the centre answers it, so a plain press takes it |
+| The same in portrait, the window at (62, 524): `press`, `set-value`, `fill --keys 'p keys'`, `slider … 30`, `scroll` | `accepted`, `acknowledged`, `filled`, `reached` at 28, `postcondition-verified`; the screenshot showed `p keys` and Level 28 |
+| The window dragged to (182, 240): `tree` | Placed (182, 240); the field at (206, 310.5), where the screenshot has it |
+| `tap 0.48876 0.28282`, the field's centre from that tree | The field focused, the keyboard up |
+| `set-value … 'moved win'`, `press --label 'Hide keyboard'`, `press --id probe.swiftui.field` | `acknowledged` (the screenshot showed `moved win`), `accepted`, `accepted` |
+| The window resized to 574 x 918 at (182, 240), then dragged to (0, 0) | `tree` placed it at each, read again because the root's size changed |
+| The probe behind Settings' window (the two-window case above), `tree` and `press --id probe.swiftui.field` | `applicationWindows` placed `false`: "SpringBoard's card for <bundle id> is 371.914 x 482.0 points and no window of the application has that size; a window behind another is drawn scaled"; the press refused at `stage=target-hit`, nothing sent, with error 8 followed by "The application is in a window whose place on the screen was not read (…)" |
+
+**Full screen, with the fix.** No `applicationWindows` and no SpringBoard read.
+
+| Orientation | Observed |
+| --- | --- |
+| Portrait | Root 756 x 1158; the field at (24, 92.5); `press` `accepted`, `set-value` `acknowledged`, `fill --keys` `filled`, `slider … 60` `reached` at 61, `scroll` `postcondition-verified` |
+| Landscape left | Root 1158 x 756; the field at (24, 92.5), 1110 wide; the same five commands with the same results, `slider … 40` `reached` at 41 |
+
+Put back afterwards: Settings dragged back to full screen and quit; the probe dragged back to full screen in portrait, relaunched without options and checked by a screenshot; the hardware keyboard was not switched on in this run; Windowed Apps left chosen as found; the simulator shut down. Stage Manager was not run again with the fix.

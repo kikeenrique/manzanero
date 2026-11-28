@@ -301,6 +301,9 @@ enum DirectSimulatorAccessibility {
         do { session = try environment.accessibility(input.device, lifetime) }
         catch let failure as CommandFailure { throw failure.noInputSent() }
         (session as? SimulatorAccessibilitySession)?.hitMapping = mapping
+        // Applications in windows smaller than the screen were measured on
+        // an iPad simulator only (`SimulatorAccessibilitySession.placingWindow`).
+        (session as? SimulatorAccessibilitySession)?.readsWindowPlaces = info.family == "iPad"
         // A bounded tree may be a part and says so; a whole read (an internal
         // tree without a bound) and every lookup refuse a cut snapshot.
         let bound = action == nil && setValue == nil && wait == nil ? try TreeBound.parse(input.operands, subject: "Simulator") : nil
@@ -334,7 +337,7 @@ enum DirectSimulatorAccessibility {
         let simulatorSession = session as? SimulatorAccessibilitySession
         let annotated = try annotate(bytes, info: info, screen: screen, selections: simulatorSession?.selections ?? [],
                                      shallowPIDs: simulatorSession?.shallowPIDs ?? [], shallowWait: simulatorSession?.shallowWait ?? .zero,
-                                     truncatedRecords: simulatorSession?.truncatedRecords ?? 0)
+                                     truncatedRecords: simulatorSession?.truncatedRecords ?? 0, windows: simulatorSession?.windowsJSON ?? [:])
         return input.operation == "tree" && info.isAppleTV ? try annotateFocus(annotated) : annotated
     }
 
@@ -351,7 +354,8 @@ enum DirectSimulatorAccessibility {
     }
 
     static func annotate(_ bytes: Data, info: SimulatorDeviceInfo, screen: [String: Any]? = nil, selections: [String] = [],
-                         shallowPIDs: Set<Int32> = [], shallowWait: Duration = .zero, truncatedRecords: Int = 0) throws -> Data {
+                         shallowPIDs: Set<Int32> = [], shallowWait: Duration = .zero, truncatedRecords: Int = 0,
+                         windows: [String: Any] = [:]) throws -> Data {
         guard var root = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else {
             throw CommandFailure(.internal, "Invalid internal simulator AX result.", inputSent: .unknown)
         }
@@ -366,6 +370,9 @@ enum DirectSimulatorAccessibility {
                                        "waitedMilliseconds": shallowWait.components.seconds * 1000 + shallowWait.components.attoseconds / 1_000_000_000_000_000,
                                        "reason": "The full-depth snapshot (\(AccessibilityRequest.snapshotDepth)) came back empty, as SpringBoard's Home Screen does; elements deeper than \(SimulatorAccessibilitySession.shallowDepth) levels are not listed."]
         }
+        // Applications found in a window smaller than the screen, by PID:
+        // where the window is, or why its place was not read.
+        if !windows.isEmpty { root["applicationWindows"] = windows }
         // How many foreground selections and rechecks used the frontmost
         // request (type 4) and how many the centre hit, when it reported none.
         if !selections.isEmpty {

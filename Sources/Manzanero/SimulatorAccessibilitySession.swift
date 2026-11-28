@@ -75,8 +75,18 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
 
     func hit(x: Double, y: Double, container: Bool) throws -> AccessibilityRequest.Token {
         let point = hitMapping?.native(x, y) ?? (x, y)
-        return try AccessibilityResponse.token(exchange(AccessibilityRequest.hit(x: point.0, y: point.1, container: container,
-                                                                                 displayId: hitMapping?.displayId ?? 0), expected: .hit))
+        do {
+            return try AccessibilityResponse.token(exchange(AccessibilityRequest.hit(x: point.0, y: point.1, container: container,
+                                                                                     displayId: hitMapping?.displayId ?? 0), expected: .hit))
+        } catch let failure as CommandFailure {
+            // A refused hit in an application whose window place is unknown:
+            // say why the point missed. The failure itself is unchanged.
+            guard let pid = lastSnapshotPID, case .unplaced(let reason)? = windows[pid]?.window else { throw failure }
+            let text = failure.description.hasSuffix(".") ? failure.description : failure.description + "."
+            throw CommandFailure(failure.code, text + " The application is in a window whose place on the screen was not read (\(reason)); "
+                + "its frames are in the window's own coordinates, so a hit test at an element's centre asks about another point. "
+                + "A tap at a point from a screenshot acts without the lookup.", inputSent: failure.inputSent)
+        }
     }
 
     /// Hit points arrive in interface points (the tree's frames); the
@@ -136,11 +146,186 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     /// first hosted snapshot of a process in a session is read again and the
     /// second one is used.
     func snapshot(_ token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
+        let snapshot = try hostedSnapshot(token)
+        lastSnapshotPID = token.pid
+        return readsWindowPlaces ? try placingWindow(snapshot, root: token) : snapshot
+    }
+
+    private func hostedSnapshot(_ token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
         let first = try rawSnapshot(token)
         guard !placedPIDs.contains(token.pid) else { return first }
         placedPIDs.insert(token.pid)
         guard (try? AccessibilitySnapshot.normalize(first, root: token).first?.externalProcessReference) == true else { return first }
         return try rawSnapshot(token)
+    }
+
+    // MARK: - Applications in windows (an iPad's Windowed Apps, Stage Manager)
+
+    /// Set for an iPad simulator only, where windowed applications were
+    /// measured (iOS 27.2, 2026-11-28): every other simulator, and every
+    /// physical route, reads snapshots exactly as before.
+    var readsWindowPlaces = false
+
+    private struct WindowRecord {
+        let window: ApplicationWindow
+        /// The application root's frame the window was read for: a later
+        /// snapshot with another root size reads the place again.
+        let rootSize: (Double, Double)
+        /// Elements whose frames were moved onto the screen: their live
+        /// frame attribute (21) is moved the same way.
+        var moved: Set<UInt64> = []
+    }
+    private var windows: [Int32: WindowRecord] = [:]
+    private var lastSnapshotPID: Int32?
+
+    func window(pid: Int32) -> ApplicationWindow? { windows[pid]?.window }
+
+    /// Every application this session found in a window, for results.
+    var windowsJSON: [String: Any] {
+        Dictionary(uniqueKeysWithValues: windows.map { (String($0.key), $0.value.window.json) })
+    }
+
+    /// An application's snapshot with its window's elements moved onto the
+    /// screen, when it runs in a window smaller than the screen.
+    ///
+    /// Measured on an iPad simulator (iOS 27.2, 2026-11-28), in portrait and
+    /// landscape, with the window in two places: each of the application's
+    /// own windows (the root's children: `UIWindow`, `UITextEffectsWindow`)
+    /// is at (0, 0) with the window's size, and its elements' frames, in
+    /// snapshots and in the live frame attribute, are in that window's
+    /// coordinates; a screen-sized window of the same process (the software
+    /// keyboard's `UIRemoteKeyboardWindow`) is in screen points; the root's
+    /// own frame is the window's size in the display's native orientation;
+    /// hit tests take screen points and answer the element drawn there. The
+    /// window's place is in SpringBoard's tree: one element per scene with
+    /// the identifier `card:<bundle id>:sceneID:<scene>`, framed in native
+    /// portrait points (the hit tests' space), which the hit mapping turns
+    /// into interface points. A window behind another is drawn scaled and
+    /// its card is smaller than the window: no window matches it then.
+    ///
+    /// The place is read once per session and application (again when the
+    /// root's size changes). Nothing is inferred: without exactly one card
+    /// for the application whose size is that of one of its windows, the
+    /// snapshot is returned unchanged and the window is `unplaced`.
+    private func placingWindow(_ snapshot: AccessibilityArchiveValue, root token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
+        guard let mapping = hitMapping, let display = mapping.interfaceSize,
+              case .dictionary(var root) = snapshot, let element = root["UIAccessibilitySnapshotKeyElement"],
+              let rootToken = try? AccessibilityResponse.token(element), rootToken.isApplicationElement, rootToken.pid == token.pid,
+              case .dictionary(var attributes) = root["UIAccessibilitySnapshotKeyAttributes"],
+              let rootFrame = Self.frame(attributes["2003"]), rootFrame.x == 0, rootFrame.y == 0, rootFrame.width > 0, rootFrame.height > 0,
+              case .array(var children) = root["UIAccessibilitySnapshotKeyChildren"] else { return snapshot }
+        // A full-screen application: its root is the display's size, either way round.
+        let shortSide = min(rootFrame.width, rootFrame.height), longSide = max(rootFrame.width, rootFrame.height)
+        guard abs(shortSide - min(display.0, display.1)) > 0.5 || abs(longSide - max(display.0, display.1)) > 0.5 else {
+            windows[token.pid] = nil
+            return snapshot
+        }
+        // The application's own windows: the root's children at (0, 0).
+        let windowFrames = children.map { child -> AccessibilitySnapshot.Frame? in
+            guard case .dictionary(let record) = child, case .dictionary(let fields) = record["UIAccessibilitySnapshotKeyAttributes"],
+                  let frame = Self.frame(fields["2003"]), frame.x == 0, frame.y == 0 else { return nil }
+            return frame
+        }
+        let window: ApplicationWindow
+        if let known = windows[token.pid], known.rootSize == (rootFrame.width, rootFrame.height) {
+            window = known.window
+        } else {
+            window = try readWindowPlace(pid: token.pid, bundle: attributes["3003"].flatMap(AccessibilityArchiveValue.plainText),
+                                         sizes: windowFrames.compactMap { $0 }, mapping: mapping, display: display)
+        }
+        var record = WindowRecord(window: window, rootSize: (rootFrame.width, rootFrame.height))
+        guard case .placed(let place) = window else {
+            windows[token.pid] = record
+            return snapshot
+        }
+        for (index, frame) in windowFrames.enumerated() {
+            guard let frame, abs(frame.width - place.width) <= 0.5, abs(frame.height - place.height) <= 0.5 else { continue }
+            children[index] = Self.moving(children[index], dx: place.x, dy: place.y, pid: token.pid, moved: &record.moved)
+        }
+        windows[token.pid] = record
+        root["UIAccessibilitySnapshotKeyChildren"] = .array(children)
+        attributes["2003"] = Self.rectangleValue(place)
+        root["UIAccessibilitySnapshotKeyAttributes"] = .dictionary(attributes)
+        return .dictionary(root)
+    }
+
+    /// The window's place from SpringBoard's card for the application, or why not.
+    private func readWindowPlace(pid: Int32, bundle: String?, sizes: [AccessibilitySnapshot.Frame],
+                                 mapping: SimulatorHitMapping, display: (Double, Double)) throws -> ApplicationWindow {
+        guard let bundle, !bundle.isEmpty else { return .unplaced("the application's root names no bundle identifier") }
+        // SpringBoard answers a container hit where no application window
+        // is: one corner of the screen at least, since the window is smaller.
+        let corners = [(1.0, 1.0), (display.0 - 1, 1.0), (1.0, display.1 - 1), (display.0 - 1, display.1 - 1)]
+        var tried: Set<Int32> = [pid]
+        for (x, y) in corners {
+            let process = try hit(x: x, y: y, container: true).pid
+            guard tried.insert(process).inserted else { continue }
+            let application = try self.application(pid: process)
+            let snapshot: AccessibilityArchiveValue
+            do {
+                snapshot = try exchange(AccessibilityRequest.snapshot(application), expected: .snapshot(application), keepOpenOnEmptySnapshot: true)
+            } catch SnapshotEmpty.empty {
+                return .unplaced("SpringBoard's snapshot came back empty")
+            }
+            let nodes = try AccessibilitySnapshot.normalize(snapshot, root: application, maxNodes: TreeBound.maximumNodes, truncating: true).nodes
+            guard nodes.first?.nativeAttributes?["3003"] == "com.apple.springboard" else { continue }
+            return Self.window(from: nodes, bundle: bundle, sizes: sizes, mapping: mapping)
+        }
+        return .unplaced("every corner of the screen answered the application, so SpringBoard's tree was not reached")
+    }
+
+    /// The application's window from SpringBoard's nodes: its one card, in
+    /// interface points, if its size is that of one of the application's windows.
+    static func window(from springBoard: [AccessibilitySnapshot.Node], bundle: String, sizes: [AccessibilitySnapshot.Frame],
+                       mapping: SimulatorHitMapping) -> ApplicationWindow {
+        let prefix = "card:\(bundle):sceneID:"
+        var cards: [String: AccessibilitySnapshot.Frame] = [:]
+        var differing = false
+        for node in springBoard where node.visible == true {
+            guard case .string(let identifier)? = node.identifier, identifier.hasPrefix(prefix), let frame = node.frame else { continue }
+            if let seen = cards[identifier], seen != frame { differing = true }
+            cards[identifier] = frame
+        }
+        guard !differing, cards.count == 1, let native = cards.first?.value else {
+            return .unplaced(cards.isEmpty ? "SpringBoard shows no card for \(bundle)" : "SpringBoard shows \(cards.count) cards for \(bundle) or differing frames for one")
+        }
+        let a = mapping.interface(native.x, native.y), b = mapping.interface(native.x + native.width, native.y + native.height)
+        // To a thousandth of a point: the turn's arithmetic leaves 77.99999…
+        func round(_ value: Double) -> Double { (value * 1000).rounded() / 1000 }
+        let place = AccessibilitySnapshot.Frame(x: round(min(a.0, b.0)), y: round(min(a.1, b.1)),
+                                                width: round(abs(a.0 - b.0)), height: round(abs(a.1 - b.1)))
+        guard sizes.contains(where: { abs($0.width - place.width) <= 0.5 && abs($0.height - place.height) <= 0.5 }) else {
+            return .unplaced("SpringBoard's card for \(bundle) is \(place.width) x \(place.height) points and no window of the application has that size; a window behind another is drawn scaled")
+        }
+        return .placed(place)
+    }
+
+    /// A record and its subtree with every frame moved by (dx, dy); the
+    /// application's elements among them are noted in `moved`.
+    static func moving(_ value: AccessibilityArchiveValue, dx: Double, dy: Double, pid: Int32, moved: inout Set<UInt64>) -> AccessibilityArchiveValue {
+        guard case .dictionary(var record) = value else { return value }
+        if let element = record["UIAccessibilitySnapshotKeyElement"], let token = try? AccessibilityResponse.token(element), token.pid == pid {
+            moved.insert(token.objectID)
+        }
+        if case .dictionary(var fields) = record["UIAccessibilitySnapshotKeyAttributes"], let frame = frame(fields["2003"]) {
+            fields["2003"] = rectangleValue(AccessibilitySnapshot.Frame(x: frame.x + dx, y: frame.y + dy, width: frame.width, height: frame.height))
+            record["UIAccessibilitySnapshotKeyAttributes"] = .dictionary(fields)
+        }
+        if case .array(let children) = record["UIAccessibilitySnapshotKeyChildren"] {
+            record["UIAccessibilitySnapshotKeyChildren"] = .array(children.map { moving($0, dx: dx, dy: dy, pid: pid, moved: &moved) })
+        }
+        return .dictionary(record)
+    }
+
+    /// A frame attribute's rectangle; nil when absent, null or not a rectangle.
+    private static func frame(_ value: AccessibilityArchiveValue?) -> AccessibilitySnapshot.Frame? {
+        guard let value, value != .null else { return nil }
+        return (try? AccessibilitySnapshot.rectangle(value)) ?? nil
+    }
+
+    /// The native NSValue rectangle spelling `AccessibilitySnapshot.rectangle` reads.
+    static func rectangleValue(_ frame: AccessibilitySnapshot.Frame) -> AccessibilityArchiveValue {
+        .object(className: "NSValue", fields: ["NS.rectval": .string("{{\(frame.x), \(frame.y)}, {\(frame.width), \(frame.height)}}")])
     }
 
     private func rawSnapshot(_ token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
@@ -227,7 +412,13 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     }
 
     func attributes(_ attributes: [Int], of token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
-        try exchange(AccessibilityRequest.attributes(attributes, of: token), expected: .attributes(token))
+        let result = try exchange(AccessibilityRequest.attributes(attributes, of: token), expected: .attributes(token))
+        // An element of a placed window: its live frame moves onto the
+        // screen as its snapshot frame did, so the two still compare equal.
+        guard let record = windows[token.pid], case .placed(let place) = record.window, record.moved.contains(token.objectID),
+              case .dictionary(var fields) = result, let frame = Self.frame(fields["21"]) else { return result }
+        fields["21"] = Self.rectangleValue(AccessibilitySnapshot.Frame(x: frame.x + place.x, y: frame.y + place.y, width: frame.width, height: frame.height))
+        return .dictionary(fields)
     }
 
     func performAction(_ token: AccessibilityRequest.Token, action: AccessibilityRequest.Action, onSubmission: () -> Void) throws -> Bool {
@@ -330,18 +521,42 @@ final class SimulatorHitMapping: @unchecked Sendable {
     private var interface = (width: 1.0, height: 1.0)
     private var native = (width: 1.0, height: 1.0)
     private var display = 0
+    private var updated = false
 
     /// The display ID point queries name: 0 for the primary display, else the
     /// interface display's screen ID (an unfolded iPhone Duo's LCD-1 is 3).
     var displayId: Int { lock.withLock { display } }
 
+    /// The interface's size in points; nil before the first display read.
+    var interfaceSize: (Double, Double)? { lock.withLock { updated ? interface : nil } }
+
     func update(_ display: SimulatorDisplay, _ info: SimulatorDeviceInfo) {
         let bounds = display.accessibility(info).bounds, size = display.native(info)
+        update(rotation: display.rotation, interface: (bounds.width, bounds.height), native: (size.width, size.height),
+               display: display.secondary?.id ?? 0)
+    }
+
+    func update(rotation: Int, interface: (Double, Double), native: (Double, Double), display: Int = 0) {
         lock.withLock {
-            rotation = display.rotation
-            interface = (bounds.width, bounds.height)
-            native = (size.width, size.height)
-            self.display = display.secondary?.id ?? 0
+            self.rotation = rotation
+            self.interface = interface
+            self.native = native
+            self.display = display
+            updated = true
+        }
+    }
+
+    /// A native portrait point in interface points: the inverse of `native`.
+    func interface(_ x: Double, _ y: Double) -> (Double, Double) {
+        lock.withLock {
+            let nx = x / native.width, ny = y / native.height
+            let point: (Double, Double) = switch rotation {
+            case 90: (1 - ny, nx)
+            case 180: (1 - nx, 1 - ny)
+            case 270: (ny, 1 - nx)
+            default: (nx, ny)
+            }
+            return (point.0 * interface.width, point.1 * interface.height)
         }
     }
 

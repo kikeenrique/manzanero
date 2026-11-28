@@ -588,9 +588,13 @@ struct DirectAccessibilityAction {
         // report its frame unrotated instead (Settings on the Duo's inner
         // display: 669 x 951 in a 951 x 669 interface, 2026-11-22), which is
         // no letterbox, and moving the hit for it made every press fail.
+        // An application the session found in a window of an iPad's
+        // (`window(pid:)`) is never taken as letterboxed: its frames are
+        // already on the screen, or its place is unknown and not guessed.
         var offset = (dx: 0.0, dy: 0.0)
         if bounds.width > bounds.height, let root,
            let window = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root).first?.frame,
+           session.window(pid: root.pid) == nil,
            window.x == 0, window.y == 0, window.width > 0, window.height > 0,
            window.width <= bounds.width + 0.5, window.height <= bounds.height + 0.5,
            window.width < bounds.width - 0.5 || window.height < bounds.height - 0.5 {

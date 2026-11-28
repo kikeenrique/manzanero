@@ -75,6 +75,10 @@ What follows from it:
 - `scroll` on a page: a page scrolls with an animation, and read at once after the scroll request its target was hidden in the snapshot and shown by its live attributes, which failed the check afterwards. Since 2026-11-22 the check reads the tree until the target's frame and visibility stop changing (at most six reads, 150 ms apart) before it checks; verified on the phone and on a simulator.
 - Focusing a field can zoom the page, and an element can then be wider than the display (a 392-point field on a 375-point display). `press` used to refuse it ("target is not wholly inside the primary display"); since 2026-11-17 it accepts an element that reaches past an edge when its centre is on the display and the hit test there answers the element. It ran on the phone on 2026-11-22 with the probe's zooming web page: a field zoomed to 361 points from x 56, past the right edge, was pressed and typed into ([record](../verification/iphone.md#selector-by-value-detect-layout-index-masked-read-back-and-the-display-note)).
 
+### Applications in windows
+
+An iPad application in a window smaller than the screen (Windowed Apps, Stage Manager) answers with frames in its window's own coordinates, while hit tests take screen points. On an iPad simulator the tree reports such a window's elements in screen points, with the window's frame in `applicationWindows`, and every guard works on them unchanged; where the window's place cannot be read, frames stay the window's and lookups are refused at the hit test, saying why ([simulator input](simulator-input.md#how-it-works)). A physical iPad's windows have not been run, and its route does not read window places.
+
 ## Current guarded native press
 
 ```sh
