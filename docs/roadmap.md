@@ -130,27 +130,16 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
 
 1. **Decisions that open work** (`battery` and `storage` are described in their guides, [battery](guides/battery.md) and [storage](guides/storage.md)):
    - The second route for `battery` and `storage`, the remote lockdown service spoken over the tool's own tunnel, is taken up only if a device refuses the first ([research](archive/battery-interface-research.md)).
-2. **The runs owed on the iPhone 13 mini** ([below](#hardware-runs-owed)), each of which needs the human owner's hands: a passcode set, another keyboard language.
+2. **A click at a point of the Siri Remote's touch surface**, being built on 2026-11-28 by the human owner's word ([remote touch surface](guides/apple-tv.md#remote-touch-surface)).
 3. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
 4. **Waiting for something outside this repository.**
    - The `.xcappdata` export: it waits for a sample that Xcode's Devices window downloads from a phone (the human owner's step), whose `AppDataInfo.plist` keys the export then copies. No binary of Xcode 27.2, CoreDevice or `devicectl` names the format, and one written by guess could be refused by Xcode.
-   - A press at a point of the first-generation Siri Remote's touch surface (a click there is not built): it needs a touch held on the touch-pad service while select is pressed, two connections at once, and waits for a case that needs it ([remote touch surface](guides/apple-tv.md#remote-touch-surface)).
-   - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime.
+   - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).
 5. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
+
 ### Hardware runs owed
 
-Results go in [verification](verification/readme.md); a run leaves this list once it is recorded there.
-
-On the iPhone 13 mini:
-
-- With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
-- With a keyboard service held: the nine layouts whose ANSI and ISO tables differ that Spanish's list does not offer (Russian – PC, the two Arabic, Lithuanian – ĄŽERTY, Uzbek Cyrillic, Persian, Guarani, Kaingang, Nheengatu, Wixárika) need another keyboard language on the phone, which is a setting of the human owner's ([record](verification/iphone.md#the-keyboard-type-under-iso-and-jis-a-us-like-layout-under-jis-and-the-layouts-spanish-offers-2026-11-27)).
-
-On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
-
-- The tool's own pairing over a session of hours (thirty minutes is the longest so far).
-- `battery`, `storage` and `diagnostics battery`: this is where `battery`'s `no-battery` answer is checked (what the battery domain answers on a device with no battery), `storage`'s reading, what the diagnostics relay answers for a power source there, and whether any of the reads switches the television on.
-- Through the accessibility shim: the cursor put on an element with `deviceInspectorFocusOnElement:`, a press of a row inside a list, a screen other than the probe's, and why one walk of ten entered the lists ([record](verification/transport.md#the-inspectors-cursor-the-whole-hierarchy-and-a-press-through-the-shim)).
+Results go in [verification](verification/readme.md); a run leaves this list once it is recorded there. The runs once owed on the iPhone 13 mini and on the Apple TV 4K were closed by the human owner on 2026-11-28 ([decisions](decisions.md#closed-by-triage-2026-11-28)).
 
 On other devices, each only when the human owner names it:
 
@@ -195,6 +184,8 @@ Each is recorded with its reason in [decisions](decisions.md).
 - Battery and storage facts in `details`, which stays Apple's own answer with no extras (the human owner, 2026-11-28).
 - Working out which of two windows is in front on an iPad simulator: with two windows open, name the application with `--pid` (the human owner, 2026-11-28; [simulator input](guides/simulator-input.md#observed-limits)).
 - Web view inspection beyond `web pages` and `web read` on a simulator, which stay as they are (the human owner, 2026-11-28): no evaluation of a caller's script, no acting on a page, and no device stage, until someone asks ([guide](guides/web-pages.md#not-built), [research](archive/web-inspection-research.md)).
+- Commands for volume, Wi‑Fi and Bluetooth: Apple offers no command for them on a device, and pressing them in the interface is something a caller composes from `press`, `swipe` and `batch` (the human owner, 2026-11-28).
+- The runs once owed on the iPhone 13 mini (the first unlock after a restart with a passcode; nine more keyboard layouts) and on the Apple TV 4K (the pairing over hours; `battery`, `storage` and `diagnostics battery` there; the accessibility shim's four points), closed by the human owner on 2026-11-28.
 - More runs of the tool's own tunnel across a pulled cable, a real `profile remove`, the question of why a phone's accessibility service stops answering with a 3,500-element screen in front, and the battery's temperature in `diagnostics battery` (the human owner, 2026-11-28, [decisions](decisions.md#closed-by-triage-2026-11-28)).
 - The items [closed by triage on 2026-11-28](decisions.md#closed-by-triage-2026-11-28): four questions that have not come back, and five capabilities nobody has asked for (noticing a prompt unasked, a release on the device after an unknown input, deleting a report and replacing a container, an assertion system, MCP over HTTP with an activity view). Reopen a question if it happens again, a capability when someone asks for it.
 
@@ -204,7 +195,6 @@ By the human owner's word of 2026-11-27; until then each stays not built.
 
 - A permission-alert helper: today `press --label '^Allow' --match regex` answers an alert, and a dedicated command would have to guess the buttons' words in every language.
 - System gestures (Home, the app switcher, the Centres, back) as commands: Home is `button home`.
-- Volume, Wi‑Fi and Bluetooth (`settings` for `audio` included: volume and output are the human owner's).
 
 ## Delivery
 

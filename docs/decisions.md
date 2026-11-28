@@ -219,6 +219,11 @@ On the human owner's go-ahead of 2026-11-28, after the pending list stood at 39 
 | A real `profile remove` through the tool | The human owner, the same day: not doing it |
 | Why a phone's accessibility service stops answering new sessions with a 3,500-element screen in front | The human owner, the same day: not doing it. What was seen stays recorded ([record](verification/iphone.md#the-stage-that-runs-out-on-a-screen-of-3500-elements-and-a-longer-allowance-tried-2026-11-28)) |
 | The battery's temperature in `diagnostics battery` | The human owner, the same day: leave it. The phone's power-source entry does not return it, and a second request to the diagnostics relay is not added |
+| `wake` and `readiness` on the iPhone 13 mini after a restart with a passcode, before the first unlock | The human owner, the same day: close it. Both have run with a passcode set; the state before the first unlock has not |
+| Nine more keyboard layouts on the phone, which need another keyboard language there | The human owner, the same day: close it. Every layout's tables are built by the same code, which is unit-tested, and the layouts Spanish offers have run |
+| The runs owed on the Apple TV 4K: the tool's own pairing over a session of hours, `battery`, `storage` and `diagnostics battery` there, and four points of the accessibility shim | The human owner, the same day: close it. `battery`'s answer for a device with no battery therefore stays unit-tested and has not been seen on a device |
+| Commands for volume, Wi‑Fi and Bluetooth | The human owner, the same day: close it if no internal command exists, because pressing the interface is not what a command of the tool should do and a caller can compose that. None exists on a device: `devicectl` sets and reads audio only where the capability is offered (the iPhone refuses it, error 1001; a simulator answers with the Mac's own output and volume), the phone's 61 CoreDevice features name no radio or network control, and its 87 services hold only a Bluetooth packet logger |
+| A display that is off (2026-11-28) | A command that needs the display answers with an error and its reason | `tree --pid` refuses a display known to be off as a tree without `--pid` does; `wait --pid` is brought in line the same day |
 
 ## Waiting for the human owner
 

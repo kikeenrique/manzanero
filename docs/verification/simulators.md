@@ -893,6 +893,20 @@ Put back afterwards: Safari's tab on `about:blank` (it had been found on an unlo
 
 Put back afterwards: Windowed Apps chosen again in Settings (screenshot); Settings made full screen and quit; the probe made full screen in portrait and relaunched without options (screenshot; its tree had no `applicationWindows`); the hardware keyboard not touched; the simulator shut down. No other simulator and no physical device received anything.
 
+## The iPhone Duo simulator's Home Screen tree, tried again, 2026-11-28
+
+`manzanero-research-duo` (iPhone Duo, iOS 27.2, the same runtime as before), Xcode 27.2 (27B52), booted for this and shut down afterwards; folded, hinge angle 0. No newer runtime was installed: the human owner asked for the read to be tried again as it is.
+
+| When | Command | Result |
+| --- | --- | --- |
+| The first two minutes after the boot | `tree`, Home Screen and then Settings in front | Refused for both: error 8 and then error 17 at `stage=select-process`, or no snapshot. A simulator's accessibility is not up yet in that time, as recorded before |
+| After that, Settings in front | `tree`, four times | 122 nodes each |
+| The Home Screen in front (`button home`, a screenshot showed it) | `tree --max-nodes 2048`, five times | Refused each time at once: "semantic refusal or notification in request response (error 17)", `AX tree stage=select-process` |
+| The same | `tree --pid <SpringBoard>`, three times | No snapshot in 12 to 15 s each, at full depth and at depth 10, `stage=snapshot` |
+| The same | `wait --label Settings --timeout 15` | Refused: error 17 at `stage=select-process` |
+
+So nothing changed on this runtime: an app's tree reads, and the Home Screen's does not, by either way of naming it. It stays a fault of this simulator to be tried on the next runtime.
+
 ## The two refusals a lookup owed on a simulator: the value budget and the second full-depth read, 2026-11-28
 
 `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52). Two runs the earlier records left to unit tests: [the value budget](#a-tree-of-more-values-than-the-decoder-takes-read-in-part-2026-11-27) had been seen to refuse a `wait` only, and [the shallow snapshot](#lookups-refuse-a-shallow-snapshot-2026-11-27) had refused before lookups asked at full depth a second time.
