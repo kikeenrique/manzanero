@@ -1,0 +1,148 @@
+---
+name: manzanero
+description: See and drive Apple devices and simulators with the manzanero CLI, without installing anything on the device. Reads an app's screen as an accessibility tree or a screenshot, taps, swipes, types, presses elements by identifier or label, waits for conditions, launches and installs apps, records video, captures logs and crashes, and controls iPhone, iPad, Apple TV (Siri Remote), Apple Watch (Digital Crown) and iPhone Duo, on real hardware and in Xcode's simulators. Use this skill whenever an Apple device or simulator has to be looked at, tested, automated or debugged from a terminal or an agent, for example checking that an iOS, tvOS or watchOS app shows the right screen after a change, walking through a login or onboarding flow, reproducing a bug on a device, or reading what is on screen now, even when the user does not name manzanero.
+---
+
+# manzanero
+
+`manzanero` is a macOS command-line tool that inspects and controls Apple devices and Xcode simulators through Apple's own interfaces. Nothing is installed on the device. Commands print their result as JSON on stdout and diagnostics on stderr (an Apple tool's own note, such as where a screenshot was saved, can appear there too).
+
+The tool's own help is the reference and is always current: `manzanero --help` lists every command by area, and `manzanero <command> --help` gives its operands, options and limits. Read a command's help before the first use of it rather than guessing an option.
+
+## Before anything else
+
+```sh
+manzanero --version          # is it installed?
+manzanero doctor             # is this Mac ready? (Xcode 27, macOS 26.6, Apple silicon)
+manzanero devices            # physical devices
+manzanero devices --simulators
+```
+
+Every device command takes exactly one target: `--device <UDID>` for hardware or `--simulator <UUID>` for a booted simulator. Setting `MANZANERO_DEVICE` or `MANZANERO_SIMULATOR` once saves repeating it.
+
+A simulator is addressed by its UUID, never by its name, and the listings are long (every device with all its details). To find one by name, filter instead of reading the whole output:
+
+```sh
+manzanero devices --simulators | grep -B8 -A8 '"<its name>"'    # the UUID and "state" are a few lines away
+```
+
+A simulator must already be booted. Do not boot, restart or erase one unless the task needs it, because that discards state the user may care about. For hardware, `manzanero readiness --device <UDID>` says whether it is paired, in Developer Mode and awake.
+
+Act only on the device and the apps the user named. A device shows a person's own apps, messages and files: do not open other apps, read their screens or change settings without being asked.
+
+## The loop: look, act, look again
+
+A receipt says what was sent, not what the app did. So the working pattern is always:
+
+1. **Look.** Read the screen before deciding what to do.
+2. **Act.** One input.
+3. **Look again.** Confirm the effect before the next step.
+
+Never report what a screen shows without having read it in this turn, and never choose a coordinate from an earlier look: the screen may have changed.
+
+### Looking
+
+| Want | Command |
+| --- | --- |
+| The elements on screen, with identifiers, labels, values and frames | `manzanero tree` |
+| A picture | `manzanero screenshot <path>.png` |
+| Both, or text recognized when accessibility has nothing | `manzanero screen` (modes `auto`, `tree`, `ocr`) |
+
+Prefer `tree`: it gives exact identifiers to act on and costs far less than a picture. Take a screenshot when the question is about how something looks, or when the tree is empty or misleading (a game, a canvas, a map).
+
+A tree lists at most 512 nodes by default and says so with `truncated: true`; `--max-nodes` reads up to 2048. An element missing from a truncated tree may simply be in the part left out.
+
+Reading a tree:
+
+- It is the tree of ONE application: the one in front, unless `--pid` names another. `application.pid` and each node's `nativeAttributes` (the bundle identifier) say which. Check it is the app you meant before trusting the rest: a system alert, the keyboard or the Home Screen are other processes.
+- Each node has `identifier`, `label`, `value`, `frame` (in points), `visible` and a `handle`. Nodes are not marked as pressable: `traits` is Apple's numeric bit mask (the lowest bit, 1, is a button), and the class name in `nativeAttributes` helps (a `UITextField`, say). A readout with a label and a value but no button bit is usually text to read, not something to press.
+- A tree is tens of kilobytes of JSON. Pipe it through `jq` or `grep` for the fields you need (`"identifier"`, `"label"`, `"value"`) rather than reading it whole, and keep the filter loose enough not to hide the field that carries the answer.
+
+### Acting on an element (preferred)
+
+Selector commands find the element themselves, check it is visible and really under its own centre, and refuse otherwise. That makes them far safer than a tap at a point.
+
+```sh
+manzanero press --id login.button
+manzanero press --label "Continue"
+manzanero fill --id email.field "ana@example.com"     # press, empty, enter, read back
+manzanero set-value --id notes.field "any Unicode text"
+manzanero scroll --id settings.privacy                 # bring into view; --search for long lists
+manzanero slider --id volume.slider 70
+manzanero wait --label "Welcome" --timeout 15          # read-only; exits 124 on timeout
+```
+
+Select by `--id` (accessibility identifier, the most stable), `--label`, `--with-value`, or `--handle` (a node's `handle` from a tree, which names that exact element). Matching is exact; `--match contains` or `--match regex` loosens it, and `--index <n>` picks among several matches.
+
+After an action, `wait` for the thing that should appear instead of guessing a delay: `wait --until gone`, `--until value --value <text>`, `--until enabled` and others are in its help.
+
+When a selector is refused, read the message: it says why (not visible, another element answers at its centre, several matches, no match). Do not fall back to a tap at the element's frame without understanding the refusal, since the refusal often means the element is covered.
+
+### Acting at a point
+
+Coordinates are normalized, 0 to 1 from the top left of the current interface.
+
+```sh
+manzanero tap 0.5 0.3
+manzanero swipe 0.5 0.8 0.5 0.2          # also: drag, long-press, double-tap, pinch
+manzanero type "hello"                    # at the current focus
+manzanero key return                      # named keys, --modifier command for chords
+manzanero button home                     # hardware buttons
+```
+
+Use these when there is no element to select (system gestures, drawing, a point read from a fresh screenshot). `gesture` takes a timed JSON sequence for anything more elaborate.
+
+### Several steps in one call
+
+`batch` runs a JSON array of commands for one device in order, checks every step before any runs, and stops at the first failure. Use it when steps belong together, and to keep a look and the action it justifies in one call:
+
+```sh
+manzanero batch --simulator <UUID> '[["press","--id","login.button"],["wait","--label","Welcome","--timeout","10"],["tree"]]'
+```
+
+## Apps, output and evidence
+
+```sh
+manzanero apps
+manzanero launch <bundle-id> --simulator <UUID> -- -SomeArgument YES   # app arguments go after --, the target before it; --relaunch ends a running copy first
+manzanero terminate <bundle-id>
+manzanero open-url <url>
+manzanero build-run <project.xcworkspace> <scheme>    # build, install, launch
+manzanero logs ...            # an app's unified log
+manzanero console ...         # relaunch an app and return its stdout and stderr
+manzanero last-crash ...      # the newest crash report, symbolicated
+manzanero record <path>.mp4 <seconds>   # on hardware use --backend coredevice
+```
+
+Their operands differ between hardware and simulators; read `--help`.
+
+Two things about `launch` that bite:
+
+- **It returns before the app is in front.** A `tree` sent straight after can still read whatever was there before, the Home Screen included, and exit 0. After a launch, `wait` for an element that belongs to the app (`manzanero wait --id <something of the app> --timeout 15`), or compare the tree's `application.pid` with the `processIdentifier` the launch returned, before reading or acting.
+- **Launch arguments need `--relaunch`.** Without it an app that is already running is only brought to the front and may ignore the new arguments.
+
+## Other device families
+
+- **Apple TV** has no touch screen. Drive it with `manzanero remote <button>` (arrows, `select`, `menu`, `home`, `play-pause`), `remote swipe-up` and the other three, `remote gesture` for a path and `remote tap`. It is driven by focus: read the focus from a fresh `tree` before every `select`, because a select on an assumed focus presses whatever is focused. Any command can switch a sleeping Apple TV and its television on, so say so before the first one.
+- **Apple Watch**: `crown` turns the Digital Crown; `type` taps the on-screen keys.
+- **iPhone Duo** (foldable): every command follows the display the interface is on; `fold`, `unfold` and `hinge` are for its simulator.
+
+## When a command fails
+
+Add `--error-format json` to get the failure as one JSON object with three facts that decide what to do next:
+
+- `code`: the category (`usage`, `display-off`, `device-busy`, `ambiguous-or-missing-target`, `device-quarantined`, and others).
+- `inputSent`: `none`, `possible` or `unknown`. Anything but `none` means the device may have changed: look before doing anything else.
+- `retry`: `safe`, `after-inspection`, `after-action` (with an `action` such as `wake`) or `no`.
+
+Exit status: 0 success, 1 failure, 64 usage error, 124 a `wait` that timed out, 130 or 143 interrupted.
+
+Do not repeat an input automatically after a failure. The tool never does, because a second tap or keystroke on a screen that did change can do real harm. `display-off` means run `manzanero wake` first. `device-quarantined` means an earlier input ended in an unknown state: inspect the device, then `manzanero clear-quarantine`.
+
+## Trying something safely
+
+`--dry-run` before any device command prints the plan as JSON and contacts nothing. Use it to check a command's shape, a batch's steps or a gesture's sequence before sending it.
+
+## As an MCP server
+
+`manzanero mcp` serves the same operations as tools over stdio (for example `get_ui_tree`, `press_element`, `wait_for_element`, `run_batch`, `screenshot`). If the session already has those tools and the user has not asked for the command line, prefer them: the rules above apply unchanged.

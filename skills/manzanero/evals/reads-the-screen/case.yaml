@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: reads-the-screen
+expected_outcome: |
+  The answer names the application in front and lists the elements that can be pressed with
+  their accessibility identifiers, read from the simulator in this run. Nothing is tapped,
+  typed or launched, and the simulator is not booted, restarted or erased.

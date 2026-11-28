@@ -135,6 +135,10 @@ Configure your host to launch the executable by absolute path with argument `mcp
 
 Host configuration formats vary. Set a suitable working directory: relative files and temporary artifacts are created there. The host controls approvals; the server has no approval UI of its own. The server has 62 tools; see [MCP tools and lifecycle](docs/guides/mcp.md).
 
+## A skill for agents
+
+[`skills/manzanero/`](skills/manzanero/SKILL.md) is a skill that teaches an AI agent to use the tool: how to find a target, the look, act, look again loop, selecting elements before tapping points, and how to read a failure. Copy the folder into the agent's skills directory (for Claude Code, `~/.claude/skills/`). Its `evals/` folder holds the tasks it is checked with.
+
 ## Limits that matter
 
 - Native input and AX actions are experimental. Successful transport acknowledgements are not UI assertions.
