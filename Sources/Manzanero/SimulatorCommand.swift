@@ -304,6 +304,9 @@ enum DirectSimulatorAccessibility {
         // Applications in windows smaller than the screen were measured on
         // an iPad simulator only (`SimulatorAccessibilitySession.placingWindow`).
         (session as? SimulatorAccessibilitySession)?.readsWindowPlaces = info.family == "iPad"
+        // With --pid a tree or a wait reads no display, so the session reads
+        // it itself before placing a window.
+        (session as? SimulatorAccessibilitySession)?.readsDisplay = { _ = try display() }
         // A bounded tree may be a part and says so; a whole read (an internal
         // tree without a bound) and every lookup refuse a cut snapshot.
         let bound = action == nil && setValue == nil && wait == nil ? try TreeBound.parse(input.operands, subject: "Simulator") : nil

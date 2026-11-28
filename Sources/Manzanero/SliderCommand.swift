@@ -89,6 +89,19 @@ struct SliderCommand: Sendable, Equatable {
               width > 0, height > 0 else {
             throw CommandFailure(.transportFailed, "The accessibility tree has no node list or display bounds.", inputSent: .none)
         }
+        // An application in a window whose place was not read (an iPad
+        // simulator's `applicationWindows`): its frames are the window's, so
+        // a drag computed from them lands on another point of the screen.
+        // Every hit-tested command refuses there; the drags make no hit
+        // test, so the tree read before each of them refuses instead. It is
+        // the read the slider makes anyway, so no request and no guard of a
+        // step is added, and the first read refuses before any drag.
+        if let application = (root["application"] as? [String: Any])?["pid"] as? Int,
+           let window = (root["applicationWindows"] as? [String: Any])?[String(application)] as? [String: Any],
+           window["placed"] as? Bool == false {
+            throw CommandFailure(.targetUnresolved, "slider: " + ApplicationWindow.unplacedText(window["reason"] as? String ?? "no reason given")
+                + ", so a drag computed from them would land on another point of the screen. Nothing was sent.", inputSent: .none)
+        }
         var matches: [[String: Any]] = []
         for node in nodes {
             let hit = handle.map { node["handle"] as? String == $0 } ?? selector.accepts(node[selector.by] as? String)

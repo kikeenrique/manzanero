@@ -151,6 +151,32 @@ struct SliderCommandTests {
         #expect(stuck.gestures == 1 && receipt["status"] as? String == "not-moved" && output.exitCode == 1)
     }
 
+    /// An application in a window whose place was not read: its frames are
+    /// the window's, so the first read refuses and no drag is sent. A placed
+    /// window, or another application's unplaced one, reads as before.
+    @Test func refusesASliderInAWindowWhosePlaceWasNotRead() async throws {
+        func tree(_ windows: [String: Any]) -> Data {
+            (try? JSONSerialization.data(withJSONObject: ["display": ["bounds": ["x": 0, "y": 0, "width": 402, "height": 874]],
+                "application": ["pid": 42], "applicationWindows": windows, "nodes": [Self.node("25%")]])) ?? Data()
+        }
+        let unplaced: [String: Any] = ["42": ["placed": false, "reason": "SpringBoard shows 2 cards for com.example.fixture or differing frames for one"]]
+        let slider = try Self.slider(["--id", "level", "70", "--simulator", Self.simulator])
+        let failure = try #require(throws: CommandFailure.self) { try slider.read(tree(unplaced), handle: nil) }
+        #expect(failure.inputSent == .none && failure.code == .targetUnresolved)
+        #expect(failure.description.hasPrefix("slider: The application is in a window whose place on the screen was not read (SpringBoard shows 2 cards"))
+        #expect(failure.description.hasSuffix("Nothing was sent."))
+        #expect(try slider.read(tree(["42": ["placed": true, "frame": ["x": 100, "y": 400, "width": 200, "height": 300]]]), handle: nil).percent == 25)
+        #expect(try slider.read(tree(["77": ["placed": false, "reason": "x"]]), handle: nil).percent == 25)
+        var gestures = 0
+        let refused = try #require(await #expect(throws: CommandFailure.self) {
+            _ = try await slider.run(SliderCommand.Steps(perform: { request in
+                if case .simulatorInput(let input) = request, input.operation == "gesture" { gestures += 1 }
+                return CommandOutput(data: tree(unplaced))
+            }, settle: {}))
+        })
+        #expect(refused.inputSent == .none && gestures == 0)
+    }
+
     @Test func mcpDryRunAndBatch() async throws {
         let tool = try #require(MCPTools.definitions.first { $0.name == "set_slider" })
         let arguments = try tool.command(["device": .string(Self.device), "by": "label", "text": "Level", "percent": 40, "tolerance": 1.5])

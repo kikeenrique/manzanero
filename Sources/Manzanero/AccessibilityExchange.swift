@@ -48,6 +48,13 @@ enum ApplicationWindow: Equatable, Sendable {
     case placed(AccessibilitySnapshot.Frame)
     case unplaced(String)
 
+    /// The opening every refusal on an unplaced window shares: a refused
+    /// hit test, `slider` and `press --tap-if-hidden` each add what follows
+    /// from it for them.
+    static func unplacedText(_ reason: String) -> String {
+        "The application is in a window whose place on the screen was not read (\(reason)); its frames are in the window's own coordinates"
+    }
+
     /// For results: the window and how its place was read.
     var json: [String: Any] {
         switch self {

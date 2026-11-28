@@ -613,6 +613,82 @@ struct SimulatorAccessibilityTests {
         if windowed { #expect(Self.frame(try Self.node(tree, label: "Target")) == [20, 30, 80, 40]) }
     }
 
+    /// With --pid a tree and a wait read no display of their own, so the
+    /// session reads it before placing the window: the frames are on the
+    /// screen and applicationWindows is reported, as without --pid; landscape
+    /// shows that the mapping is the current display's.
+    @Test(arguments: [false, true])
+    func treeAndWaitWithAPIDPlaceAWindowedApplication(_ landscape: Bool) async throws {
+        let fixture = Self.windowed()
+        if landscape {
+            fixture.displayInfo = SimulatorInputTests.displayJSON(current: "rot270", sensor: "landscapeLeft")
+            fixture.rootFrame = NSRect(x: 0, y: 0, width: 300, height: 200)
+            fixture.windowOrigin = NSPoint(x: 400, y: 50)
+            fixture.screenElement = nil
+            fixture.cards = [(Self.cardIdentifier, NSRect(x: 40, y: 400, width: 300, height: 200))]
+        }
+        let expected: [Double] = landscape ? [420, 80, 80, 40] : [120, 430, 80, 40]
+        let tree = try Self.json(await Self.service(fixture, family: "iPad").run(["tree", "--pid", "42", "--simulator", Self.uuid]))
+        #expect((tree["application"] as? [String: Any])?["selection"] as? String == "explicit-pid")
+        #expect(Self.frame(try Self.node(tree, label: "Target")) == expected)
+        let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect(window["placed"] as? Bool == true)
+        let wait = try Self.json(await Self.service(fixture, family: "iPad")
+            .run(["wait", "--pid", "42", "--id", "fixture.target", "--timeout", "1", "--simulator", Self.uuid]))
+        #expect(wait["status"] as? String == "condition-met")
+        #expect(((wait["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])?["placed"] as? Bool == true)
+        let element = try #require((wait["observation"] as? [String: Any])?["element"] as? [String: Any])
+        #expect(Self.frame(element) == expected)
+    }
+
+    /// With --pid an unplaced window says so, and the selector commands with
+    /// --pid place and refuse as they do without it.
+    @Test func selectorCommandsWithAPIDPlaceAndRefuseAsWithoutIt() async throws {
+        let fixture = Self.windowed()
+        let press = try Self.json(await Self.service(fixture, leases: Self.usableLeases(), family: "iPad")
+            .run(["press", "--id", "fixture.target", "--pid", "42", "--simulator", Self.uuid]))
+        #expect(press["status"] as? String == "accepted" && fixture.hitPoints.last == NSPoint(x: 160, y: 450))
+        let unplaced = Self.windowed()
+        unplaced.cards = [(Self.cardIdentifier, NSRect(x: 100, y: 400, width: 198, height: 297))]
+        unplaced.refuseMissedElementHits = true
+        let tree = try Self.json(await Self.service(unplaced, family: "iPad").run(["tree", "--pid", "42", "--simulator", Self.uuid]))
+        #expect(Self.frame(try Self.node(tree, label: "Target")) == [20, 30, 80, 40])
+        let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect(window["placed"] as? Bool == false && (window["reason"] as? String)?.contains("no window of the application has that size") == true)
+        let failure = try #require(await #expect(throws: CommandFailure.self) {
+            _ = try await Self.service(unplaced, leases: Self.usableLeases(), family: "iPad")
+                .run(["press", "--id", "fixture.target", "--pid", "42", "--simulator", Self.uuid])
+        })
+        #expect(failure.inputSent == .none && unplaced.kinds.filter { $0 == 7 }.isEmpty)
+        #expect(failure.description.contains("The application is in a window whose place on the screen was not read"))
+    }
+
+    /// A full-screen application with --pid on an iPad: no applicationWindows,
+    /// no request to SpringBoard, the same requests as before.
+    @Test func aFullScreenApplicationWithAPIDOnAnIPadIsReadAsBefore() async throws {
+        let fixture = SimulatorAXFixture()
+        fixture.springBoardPID = 30
+        let tree = try Self.json(await Self.service(fixture, family: "iPad").run(["tree", "--pid", "42", "--simulator", Self.uuid]))
+        #expect(fixture.kinds == [1, 2, 1] && tree["applicationWindows"] == nil && tree["display"] == nil)
+    }
+
+    /// press --tap-if-hidden on an unplaced window: the frame's centre is a
+    /// window point, so the locate step refuses before its hit and no tap is sent.
+    @Test func tapIfHiddenRefusesAnUnplacedWindow() async throws {
+        let fixture = Self.windowed()
+        fixture.cards = [(Self.cardIdentifier, NSRect(x: 100, y: 400, width: 198, height: 297))]
+        fixture.elements[0].visible = false
+        let failure = try #require(await #expect(throws: CommandFailure.self) {
+            _ = try await Self.service(fixture, leases: Self.usableLeases(), family: "iPad")
+                .run(["press", "--id", "fixture.target", "--tap-if-hidden", "--simulator", Self.uuid])
+        })
+        #expect(failure.inputSent == .none && failure.code == .targetUnresolved)
+        #expect(failure.description.contains("The application is in a window whose place on the screen was not read"))
+        #expect(failure.description.contains("a tap there would land elsewhere"))
+        // Only the corners' container hits that looked for SpringBoard.
+        #expect(fixture.hitClientTypes.allSatisfy { $0 == 2 })
+    }
+
     @Test(arguments: [0, 90, 180, 270])
     func theHitMappingsInverseTurnsNativePointsBackIntoInterfacePoints(_ rotation: Int) {
         let mapping = SimulatorHitMapping()

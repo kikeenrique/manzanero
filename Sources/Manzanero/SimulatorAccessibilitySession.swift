@@ -83,8 +83,7 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
             // say why the point missed. The failure itself is unchanged.
             guard let pid = lastSnapshotPID, case .unplaced(let reason)? = windows[pid]?.window else { throw failure }
             let text = failure.description.hasSuffix(".") ? failure.description : failure.description + "."
-            throw CommandFailure(failure.code, text + " The application is in a window whose place on the screen was not read (\(reason)); "
-                + "its frames are in the window's own coordinates, so a hit test at an element's centre asks about another point. "
+            throw CommandFailure(failure.code, text + " " + ApplicationWindow.unplacedText(reason) + ", so a hit test at an element's centre asks about another point. "
                 + "A tap at a point from a screenshot acts without the lookup.", inputSent: failure.inputSent)
         }
     }
@@ -166,6 +165,14 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     /// physical route, reads snapshots exactly as before.
     var readsWindowPlaces = false
 
+    /// Reads the display and updates `hitMapping`, for a command that has
+    /// not read it: a `tree` or `wait` with `--pid` skips the foreground
+    /// selection, which is where the display is otherwise read, and without
+    /// the mapping no window could be placed. Called once, by the first
+    /// snapshot that needs it, so such a command places a window exactly as
+    /// it does without `--pid`.
+    var readsDisplay: (() throws -> Void)?
+
     private struct WindowRecord {
         let window: ApplicationWindow
         /// The application root's frame the window was read for: a later
@@ -211,6 +218,7 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     /// for the application whose size is that of one of its windows, the
     /// snapshot is returned unchanged and the window is `unplaced`.
     private func placingWindow(_ snapshot: AccessibilityArchiveValue, root token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
+        if hitMapping?.interfaceSize == nil, let readsDisplay { try readsDisplay() }
         guard let mapping = hitMapping, let display = mapping.interfaceSize,
               case .dictionary(var root) = snapshot, let element = root["UIAccessibilitySnapshotKeyElement"],
               let rootToken = try? AccessibilityResponse.token(element), rootToken.isApplicationElement, rootToken.pid == token.pid,

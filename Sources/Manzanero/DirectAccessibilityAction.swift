@@ -617,6 +617,15 @@ struct DirectAccessibilityAction {
                       display: () throws -> AccessibilityDisplay, stage: inout String) throws -> [String: Any] {
         let live = try checkedLiveState(target, matches: matches, session: session, requireVisible: false, geometry: geometry)
         let visible = live.json["visible"] as? Bool ?? false
+        // An application in a window whose place was not read (an iPad
+        // simulator's, `window(pid:)`): the frame's centre is a point of the
+        // window, not of the screen, and a tap there would land elsewhere.
+        // A press refuses at its hit test; the tap, which makes none, is
+        // refused here, before the hit that is read and not relied on.
+        if case .unplaced(let reason)? = session.window(pid: root.pid) {
+            throw failure(ApplicationWindow.unplacedText(reason) + ", so the centre of the element's frame is another point of the screen "
+                + "and a tap there would land elsewhere. Nothing was sent", .targetUnresolved)
+        }
         stage = "centre"
         let (x, y) = try centreOnDisplay(live.frame, geometry: geometry)
         let offset = try letterboxOffset(geometry: geometry, session: session, root: root)

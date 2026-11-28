@@ -914,3 +914,41 @@ Put back afterwards: Windowed Apps chosen again in Settings (screenshot); Settin
 | Two | No snapshot at all in 12 and 16 s (`transport-failed`), at full depth and at depth 10 |
 
 So both refusals happen as built, with nothing sent, and the second full-depth read does spare a refusal when the simulator has caught up. The probe was relaunched without options and left in front; the simulator was not restarted.
+
+## `tree` and `wait` with `--pid`, and `slider` on a window whose place was not read, iPad simulator, 2026-11-28
+
+`manzanero-research-ipad` (iPad mini (A20 Pro), iOS 27.2, runtime 24B8117), Xcode 27.2 (27B52), Windowed Apps chosen as found. laia-LLM booted it for this run and shut it down at the end; `manzanero-research-phone`, booted, received nothing. The two faults [the Stage Manager record](#windowed-apps-under-stage-manager-and-the-frontmost-answer-with-two-windows-ipad-simulator-2026-11-28) left open were fixed and run. Each step was looked at with a screenshot and a `tree --max-nodes 2048`.
+
+**The changes.**
+
+- `tree --pid` and `wait --pid`: the display was read only by the foreground selection, which `--pid` skips, so the session's hit mapping was never set and `placingWindow` returned every snapshot unchanged. The simulator session now holds a display read of its own (`SimulatorAccessibilitySession.readsDisplay`, set by `DirectSimulatorAccessibility.execute`), which the first snapshot that needs a window placed calls when the command has read no display; the placement after it is the one without `--pid`. The physical route, the tree's `display` field (still absent with `--pid`) and what `--pid` accepts are unchanged; `press`, `scroll` and `set-value` read the display in any case and were already placed with `--pid`.
+- `slider` on an unplaced window: the refusal is in `SliderCommand.read`, the tree read the slider makes before its first drag and after each one. A tree whose application has `applicationWindows` with `placed: false` is refused there, before any drag, with the opening the hit-test refusal uses (`ApplicationWindow.unplacedText`). It was put there because that read is the slider's own: the composite adds no request and no guard to the `tree` and `gesture` steps it runs through `CommandService.perform`, and it still only drags.
+- `press --tap-if-hidden` was the other command that acts at a frame without a hit test it relies on: its locate step read the hit at the centre, did not rely on it, and would have tapped the frame's centre, a window point, elsewhere on the screen. `DirectAccessibilityAction.locateForTap` now refuses an unplaced window after the live checks and before that hit, with the same opening. Watch typing taps keys read from trees but runs on a watch only; `scrub` on an Apple TV only.
+- Unit tests: `tree --pid` and `wait --pid` place a window in portrait and landscape; `press --pid` places and an unplaced window is reported and refused with `--pid`; a full-screen iPad application with `--pid` makes the same three requests as before; `press --tap-if-hidden` refuses an unplaced window with no element hit sent; `slider`'s read refuses an unplaced window of the tree's application (and not another application's) and no gesture is sent.
+
+**Placed window, with `--pid`.** The probe (`-ProbeSwiftUI YES`) opened in a window at (382, 0), 375 x 1035.
+
+| Command | Observed |
+| --- | --- |
+| `tree --pid <probe>` | `selection: explicit-pid`; `applicationWindows` placed, (382, 0, 375, 1035); the field at (406, 92.5), 327 x 34, where the screenshot has it |
+| `wait --pid <probe> --id probe.swiftui.field` | `condition-met`, `applicationWindows` placed, the field's frame (406, 92.5) |
+| `press --pid`, `set-value --pid … 'pid win'`, `scroll --pid` on the probe's field and level | `accepted`, `acknowledged` (the screenshot and the tree showed `Bound: "pid win"`), `postcondition-verified` |
+| `slider --id probe.swiftui.slider 70` (no `--pid`) | `reached`, 72; the screenshot showed Level 72 |
+| The probe behind a Settings window that did not cover it, and in front of it at 375 x 664.5, `tree --pid <probe>` | Placed each time: its card was drawn at the window's size |
+
+**Unplaced window.** The probe made full screen (its window controls' green button), a window by its corner (`drag 0.972 0.982 0.70 0.62 1.0`, placed at (191, 279), 375 x 486), then Settings launched over it: the probe stayed the frontmost application and its card was 371.9 x 482, so its place was not read.
+
+| Command | Observed |
+| --- | --- |
+| `tree`, `tree --pid <probe>` | `applicationWindows` `placed: false`: "SpringBoard's card for com.lemambo.manzanero.probeapp is 371.914 x 482.0 points and no window of the application has that size; a window behind another is drawn scaled"; the field at (24, 70.5), the window's coordinates |
+| `wait --pid <probe> --id probe.swiftui.field` | `condition-met`, with the same `placed: false` |
+| `slider --id probe.swiftui.slider 70` | Refused, `ambiguous-or-missing-target`, `inputSent: none`: "slider: The application is in a window whose place on the screen was not read (…); its frames are in the window's own coordinates, so a drag computed from them would land on another point of the screen. Nothing was sent." |
+| `press --id probe.swiftui.level --tap-if-hidden` | Refused, `inputSent: none`, `stage=live-attributes`: "… so the centre of the element's frame is another point of the screen and a tap there would land elsewhere. Nothing was sent." |
+| `press --pid`, `set-value --pid … unplaced` | Refused at the hit test, `inputSent: none`, error 8 followed by "The application is in a window whose place on the screen was not read (…)" |
+| A look afterwards | The tree and the screenshot still showed `Bound: "full pid"` and Level 40: nothing had changed |
+
+**Full screen, with the change.** The probe full screen in portrait: `tree` and `tree --pid` without `applicationWindows`, the field at (24, 92.5), 708 x 34 in both; `wait --pid` `condition-met`; `press --pid`, `set-value --pid … 'full pid'`, `scroll --pid` `accepted`, `acknowledged`, `postcondition-verified`; `slider … 40` `reached` at 40; `press` without `--pid` `accepted` (the screenshot showed `full pid` and Level 40).
+
+**Found on the way, not changed.** `slider --pid` is refused on every route before anything is sent: "The accessibility tree has no node list or display bounds." A tree with `--pid` has no `display` field (a `--pid` tree reads no display on the physical route either), and `slider` takes the interface size from it.
+
+Put back afterwards: Settings made full screen by its green button and quit; the probe made full screen in portrait, relaunched without options and checked by a screenshot and a tree without `applicationWindows`; the hardware keyboard not touched; Windowed Apps left chosen; the simulator shut down. At the start of this run the probe had opened in a window at (382, 0), not full screen.
