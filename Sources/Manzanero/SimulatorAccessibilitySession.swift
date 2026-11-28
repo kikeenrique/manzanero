@@ -201,7 +201,10 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     /// the identifier `card:<bundle id>:sceneID:<scene>`, framed in native
     /// portrait points (the hit tests' space), which the hit mapping turns
     /// into interface points. A window behind another is drawn scaled and
-    /// its card is smaller than the window: no window matches it then.
+    /// its card is smaller than the window: no window matches it then. Under
+    /// Stage Manager (2026-11-28) the cards are the same, except that the
+    /// card of the window in front reads not visible, so visibility is not
+    /// read.
     ///
     /// The place is read once per session and application (again when the
     /// root's size changes). Nothing is inferred: without exactly one card
@@ -281,7 +284,11 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         let prefix = "card:\(bundle):sceneID:"
         var cards: [String: AccessibilitySnapshot.Frame] = [:]
         var differing = false
-        for node in springBoard where node.visible == true {
+        // Whatever the card's visibility: under Stage Manager the card of the
+        // window in front reads not visible (with the window's frame) and
+        // the cards behind it visible (scaled); in Windowed Apps the card of
+        // a window alone read visible. The size check below is the guard.
+        for node in springBoard {
             guard case .string(let identifier)? = node.identifier, identifier.hasPrefix(prefix), let frame = node.frame else { continue }
             if let seen = cards[identifier], seen != frame { differing = true }
             cards[identifier] = frame

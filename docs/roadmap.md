@@ -58,7 +58,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | A tap at the frame's centre for content accessibility misreads as hidden, such as a list in a panel or a system sheet over a map (`press --tap-if-hidden`) ([guide](guides/direct-accessibility.md#tapping-the-frames-centre-press---tap-if-hidden)) | iPhone in portrait and both landscapes, both sheet forms; a simulator |
 | A slider dragged to a percentage and read back (`slider`) ([guide](guides/direct-accessibility.md#setting-a-slider-slider)) | iPhone, iPhone simulator |
 | System overlays read and pressed: permission prompts, Control Centre by identifier ([guide](guides/direct-accessibility.md#current-native-tree-route)) | iPhone, simulators |
-| Lookups in an app in a window smaller than the screen, its frames reported on the screen from SpringBoard's card for it, and a refusal that says why when the place cannot be read ([guide](guides/direct-accessibility.md#applications-in-windows)) | iPad simulator, portrait and landscape, a window in four places and behind another |
+| Lookups in an app in a window smaller than the screen, its frames reported on the screen from SpringBoard's card for it, and a refusal that says why when the place cannot be read ([guide](guides/direct-accessibility.md#applications-in-windows)) | iPad simulator, portrait and landscape, a window in four places and behind another; under Stage Manager too, alone and with a second window on the stage |
 
 ### Pictures, video and sound
 
@@ -144,7 +144,6 @@ Results go in [verification](verification/readme.md); a run leaves this list onc
 
 On simulators, with no device:
 
-- Lookups in a windowed app under Stage Manager; the fix was run in Windowed Apps mode only ([record](verification/simulators.md#element-lookups-in-a-windowed-app-on-an-ipad-simulator-2026-11-28)).
 - A lookup refused after its second full-depth read of a tree the simulator answers only to depth 10: the refusal was seen before that second read existed, and has been unit-tested only since ([record](verification/simulators.md#lookups-refuse-a-shallow-snapshot-2026-11-27)).
 - `press`, `scroll` and `set-value` refused by the decoder's value budget: on a simulator only a `wait` reached that refusal, the others got no snapshot at all ([record](verification/simulators.md#a-tree-of-more-values-than-the-decoder-takes-read-in-part-2026-11-27)).
 
@@ -185,7 +184,7 @@ If every query to a connected device times out, read the state of Apple's device
 - What makes the Mac's connection to the Apple TV go stale, and why does `remoted` not reconnect? It has not been reproduced since Apple's tunnel was taken out of an Apple TV's routes.
 - Why did observation alone switch a sleeping Apple TV on, once?
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
-- With two windows on an iPad simulator, the frontmost request named the app behind, also after a tap on the one in front; which request names the window in front ([record](verification/simulators.md#element-lookups-in-a-windowed-app-on-an-ipad-simulator-2026-11-28))?
+- With two windows on an iPad simulator, the frontmost request does not follow the window in front (taps, window controls and launches leave it as it was, in Windowed Apps and under Stage Manager), and none of the reads the session makes says reliably which window is in front; what does, beyond the status bar's app name, which no tree read shows ([record](verification/simulators.md#windowed-apps-under-stage-manager-and-the-frontmost-answer-with-two-windows-ipad-simulator-2026-11-28))?
 - Should a request beside a large snapshot get more than 4 s? On the phone, with a screen of 3,500 elements, the snapshot arrives in 8 s and the centre hit or the recheck after it runs out, so `tree` fails where a lookup is answered; a tree's error names its stage since 2026-11-28 (`AX tree stage=…`), so the next run says which request it is ([record](verification/iphone.md#trees-past-512-nodes-and-past-the-decoders-value-budget-on-the-phone-2026-11-27)).
 
 ### Not built

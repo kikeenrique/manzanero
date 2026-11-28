@@ -113,6 +113,8 @@ final class SimulatorAXFixture: @unchecked Sendable {
     /// snapshot holds these cards (identifier, frame in native points).
     var springBoardPID: Int32?
     var cards: [(identifier: String, frame: NSRect)] = []
+    /// Cards that read not visible, as the front window's does under Stage Manager.
+    var hiddenCards: Set<String> = []
     /// Element hits that answer no element are refused (thrown), as the
     /// simulator refuses a point over no element (error 8).
     var refuseMissedElementHits = false
@@ -156,7 +158,8 @@ final class SimulatorAXFixture: @unchecked Sendable {
                translation["pid"]?.unsignedInteger == UInt64(springBoardPID) {
                 let root = Token(1, pid: springBoardPID, application: true)
                 let children = cards.enumerated().map { index, card in
-                    record(Token(71 + index, pid: springBoardPID), label: "Probe", identifier: card.identifier, visible: true, frame: card.frame,
+                    record(Token(71 + index, pid: springBoardPID), label: "Probe", identifier: card.identifier,
+                           visible: !hiddenCards.contains(card.identifier), frame: card.frame,
                            bundle: "com.apple.springboard")
                 }
                 response = Response(kind: 2, translation: root, result: record(root, label: " ", identifier: nil, visible: true,
@@ -566,6 +569,35 @@ struct SimulatorAccessibilityTests {
         #expect(Self.frame(try Self.node(tree, label: "Target")) == [20, 30, 80, 40])
         let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
         #expect((window["reason"] as? String)?.contains("2 cards") == true)
+    }
+
+    /// Under Stage Manager the card of the window in front reads not visible
+    /// and another application's card behind it visible and scaled: the
+    /// window is placed by its own card all the same.
+    @Test func aStageManagerCardThatReadsNotVisibleStillPlacesTheWindow() async throws {
+        let fixture = Self.windowed()
+        fixture.hiddenCards = [Self.cardIdentifier]
+        fixture.cards.append(("card:com.example.other:sceneID:com.example.other-default", NSRect(x: 18, y: 434, width: 64, height: 175)))
+        let tree = try Self.json(await Self.service(fixture, family: "iPad").run(["tree", "--simulator", Self.uuid]))
+        #expect(Self.frame(try Self.node(tree, label: "Target")) == [120, 430, 80, 40])
+        let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect(window["placed"] as? Bool == true)
+        let press = try Self.json(await Self.service(fixture, leases: Self.usableLeases(), family: "iPad")
+            .run(["press", "--id", "fixture.target", "--simulator", Self.uuid]))
+        #expect(press["status"] as? String == "accepted")
+        #expect(fixture.hitPoints.last == NSPoint(x: 160, y: 450))
+    }
+
+    /// A card that reads not visible is held to the same size check: a
+    /// scaled one places nothing.
+    @Test func aScaledCardThatReadsNotVisibleLeavesTheWindowUnplaced() async throws {
+        let fixture = Self.windowed()
+        fixture.cards = [(Self.cardIdentifier, NSRect(x: 100, y: 400, width: 198, height: 297))]
+        fixture.hiddenCards = [Self.cardIdentifier]
+        let tree = try Self.json(await Self.service(fixture, family: "iPad").run(["tree", "--simulator", Self.uuid]))
+        #expect(Self.frame(try Self.node(tree, label: "Target")) == [20, 30, 80, 40])
+        let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect((window["reason"] as? String)?.contains("no window of the application has that size") == true)
     }
 
     /// Only an iPad simulator reads window places: elsewhere the same

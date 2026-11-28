@@ -844,3 +844,51 @@ What was listed and answered:
 Every run took 4.2 s, nearly all of it the test's fixed four-second wait for listings. Two sessions to Safari's page about six seconds apart were both answered: no gate between sessions was seen on the simulator. The listing named the `data:` page while the address bar showed only "data:". Nothing on the screen changed during a session (no highlight was requested).
 
 Put back afterwards: Safari's tab on `about:blank` (it had been found on an unloaded `data:` tab from 2026-11-21), confirmed by a listing; the probe relaunched without options and in front, checked by a screenshot; the hardware keyboard not touched; no simulator booted, shut down or restarted.
+
+## Windowed apps under Stage Manager and the frontmost answer with two windows, iPad simulator, 2026-11-28
+
+`manzanero-research-ipad` (iPad mini (A20 Pro), iOS 27.2, runtime 24B8117), Xcode 27.2 (27B52). laia-LLM booted it for this run, chose Stage Manager in Settings › Multitasking & Gestures with the tool's own `press` after a tree, chose Windowed Apps again at the end and shut it down. The probe ran with `-ProbeSwiftUI YES`; Settings was the second app. Each step was looked at with a screenshot and a `tree --max-nodes 2048`; SpringBoard's cards were read with `tree --pid <SpringBoard>`. What the frontmost request, hit tests and application attributes answer was read with a temporary opt-in test that opened the simulator session and sent only reads (frontmost, application, hit tests with client types 2 and 0, attributes 3, 8, 19, 25, 27, 32 and, on a focused element, 21, 28, 32); it was removed before the commit.
+
+**SpringBoard's cards under Stage Manager.** The same `card:<bundle id>:sceneID:<bundle id>-default` elements as in Windowed Apps, with one difference: the card of the window in front reads `visible: false`, with the window's own frame, and every card behind it reads `visible: true` and `value` "Active", scaled (371.9 x 482 for the probe's 375 x 486 window; 573.8 x 709 and 642.4 x 987.5 for Settings' windows), or once at the window's own size (the probe at (0, 0) behind Settings). A Settings card in the strip on the left read visible, 63.8 x 175.4. The placement built that morning took visible cards only, so under Stage Manager every lookup was refused before the change below:
+
+| Probe alone on the stage, portrait, before the change | Observed |
+| --- | --- |
+| `tree` | `applicationWindows` placed `false`: "SpringBoard shows no card for com.lemambo.manzanero.probeapp" |
+| `press`, `set-value`, `fill` by `--id probe.swiftui.field` | Refused, nothing sent: "Invalid accessibility response: semantic refusal or notification in request response (error 8). The application is in a window whose place on the screen was not read (SpringBoard shows no card for com.lemambo.manzanero.probeapp); its frames are in the window's own coordinates, so a hit test at an element's centre asks about another point. A tap at a point from a screenshot acts without the lookup. AX press state=not-sent, stage=target-hit" (`set-value` for the other two) |
+| `slider --id probe.swiftui.slider 70` | `not-moved`: it dragged at the slider's frame in the window's coordinates, which was wallpaper on the screen (nothing changed); `slider` does not refuse an unplaced window |
+| `scroll --id probe.swiftui.level` | `postcondition-failed`, with the same sentence in `postconditionFailure` |
+
+**The change.** `SimulatorAccessibilitySession.window(from:)` takes a card whatever its visibility; exactly one card for the application whose size is that of one of its windows is still required, so a scaled card behind another window places nothing. Two unit tests: a hidden card with another application's scaled card beside it places the window and a press hits it on the screen; a hidden scaled card leaves it unplaced.
+
+**Stage Manager, with the change.**
+
+| Situation | Command | Observed |
+| --- | --- | --- |
+| Probe alone, the right half of the stage (Move & Resize), portrait | `tree` | Placed at (382, 0), 375 x 1035; the field at (406, 92.5), where the screenshot has it |
+| The same | `tap 0.75331 0.09456`, the field's centre from that tree | The field focused (`wait --until focused` met), the keyboard up |
+| The same | `press`, `set-value … AloneSM`, `fill … AloneFill`, `fill --keys … AloneKeys`, `slider … 60`, `scroll`, `press --label 'Hide keyboard'` | `accepted`, `acknowledged`, `filled` (set-value), `filled` (keys), `reached` at 61, `postcondition-verified`, `accepted`; the screenshot showed AloneKeys and Level 61 |
+| Probe alone, landscape left | `tree` | Placed at (392, 78), 375 x 486; the field at (416, 148.5), where the screenshot has it |
+| The same | `press`, `set-value`, `fill`, `fill --keys`, `slider … 35`, `scroll`; `tap 0.50043 0.21892` from the tree | `accepted`, `acknowledged`, `filled`, `filled`, `reached` at 34, `postcondition-verified`; the tap focused the field |
+| Probe at (0, 0) and Settings at (136, 301) on one stage, Settings in front, the probe frontmost | `tree`; `press`, `set-value`, `fill`, `slider … 70`, `scroll` | Probe placed at (0, 0), its card full size; the commands `accepted`, `acknowledged`, `filled`, `reached`, `postcondition-verified` on its visible part |
+| The same | `fill --keys … SMkeys` | `mismatch`: the press was `accepted` but Settings kept the window focus, so the typed keys did not reach the probe's field. Pressed by accessibility, the probe's field showed its text selected while Settings' window controls stayed coloured and no keyboard came up; a touch on the probe (here the slider's drag) brought its window to the front, after which `fill --keys` was `filled` |
+| The probe brought in front of Settings | `press`, `set-value`, `fill`, `fill --keys`, `slider … 30`, `scroll` | `accepted`, `acknowledged`, `filled`, `filled`, `reached` at 28, `postcondition-verified` |
+| Landscape, Settings dragged onto the probe's stage, in front at (0, 0) | `tree` | The frontmost request named Settings; placed at (0, 0), 577 x 713; `press --label General` `accepted` and General opened |
+| Portrait, Settings in front at (136, 301), frontmost | `tree` | Placed at (136, 301), 577 x 713 |
+| Any window, with `--pid` | `tree --pid <Settings>`, `wait --pid <Settings> --label …` | Frames in the window's own coordinates and no `applicationWindows`: with `--pid` the window's place is not read (the display is read only by the foreground selection, which `--pid` skips), and nothing in the result says so |
+
+**Which application is "frontmost" with two windows.**
+
+| Mode and step | Frontmost request | Centre hit and other reads |
+| --- | --- | --- |
+| Stage Manager: probe alone on a stage, Settings dragged from the strip onto it (Settings in front, its window past the right edge) | The probe | Container and element hits at the screen centre answered Settings, on the probe's visible part the probe |
+| Then a tap on Settings' title text, a tap in Settings' search field (the keyboard up for it), `launch com.apple.Preferences` (already running), a tap on Settings' window controls | The probe after each | Settings' application attribute 19 (focused element) named its search field while it had the caret (its live visibility, 32, true); the probe's 19 was empty, and Settings' 19 was empty again once the probe was in front. Attributes 3, 8, 25, 27 and 32 of both applications told nothing about which window was in front |
+| Settings alone on a stage (tapped in the strip) | Settings | — |
+| The probe dragged from the strip onto Settings' stage (the probe in front) | The probe | Then a tap on Settings brought it in front: still the probe |
+| Landscape: Settings dragged onto the probe's stage | Settings | — |
+| Windowed Apps: Settings in front at (136, 301), the probe behind at (382, 0) | Settings | Both cards visible and full size |
+| A tap on the probe (the probe in front) | Settings | Settings' card now scaled (573.8 x 709), so `tree` refused to place Settings ("SpringBoard's card for com.apple.Preferences is 573.763 x 709.0 points and no window of the application has that size; a window behind another is drawn scaled") |
+| A tap on Settings' window controls, `launch` of the running probe, `launch --relaunch` of the probe (a new process, in front) | Settings after each | A `wait` for the probe's field then timed out, reading Settings |
+
+**What follows.** Under Stage Manager the window in front, alone or with another window on the stage, is placed and every lookup works on it in portrait and landscape, once its card is taken whatever its visibility; a window behind is placed only when its card is drawn at the window's size. The frontmost request does not follow the window in front: it kept its answer through taps in either window (a text field's focus included), window-control presses and launches, and changed only when a stage was built or rebuilt (a stage of one app; an app dragged onto a stage, which it named twice out of three times). No read the session already makes says reliably which window is in front: the centre hit names whatever covers the centre, card visibility and scale differ between the two modes and are not always set, the order of the cards in SpringBoard's tree put the front window's card first in the four Stage Manager reads but did not change in Windowed Apps when the probe came in front, and the focused-element attribute names an element only while a field holds the caret. The status bar's app name did follow the window in front, but it is not in the trees read here. `tree --pid` and `wait --pid` of a windowed app report its frames in the window's coordinates without saying so; `slider` on an unplaced window drags where the frames say instead of refusing; an accessibility press on a window behind does not bring it in front, so keys typed after it go elsewhere. Not fixed here.
+
+Put back afterwards: Windowed Apps chosen again in Settings (screenshot); Settings made full screen and quit; the probe made full screen in portrait and relaunched without options (screenshot; its tree had no `applicationWindows`); the hardware keyboard not touched; the simulator shut down. No other simulator and no physical device received anything.
