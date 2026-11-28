@@ -28,7 +28,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | A contact held across `batch` steps (`hold`, `release`), the steps between joining its stream ([guide](guides/gesture-sequences.md#holding-a-contact-across-steps)) | Two iPhones; a simulator |
 | Touch in any orientation of the interface, and on the display the interface is on ([touch](guides/native-input.md#touch-preparation-and-dispatch)) | iPhone and iPad in landscape, iPhone Duo folded and unfolded; simulators |
 | Hardware buttons, the Apple Watch's side and Action buttons (`button`) ([guide](guides/native-input.md#direct-buttons)) | iPhone, Apple TV, Apple Watch; simulators |
-| Named keys with modifiers, letters, digits, punctuation and F1 to F12 (`key`) ([guide](guides/native-input.md#direct-named-keyboard-keys)) | iPhone, Apple TV; simulators |
+| Named keys with modifiers, letters, digits, punctuation and F1 to F12 (`key`) ([guide](guides/native-input.md#direct-named-keyboard-keys)) | iPhone, Apple TV; simulators, where Command-A, Command-C and Command-V select, copy and paste |
 | One owner per device across processes, and quarantine after an input whose release is unknown (`clear-quarantine`) ([guide](guides/native-input.md#quarantine-after-an-uncertain-release)) | iPhone, including a pulled cable and a lost network; a simulator |
 
 ### Text and keyboard layouts
@@ -107,7 +107,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | --- | --- |
 | An MCP server over stdio sharing the CLI's parser and operations, calls ordered per device, cancellation and shutdown that clean up ([guide](guides/mcp.md)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
 | Several commands in one call, checked before any runs (`batch`, MCP `run_batch`) ([guide](guides/mcp.md#several-steps-in-one-call-run_batch)) | Every device family; simulators |
-| Failures as categories that say whether input was sent and whether a retry is safe (`--error-format json`) ([guide](guides/errors.md)) | Unit tests; seen on the iPhone |
+| Failures as categories that say whether input was sent and whether a retry is safe (`--error-format json`), an accessibility failure naming the stage it stopped at, `tree` included ([guide](guides/errors.md)) | Unit tests; seen on the iPhone, a tree's stage by unit tests only |
 | Every device command planned without touching the device (`--dry-run`) | Unit tests |
 
 ### Delivery
@@ -122,21 +122,35 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 ### Next, in the order suggested
 
-The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither the human owner's hands nor an event: the [hardware runs owed](#hardware-runs-owed) come first, the rest wait.
+The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither a decision of the human owner's, nor the human owner's hands, nor an event.
 
-1. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
-2. **Waiting for something outside this repository.**
+1. **Decisions that open work** (each is described under [not built](#not-built)):
+   - Web view inspection, second stage: whether the tool may evaluate script in a page at all, and which pages a listing may show. With them, `web pages` and a read command are about two days on a simulator.
+   - `battery`: a command of its own or fields in `details`, and the word for the read-only check on the iPhone 13 mini that confirms or refutes the interface chosen on paper.
+   - Whether a request beside a large snapshot gets more than 4 s ([open question](#questions-still-open)).
+2. **The runs owed on simulators** ([below](#hardware-runs-owed)), which need no device.
+3. **The runs owed on the iPhone 13 mini**, each of which needs the human owner's hands: a cable pulled, a passcode set, another keyboard language.
+4. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
+5. **Waiting for something outside this repository.**
    - The `.xcappdata` export: it waits for a sample that Xcode's Devices window downloads from a phone (the human owner's step), whose `AppDataInfo.plist` keys the export then copies. No binary of Xcode 27.2, CoreDevice or `devicectl` names the format, and one written by guess could be refused by Xcode.
    - A press at a point of the first-generation Siri Remote's touch surface (a click there is not built): it needs a touch held on the touch-pad service while select is pressed, two connections at once, and waits for a case that needs it ([remote touch surface](guides/apple-tv.md#remote-touch-surface)).
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime.
    - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
-3. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
+6. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
 
 ### Hardware runs owed
 
 Results go in [verification](verification/readme.md); a run leaves this list once it is recorded there.
 
+On simulators, with no device:
+
+- Lookups in a windowed app under Stage Manager; the fix was run in Windowed Apps mode only ([record](verification/simulators.md#element-lookups-in-a-windowed-app-on-an-ipad-simulator-2026-11-28)).
+- A lookup refused after its second full-depth read of a tree the simulator answers only to depth 10: the refusal was seen before that second read existed, and has been unit-tested only since ([record](verification/simulators.md#lookups-refuse-a-shallow-snapshot-2026-11-27)).
+- `press`, `scroll` and `set-value` refused by the decoder's value budget: on a simulator only a `wait` reached that refusal, the others got no snapshot at all ([record](verification/simulators.md#a-tree-of-more-values-than-the-decoder-takes-read-in-part-2026-11-27)).
+
 On the iPhone 13 mini:
+
+- A `tree` of a screen of 3,500 elements (the probe's `-ProbeMany 3500`), now that its error names the stage: which request runs out.
 
 - With the passcode set: `wake` and `readiness` after a restart, before the first unlock.
 - The tool's own tunnel ([state](internals/transport.md#a-tunnel-of-the-tools-own)): more changes of link with `remoted`'s log read (one change in about twelve logged an interruption of `remoted`, recovered in two seconds, cause unknown), and an MCP session across a change of link.

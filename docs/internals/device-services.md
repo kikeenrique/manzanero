@@ -38,6 +38,8 @@ The device does not check who connects; `remoted` on the Mac does. That is why a
 | The screen capture and display services (`com.apple.coredevice.screencaptureservice` was seen fetched for Apple's Device Hub) | `screenshot`, `record` (the picture, and with `--audio` the device's system audio as a second stream), `frames` | CoreDevice, asked by its media and display capabilities. Which directory entry carries each is CoreDevice's business and was not traced |
 | The app, file, diagnostics and device information services | Apps, files, reports, details, `console` | Apple's `devicectl`, which the tool runs. Not traced to entries either |
 
+Two entries are named by research and used by no command yet (2026-11-28): `com.apple.mobile.lockdown.remote.trusted`, the second route proposed for battery and storage values ([research](../archive/battery-interface-research.md)), and `com.apple.webinspector.shim.remote`, a device's Web Inspector, whose route was run on a simulator only ([research](../archive/web-inspection-research.md)).
+
 ## The whole list
 
 The iPhone's 87 entries. The Apple TV's are the same less four: `com.apple.carkit.remote-iap.service`, `com.apple.coredevice.pasteboardservice`, `com.apple.fusion.remote.service` and `com.apple.internal.ptdremoted`.

@@ -60,7 +60,7 @@ Lasting limits worth knowing before reading a failure:
 
 - `record`'s default `devicectl` backend can be refused by a device (capability error 1001); `--backend coredevice` records in process, and `--audio` adds the device's sound ([recording](recording.md)).
 - After an input whose release is unknown the Mac only [quarantines](native-input.md#quarantine-after-an-uncertain-release) the device; nothing on the device is released by the tool.
-- A tree of more than 512 nodes is returned in part and marked `truncated`; `tree --max-nodes` reads up to 2048, and the commands that look an element up read the whole tree or refuse it ([how large a tree can be](direct-accessibility.md#how-large-a-tree-can-be)).
+- A tree of more than 512 nodes is returned in part and marked `truncated`; `tree --max-nodes` reads up to 2048, and the commands that look an element up read the whole tree or refuse it. A screen of some thousands of elements can end the list before `--max-nodes` does (`truncation.valueLimited`) ([how large a tree can be](direct-accessibility.md#how-large-a-tree-can-be)).
 - On an iPhone or iPad `settings --hardware-keyboard` lasts only while it is held: with `--hardware-keyboard-seconds`, or between `on` and `off` steps of a `batch` ([device settings](device-settings.md#a-hardware-keyboard-on-a-device)).
 - An Apple TV's accessibility commands need the tool's own pairing (`manzanero pair`, [transport](../internals/transport.md#a-pairing-of-the-tools-own)).
 - An Apple Watch's `logs` receives nothing unless Apple's watchOS logging profile is installed, for three days at a time ([app logs](app-logs.md#an-apple-watch)).
