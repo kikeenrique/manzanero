@@ -269,7 +269,7 @@ static const ADCCapabilitySpec ADCCapabilities[] = {
       ADCDeviceTunnel, ADC_COUNT(ADCDeviceTunnel) },
     { "accessibility-shim", "press on a physical Apple TV by the Inspector's cursor, after the tool's own tunnel and with no route after it (MANZANERO_INSPECTOR_PRESS=0 turns it off): the device's accessibility daemon through the Mac's own remoted, by the shim Apple's MobileDevice framework is served, as Accessibility Inspector reaches it", 0, 1,
       ADCAccessibilityShim, ADC_COUNT(ADCAccessibilityShim) },
-    { "lockdown-values", "A physical device's lockdown values (the battery and disk-usage domains) through the Mac's own remoted, by Apple's MobileDevice framework and the accessibility shim's open sequence; read-only, and no service directory connection of the tool's own", 0, 0,
+    { "lockdown-values", "battery: a physical device's lockdown values (the battery and disk-usage domains) through the Mac's own remoted, by Apple's MobileDevice framework and the accessibility shim's open sequence; read-only, and no service directory connection of the tool's own", 0, 1,
       ADCLockdownValues, ADC_COUNT(ADCLockdownValues) },
     { "media-inspection", "Read-only native media support and status through a CoreDevice RemoteXPC media socket", 0, 1,
       ADCMediaInspectionRequirements, ADC_COUNT(ADCMediaInspectionRequirements) },

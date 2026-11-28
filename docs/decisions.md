@@ -216,4 +216,4 @@ On the human owner's go-ahead of 2026-11-28, after the pending list stood at 39 
 Which hardware comes next and when to release are the human owner's to name, as always. Two decisions open work ([roadmap](roadmap.md#next-in-the-order-suggested)):
 
 - Web view inspection: whether the tool may evaluate script in a page at all, which pages a listing may show, and whether a device stage is wanted.
-- `battery`: a command of its own or fields in `details`, and the word for the read-only check on the iPhone 13 mini.
+- `battery`, built on 2026-11-28 as a command of its own (laia-LLM's cautious choice) after the read-only check on the iPhone 13 mini answered ([record](verification/apps-and-logs.md#battery-and-storage-from-lockdown-values-on-the-phone-2026-11-28)): whether the same facts should also be fields in `details`; a look at Settings › General › Storage on the phone, to confirm that `availableBytes` should stay `AmountDataAvailable` rather than `TotalDataAvailable`; whether the diagnostics relay's extra battery detail is wanted; and the second route only if a device refuses the first.

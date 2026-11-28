@@ -78,6 +78,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | An app's container, saved reports and installed profiles (`files`, `reports`, `profile`) | iPhone, Apple TV, Apple Watch |
 | Unified logs for one process, a group or all, debug lines included on a device (`logs`) ([guide](guides/app-logs.md#physical-devices)) | iPhone, Apple TV, Apple Watch with Apple's logging profile; simulators |
 | An app's output and its newest crash, symbolicated (`console`, `last-crash`) ([guide](guides/app-logs.md)) | iPhone, Apple TV, Apple Watch; simulators |
+| A device's battery level, charging state and storage, read-only, from its lockdown values over the Mac's own `remoted` (`battery`; MCP `read_battery`) ([guide](guides/battery.md)) | iPhone, on its cable |
 | Orientation, appearance and text size, VoiceOver, biometric enrolment, location, status bar, clipboard (`rotate`, `settings`, `location`, `status-bar`, `clipboard`) ([guide](guides/device-settings.md)) | iPhone, simulators |
 
 ### Other families
@@ -124,9 +125,9 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither a decision of the human owner's, nor the human owner's hands, nor an event.
 
-1. **Decisions that open work** (each is described under [not built](#not-built)):
+1. **Decisions that open work** (web view inspection is described under [not built](#not-built), `battery` in its [guide](guides/battery.md)):
    - Web view inspection, second stage: whether the tool may evaluate script in a page at all, and which pages a listing may show. With them, `web pages` and a read command are about two days on a simulator.
-   - `battery`: a command of its own or fields in `details`, and the word for the read-only check on the iPhone 13 mini that confirms or refutes the interface chosen on paper.
+   - `battery`, built as a command of its own: whether the same facts should also appear in `details`; which free-space value Settings › General › Storage shows (a look at Settings on the iPhone 13 mini, the human owner's word, decides whether `availableBytes` stays `AmountDataAvailable`); whether the diagnostics relay's extra detail (maximum capacity, cycle count, temperature) is wanted; and the second route, the remote lockdown service spoken over the tool's own tunnel, only if a device refuses the first ([research](archive/battery-interface-research.md)).
 2. **The runs owed on the iPhone 13 mini** ([below](#hardware-runs-owed)), each of which needs the human owner's hands: a cable pulled, a passcode set, another keyboard language.
 3. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
 4. **Waiting for something outside this repository.**
@@ -148,12 +149,14 @@ On the iPhone 13 mini:
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
 
 - The tool's own pairing over a session of hours (thirty minutes is the longest so far).
+- `battery`: what the battery domain answers on a device with no battery, the storage, and whether the read switches the television on.
 - Through the accessibility shim: the cursor put on an element with `deviceInspectorFocusOnElement:`, a press of a row inside a list, a screen other than the probe's, and why one walk of ten entered the lists ([record](verification/transport.md#the-inspectors-cursor-the-whole-hierarchy-and-a-press-through-the-shim)).
 
 On other devices, each only when the human owner names it:
 
 - An iPad, inside the probe: `settings --hardware-keyboard`, which only the iPhone 13 mini has run, and multitasking and windowed apps, whose window places the physical route does not read.
 - An Apple Watch that offers handwriting instead of keys: `type`.
+- `battery` on an Apple Watch (with the probe launched first, as its sleeping link needs) and on an iPad, inside the probe.
 - Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration, CoreDevice UUID resolution and cancellation; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
 
 #### Before and during a run
@@ -173,7 +176,6 @@ If every query to a connected device times out, read the state of Apple's device
 ### Not built
 
 - `mirror` (a task, not the next one, by the human owner's decision of 2026-11-27): a page served on the loopback address, with a one-time token, where a person watches a device's screen and clicks, drags and types in it. The pieces exist (the stream behind `frames`, `tap`, `key`, and the live contact stream behind `hold` for a drag that follows the mouse); the page and the mapping from mouse to contacts do not. It would hold the device's lease, so an agent in another process is refused input meanwhile, and it takes the screen from a running recording.
-- `battery`, or the same fields in `details`: level, charging state and storage. Apple's `devicectl` reports none of them except a device's storage capacity, which `details` already carries ([record](verification/apps-and-logs.md#what-apples-devicectl-reports-of-battery-and-storage-2026-11-27)). The interface is chosen on paper since 2026-11-28: lockdown's battery and disk-usage values through Apple's MobileDevice framework over the Mac's own `remoted`, which no device has answered yet ([research](archive/battery-interface-research.md)). Next is a read-only check on the iPhone 13 mini, and the human owner's choice between a command of its own and fields in `details`.
 - Web view inspection: Safari's tabs and an app's inspectable web views, by the Web Inspector's route. Today a page is read and acted on through accessibility only. On a simulator the route works from the project's own code since 2026-11-28: the daemon's socket listed Safari's page and the probe's, and answered one read-only `Runtime.evaluate` inside `Target.sendMessageToTarget` ([research](archive/web-inspection-research.md)). Next are the human owner's decisions on evaluating script at all and on which pages it may touch, then a read-only check of the device's `com.apple.webinspector` shim.
 - `views`, parked on the branch `research/views` by the human owner's decision of 2026-11-27: the view hierarchy of the developer's own debug build, with classes, frames, constraints and a picture per layer, through a scripted `lldb` attach. The research is recorded ([simulator](verification/simulators.md#views-stage-1-one-capture-that-returns-everything-2026-11-27), [phone](verification/iphone.md#views-stage-4-a-debugger-attach-to-the-probe-on-the-phone-2026-11-27)) and the command built from it is on that branch, not on `main`. It works, in about 4 s on a simulator and 20 to 25 s on a phone with the app stopped meanwhile, but a SwiftUI screen comes out as hosting views with no view for its text, buttons or shapes, it is for debug builds only, and on a device an attach cut short can end the app. To take it up again: a UIKit app that needs it, then the branch brought up to `main`.
 - `hide-keyboard` as an action: nothing the tool can send dismissed an iPhone's software keyboard in every field tried ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)); `settings --hardware-keyboard` keeps it away instead, which is built.

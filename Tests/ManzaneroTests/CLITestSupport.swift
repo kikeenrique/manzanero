@@ -59,6 +59,8 @@ func summary(_ request: CommandRequest) -> [String] {
             + option("--pid", detection.pid.map { String($0) })
     case .clearQuarantine(let target):
         return [target.platform.rawValue, target.identifier, DeviceQuarantine.operation]
+    case .battery(let battery):
+        return ["physical", battery.device, BatteryCommand.operation]
     case .pair(let pair):
         return ["physical", pair.device, PairCommand.operation] + option("--pin-file", pair.pinFile) + flag("--forget", pair.forget)
     case .batch(let batch):

@@ -280,6 +280,11 @@ actor CommandService {
         case .readiness(let device):
             if !dryRun { try checkHandoffPause(request) }
             return try executeReadiness(device, dryRun: dryRun)
+        case .battery(let battery):
+            // An observation: no lease, no quarantine, and the handoff pause
+            // lets it through.
+            if dryRun { return try json(battery.plan()) }
+            return try battery.execute(BatteryCommand.Environment(details: readinessQuery))
         case .record(let recording):
             if !dryRun { try checkHandoffPause(request) }
             return try await executeRecording(recording, dryRun: dryRun)
@@ -1195,7 +1200,7 @@ actor CommandService {
     static let nativeObservations = ["tree"] + AccessibilityWait.operations
 
     /// Device operations that only read: not paused by a pending handoff.
-    static let observationOperations = ["readiness", "details", "apps", "processes", "screen", "screenshot", "files", "pull", "reports", "report", ProfileCommand.listOperation, "clipboard", DeviceSettings.readOperation, DeviceSettings.biometricsReadOperation]
+    static let observationOperations = ["readiness", BatteryCommand.operation, "details", "apps", "processes", "screen", "screenshot", "files", "pull", "reports", "report", ProfileCommand.listOperation, "clipboard", DeviceSettings.readOperation, DeviceSettings.biometricsReadOperation]
         + nativeObservations + AppDiagnosticsCommand.observations + ["displays", SimulatorHinge.angleOperation]
 
     /// `logs`, `console` and `last-crash` (docs/guides/app-logs.md). The handoff

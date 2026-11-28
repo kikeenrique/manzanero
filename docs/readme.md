@@ -23,6 +23,7 @@ Start with [status](status.md): what works on which device, and the limits that 
 | [Recording](guides/recording.md) | `record`, `frames`, sound |
 | [Build & Run](guides/build-run.md) | `build-run` |
 | [App logs](guides/app-logs.md) | `logs`, `console`, `last-crash` |
+| [Battery and storage](guides/battery.md) | `battery`: level, charging state and storage from a device's lockdown values |
 | [Human handoff](guides/handoff.md) | `handoff` and its three ways to end |
 | [MCP](guides/mcp.md) | The MCP server, its tools and `batch` |
 | [Errors](guides/errors.md) | Failure categories and exit codes |

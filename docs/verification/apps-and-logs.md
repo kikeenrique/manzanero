@@ -183,3 +183,14 @@ The comparison, without opening another app:
 - The level could not be compared on the screen: the probe hides the status bar on every screen (its view controller and its `Info.plist`), so a screenshot with the probe in front, taken after the reads, shows no battery. Settings was not opened, so neither the level against Settings › Battery nor which of `TotalDataAvailable` (102.1 GB) and `AmountDataAvailable` (91.5 GB) Settings › General › Storage counts as available was compared. They differ by 10.6 GB.
 
 `remoted`, read with `/usr/bin/log` over each run's minute: for the phone's connection (`coredevice-<n>` in `remotectl dumpstate`) only the heartbeats every 30 s, each answered; no "lacks privilege", no "Device connection interrupted", and the connection `connected` after both runs. The framework's helper `MDRemoteServiceSupport` was given `com.apple.mobile.lockdown.remote.trusted` by `remoted` (`device_get_service: Returning service …`), so the framework reaches the device's lockdown through `remoted`, and the tool opened no directory connection of its own. One error line in the window, "No local identity available", belongs to `remotectl dumpstate`, which the test runs first to find the device's identifier in `remoted`. `reports list .` on the phone listed the same reports before the first run and after the second, and `reports list Retired` nothing from that day after 01:00.
+
+The `battery` command built on these reads, run the same morning on the same phone, still on its cable:
+
+| Step | Observed |
+| --- | --- |
+| `battery --device <UDID>` at 11:45, from the built binary | Exit 0 in about a second, `status: read`, `route: mobiledevice-lockdown`; `battery`: `present` true, `level` 100, `charging` false, `fullyCharged` true, `externalPower` true, `notReturned` empty; `storage`: `totalBytes` 128000000000, `availableBytes` 91542147072, `totalDataAvailableBytes` 102119489536 and the five other capacity values, `notReturned` empty |
+| The MCP tool `read_battery` at 11:45, in process (`MCPTools.call` through the command service, the opt-in `LockdownValuesProbeTests`), not over stdio | Not an error; the same receipt, `level` 100, `availableBytes` 91552321536 |
+| `battery --simulator <UUID>` | Refused at once, exit 64, nothing contacted |
+| `remoted`'s log for the phone from 11:45 to 11:47, `remotectl dumpstate` and `reports list .` afterwards | Heartbeats only, no refusal and no interruption; the connection `connected`; the same reports as before the first read |
+
+The level could again not be compared on the screen, for the reason above.

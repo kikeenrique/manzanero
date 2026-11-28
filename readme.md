@@ -80,6 +80,7 @@ Physical touch coordinates are normalized `0...1`, with the origin at the top le
 | A physical Apple Watch: Digital Crown, side and Action buttons, typing by the on-screen keys, and recording its H.264 screen, checked inside the project's watchOS probe | [Other families](docs/guides/apple-watch.md#digital-crown-and-side-button-apple-watch), [watchOS probe](docs/internals/probe-app.md#watchos-probe) |
 | A physical iPhone Duo: every command follows the display in use, folded or unfolded, with touch on each display's own touchscreen | [Other families](docs/guides/iphone-duo.md#a-physical-iphone-duo) |
 | A new simulator of a named type and runtime | `manzanero create-simulator --help` |
+| A device's battery level, charging state and storage, read-only | [Battery and storage](docs/guides/battery.md) (`battery`, MCP `read_battery`) |
 | Restarting a device or a simulator | `manzanero reboot --help` (MCP `reboot_device`) |
 | A device's installed profiles, such as Apple's watchOS logging profile | `manzanero profile list --help`, `manzanero profile remove --help` |
 | A physical Apple TV: trees with focus, the Siri Remote and its swipes, recording, `remote sleep` and `remote wake` | [A physical Apple TV](docs/guides/apple-tv.md#a-physical-apple-tv), [sleep and wake](docs/guides/apple-tv.md#sleep-and-wake) |
@@ -129,7 +130,7 @@ Configure your host to launch the executable by absolute path with argument `mcp
 }
 ```
 
-Host configuration formats vary. Set a suitable working directory: relative files and temporary artifacts are created there. The host controls approvals; the server has no approval UI of its own. The server has 57 tools; see [MCP tools and lifecycle](docs/guides/mcp.md).
+Host configuration formats vary. Set a suitable working directory: relative files and temporary artifacts are created there. The host controls approvals; the server has no approval UI of its own. The server has 58 tools; see [MCP tools and lifecycle](docs/guides/mcp.md).
 
 ## Limits that matter
 

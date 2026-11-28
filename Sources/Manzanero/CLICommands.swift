@@ -1089,6 +1089,23 @@ extension ManzaneroCLI {
         }
     }
 
+    struct Battery: TargetedCommand {
+        static let configuration = CommandConfiguration(commandName: BatteryCommand.operation,
+            abstract: "Read a device's battery level and charging state and its storage (physical devices).",
+            discussion: """
+            Read-only: the device's lockdown values com.apple.mobile.battery and com.apple.disk_usage, read through \
+            Apple's MobileDevice framework over the Mac's own remoted; no input is sent. The result gives battery \
+            (present, level in percent, charging, fullyCharged, externalPower) and storage in bytes (totalBytes, \
+            availableBytes, which is the device's AmountDataAvailable, and the other capacity values it returns), \
+            each with the lockdown key it came from, and lists in notReturned every fact the device did not return; \
+            nothing is guessed. A domain the device refuses is marked unavailable, with status partial; both refused \
+            is a failure. A device that says it has no battery reports present false. A simulator is refused.
+            """)
+        @OptionGroup var target: TargetOptions
+        @OptionGroup var common: CommonOptions
+        func request(_ target: Target) throws -> CommandRequest { .battery(try BatteryCommand(target)) }
+    }
+
     struct MediaStatus: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "media-status", abstract: "Read native media support and status (physical devices).",
                                                         discussion: "Never starts or stops a stream.")

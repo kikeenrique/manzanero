@@ -1,4 +1,5 @@
 import Foundation
+import MCP
 import Testing
 @testable import Manzanero
 
@@ -6,7 +7,8 @@ import Testing
 /// (the hardware UDID): reads the lockdown domains `com.apple.mobile.battery`
 /// and `com.apple.disk_usage` through Apple's MobileDevice framework over the
 /// Mac's own remoted (`ADCCopyLockdownValue`) and prints each key, its value
-/// type and its value on stderr. Read-only: nothing is sent to an app.
+/// type and its value on stderr; then reads the device once more through the
+/// MCP tool `read_battery`, in process. Read-only: nothing is sent to an app.
 struct LockdownValuesProbeTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["MANZANERO_LOCKDOWN_DEVICE"] != nil))
     func theBatteryAndDiskUsageDomainsAreRead() throws {
@@ -22,6 +24,20 @@ struct LockdownValuesProbeTests {
             }
         }
         #expect(failures.isEmpty, "\(failures)")
+    }
+
+    /// The same device through the MCP tool `read_battery`, in process: its
+    /// mapping to `battery`, the command service and the tool's result.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["MANZANERO_LOCKDOWN_DEVICE"] != nil))
+    func theMCPToolReadsTheDevice() async throws {
+        let device = try #require(ProcessInfo.processInfo.environment["MANZANERO_LOCKDOWN_DEVICE"])
+        let service = CommandService()
+        let result = try await MCPTools.call(name: "read_battery", arguments: ["device": .string(device)]) { try await service.run($0) }
+        #expect(result.isError != true)
+        let text = result.content.compactMap { if case .text(let text, _, _) = $0 { text } else { nil } }.joined()
+        FileHandle.standardError.write(Data("== read_battery\n\(text)\n".utf8))
+        let receipt = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        #expect(receipt["status"] as? String == "read")
     }
 
     static func describe(_ value: Any) -> String {

@@ -10,15 +10,19 @@ enum LockdownValues {
     static let batteryDomain = "com.apple.mobile.battery"
     static let diskUsageDomain = "com.apple.disk_usage"
 
-    /// One domain of the device named by its hardware UDID, as a property
-    /// list. `dump` is `remotectl dumpstate`, which contacts no device and
-    /// gives the identifier `remoted` knows it by.
-    static func read(device: String, domain: String,
-                     dump: () throws -> Data = StaleDeviceConnection.liveDump) throws -> Any {
+    /// The identifier `remoted` knows the device by, for its hardware UDID.
+    /// `dump` is `remotectl dumpstate`, which contacts no device.
+    static func remoteIdentifier(device: String, dump: () throws -> Data = StaleDeviceConnection.liveDump) throws -> String {
         guard let state = try? dump(), let identifier = StaleDeviceConnection.remoteIdentifier(in: state, device: device) else {
             throw CommandFailure(.deviceNotReady,
                 "The Mac's remoted has no connected CoreDevice connection for the device; nothing was read.", inputSent: .none)
         }
+        return identifier
+    }
+
+    /// One domain of the device `remoted` knows by `identifier`, as a
+    /// property list.
+    static func read(identifier: String, domain: String) throws -> Any {
         var bytes: UnsafeMutablePointer<UInt8>?
         var length = 0
         var status: Int32 = 0
@@ -28,7 +32,12 @@ enum LockdownValues {
             throw CommandFailure(.deviceNotReady, message, inputSent: .none)
         }
         defer { ADCFreeLockdownValue(bytes) }
-        let data = Data(bytes: bytes, count: length)
-        return try PropertyListSerialization.propertyList(from: data, format: nil)
+        return try PropertyListSerialization.propertyList(from: Data(bytes: bytes, count: length), format: nil)
+    }
+
+    /// One domain of the device named by its hardware UDID.
+    static func read(device: String, domain: String,
+                     dump: () throws -> Data = StaleDeviceConnection.liveDump) throws -> Any {
+        try read(identifier: try remoteIdentifier(device: device, dump: dump), domain: domain)
     }
 }
