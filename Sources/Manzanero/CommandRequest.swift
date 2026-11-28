@@ -12,6 +12,10 @@ enum CommandRequest: Sendable, Equatable {
     case readiness(device: String)
     /// `battery`: a device's battery and storage from its lockdown values.
     case battery(BatteryCommand)
+    /// `web pages`: a simulator's inspectable web pages (`WebPagesCommand`).
+    case webPages(WebPagesCommand)
+    /// `web read`: fixed reads of one page through the Web Inspector (`WebReadCommand`).
+    case webRead(WebReadCommand)
     case handoff(HandoffCommand)
     case screen(ScreenCommand)
     case record(RecordingCommand)
@@ -115,6 +119,8 @@ extension CommandRequest {
         case .mediaStatus(let device): ("physical", device, "media-status")
         case .readiness(let device): ("physical", device, "readiness")
         case .battery(let battery): ("physical", battery.device, BatteryCommand.operation)
+        case .webPages(let web): ("simulator", web.device, WebPagesCommand.operation)
+        case .webRead(let web): ("simulator", web.device, WebReadCommand.operation)
         case .handoff(let handoff): (handoff.platform, handoff.device, "handoff")
         case .screen(let screen): (screen.platform, screen.device, "screen")
         case .record(let recording): (recording.physical ? "physical" : "simulator", recording.device, "record")
@@ -175,6 +181,9 @@ extension CommandRequest {
         // It owns a connection (or a simulator's setting) until it ends: an
         // interrupt must let it go before the process exits.
         case .hardwareKeyboard: "hardware keyboard"
+        // It owns a session to a page: an interrupt closes it
+        // (`_rpc_forwardDidClose:`) before the process exits.
+        case .webRead: "web inspector session"
         default: nil
         }
     }

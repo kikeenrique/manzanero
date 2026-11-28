@@ -1106,6 +1106,53 @@ extension ManzaneroCLI {
         func request(_ target: Target) throws -> CommandRequest { .battery(try BatteryCommand(target)) }
     }
 
+    struct Web: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "web",
+            abstract: "List and read a simulator's inspectable web pages through its Web Inspector (simulators).",
+            discussion: """
+            Read-only, through the simulator's own webinspectord, the route Safari's Develop menu uses: web pages \
+            lists the applications with inspectable web content and their pages, and web read reads a fixed set of \
+            facts from one page. Evaluating a caller's script is not built: no operand, option, environment variable \
+            or MCP field carries a script, a selector or an expression to a page, and nothing navigates, clicks, \
+            changes the document or reads cookies or storage; whether to add any of that is the human owner's \
+            decision. A physical device is refused: its route is not built.
+            """,
+            subcommands: [Pages.self, Read.self])
+
+        struct Pages: TargetedCommand {
+            static let configuration = CommandConfiguration(commandName: "pages",
+                abstract: "List the applications with inspectable web content and their pages.",
+                discussion: """
+                For each application its bundleIdentifier, name and pid, and for each page its number (page), type, \
+                title and url, as webinspectord lists them; readable says whether web read reads it. Opens no session \
+                to a page and evaluates nothing. An application whose web view is not inspectable is not listed.
+                """)
+            @OptionGroup var target: TargetOptions
+            @OptionGroup var common: CommonOptions
+            func request(_ target: Target) throws -> CommandRequest { .webPages(try WebPagesCommand(target)) }
+        }
+
+        struct Read: TargetedCommand {
+            static let configuration = CommandConfiguration(commandName: "read",
+                abstract: "Read one page's title, address, ready state and visible text.",
+                discussion: """
+                Opens one inspector session to the page, evaluates the tool's own fixed reads by value (document.title, \
+                location.href, document.readyState, and document.body.innerText with its length) and closes the session. \
+                The text is cut at \(WebReadCommand.textLimit) UTF-16 units; textTruncated and a note say so. Name the \
+                application by bundle identifier or pid and the page by the number web pages prints; the page may be \
+                left out when the application has exactly one. A page that is ambiguous, missing or not a web page is \
+                refused with the application's pages listed, never guessed. Nothing the caller writes is evaluated.
+                """)
+            @OptionGroup var target: TargetOptions
+            @OptionGroup var common: CommonOptions
+            @Argument(help: "The application: its bundle identifier or pid, as web pages prints them.") var application: String
+            @Argument(help: "The page's number from web pages; optional when the application has one page.") var page: String?
+            func request(_ target: Target) throws -> CommandRequest {
+                .webRead(try WebReadCommand(target, application: application, page: page))
+            }
+        }
+    }
+
     struct MediaStatus: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "media-status", abstract: "Read native media support and status (physical devices).",
                                                         discussion: "Never starts or stops a stream.")

@@ -61,6 +61,10 @@ func summary(_ request: CommandRequest) -> [String] {
         return [target.platform.rawValue, target.identifier, DeviceQuarantine.operation]
     case .battery(let battery):
         return ["physical", battery.device, BatteryCommand.operation]
+    case .webPages(let web):
+        return ["simulator", web.device, WebPagesCommand.operation]
+    case .webRead(let web):
+        return ["simulator", web.device, WebReadCommand.operation, web.application.operand] + (web.page.map { [String($0)] } ?? [])
     case .pair(let pair):
         return ["physical", pair.device, PairCommand.operation] + option("--pin-file", pair.pinFile) + flag("--forget", pair.forget)
     case .batch(let batch):

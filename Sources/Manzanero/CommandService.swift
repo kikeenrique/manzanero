@@ -285,6 +285,13 @@ actor CommandService {
             // lets it through.
             if dryRun { return try json(battery.plan()) }
             return try battery.execute(BatteryCommand.Environment(details: readinessQuery))
+        case .webPages(let web):
+            // Observations too: no lease, no input, no quarantine, no handoff pause.
+            if dryRun { return try json(web.plan()) }
+            return try await web.execute(WebInspectionRoute.Environment(lookup: simulator.lookup))
+        case .webRead(let web):
+            if dryRun { return try json(web.plan()) }
+            return try await web.execute(WebInspectionRoute.Environment(lookup: simulator.lookup))
         case .record(let recording):
             if !dryRun { try checkHandoffPause(request) }
             return try await executeRecording(recording, dryRun: dryRun)
@@ -1200,7 +1207,7 @@ actor CommandService {
     static let nativeObservations = ["tree"] + AccessibilityWait.operations
 
     /// Device operations that only read: not paused by a pending handoff.
-    static let observationOperations = ["readiness", BatteryCommand.operation, "details", "apps", "processes", "screen", "screenshot", "files", "pull", "reports", "report", ProfileCommand.listOperation, "clipboard", DeviceSettings.readOperation, DeviceSettings.biometricsReadOperation]
+    static let observationOperations = ["readiness", BatteryCommand.operation, WebPagesCommand.operation, WebReadCommand.operation,"details", "apps", "processes", "screen", "screenshot", "files", "pull", "reports", "report", ProfileCommand.listOperation, "clipboard", DeviceSettings.readOperation, DeviceSettings.biometricsReadOperation]
         + nativeObservations + AppDiagnosticsCommand.observations + ["displays", SimulatorHinge.angleOperation]
 
     /// `logs`, `console` and `last-crash` (docs/guides/app-logs.md). The handoff

@@ -108,6 +108,9 @@ struct CLIParserTests {
         (["readiness", "--device", device], ["physical", device, "readiness"]),
         (["battery", "--device", device], ["physical", device, "battery"]),
         (["media-status", "--device", device], ["physical", device, "media-status"]),
+        (["web", "pages", "--simulator", simulator], ["simulator", simulator, "web-pages"]),
+        (["web", "read", "com.apple.mobilesafari", "--simulator", simulator], ["simulator", simulator, "web-read", "com.apple.mobilesafari"]),
+        (["web", "read", "4242", "3", "--simulator", simulator], ["simulator", simulator, "web-read", "4242", "3"]),
         (["boot", "--simulator", simulator], ["simulator", simulator, "boot"]),
         (["shutdown", "--simulator", simulator], ["simulator", simulator, "shutdown"]),
         (["handoff", "Approve the prompt", "--simulator", simulator], ["simulator", simulator, "handoff", "Approve the prompt"]),
@@ -130,8 +133,8 @@ struct CLIParserTests {
     }
 
     @Test func commandsCoverEveryOperationOnce() {
-        let names = Self.forms.map { $0.0[0] == "files" || $0.0[0] == "reports" ? "\($0.0[0]) \($0.0[1])" : $0.0[0] }
-        #expect(Set(names).count == 51)
+        let names = Self.forms.map { ["files", "reports", "web"].contains($0.0[0]) ? "\($0.0[0]) \($0.0[1])" : $0.0[0] }
+        #expect(Set(names).count == 53)
     }
 
     @Test func dryRunAndErrorFormatAreAcceptedInAnyPosition() throws {
