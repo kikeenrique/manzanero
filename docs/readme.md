@@ -57,6 +57,6 @@ The [verification record](verification/readme.md) is one file per area: [iPhone 
 
 Finished research, proposals and reviews, frozen as written: they describe the day they were written, and their commands and page names may be out of date.
 
-- Research: [simulator input](archive/simulator-input-research.md), [other simulator families](archive/other-families-research.md), [folding the iPhone Duo simulator](archive/duo-fold-research.md), [app logs](archive/app-logs-research.md), [keyboard layouts](archive/keyboard-layouts.md), [an interface for battery and storage](archive/battery-interface-research.md)
+- Research: [simulator input](archive/simulator-input-research.md), [other simulator families](archive/other-families-research.md), [folding the iPhone Duo simulator](archive/duo-fold-research.md), [app logs](archive/app-logs-research.md), [keyboard layouts](archive/keyboard-layouts.md), [an interface for battery and storage](archive/battery-interface-research.md), [web view inspection by the Web Inspector's route](archive/web-inspection-research.md)
 - The [argument parser proposal](archive/cli-argument-parser-proposal.md), implemented on 2026-11-16
 - Reviews: [AXe's physical backend](archive/axe-physical-review.md), [CI and the release workflow](archive/ci-review.md)

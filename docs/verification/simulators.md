@@ -815,3 +815,32 @@ In landscape left (`rot270`), with the window at about (392.5, 78.5) and portrai
 | Landscape left | Root 1158 x 756; the field at (24, 92.5), 1110 wide; the same five commands with the same results, `slider … 40` `reached` at 41 |
 
 Put back afterwards: Settings dragged back to full screen and quit; the probe dragged back to full screen in portrait, relaunched without options and checked by a screenshot; the hardware keyboard was not switched on in this run; Windowed Apps left chosen as found; the simulator shut down. Stage Manager was not run again with the fix.
+
+## The Web Inspector's route on a simulator, 2026-11-28
+
+`manzanero-research-phone` (iPhone 17, iOS 27.2, runtime 24B91016s), Xcode 27.2 (27B52), already booted and not restarted. First stage of the [web inspection research](../archive/web-inspection-research.md): no command was built. The vehicle was the opt-in test `WebInspectorSimulatorProbeTests` (Foundation and POSIX sockets, no other process than `xcrun simctl getenv`), sending only listings and one read-only `Runtime.evaluate`.
+
+`xcrun simctl getenv <UUID> RWI_LISTEN_SOCKET` named a unix-domain socket of the shape `/private/var/tmp/com.apple.launchd.<random>/com.apple.webinspectord_sim.socket`, mode `srw-rw-rw-`, owned by the Mac's user; `webinspectord` was running in the simulator (`launchctl list`). A plain `connect` was accepted, with no handshake, no TLS and no entitlement. Each message both ways was a binary property list behind its length as four big-endian bytes, a dictionary with `__selector` and `__argument`. The daemon's log said, for each connection, `Simulator: Received Client Connection`, `Received Pending Client Connection: <_RWIRelayClientTCPConnection: …>` and `Finalized Client Connection`, and nothing else about the session.
+
+| Sent | Answered |
+| --- | --- |
+| `_rpc_reportIdentifier:` with `WIRConnectionIdentifierKey` (a UUID chosen by the client, repeated in every later message) | `_rpc_reportCurrentState:` (`WIRAutomationAvailabilityAvailable`), `_rpc_reportConnectedApplicationList:`, `_rpc_reportConnectedDriverList:` (empty) |
+| `_rpc_getConnectedApplications:` | `_rpc_reportConnectedApplicationList:` again: `WIRApplicationDictionaryKey`, keyed `PID:<pid>`, each with bundle identifier, name, `WIRIsApplicationActiveKey`, `…ProxyKey`, `…ReadyKey`, automation availability and a PNG icon of about 3.8 KB |
+| `_rpc_forwardGetListing:` with `WIRApplicationIdentifierKey` | `_rpc_applicationSentListing:` with `WIRListingKey`, keyed by page number: `WIRPageIdentifierKey`, `WIRTypeKey`, `WIRTitleKey`, `WIRURLKey`, `WIRHostApplicationIdentifierKey`, `WIROverrideNameKey` |
+| `_rpc_forwardSocketSetup:` with the application, the page, `WIRSenderKey` (a session UUID) and `WIRMessageDataTypeChunkSupportedKey` 0 | `_rpc_applicationSentData:` with `WIRDestinationKey` (the session), `WIRMessageDataTypeKey` `WIRMessageDataTypeFull` and `WIRMessageDataKey`, data holding `{"method":"Target.targetCreated","params":{"targetInfo":{"targetId":"page-7","type":"page"}}}` |
+| `_rpc_forwardSocketData:` with `WIRSocketDataKey`, data holding `Target.sendMessageToTarget` with that `targetId` and the inner `Runtime.evaluate` (`returnByValue`) as a JSON string | `{"result":{},"id":1}`, then `Target.dispatchMessageFromTarget` whose `message` held the evaluation's result |
+| `_rpc_forwardDidClose:` with the application, the page and the session | Nothing |
+
+What was listed and answered:
+
+| Situation | Listing | Evaluation of title, address and first button's text |
+| --- | --- | --- |
+| The probe without options in front | Only a system daemon (`com.apple.fitcored`), with no pages | Not run |
+| The probe with `-ProbeWeb YES` (its `WKWebView` sets `isInspectable`) | The probe, one page: `WIRTypeWebPage`, title empty, URL `about:blank` (the page is loaded with `loadHTMLString` and no base URL); and its web content process, as `process-com.apple.WebKit.WebContent` with no pages (the daemon's log calls it an extension of the probe) | `" \| about:blank \| Top button"`, the probe's page |
+| The same, the evaluation sent without the `Target` wrapper | As above | Error -32601, "'Runtime' domain was not found": a page's session needs `Target.sendMessageToTarget` |
+| Safari launched on its one tab, not yet loaded | Safari, one page, `about:blank` | `" \| about:blank \| "` |
+| Safari with a `data:` page typed into the address bar (`simctl openurl` and `open-url` refuse `data:`, error 115, as on 2026-11-21) | Safari, one page: title "Inspector check", URL the `data:` address | `"Inspector check \| data:text/html,… \| Check button"` |
+
+Every run took 4.2 s, nearly all of it the test's fixed four-second wait for listings. Two sessions to Safari's page about six seconds apart were both answered: no gate between sessions was seen on the simulator. The listing named the `data:` page while the address bar showed only "data:". Nothing on the screen changed during a session (no highlight was requested).
+
+Put back afterwards: Safari's tab on `about:blank` (it had been found on an unloaded `data:` tab from 2026-11-21), confirmed by a listing; the probe relaunched without options and in front, checked by a screenshot; the hardware keyboard not touched; no simulator booted, shut down or restarted.
