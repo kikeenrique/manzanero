@@ -42,5 +42,5 @@ The device returns two free-space values, about 10.6 GB apart on the iPhone 13 m
 
 ## Limits
 
-- An Apple TV is expected to answer the domain, and an Apple Watch to need its link woken first (launch the probe in the same `batch`); neither is refused in code. [Status](../status.md) says where it has run.
+- An Apple TV 4K answered the domain ([record](../verification/apps-and-logs.md#battery-storage-and-diagnostics-battery-on-the-apple-tv-4k-2026-11-28)). An Apple Watch is expected to need its link woken first (launch the probe in the same `batch`); it is not refused in code. [Status](../status.md) says where it has run.
 - Whether a locked device answers has not been tried.

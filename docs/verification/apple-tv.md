@@ -679,3 +679,22 @@ What it shows:
 - **The focus follows the movement, as with a swipe.** A path into the list from the buttons entered it; a vertical path moved the focus by rows, more for a longer or quicker one (0.4 of the surface: 2 rows in 1.5 s, 3 rows in 0.1 s; 0.6 in 0.4 s: 4 rows; the 0.5 swipe-down: 3 rows); a sideways path at the list's right edge moved nothing, and one to the left left the list for the text field. A diagonal and the closed square left the focus where it was; the L moved it by its vertical leg. A tap moved nothing.
 
 Unit tests cover the schedule (first frame down, every frame's point, the points between them, the lift), a tap's schedule, the one-contact refusal, gesture's own limits, the dry-run plans, the parser, the MCP mapping, cancellation in the middle of a path, an unknown outcome that quarantines, the refusals on other families, the physical route (built on the swipes' call, not run on a device) and the swipes' unchanged bytes.
+
+## The remote's taps, paths and located clicks on the Apple TV 4K, 2026-11-28
+
+**2026-11-28, about 15:40 local time**, the Apple TV 4K (3rd generation, tvOS 27.2.1, on the network), Xcode 27.2 (27B52), macOS 27.2.1, on the human owner's word for the run. Accessibility went over the tool's own paired tunnel (`serviceDirectory: own-tunnel`, `ownTunnelLink: paired`). No audio was played and no volume key sent.
+
+**Waking.** A screenshot was refused with CoreDevice error 25004, not the 25005 of a sleeping Apple TV. `wake` answered `status: awake` with `hidWaits: 0`, and the next screenshot showed the Home Screen. Nothing was pressed there: the current tvOS probe was installed and launched with `build-run` (scheme `ProbeTV`), and every input below was sent with the probe in front, read from a tree after each one.
+
+| Sent | What the probe read | 
+| --- | --- |
+| `remote tap` | `dispatched`; one touch, "ended from 960,540 at 960,540"; no press |
+| `remote tap --at 0.1 0.1` | The same: the touch began and ended at 960,540 |
+| `remote gesture`, 0.2 to 0.8 across at mid-height in 300 ms | "ended from 960,540 at 2112,540", 1,152 points along x; `probe.tv.last` read `right` |
+| `remote gesture`, 0.2 to 0.8 down at mid-width | "ended from 960,540 at 960,1692", 1,152 points along y; `probe.tv.last` read `down` |
+| `remote gesture`, an L: 0.5 of the surface right, then 0.6 down | "ended from 960,540 at 1920,1692", 960 and 1,152 points; `probe.tv.last` read `right` |
+| `remote select --at 0.5 0.5`, then at 0.5 0.05, 0.5 0.95, 0.05 0.5 and 0.95 0.5 | Each `dispatched`; each added one touch that began and ended at 960,540 and one `select` press; no direction from any edge; `probe.tv.surface` and `probe.tv.surface.select` stayed `none` (GameController reported nothing) |
+
+So the device behaves as the simulator did. A path's direction and extent reach the app, at the same scale (a share of the surface is that share of 1,920 points on both axes), and a path moves the focus as a swipe does. A tap is a touch with no press. The point of the surface does not reach the app: every touch begins at mid-screen whatever point is sent, for a tap and for a located click alike, so `--at` changed nothing the probe can read. A closed path, a slow against a fast one and a diagonal were run on the simulator only.
+
+Afterwards the probe was ended with `terminate` and `remote sleep` answered `status: asleep`, `verified: true`; a screenshot was then refused with 25005. `remotectl dumpstate` showed no stale connection. The probe stays installed on the Apple TV.

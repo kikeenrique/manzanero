@@ -79,9 +79,9 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | An app's container, saved reports and installed profiles (`files`, `reports`, `profile`) | iPhone, Apple TV, Apple Watch |
 | Unified logs for one process, a group or all, debug lines included on a device (`logs`) ([guide](guides/app-logs.md#physical-devices)) | iPhone, Apple TV, Apple Watch with Apple's logging profile; simulators |
 | An app's output and its newest crash, symbolicated (`console`, `last-crash`) ([guide](guides/app-logs.md)) | iPhone, Apple TV, Apple Watch; simulators |
-| A device's battery level and charging state, read-only, from its battery lockdown domain over the Mac's own `remoted` (`battery`; MCP `read_battery`) ([guide](guides/battery.md)) | iPhone, on its cable |
-| A device's storage capacity and free space, read-only, from its disk-usage lockdown domain over the same route (`storage`; MCP `read_storage`) ([guide](guides/storage.md)) | iPhone, its free space compared with Settings |
-| A device's battery cycle count, capacities, voltage and current, read-only, from the one fixed request its diagnostics relay is sent over the same route (`diagnostics battery`; MCP `read_battery_diagnostics`) ([guide](guides/diagnostics.md)) | iPhone, its capacity ratio found to differ from Settings' maximum capacity |
+| A device's battery level and charging state, read-only, from its battery lockdown domain over the Mac's own `remoted` (`battery`; MCP `read_battery`) ([guide](guides/battery.md)) | iPhone, on its cable; Apple TV 4K, which answers that it has no battery |
+| A device's storage capacity and free space, read-only, from its disk-usage lockdown domain over the same route (`storage`; MCP `read_storage`) ([guide](guides/storage.md)) | iPhone, its free space compared with Settings; Apple TV 4K |
+| A device's battery cycle count, capacities, voltage and current, read-only, from the one fixed request its diagnostics relay is sent over the same route (`diagnostics battery`; MCP `read_battery_diagnostics`) ([guide](guides/diagnostics.md)) | iPhone, its capacity ratio found to differ from Settings' maximum capacity; Apple TV 4K, no battery |
 | Orientation, appearance and text size, VoiceOver, biometric enrolment, location, status bar, clipboard (`rotate`, `settings`, `location`, `status-bar`, `clipboard`) ([guide](guides/device-settings.md)) | iPhone, simulators |
 
 ### Other families
@@ -90,8 +90,8 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | --- | --- |
 | The Siri Remote: eight buttons, held keys, swipes, the focus in a receipt (`remote`) ([guide](guides/apple-tv.md#siri-remote-apple-tv)) | Apple TV 4K, simulators |
 | Sleep and wake as checked sequences (`remote sleep`, `remote wake`) ([guide](guides/apple-tv.md#sleep-and-wake)) | Apple TV 4K |
-| A click at a point of the remote's touch surface, a contact held there while select is pressed (`remote select --at`) ([guide](guides/apple-tv.md#remote-touch-surface)) | An Apple TV simulator |
-| One finger along a caller's path on the remote's touch surface, and a tap with no click (`remote gesture`, `remote tap`) ([guide](guides/apple-tv.md#remote-touch-surface)) | An Apple TV simulator |
+| A click at a point of the remote's touch surface, a contact held there while select is pressed (`remote select --at`) ([guide](guides/apple-tv.md#remote-touch-surface)) | Apple TV 4K and a simulator: the click arrives, the point does not reach the app on either |
+| One finger along a caller's path on the remote's touch surface, and a tap with no click (`remote gesture`, `remote tap`) ([guide](guides/apple-tv.md#remote-touch-surface)) | Apple TV 4K (a right path, a down path, an L, two taps) and a simulator |
 | Seeking in Apple's player (`scrub`) ([guide](guides/apple-tv.md#seeking-in-apples-player)) | Apple TV 4K, a simulator |
 | The Digital Crown (`crown`) ([guide](guides/apple-watch.md#digital-crown-and-side-button-apple-watch)) | Apple Watch, simulators |
 | Fold, unfold, the hinge angle and the displays (`fold`, `unfold`, `hinge`, `displays`) ([guide](guides/iphone-duo.md#fold-iphone-duo)) | iPhone Duo simulator |
@@ -144,7 +144,6 @@ Results go in [verification](verification/readme.md); a run leaves this list onc
 
 On other devices, each only when the human owner names it:
 
-- The Apple TV 4K, inside the tvOS probe: `remote select --at` at the centre and the four edges, built on 2026-11-28 and run only on a simulator, where no reading of the probe saw the point; whether a device's GameController direction pad does is the question. Also `remote gesture` (a straight path, an L, a closed square, a slow and a fast one) and `remote tap`, built the same day on the swipes' call and run only on a simulator: whether the device draws the path's shape and moves the focus as its swipes do.
 
 - An iPad, inside the probe: `settings --hardware-keyboard`, which only the iPhone 13 mini has run, and multitasking and windowed apps, whose window places the physical route does not read.
 - An Apple Watch that offers handwriting instead of keys: `type`.
@@ -188,7 +187,7 @@ Each is recorded with its reason in [decisions](decisions.md).
 - Working out which of two windows is in front on an iPad simulator: with two windows open, name the application with `--pid` (the human owner, 2026-11-28; [simulator input](guides/simulator-input.md#observed-limits)).
 - Web view inspection beyond `web pages` and `web read` on a simulator, which stay as they are (the human owner, 2026-11-28): no evaluation of a caller's script, no acting on a page, and no device stage, until someone asks ([guide](guides/web-pages.md#not-built), [research](archive/web-inspection-research.md)).
 - Commands for volume, Wi‑Fi and Bluetooth: Apple offers no command for them on a device, and pressing them in the interface is something a caller composes from `press`, `swipe` and `batch` (the human owner, 2026-11-28).
-- The runs once owed on the iPhone 13 mini (the first unlock after a restart with a passcode; nine more keyboard layouts) and on the Apple TV 4K (the pairing over hours; `battery`, `storage` and `diagnostics battery` there; the accessibility shim's four points), closed by the human owner on 2026-11-28.
+- The runs once owed on the iPhone 13 mini (the first unlock after a restart with a passcode; nine more keyboard layouts) and on the Apple TV 4K (the pairing over hours; the accessibility shim's four points), closed by the human owner on 2026-11-28. `battery`, `storage` and `diagnostics battery` on the Apple TV were closed with them and run later that day after all, on the human owner's word.
 - More runs of the tool's own tunnel across a pulled cable, a real `profile remove`, the question of why a phone's accessibility service stops answering with a 3,500-element screen in front, and the battery's temperature in `diagnostics battery` (the human owner, 2026-11-28, [decisions](decisions.md#closed-by-triage-2026-11-28)).
 - The items [closed by triage on 2026-11-28](decisions.md#closed-by-triage-2026-11-28): four questions that have not come back, and five capabilities nobody has asked for (noticing a prompt unasked, a release on the device after an unknown input, deleting a report and replacing a container, an assertion system, MCP over HTTP with an activity view). Reopen a question if it happens again, a capability when someone asks for it.
 

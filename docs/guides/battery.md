@@ -77,6 +77,6 @@ A failed connection or session is not this: the command fails, as above.
 ## Limits
 
 - On an iPhone it ran on the cable at 100 %; a level below 100 and the phone off its cable have not been read.
-- The `no-battery` and `not-available` answers are unit-tested and have not been seen on a device. An Apple TV is expected to answer `no-battery`, and an Apple Watch to need its link woken first (launch the probe in the same `batch`); neither is refused in code. [Status](../status.md) says where it has run.
+- The `no-battery` answer was seen on an Apple TV 4K, from its own `HasBattery` ([record](../verification/apps-and-logs.md#battery-storage-and-diagnostics-battery-on-the-apple-tv-4k-2026-11-28)); the `not-available` answer is unit-tested and has not been seen on a device. An Apple Watch is expected to need its link woken first (launch the probe in the same `batch`); it is not refused in code. [Status](../status.md) says where it has run.
 - Whether a locked device answers has not been tried.
 - The cycle count and capacities are not `battery`'s: [`diagnostics battery`](diagnostics.md) reads them. Settings' maximum-capacity figure is in neither command's answer.

@@ -285,3 +285,16 @@ So Settings shows `TotalDataAvailable` as available, and `storage` reported the 
 | `storage --device <UDID>` | Exit 0, `status: read`; `availableBytes` 102042112000 (`TotalDataAvailable`), `amountDataAvailableBytes` 91439849472 (`AmountDataAvailable`), so `availableBytes` is the larger; `totalBytes` 128000000000, `notReturned` empty |
 | `diagnostics battery --device <UDID>` | Exit 0, `status: read`; `fullChargeOfDesignPercent` 88.4 (`maximumCapacityMAh` 2114 over `designCapacityMAh` 2392), `fullChargeOfDesignBasis` as above, no field named for health, and `note`: "Settings' Battery Health maximum capacity is Apple's own figure: it is not in this reply and can differ from fullChargeOfDesignPercent, which is only FullChargeCapacity over DesignCapacity." |
 | `battery --device <UDID>` | Exit 0, `status: read`, level 100, and `more`: "The battery's cycle count, capacities, voltage and current are read with diagnostics battery." |
+
+## `battery`, `storage` and `diagnostics battery` on the Apple TV 4K, 2026-11-28
+
+**2026-11-28, about 15:35 local time**, the Apple TV 4K (3rd generation, tvOS 27.2.1, on the network, asleep at the time), Xcode 27.2 (27B52), macOS 27.2.1, on the human owner's word. Each command was run once.
+
+| Command | Result |
+| --- | --- |
+| `battery --device <UDID>` | Exit 0, `status: no-battery`, "This device has no battery.", from the device's own `HasBattery` (`sourceKeys.status`); no level or charging fields |
+| `storage --device <UDID>` | Exit 0, `status: read`: `totalBytes` 128000000000, `availableBytes` 111062687744 (`TotalDataAvailable`), `amountDataAvailableBytes` 92053913600 |
+| `diagnostics battery --device <UDID>` | Exit 0, `status: no-battery`, "This device has no battery.", from the power-source entry's own `BatteryInstalled` |
+| `readiness` afterwards | `connection: connected`, `pairing: paired` |
+
+So the route answers on an Apple TV as on the phone, and the answer for a device with no battery, until then unit-tested only, is what the device itself says, by both commands. Whether the reads switched the television on was not observed from the Mac; the Apple TV was still asleep to a screenshot afterwards (refused), and was woken on purpose for [the remote's run](apple-tv.md#the-remotes-taps-paths-and-located-clicks-on-the-apple-tv-4k-2026-11-28) that followed.
