@@ -799,7 +799,8 @@ actor CommandService {
                     return try json(["backend": "coredevice-direct", "operation": "tree", "pid": tree.pid.map { Int($0) as Any } ?? NSNull(),
                         "maxNodes": tree.maxNodes.map { $0 as Any } ?? NSNull(),
                         "identityArguments": identity.arguments, "liveVerified": false,
-                        "execution": "Native Apple tunnel assertion, exact-address RSD discovery, Apple Network/RemoteXPC directory, raw AX DTX reads and application identity recheck. Omitted PID selects/rechecks primary portrait display-centre process and Apple display geometry; no helper or fallback."])
+                        "execution": "Native Apple tunnel assertion, exact-address RSD discovery, Apple Network/RemoteXPC directory, raw AX DTX reads and application identity recheck. Omitted PID selects/rechecks primary portrait display-centre process and Apple display geometry; no helper or fallback."
+                            + (tree.pid == nil ? "" : " With a PID: no selection or recheck; Apple display geometry is read once and only reported (displayUnavailable says why when that read fails).")])
                 }
                 if DirectPhysicalGesture.handles(native) {
                     let sequence = try DirectPhysicalGesture.sequence(for: native)

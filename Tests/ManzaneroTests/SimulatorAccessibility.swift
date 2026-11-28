@@ -664,12 +664,13 @@ struct SimulatorAccessibilityTests {
     }
 
     /// A full-screen application with --pid on an iPad: no applicationWindows,
-    /// no request to SpringBoard, the same requests as before.
+    /// no request to SpringBoard, the same requests as before; the display,
+    /// read outside the accessibility requests, is reported.
     @Test func aFullScreenApplicationWithAPIDOnAnIPadIsReadAsBefore() async throws {
         let fixture = SimulatorAXFixture()
         fixture.springBoardPID = 30
         let tree = try Self.json(await Self.service(fixture, family: "iPad").run(["tree", "--pid", "42", "--simulator", Self.uuid]))
-        #expect(fixture.kinds == [1, 2, 1] && tree["applicationWindows"] == nil && tree["display"] == nil)
+        #expect(fixture.kinds == [1, 2, 1] && tree["applicationWindows"] == nil && tree["display"] is [String: Any])
     }
 
     /// press --tap-if-hidden on an unplaced window: the frame's centre is a
@@ -702,11 +703,19 @@ struct SimulatorAccessibilityTests {
         }
     }
 
+    /// With --pid no foreground selection and no recheck (no frontmost
+    /// request, kind 4), but the display is reported as without --pid, so
+    /// `slider --pid` has the interface's size.
     @Test func treeWithAPIDSkipsForegroundSelection() async throws {
         let fixture = SimulatorAXFixture()
         let tree = try Self.json(await Self.service(fixture).run(["tree", "--pid", "42", "--simulator", Self.uuid]))
         #expect(fixture.kinds == [1, 2, 1])
-        #expect((tree["application"] as? [String: Any])?["selection"] as? String == "explicit-pid" && tree["display"] == nil)
+        #expect((tree["application"] as? [String: Any])?["selection"] as? String == "explicit-pid")
+        let withPID = try #require(tree["display"] as? [String: Any])
+        let foreground = try Self.json(await Self.service(SimulatorAXFixture()).run(["tree", "--simulator", Self.uuid]))
+        #expect(NSDictionary(dictionary: withPID).isEqual(to: try #require(foreground["display"] as? [String: Any])))
+        #expect(tree["displayUnavailable"] == nil && foreground["displayUnavailable"] == nil)
+        #expect((tree["limitations"] as? [String])?.first?.hasPrefix("Explicit PID may identify a background app.") == true)
     }
 
     @Test func frontmostChangeDuringTheTreeReturnsNoTree() async throws {

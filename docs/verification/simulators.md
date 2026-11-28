@@ -952,3 +952,18 @@ So both refusals happen as built, with nothing sent, and the second full-depth r
 **Found on the way, not changed.** `slider --pid` is refused on every route before anything is sent: "The accessibility tree has no node list or display bounds." A tree with `--pid` has no `display` field (a `--pid` tree reads no display on the physical route either), and `slider` takes the interface size from it.
 
 Put back afterwards: Settings made full screen by its green button and quit; the probe made full screen in portrait, relaunched without options and checked by a screenshot and a tree without `applicationWindows`; the hardware keyboard not touched; Windowed Apps left chosen; the simulator shut down. At the start of this run the probe had opened in a window at (382, 0), not full screen.
+
+## `tree --pid` reports the display, and `slider --pid` on an iPhone simulator, 2026-11-28
+
+`manzanero-research-phone` (iOS 27.2), already booted and left booted; Xcode 27.2, macOS 27.2.1. No other simulator received anything. On the human owner's go-ahead of that day, the fault [recorded above](#tree-and-wait-with---pid-and-slider-on-a-window-whose-place-was-not-read-ipad-simulator-2026-11-28) was fixed: a tree read with `--pid` now reads the display once, before the accessibility requests, and reports it as `display`; it still makes no foreground selection (no frontmost request) and no recheck. On a simulator the display is CoreSimulator's screen, which `--pid` trees on an iPad already read for window placement; the tree now reads it first, so that placement no longer needs the session's own read. Where the read fails the tree is returned without `display` and with `displayUnavailable`.
+
+The probe was launched with `-ProbeSwiftUI YES`; its pid was read from a `wait --id probe.swiftui.slider` result.
+
+| Step | Observed |
+| --- | --- |
+| Screenshot before | The SwiftUI form probe, Level 25, the thumb at a quarter |
+| `tree --pid <probe>` | `selection: explicit-pid`; `display` with bounds 402 x 874, `displayId` 0, `rot0`, point scale 3, the same as a tree without `--pid`; no `displayUnavailable`; the slider's value `25%` |
+| `slider --id probe.swiftui.slider 70 --pid <probe>` | Exit 0, `reached`: two drags, 25 to 75 and 75 to 69, `observedPercent` 69 within the default tolerance of 2 |
+| `tree --pid <probe>` after, and a screenshot | The slider's value `69%`; the screenshot showed Level 69 and the thumb moved right |
+
+An iPad simulator's windowed app was not run again (no iPad simulator was booted, and the task booted none); the unit tests hold that a `--pid` tree there still places a window or reports it unplaced, and that `slider` refuses an unplaced window from the tree it reads. Afterwards the probe was relaunched without options.

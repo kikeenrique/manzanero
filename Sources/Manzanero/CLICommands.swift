@@ -332,6 +332,10 @@ extension ManzaneroCLI {
             discussion: """
             Without --pid: on a device the application at the primary display's centre, on a simulator the frontmost application.
 
+            With --pid: that process, with no foreground selection or recheck. The display is read once and reported as \
+            display, as without --pid; when that read fails (a physical display that is off) the tree is read all the same, \
+            without display, and displayUnavailable says why.
+
             A tree of more than --max-nodes nodes (default \(TreeBound.defaultNodes), at most \(TreeBound.maximumNodes)), or deeper \
             than \(TreeBound.maximumDepth) levels, is returned in part: the first nodes in the tree's own order (breadth first, so \
             every listed node's parent is listed), with truncated true and a truncation object (maxNodes, nodesKept, totalNodes, \

@@ -177,6 +177,42 @@ struct SliderCommandTests {
         #expect(refused.inputSent == .none && gestures == 0)
     }
 
+    /// `slider --pid`: every tree read names the PID, a --pid tree with
+    /// `display` (as a --pid tree now has) reaches the drag, and one whose
+    /// display read failed refuses before any drag.
+    @Test(arguments: [Self.simulator, Self.device])
+    func withAPIDEachTreeNamesItAndTheDragIsSent(_ target: String) async throws {
+        let flag = target == Self.simulator ? "--simulator" : "--device"
+        let slider = try Self.slider(["--id", "level", "70", "--pid", "42", flag, target])
+        #expect(slider.pid == 42)
+        var value = 25.0, gestures = 0, trees = 0
+        func tree(display: Bool) -> Data {
+            var root: [String: Any] = ["application": ["pid": 42, "selection": "explicit-pid"], "nodes": [Self.node("\(Int(value))%")]]
+            if display { root["display"] = ["bounds": ["x": 0, "y": 0, "width": 402, "height": 874]] }
+            else { root["displayUnavailable"] = "Primary display is off or its awake state is unknown." }
+            return (try? JSONSerialization.data(withJSONObject: root)) ?? Data()
+        }
+        func steps(display: Bool) -> SliderCommand.Steps {
+            SliderCommand.Steps(perform: { request in
+                let (operation, operands): (String, [String]) = switch request {
+                case .simulatorInput(let input): (input.operation, input.operands)
+                case .physicalInput(let input): (input.operation, input.operands)
+                default: throw CommandFailure(.internal, "unexpected request", inputSent: .none)
+                }
+                if operation == "gesture" { gestures += 1; value = 70; return CommandOutput(data: Data("{}".utf8)) }
+                #expect(operation == "tree" && operands == ["42"])
+                trees += 1
+                return CommandOutput(data: tree(display: display))
+            }, settle: {})
+        }
+        let output = try await slider.run(steps(display: true))
+        let receipt = try #require(try JSONSerialization.jsonObject(with: output.data) as? [String: Any])
+        #expect(receipt["status"] as? String == "reached" && gestures == 1 && trees == 2)
+        value = 25; gestures = 0
+        let refused = try #require(await #expect(throws: CommandFailure.self) { _ = try await slider.run(steps(display: false)) })
+        #expect(refused.inputSent == .none && gestures == 0)
+    }
+
     @Test func mcpDryRunAndBatch() async throws {
         let tool = try #require(MCPTools.definitions.first { $0.name == "set_slider" })
         let arguments = try tool.command(["device": .string(Self.device), "by": "label", "text": "Level", "percent": 40, "tolerance": 1.5])

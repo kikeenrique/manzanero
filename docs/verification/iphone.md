@@ -1155,3 +1155,18 @@ So a web input behaves as the SwiftUI field did, with one difference on the scre
 | `apple.com` | The second load's | The page, 222 nodes | The page, 268 |
 
 So each page not open yet got a content process of its own, and a page already open kept its process (Safari went back to its tab). In all twelve reads the page was selected, never the browser; one first read into a new process failed once and succeeded on the tool's own retry. A screenshot and the tree's labels confirmed the second site's page was the one in front. Safari was left with these four tabs open, and the probe was relaunched and left in front on its default screen.
+
+## `tree --pid` reports the display, and `slider --pid` on the phone, 2026-11-28
+
+iPhone 13 mini (iOS 27.2.1) on its cable, display on, no passcode (`readiness`: `displayPower: on`, `passcodeRequired: false`); macOS 27.2.1, Xcode 27.2. Nothing was sent to any other device. A tree read with `--pid` now reads the display once and reports it as `display`, with no foreground selection and no recheck ([simulator record](simulators.md#tree---pid-reports-the-display-and-slider---pid-on-an-iphone-simulator-2026-11-28), [guide](../guides/direct-accessibility.md#current-native-tree-route)); before, `slider --pid` was refused on every route for want of that field.
+
+The probe was relaunched with `-ProbeSwiftUI YES`; its pid was read from a `wait --id probe.swiftui.slider` result (own tunnel, cable).
+
+| Step | Observed |
+| --- | --- |
+| Screenshot before | The SwiftUI form probe, Level 25 |
+| `tree --pid <probe>` | `selection: explicit-pid`; `display` with bounds 375 x 812, `displayId` 1, `rot0`, point scale 3; `serviceDirectory: own-tunnel`, `ownTunnelLink: cable`; the slider's value `25%` |
+| `slider --id probe.swiftui.slider 70 --pid <probe>` | Exit 0, `reached`: two drags, ending at 73 and then 70, `observedPercent` 70 |
+| `tree --pid <probe>` after, and a screenshot | The slider's value `70%`; the screenshot showed Level 70 and the thumb moved right |
+
+A `--pid` tree on a dark display (now returned without `display`, with `displayUnavailable`) was not provoked on the phone; a unit test covers it. Afterwards the probe was relaunched without options.

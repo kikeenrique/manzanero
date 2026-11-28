@@ -193,6 +193,7 @@ The human owner confirmed on 2026-11-25 that these lower-priority items are clos
 | The Safari runs on the phone and three small faults (2026-11-27, night) | Go ahead, with no site named; laia-LLM kept to two of Apple's own, `www.apple.com` and `www.swift.org` | Run: Apple's iPhone page in part and whole, a press on Safari's own controls, first reads into new content processes ([record](verification/iphone.md#safari-on-the-phone-apples-iphone-page-the-browsers-own-controls-and-loads-into-new-content-processes-2026-11-27)); `batch`'s help corrected, a test's grace timer removed, and which request runs out on a very large screen recorded |
 | Every task that needs no physical device, implementations by a delegated agent (2026-11-28) | Go ahead | Done: a failed `tree` names its stage, Command chords on a simulator answered, the iPad simulator's keyboards run, lookups in a windowed app on the iPad simulator fixed, and two researches from sources and a simulator, for `battery` ([research](archive/battery-interface-research.md)) and for web view inspection ([research](archive/web-inspection-research.md)). laia-LLM left out `mirror` (its picture comes from a device's stream), the 4 s allowance (only a phone can confirm a change) and what has no design yet |
 | The length of the pending list (2026-11-28) | Go ahead with laia-LLM's triage and with everything that can be done now | Triaged that day (below); `slider --pid`, the `battery` check and command, and a second stage of web view inspection on a simulator started, with laia-LLM's two cautious choices where nothing was decided: `battery` as a command of its own, and web view inspection without free script evaluation and refused on a device |
+| `slider --pid` (2026-11-28) | Go ahead: a tree read with `--pid` may read the display | Done: a `--pid` tree reads the display once and reports it as `display`, with no selection or recheck; a failed read leaves the tree without it and says why in `displayUnavailable`, laia-LLM's choice so that a `--pid` tree that worked before does not start to fail on a dark display ([guide](guides/direct-accessibility.md#current-native-tree-route)) |
 
 ### Closed by triage, 2026-11-28
 
@@ -212,8 +213,7 @@ On the human owner's go-ahead of 2026-11-28, after the pending list stood at 39 
 
 ## Waiting for the human owner
 
-Which hardware comes next and when to release are the human owner's to name, as always. Three decisions open work ([roadmap](roadmap.md#next-in-the-order-suggested)):
+Which hardware comes next and when to release are the human owner's to name, as always. Two decisions open work ([roadmap](roadmap.md#next-in-the-order-suggested)):
 
 - Web view inspection: whether the tool may evaluate script in a page at all, which pages a listing may show, and whether a device stage is wanted.
 - `battery`: a command of its own or fields in `details`, and the word for the read-only check on the iPhone 13 mini.
-- `slider --pid`: whether a tree read with `--pid` may read the display.

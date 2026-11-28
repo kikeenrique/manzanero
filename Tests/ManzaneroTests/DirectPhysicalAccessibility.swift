@@ -122,6 +122,43 @@ struct DirectPhysicalAccessibilityTests {
         #expect(String(decoding: bytes, as: UTF8.self).contains("objectID") == false)
     }
 
+    /// A --pid tree reads the display once and reports it, with no
+    /// foreground selection or recheck (no request type 6, no second display
+    /// read); a display read that fails (a dark display) leaves the tree
+    /// without `display`, says why, and still returns the tree.
+    @Test(arguments: ["activeOn", "off"])
+    func aPIDTreeReportsTheDisplayWithoutSelectingByIt(_ backlight: String) throws {
+        let transport = try wire()
+        var queries = 0
+        let bytes = try DirectPhysicalAccessibility.capture(device: "fixture", resolved: UUID().uuidString, pid: 42,
+            session: AccessibilitySession(transport: transport), display: {
+                queries += 1
+                return try AccessibilityDisplay(AccessibilityDisplayTests.data(scale: 3, backlight: backlight))
+            })
+        let value = try #require(try JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        #expect(queries == 1 && value["nodeCount"] as? Int == 1)
+        #expect((value["application"] as? [String: Any])?["selection"] as? String == "explicit-pid")
+        #expect((value["limitations"] as? [String])?.first?.hasPrefix("Explicit PID may identify a background app.") == true)
+        if backlight == "activeOn" {
+            let display = try #require(value["display"] as? [String: Any])
+            #expect(display["pointScale"] as? Int == 3 && (display["bounds"] as? [String: Any])?["width"] as? Int == 375)
+            #expect(value["displayUnavailable"] == nil)
+        } else {
+            #expect(value["display"] == nil)
+            #expect((value["displayUnavailable"] as? String)?.contains("Primary display is off") == true)
+        }
+        let requests = try transport.outgoing.filter { $0.kind == .invocation }.compactMap { message -> AccessibilityArchiveValue? in
+            guard try KeyedArchiveInspector.decodeProtocol(message.object) == .string("processDataFromHost:") else { return nil }
+            return try KeyedArchiveInspector.decodeProtocol(message.archiveArgument())
+        }
+        #expect(requests.count == 3)
+        for request in requests {
+            guard case .object(_, let fields) = request else { Issue.record("Missing request"); continue }
+            #expect([1, 2].contains(fields["requestType"]?.unsignedInteger ?? 0))
+        }
+        #expect(transport.closed && transport.incoming.isEmpty)
+    }
+
     @Test func changedRootsAndMalformedSnapshotsNeverReturnAPartialTree() throws {
         for (transport, stage) in [(try wire(afterRoot: 2), "application-recheck"), (try wire(validSnapshot: false), "normalize")] {
             let failure = try #require(#expect(throws: CommandFailure.self) {

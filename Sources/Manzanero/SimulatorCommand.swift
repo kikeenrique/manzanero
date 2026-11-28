@@ -133,6 +133,7 @@ struct SimulatorInput: Sendable, Equatable {
             plan["maxNodes"] = tree.maxNodes.map { $0 as Any } ?? NSNull()
             plan["deviceLease"] = "not taken (observation)"
             plan["execution"] = "\(route) Omitted PID selects and rechecks the foreground application: the frontmost application (request type 4), or the element under the screen centre (client type 2) when the simulator reports none; application, snapshot and application identity recheck as on physical devices. On an Apple TV simulator one more read-only request (attribute 19, the application's focused element) marks that node focused. No helper or fallback."
+                + (tree.pid == nil ? "" : " With a PID: no selection or recheck; the simulator's screen is read once and only reported as display (displayUnavailable says why when that read fails).")
         } else if Self.selectorActions.contains(operation) {
             let action = try DirectAccessibilityAction(coreDeviceInput)
             plan["backend"] = AccessibilityPlatform.simulator.backend
@@ -304,8 +305,9 @@ enum DirectSimulatorAccessibility {
         // Applications in windows smaller than the screen were measured on
         // an iPad simulator only (`SimulatorAccessibilitySession.placingWindow`).
         (session as? SimulatorAccessibilitySession)?.readsWindowPlaces = info.family == "iPad"
-        // With --pid a tree or a wait reads no display, so the session reads
-        // it itself before placing a window.
+        // With --pid a wait reads no display (a tree reads it first, for its
+        // `display` field), so the session reads it itself before placing a
+        // window when nothing has.
         (session as? SimulatorAccessibilitySession)?.readsDisplay = { _ = try display() }
         // A bounded tree may be a part and says so; a whole read (an internal
         // tree without a bound) and every lookup refuse a cut snapshot.

@@ -298,9 +298,7 @@ enum DirectPhysicalAccessibility {
     /// larger tree is returned in part and marked `truncated`; without it,
     /// as the commands that look an element up in it read it, whole or refused.
     static func capture(device: String, resolved: String, pid: Int32?, maxNodes: Int? = nil, session: any AccessibilityExchange,
-                        display: () throws -> AccessibilityDisplay = {
-                            throw CommandFailure(.internal, "Foreground AX requires an Apple display query.", inputSent: .none)
-                        }, readFocus: Bool = false) throws -> Data {
+                        display: () throws -> AccessibilityDisplay = { throw NoDisplayQuery() }, readFocus: Bool = false) throws -> Data {
         defer { session.close() }
         let platform = session.platform
         // The step a failure happened in, named as `press` and `wait` name
@@ -311,10 +309,26 @@ enum DirectPhysicalAccessibility {
             // Read Apple display geometry before subscribing, then bracket the
             // tree with centre-process and geometry rechecks. No action is sent.
             let selectedDisplay: AccessibilityDisplay?
+            // With --pid the display is read once and only reported, for the
+            // interface size a tree's reader takes (`slider`): it selects
+            // nothing and is not checked again. A read that fails (a dark
+            // physical display, an unreadable answer) leaves the tree without
+            // `display` and says why in `displayUnavailable`, so a `--pid`
+            // tree that worked before still works.
+            var reportedDisplay: AccessibilityDisplay?
+            var displayUnavailable: String?
             if pid == nil {
                 stage = "display"
-                selectedDisplay = try display()
-            } else { selectedDisplay = nil }
+                do { selectedDisplay = try display() }
+                catch is NoDisplayQuery { throw CommandFailure(.internal, "Foreground AX requires an Apple display query.", inputSent: .none) }
+                reportedDisplay = selectedDisplay
+            } else {
+                selectedDisplay = nil
+                do { reportedDisplay = try display() }
+                catch is NoDisplayQuery {}
+                catch let cancelled as CancellationError { throw cancelled }
+                catch { displayUnavailable = String("\(error)".prefix(500)) }
+            }
             stage = "start"
             try session.start()
             stage = "select-process"
@@ -356,7 +370,8 @@ enum DirectPhysicalAccessibility {
             try Task.checkCancellation()
             return try JSONEncoder().encode(Observation(platform: platform, device: device, resolvedCoreDeviceUUID: resolved,
                 application: Application(pid: selectedPID, selection: pid != nil ? "explicit-pid" : selectedDisplay?.external == true ? "frontmost" : platform.selection),
-                display: selectedDisplay, nodes: nodes, maxNodes: maxNodes, truncation: bounded.truncation, cleanup: cleanup))
+                display: reportedDisplay, displayUnavailable: displayUnavailable, nodes: nodes, maxNodes: maxNodes,
+                truncation: bounded.truncation, cleanup: cleanup))
         } catch {
             let cleanup = Cleanup(session.close())
             if error is CancellationError { throw error }
@@ -365,6 +380,10 @@ enum DirectPhysicalAccessibility {
             throw CommandFailure("\(platform.failurePrefix) tree failed: \(error).\(at) Subscription cleanup: \(cleanup.subscriptionStop); confirmed=\(cleanup.confirmed).", wrapping: error).noInputSent()
         }
     }
+
+    /// What `capture` is given when its caller has no display query (unit
+    /// tests): a foreground tree refuses, a `--pid` tree reports no display.
+    struct NoDisplayQuery: Error {}
 
     /// The application's focused element (attribute 19), or nil when it
     /// answers with none. One read-only request.
@@ -407,6 +426,8 @@ enum DirectPhysicalAccessibility {
         let resolvedCoreDeviceUUID: String
         let application: Application
         let display: AccessibilityDisplay?
+        /// A `--pid` tree's display read that failed: why. Nil otherwise.
+        let displayUnavailable: String?
         var deviceAPIVersion: Int? { platform.deviceAPIVersion }
         let snapshotId = UUID().uuidString
         let nodes: [AccessibilitySnapshot.Node]
@@ -419,7 +440,7 @@ enum DirectPhysicalAccessibility {
         let coordinateSpace = "device-logical-points"
         let cleanup: Cleanup
         var limitations: [String] { [
-            display == nil ? "Explicit PID may identify a background app. Foreground/display selection is not checked." :
+            application.selection == "explicit-pid" ? "Explicit PID may identify a background app. Foreground/display selection is not checked." :
                 platform.treeSelectionLimitation,
             "Root identity is checked twice; descendants can change. This is not an atomic snapshot or every UIView.",
             "Snapshot-local path IDs are not reusable action handles. Device caps and offscreen completeness are not independently verified.",
@@ -446,6 +467,7 @@ enum DirectPhysicalAccessibility {
             try container.encode(resolvedCoreDeviceUUID, forKey: Key(platform.resolvedKey))
             try container.encode(application, forKey: Key("application"))
             try container.encodeIfPresent(display, forKey: Key("display"))
+            try container.encodeIfPresent(displayUnavailable, forKey: Key("displayUnavailable"))
             try container.encodeIfPresent(deviceAPIVersion, forKey: Key("deviceAPIVersion"))
             try container.encode(snapshotId, forKey: Key("snapshotId"))
             try container.encode(nodes, forKey: Key("nodes"))
