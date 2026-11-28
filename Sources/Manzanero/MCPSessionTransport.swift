@@ -118,7 +118,8 @@ actor MCPSessionTransport: Transport {
             // A ticket is only ever this transport's: one a client sent is removed.
             meta[MCPCallOrdering.ticketKey] = nil
             if initialized, let parsed = Self.decode(CallTool.Parameters.self, .object(params)),
-               let ticket = ordering.register(MCPCallLane.of(parsed), request: id) {
+               case let (lane, simulators) = MCPCallLane.classify(parsed),
+               let ticket = ordering.register(lane, request: id, simulators: simulators) {
                 meta[MCPCallOrdering.ticketKey] = .int(ticket)
             } else if !stamped {
                 return nil

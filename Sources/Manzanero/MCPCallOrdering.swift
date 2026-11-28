@@ -42,6 +42,24 @@ enum MCPCallLane: Equatable, Sendable {
         }
     }
 
+    /// The lane, and the simulator listing its classification read when the
+    /// call names a simulator by name: the call then resolves the name
+    /// against that same listing when it runs, so the lane and the run agree
+    /// on the simulator and the Mac's simulators are listed once per call.
+    /// Nil for a call that looked no name up, and for a free call, which
+    /// lists for itself when it runs.
+    static func classify(_ params: CallTool.Parameters) -> (lane: MCPCallLane, simulators: [SimulatorListing]?) {
+        final class Seen: Sendable { let listing = Mutex<[SimulatorListing]?>(nil) }
+        let seen = Seen()
+        let list = SimulatorTarget.listing
+        let lane = SimulatorTarget.$listing.withValue({
+            let simulators = try list()
+            seen.listing.withLock { $0 = simulators }
+            return simulators
+        }, operation: { of(params) })
+        return (lane, lane == .free ? nil : seen.listing.withLock { $0 })
+    }
+
     var device: DeviceTarget? {
         switch self {
         case .free: nil
@@ -75,6 +93,9 @@ final class MCPCallOrdering: Sendable {
         /// Cancelled before admission; their handlers must not run.
         var abandoned: Set<Int> = []
         var waiters: [Int: CheckedContinuation<Void, any Error>] = [:]
+        /// The simulator listing a call's classification read, kept until
+        /// the call is admitted, abandoned or finished.
+        var simulators: [Int: [SimulatorListing]] = [:]
 
         func isClear(_ ticket: Int) -> Bool {
             guard let device = lanes[ticket]?.device else { return true }
@@ -107,12 +128,13 @@ final class MCPCallOrdering: Sendable {
     private let state = Mutex(State())
 
     /// Takes the next ticket for a call that needs ordering; nil for `.free`.
-    func register(_ lane: MCPCallLane, request: ID) -> Int? {
+    func register(_ lane: MCPCallLane, request: ID, simulators: [SimulatorListing]? = nil) -> Int? {
         guard lane != .free else { return nil }
         return state.withLock { state in
             let ticket = state.next
             state.next += 1
             state.lanes[ticket] = lane
+            state.simulators[ticket] = simulators
             state.tickets[request] = ticket
             state.requests[ticket] = request
             return ticket
@@ -127,6 +149,7 @@ final class MCPCallOrdering: Sendable {
             guard let ticket = state.tickets.removeValue(forKey: request) else { return (nil, []) }
             state.requests[ticket] = nil
             state.lanes[ticket] = nil
+            state.simulators[ticket] = nil
             state.abandoned.insert(ticket)
             return (state.waiters.removeValue(forKey: ticket), state.ready())
         }
@@ -137,7 +160,7 @@ final class MCPCallOrdering: Sendable {
     /// Waits until the call may run. The returned slot must be released
     /// when the call ends; releasing it earlier ends its hold early.
     func admit(_ ticket: Int?) async throws -> Slot {
-        guard let ticket else { return Slot(ticket: nil, ordering: self) }
+        guard let ticket else { return Slot(ticket: nil, ordering: self, simulators: nil) }
         do {
             try await withTaskCancellationHandler {
                 try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
@@ -157,13 +180,14 @@ final class MCPCallOrdering: Sendable {
             finish(ticket)
             throw error
         }
-        return Slot(ticket: ticket, ordering: self)
+        return Slot(ticket: ticket, ordering: self, simulators: state.withLock { $0.simulators.removeValue(forKey: ticket) })
     }
 
     /// Ends a ticket's hold. Idempotent.
     fileprivate func finish(_ ticket: Int) {
         let ready = state.withLock { state -> [CheckedContinuation<Void, any Error>] in
             state.lanes[ticket] = nil
+            state.simulators[ticket] = nil
             if let id = state.requests.removeValue(forKey: ticket) { state.tickets[id] = nil }
             return state.ready()
         }
@@ -173,6 +197,9 @@ final class MCPCallOrdering: Sendable {
     struct Slot: Sendable {
         let ticket: Int?
         let ordering: MCPCallOrdering
+        /// The listing the call's classification resolved its simulator's
+        /// name against; the call resolves the name against it too.
+        let simulators: [SimulatorListing]?
         func release() { if let ticket { ordering.finish(ticket) } }
     }
 }

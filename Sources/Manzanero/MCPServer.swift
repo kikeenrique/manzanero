@@ -31,13 +31,20 @@ enum AppleMCPServer {
                 let slot = try await ordering.admit(ticket)
                 defer { slot.release() }
                 try Task.checkCancellation()
-                let result = try await MCPTools.call(name: params.name, arguments: params.arguments ?? [:]) {
-                    try await execute($0) { command in
-                        // The handoff is pending now: later mutations of the
-                        // device run and meet the handoff pause.
-                        slot.release()
-                        return try await handoff.confirm(command, server: server)
+                let result = try await MCPTools.call(name: params.name, arguments: params.arguments ?? [:]) { arguments in
+                    let run = {
+                        try await execute(arguments) { command in
+                            // The handoff is pending now: later mutations of the
+                            // device run and meet the handoff pause.
+                            slot.release()
+                            return try await handoff.confirm(command, server: server)
+                        }
                     }
+                    // A simulator named by name was resolved once, when the
+                    // call was put in its device's lane; the run resolves the
+                    // name against that listing and does not list again.
+                    guard let simulators = slot.simulators else { return try await run() }
+                    return try await SimulatorTarget.$listing.withValue({ simulators }, operation: run)
                 }
                 // What the host's form actually returned, so a result that is
                 // not an acknowledgement can be told apart from a host fault.

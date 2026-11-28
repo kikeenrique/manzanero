@@ -87,6 +87,36 @@ struct MCPCallOrderingTests {
         #expect(lane("no_such_tool", sim) == .free)
     }
 
+    /// A simulator named by name is listed once per call: the lane's
+    /// classification reads the listing, and the run resolves the name
+    /// against that same listing instead of listing again.
+    @Test(.timeLimit(.minutes(1))) func aSimulatorNamedByNameIsListedOncePerCall() async throws {
+        final class Counter: Sendable { let listings = Mutex(0) }
+        let counter = Counter()
+        let simulators = [SimulatorListing(name: "Probe Phone", udid: FakeDevices.a, state: "Booted", runtime: "iOS 27.2")]
+        try await SimulatorTarget.$listing.withValue({
+            counter.listings.withLock { $0 += 1 }
+            return simulators
+        }, operation: {
+            let classified = MCPCallLane.classify(.init(name: "tap", arguments: ["platform": "simulator", "device": "Probe Phone", "x": 0.4, "y": 0.4]))
+            #expect(classified.lane == .mutation(DeviceTarget(platform: "simulator", identifier: FakeDevices.a), .completion))
+            #expect(classified.simulators == simulators && counter.listings.withLock { $0 } == 1)
+            // A call by UUID looks no name up and carries no listing.
+            #expect(MCPCallLane.classify(.init(name: "tap", arguments: ["platform": "simulator", "device": .string(FakeDevices.a), "x": 0.4, "y": 0.4])).simulators == nil)
+            counter.listings.withLock { $0 = 0 }
+
+            // The fake service parses the call's arguments as the real one
+            // does, which resolves the name a second time.
+            let devices = FakeDevices()
+            var (session, client) = try await devices.session()
+            try await client.call(1, "tap", target("Probe Phone", ["x": 0.4, "y": 0.4]))
+            try await client.response(1)
+            #expect(devices.events == ["start tap 0.4 0.4 -", "end tap 0.4 0.4 -"])
+            #expect(counter.listings.withLock { $0 } == 1)
+            await session.stop()
+        })
+    }
+
     /// Mutations of one device run one at a time in arrival order; an
     /// observation sent after them sees their effects; another device is
     /// not held up.
