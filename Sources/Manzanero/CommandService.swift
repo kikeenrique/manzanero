@@ -146,7 +146,7 @@ actor CommandService {
             }, press: { words in
                 _ = try await self.perform(.input(target, "remote", words), dryRun: false, allowInteractive: false, handoffConfirmation: nil)
             })
-            return CommandOutput(data: try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]),
+            return CommandOutput(data: try ReceiptSeconds.data(result),
                                  exitCode: result["status"] as? String == "reached" ? 0 : 1)
         case .fill(let fill):
             if dryRun {
@@ -471,7 +471,7 @@ actor CommandService {
                             }
                             summary.merge(["operation": "settings", "hardwareKeyboard": "off", "platform": batch.target.platform.rawValue,
                                            "device": batch.target.identifier]) { _, new in new }
-                            output = CommandOutput(data: try JSONSerialization.data(withJSONObject: summary, options: [.prettyPrinted, .sortedKeys]),
+                            output = CommandOutput(data: try ReceiptSeconds.data(summary),
                                                    exitCode: summary["status"] as? String == "released" ? 0 : 1)
                         }
                     case .hold(let hold):
@@ -498,7 +498,7 @@ actor CommandService {
                             var receipt = ended.summary(releasedBy: "release-step", releaseStep: number, outcome: outcome)
                             receipt.merge(["backend": ended.backend, "operation": HoldStep.releaseOperation, "status": "released",
                                            "releaseVerified": false, "device": batch.target.identifier, "holdStep": ended.span.step]) { _, new in new }
-                            let data = try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys])
+                            let data = try ReceiptSeconds.data(receipt)
                             // A simulator has no passcode state to report.
                             output = CommandOutput(data: ended.simulatorDisplay != nil ? data
                                 : DeviceUIReadiness.annotateInput(data, uuid: ended.uuid, query: uiReadinessQuery))
@@ -548,7 +548,7 @@ actor CommandService {
         let receipt = BatchCommand.receipt(batch, results: results, failedStep: failedStep, dryRun: dryRun,
                                            holds: holdSummaries, holdFailed: holdFailed, keyboards: keyboardSummaries,
                                            keyboardFailed: keyboardFailed)
-        return CommandOutput(data: try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]),
+        return CommandOutput(data: try ReceiptSeconds.data(receipt),
                              exitCode: failedStep == nil && !holdFailed && !keyboardFailed ? 0 : 1)
     }
 
@@ -596,7 +596,7 @@ actor CommandService {
         if reason == "connection-lost" {
             receipt["note"] = "The keyboard service's connection closed before the time was up, and the device took the hardware keyboard away then."
         }
-        return CommandOutput(data: try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]),
+        return CommandOutput(data: try ReceiptSeconds.data(receipt),
                              exitCode: reason == "deadline" && receipt["status"] as? String == "released" ? 0 : 1)
     }
 
@@ -1278,7 +1278,7 @@ actor CommandService {
     }
 
     private func json(_ value: Any) throws -> CommandOutput {
-        CommandOutput(data: try JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]))
+        CommandOutput(data: try ReceiptSeconds.data(value))
     }
 
     /// A handoff that watches the device for its condition and ends when it

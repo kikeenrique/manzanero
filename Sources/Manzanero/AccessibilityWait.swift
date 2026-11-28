@@ -161,7 +161,7 @@ struct AccessibilityWait {
         ["backend": "coredevice-direct", "operation": "wait", "readOnly": true, "inputSent": false,
          "deviceLease": "not taken (observation)", "selector": selector.json,
          "pid": pid.map { Int($0) as Any } ?? NSNull(), "condition": conditionJSON,
-         "timeoutSeconds": Double(timeoutMilliseconds) / 1000, "intervalSeconds": Double(intervalMilliseconds) / 1000,
+         "timeoutSeconds": ReceiptSeconds.milliseconds(timeoutMilliseconds), "intervalSeconds": ReceiptSeconds.milliseconds(intervalMilliseconds),
          "maximumPolls": maximumPolls, "timeoutExitCode": Int(Self.timeoutExitCode),
          "identityArguments": identityArguments, "liveVerified": false,
          "execution": "Native Apple tunnel assertion, exact-address RSD discovery and one raw AX DTX session for the whole wait. Omitted PID requires an awake portrait primary display and re-selects its centre process on every poll; an explicit PID is observed even in the background, and on a physical device is refused before any request when the display is known to be off. Each poll reads application identity and one bounded snapshot, evaluates the exact selector, and rechecks the selection before reporting a met condition. No input, fallback or reconnection."]
@@ -298,8 +298,8 @@ struct AccessibilityWait {
                 "device": device, platform.resolvedKey: resolved,
                 "status": last.met ? "condition-met" : "timed-out", "conditionMet": last.met,
                 "selector": selector.json, "condition": conditionJSON,
-                "timeoutSeconds": Double(timeoutMilliseconds) / 1000, "intervalSeconds": Double(intervalMilliseconds) / 1000,
-                "elapsedSeconds": Self.seconds(elapsed), "polls": polls,
+                "timeoutSeconds": ReceiptSeconds.milliseconds(timeoutMilliseconds), "intervalSeconds": ReceiptSeconds.milliseconds(intervalMilliseconds),
+                "elapsedSeconds": ReceiptSeconds.value(elapsed), "polls": polls,
                 "application": ["pid": Int(last.pid), "selection": pid == nil ? "\(platform.selection)-per-poll" : "explicit-pid"],
                 "processesObserved": history.observed.map(Int.init), "processChanges": history.changes,
                 "observation": last.json, "atomic": false, "coordinateSpace": "device-logical-points",
@@ -317,7 +317,7 @@ struct AccessibilityWait {
             return try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
         } catch {
             let cleanup = DirectPhysicalAccessibility.Cleanup(session.close())
-            var detail = "AX wait stage=\(stage), polls=\(polls), elapsed=\(Self.seconds(start.duration(to: clock.now)))s. No input was sent; no reconnection or retry."
+            var detail = "AX wait stage=\(stage), polls=\(polls), elapsed=\(ReceiptSeconds.value(start.duration(to: clock.now)))s. No input was sent; no reconnection or retry."
             if let last { detail += " Last observation: pid=\(last.pid), reason=\(last.reason)." }
             detail += " Subscription cleanup: \(cleanup.subscriptionStop); confirmed=\(cleanup.confirmed). \(cleanup.diagnostic ?? "")"
             if error is CancellationError || Task.isCancelled {
@@ -523,12 +523,6 @@ struct AccessibilityWait {
         for key in ["id", "parentId", "children", "depth", "attributeSource"] { json.removeValue(forKey: key) }
         json["visible"] = node.visible.map { $0 as Any } ?? NSNull()
         return json
-    }
-
-    private static func seconds(_ duration: Duration) -> Double {
-        let components = duration.components
-        let value = Double(components.seconds) + Double(components.attoseconds) / 1e18
-        return (value * 1000).rounded() / 1000
     }
 
     private func failure(_ reason: String, _ code: CommandFailure.Code) -> CommandFailure {

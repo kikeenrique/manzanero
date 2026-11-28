@@ -39,7 +39,7 @@ struct DeviceUIReadiness: Encodable, Sendable {
         }
         root["passcodeRequired"] = required.map { $0 as Any } ?? NSNull()
         if required == true { root["lockNote"] = lockNote }
-        return (try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])) ?? receipt
+        return (try? ReceiptSeconds.data(root)) ?? receipt
     }
 
     static let displayOffNote = "The display was off when this was checked right after the capture, so the image is probably black. Wake the device (wake) and capture again."
@@ -60,7 +60,7 @@ struct DeviceUIReadiness: Encodable, Sendable {
         }
         root["displayPower"] = power
         if power == "off" { root["displayNote"] = displayOffNote }
-        return (try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])) ?? receipt
+        return (try? ReceiptSeconds.data(root)) ?? receipt
     }
 
     private static func boolean(_ value: Any?) -> Bool? {

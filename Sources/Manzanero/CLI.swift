@@ -103,7 +103,7 @@ struct CLIInvocation: Sendable, Equatable {
             object["simulatorResolution"] = SimulatorTarget.resolution
         }
         object["simulatorName"] = name
-        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]) else { return output }
+        guard let data = try? ReceiptSeconds.data(object) else { return output }
         return CommandOutput(data: data, exitCode: output.exitCode, note: output.note, receiptOnStandardError: output.receiptOnStandardError)
     }
 

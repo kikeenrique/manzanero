@@ -360,7 +360,7 @@ enum DirectSimulatorAccessibility {
         let focused = (root["nodes"] as? [[String: Any]] ?? []).first { $0["focused"] as? Bool == true }
         root["focus"] = ["read": true, "attribute": AccessibilityRequest.focusedElementAttribute,
                          "nodeId": focused?["id"] ?? NSNull(), "label": focused?["label"] ?? NSNull(), "identifier": focused?["identifier"] ?? NSNull()]
-        return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+        return try ReceiptSeconds.data(root)
     }
 
     static func annotate(_ bytes: Data, info: SimulatorDeviceInfo, screen: [String: Any]? = nil, selections: [String] = [],
@@ -389,6 +389,6 @@ enum DirectSimulatorAccessibility {
             root["foregroundSelection"] = ["frontmost": selections.filter { $0 == "frontmost" }.count,
                                            "centre-hit": selections.filter { $0 == "centre-hit" }.count]
         }
-        return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+        return try ReceiptSeconds.data(root)
     }
 }

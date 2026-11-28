@@ -110,7 +110,7 @@ struct RecordingRecovery: Sendable {
 
     /// The receipt's `recovery` object.
     var json: [String: Any] {
-        func rounded(_ value: Double) -> Double { (value * 1000).rounded() / 1000 }
+        func rounded(_ value: Double) -> NSDecimalNumber { ReceiptSeconds.value(value) }
         return ["restarts": restarts,
                 "gaps": gaps.map { ["atSeconds": rounded($0.atSeconds), "seconds": rounded($0.seconds), "reason": $0.reason.rawValue] as [String: Any] },
                 "lastPictureHeldFrom": heldFrom.map { rounded($0) as Any } ?? NSNull()]

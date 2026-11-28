@@ -50,7 +50,7 @@ struct LaunchFront: Sendable, Equatable {
     static func noted(_ data: Data) -> Data {
         if var root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
             root["note"] = note
-            if let encoded = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys]) { return encoded }
+            if let encoded = try? ReceiptSeconds.data(root) { return encoded }
         }
         let text = String(decoding: data, as: UTF8.self)
         return Data((text + (text.hasSuffix("\n") || text.isEmpty ? "" : "\n") + "note: \(note)\n").utf8)
@@ -91,7 +91,7 @@ struct LaunchFront: Sendable, Equatable {
             front["status"] = status
             receipt["front"] = front
             receipt["status"] = status
-            return CommandOutput(data: try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]), exitCode: exit)
+            return CommandOutput(data: try ReceiptSeconds.data(receipt), exitCode: exit)
         }
         guard let pid = Self.launchedPID(data, bundle: bundle) else {
             receipt["pid"] = NSNull()
@@ -114,7 +114,7 @@ struct LaunchFront: Sendable, Equatable {
                 // No look can be made here: say why, without failing the launch.
                 front["polls"] = polls
                 front["inFront"] = false
-                front["elapsedSeconds"] = Self.seconds(start.duration(to: clock.now))
+                front["elapsedSeconds"] = ReceiptSeconds.value(start.duration(to: clock.now))
                 front["reason"] = "The foreground application could not be read, so whether the app is in front is unknown; the app was launched. \(failure.description)"
                 if let last { front["observedPid"] = Int(last.pid) }
                 return try finish("front-unknown", exit: 1)
@@ -128,13 +128,13 @@ struct LaunchFront: Sendable, Equatable {
             if last!.inFront {
                 if let host = last!.hostedBy { front["hostedBy"] = Int(host) }
                 front["inFront"] = true
-                front["elapsedSeconds"] = Self.seconds(start.duration(to: clock.now))
+                front["elapsedSeconds"] = ReceiptSeconds.value(start.duration(to: clock.now))
                 return try finish("in-front", exit: 0)
             }
             let now = clock.now
             if now >= deadline {
                 front["inFront"] = false
-                front["elapsedSeconds"] = Self.seconds(start.duration(to: now))
+                front["elapsedSeconds"] = ReceiptSeconds.value(start.duration(to: now))
                 front["reason"] = "The launched process (\(pid)) was not the foreground application within \(Self.format(seconds)) s; the last look found \(last!.pid). The app was launched."
                 return try finish("timed-out", exit: Self.timeoutExitCode)
             }

@@ -292,7 +292,7 @@ enum DirectPhysicalAccessibility {
         var cleanup: [String: Any] = ["tunnelAssertionRelease": release.status, "confirmed": release.confirmed]
         if let diagnostic = release.diagnostic { cleanup["diagnostic"] = diagnostic }
         root["connectionCleanup"] = cleanup
-        return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+        return try ReceiptSeconds.data(root)
     }
 
     /// The tree of one application. With `maxNodes` (`tree --max-nodes`) a
@@ -425,7 +425,7 @@ enum DirectPhysicalAccessibility {
         let result: [String: Any] = ["backend": session.platform.backend, "operation": "front-check", "readOnly": true,
             "application": ["pid": Int(selected), "selection": selection], "front": front,
             "cleanup": try JSONSerialization.jsonObject(with: JSONEncoder().encode(cleanup))]
-        return try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
+        return try ReceiptSeconds.data(result)
     }
 
     /// The application's focused element (attribute 19), or nil when it
