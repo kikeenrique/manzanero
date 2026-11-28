@@ -29,7 +29,9 @@ enum LockdownValues {
     static func remoteIdentifier(device: String, dump: () throws -> Data = StaleDeviceConnection.liveDump) throws -> String {
         guard let state = try? dump(), let identifier = StaleDeviceConnection.remoteIdentifier(in: state, device: device) else {
             throw CommandFailure(.deviceNotReady,
-                "The Mac's remoted has no connected CoreDevice connection for the device; nothing was read.", inputSent: .none)
+                "The Mac's remoted has no connected CoreDevice connection for the device; nothing was read. "
+                    + "The Mac lets that connection go when no command uses it, sooner for a device on the network: a command that goes through devicectl, "
+                    + "such as readiness, brings it up, and this command can then be run again (after it in one batch, for instance).", inputSent: .none)
         }
         return identifier
     }

@@ -240,6 +240,16 @@ struct BatteryCommandTests {
         #expect(failure.description.contains("Nothing was contacted") && failure.description.hasPrefix(operation))
     }
 
+    /// A device `remoted` holds no connection to is refused with nothing
+    /// read, and the refusal says what brings the connection up.
+    @Test func aDeviceWithoutAConnectionIsRefusedWithTheWayToBringItUp() {
+        let failure = #expect(throws: CommandFailure.self) {
+            try LockdownValues.remoteIdentifier(device: Self.udid, dump: { Data("Found localdevice (bridge)\n".utf8) })
+        }
+        #expect(failure?.code == .deviceNotReady && failure?.inputSent == CommandFailure.InputSent.none)
+        #expect(failure?.description.contains("nothing was read") == true && failure?.description.contains("such as readiness") == true)
+    }
+
     @Test func bothAreObservationsAndBatchSteps() throws {
         let battery = try request(["battery", "--device", Self.udid])
         let storage = try request(["storage", "--device", Self.udid])
