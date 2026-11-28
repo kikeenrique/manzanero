@@ -114,9 +114,30 @@ enum AccessibilitySnapshot {
 
         enum CodingKeys: String, CodingKey {
             case id, parentId, depth, children, attributeSource, label, hint, identifier, value
-            case frame, frameUnavailable, traits, visible, nativeAttributes, processIdentifier, externalProcessReference, focused
+            case frame, frameUnavailable, traits, traitNames, visible, nativeAttributes, processIdentifier, externalProcessReference, focused
             case childrenOmitted, handle
         }
+
+        /// The bits of `UIAccessibilityTraits` that Apple's public SDK
+        /// declares, by bit position. The SDK header declares the constants
+        /// without values; these are the values UIKit gives them, printed on
+        /// an iOS 27.2 simulator on 2026-11-28. A set bit with no public
+        /// name is not given one: it stays in `traits` only.
+        static let documentedTraits: [(bit: Int, name: String)] = [
+            (0, "button"), (1, "link"), (2, "image"), (3, "selected"), (4, "playsSound"), (5, "keyboardKey"),
+            (6, "staticText"), (7, "summaryElement"), (8, "notEnabled"), (9, "updatesFrequently"), (10, "searchField"),
+            (11, "startsMediaSession"), (12, "adjustable"), (13, "allowsDirectInteraction"), (14, "causesPageTurn"),
+            (15, "tabBar"), (16, "header"), (46, "supportsZoom"), (53, "toggleButton"),
+        ]
+
+        /// The documented names of the bits set in `traits`, lowest bit
+        /// first; nil when `traits` is absent or not a number.
+        static func traitNames(_ traits: String?) -> [String]? {
+            guard let mask = traits.flatMap({ UInt64($0) }) else { return nil }
+            return documentedTraits.filter { mask & (1 << UInt64($0.bit)) != 0 }.map(\.name)
+        }
+
+        var traitNames: [String]? { Self.traitNames(traits) }
 
         /// The live element this node was read from: its process and the
         /// object identifier accessibility gives it (`ElementHandle`).
@@ -136,6 +157,7 @@ enum AccessibilitySnapshot {
             try container.encodeIfPresent(frame, forKey: .frame)
             try container.encodeIfPresent(frameUnavailable, forKey: .frameUnavailable)
             try container.encodeIfPresent(traits, forKey: .traits)
+            try container.encodeIfPresent(traitNames, forKey: .traitNames)
             try container.encodeIfPresent(visible, forKey: .visible)
             try container.encodeIfPresent(nativeAttributes, forKey: .nativeAttributes)
             try container.encodeIfPresent(processIdentifier, forKey: .processIdentifier)

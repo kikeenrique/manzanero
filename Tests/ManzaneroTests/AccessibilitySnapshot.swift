@@ -50,6 +50,29 @@ struct AccessibilitySnapshotTests {
         #expect(nullFrame[0].frame == nil && nullFrame[0].frameUnavailable == "CGRectNull")
     }
 
+    @Test func traitNamesListTheDocumentedBitsThatAreSet() throws {
+        typealias Node = AccessibilitySnapshot.Node
+        #expect(Node.traitNames("1") == ["button"])
+        #expect(Node.traitNames("0") == [])
+        // A button with an image, selected: bits 0, 2 and 3.
+        #expect(Node.traitNames("13") == ["button", "image", "selected"])
+        #expect(Node.traitNames("64") == ["staticText"] && Node.traitNames("4096") == ["adjustable"])
+        #expect(Node.traitNames("65536") == ["header"] && Node.traitNames("32768") == ["tabBar"])
+        #expect(Node.traitNames(String(UInt64(1) << 53)) == ["toggleButton"] && Node.traitNames(String(UInt64(1) << 46)) == ["supportsZoom"])
+        // Bits with no public name are not named: bit 17 alone names nothing,
+        // and beside the button bit only the button is named.
+        #expect(Node.traitNames(String(UInt64(1) << 17)) == [])
+        #expect(Node.traitNames(String(UInt64(1) << 17 | 1)) == ["button"])
+        #expect(Node.traitNames(String(UInt64.max)) == Node.documentedTraits.map(\.name))
+        #expect(Node.traitNames(nil) == nil)
+        // Encoded beside traits, which is unchanged; absent when traits is.
+        let snapshot = record(attributes: ["2004": .unsigned(65)], children: [record(2)])
+        let nodes = try AccessibilitySnapshot.normalize(snapshot, root: root())
+        let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(nodes)) as? [[String: Any]])
+        #expect(json[0]["traits"] as? String == "65" && json[0]["traitNames"] as? [String] == ["button", "staticText"])
+        #expect(json[1]["traits"] == nil && json[1]["traitNames"] == nil)
+    }
+
     @Test(arguments: ["{{0, 0}, {-1, 1}}", "{{nan, 0}, {1, 1}}", "{{inf, 1}, {0, 0}}", "{0,0,1,1}",
                       "{{0, 0}, {1, 1}} trailing", "{{0, 0}, {1, 1}"])
     func refusesMalformedAndNonFiniteRectangles(_ text: String) {

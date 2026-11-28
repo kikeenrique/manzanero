@@ -349,6 +349,11 @@ extension ManzaneroCLI {
             more of it. An element missing from a truncated tree may be in the part left out. Commands that look an element up (press, scroll, set-value, wait, fill, \
             slider, detect-layout, handoff --until) never do so in part of a tree: they read it whole, up to \
             \(TreeBound.maximumNodes) nodes, or refuse.
+
+            A node's traits is Apple's UIAccessibilityTraits bit mask as a decimal string; traitNames lists the \
+            names of the bits set that Apple's SDK declares publicly (button, link, image, selected, staticText, \
+            adjustable, header, tabBar, toggleButton and the others). A set bit without a public name stays in \
+            traits only. Absent when traits is.
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
