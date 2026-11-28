@@ -17,7 +17,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Host checks: Xcode and macOS minimums, the firewall, every private interface (`doctor`) ([reading doctor](internals/dependencies.md#reading-doctor-output)) | The Mac, also under the hardened runtime |
 | A guarded wake that never enters a passcode (`wake`; on an Apple TV `remote wake`) ([guide](guides/native-input.md#waking-a-dark-display)) | iPhone with and without a passcode, Apple TV |
 | Simulator lifecycle and restarts (`boot`, `shutdown`, `create-simulator`, `reboot`) | Simulators; `reboot` on an iPhone too |
-| A simulator by its exact name in `--simulator`, `MANZANERO_SIMULATOR` and MCP, resolved once and never guessed: a name several share, or none has, refused with the matches listed ([guide](guides/simulator-input.md#a-simulator-by-name)) | A simulator, a shared name included |
+| A simulator by its exact name in `--simulator`, `MANZANERO_SIMULATOR` and MCP, resolved once and never guessed: a name several share, or none has, refused with the matches listed ([guide](guides/simulator-input.md#a-simulator-by-name)) | A simulator, a shared name included; one listing per MCP call by unit tests |
 | The simulator list narrowed to booted ones and an exact name (`devices --simulators --booted --name`; MCP `list_devices` `booted`, `name`) ([guide](guides/simulator-input.md#a-simulator-by-name)) | A simulator |
 | A step for a person that ends by itself when the device shows it (`handoff --until`), or at a terminal or an MCP host's form ([guide](guides/handoff.md)) | iPhone, simulators; `--until` on every family |
 
@@ -120,6 +120,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | A display that is off answered with an error and its reason by every command that needs it, `tree --pid` and `wait --pid` included ([guide](guides/direct-accessibility.md#current-native-tree-route)) | iPhone for `tree`, with and without `--pid`; `wait --pid` by unit tests |
 | A skill that teaches an agent to use the tool, with the two tasks it is checked with ([`skills/manzanero/`](../skills/manzanero/SKILL.md)) | Fresh agents with and without it, on a simulator: the same answers in about half the commands |
 | Every device command planned without touching the device (`--dry-run`) | Unit tests |
+| A receipt's times in seconds printed as decimals of milliseconds (`1.781`, `0.3`), also after a receipt is annotated or put in a batch's result | Unit tests; a `launch --wait-front` and a `wait` on the iPhone |
 
 ### Delivery
 
@@ -133,13 +134,13 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 ### Next, in the order suggested
 
-The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither a decision of the human owner's, nor a device the human owner names, nor an event.
+The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Two of the small things under 2 need neither a decision, nor a device, nor an event; everything else does.
 
 1. **Decisions of the human owner's:**
-   - When to push and release: the commits since v0.1.0-beta.4 are local, and they carry the tree's value budget, windowed apps on an iPad simulator, `battery`, `storage`, `diagnostics battery`, `web pages` and `web read`, the remote's gestures, a simulator by name and the skill.
+   - A windowed application on a physical iPad, first because it is the one known case where the tool could touch the wrong place: the route does not notice the window, a `press` is refused only because its hit test lands elsewhere, and `slider` and `press --tap-if-hidden` would act at another point of the screen ([record](verification/iphone.md#the-ipad-mini-second-run-a-held-hardware-keyboard-the-lockdown-reads-and-the-probe-in-a-window-2026-11-28)). laia-LLM suggests refusing all three before any input when an iPad's application window is smaller than the display, and no longer taking it for a letterboxed one. Reading the window's place, as on a simulator, means reading SpringBoard's tree on the device, which is a larger step and a question of what a device's Home Screen may be read for.
+   - When to push and release: the commits since v0.1.0-beta.4 are local, and they carry the tree's value budget, windowed apps on an iPad simulator, `battery`, `storage`, `diagnostics battery`, `web pages` and `web read`, the remote's gestures, a simulator by name, `launch --wait-front`, receipts' seconds as decimals and the skill.
    - The skill ([`skills/manzanero/`](../skills/manzanero/SKILL.md)): whether it ships in the release archive, and whether its description is tuned with sample requests so agents pick it up reliably.
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
-   - A windowed application on a physical iPad: the route does not notice the window, a `press` is refused only because its hit test lands elsewhere, and `slider` and `press --tap-if-hidden` would act at another point of the screen ([record](verification/iphone.md#the-ipad-mini-second-run-a-held-hardware-keyboard-the-lockdown-reads-and-the-probe-in-a-window-2026-11-28)). laia-LLM suggests refusing all three before any input when an iPad's application window is smaller than the display, and no longer taking it for a letterboxed one. Reading the window's place, as on a simulator, means reading SpringBoard's tree on the device, which is a larger step and a question of what a device's Home Screen may be read for.
 2. **Small things seen and not fixed:**
    - `battery`, `storage` and `diagnostics battery` are refused while the Mac's `remoted` holds no connection to a device on the network, which was the case a minute after the last command on the iPad; the refusal does not say that a command through `devicectl`, such as `readiness`, brings the connection up.
    - `build-run` is not under the signal scope: ended from outside during its build it exits at once and leaves `xcodebuild` building to its end, with nothing installed ([record](verification/iphone.md#build-run-ended-from-outside-during-its-build-2026-11-28)).

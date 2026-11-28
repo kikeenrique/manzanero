@@ -73,7 +73,7 @@ How it is held and let go:
 
 `--dry-run` plans each form without contacting the device; in a batch the receipt has a `hardwareKeyboard` entry per `on` with its steps, how it was let go, and how long it was held.
 
-Observed on the iPhone 13 mini in the probe's SwiftUI form: the foreground form to its deadline with `type` from a second process, an interrupt, a batch with `fill` and a screenshot inside, and a batch that failed in the middle ([record](../verification/iphone.md#settings---hardware-keyboard-on-the-phone-2026-11-27)). With a web input focused it behaves the same, except that the web form's accessory bar stays on the screen while the keyboard is away ([record](../verification/iphone.md#settings---hardware-keyboard-with-a-web-input-focused-on-the-phone-2026-11-27)).
+On an iPad mini it was held in a batch with `fill` inside and to a deadline; there the keyboard's key elements leave the tree while it is held, where a phone's stay in it below the screen ([record](../verification/iphone.md#the-ipad-mini-second-run-a-held-hardware-keyboard-the-lockdown-reads-and-the-probe-in-a-window-2026-11-28)). Observed on the iPhone 13 mini in the probe's SwiftUI form: the foreground form to its deadline with `type` from a second process, an interrupt, a batch with `fill` and a screenshot inside, and a batch that failed in the middle ([record](../verification/iphone.md#settings---hardware-keyboard-on-the-phone-2026-11-27)). With a web input focused it behaves the same, except that the web form's accessory bar stays on the screen while the keyboard is away ([record](../verification/iphone.md#settings---hardware-keyboard-with-a-web-input-focused-on-the-phone-2026-11-27)).
 
 ## Observed on the simulator
 

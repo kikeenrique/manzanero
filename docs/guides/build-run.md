@@ -70,4 +70,6 @@ Simulator project/Debug and workspace/Release flows were checked. On the iPhone 
 
 `--allow-device-registration` and CoreDevice UUID resolution have not been run on hardware; they were checked against `xcodebuild -help`, `man xcodebuild` and `devicectl help`, dry runs and unit tests. See [verification](../verification/iphone.md#touch-delivery-measured-with-the-probe-app).
 
+Ended from outside during its build (SIGTERM), the command exits 143 at once with no receipt, and `xcodebuild` goes on building to its end; nothing is installed or launched, since those are later steps, and the build directory stays ([record](../verification/iphone.md#build-run-ended-from-outside-during-its-build-2026-11-28)). It is not under the signal scope other commands that own something have, so a SIGINT that the starting shell had set to be ignored (a background job of a non-interactive shell) stays ignored.
+
 Progress beyond the stderr line (MCP has no progress notifications for it), general cancellation coordination, reuse of earlier build directories, automatic symbolication and crash monitoring are unfinished. MCP `build_run` shares these limits. See [verification](../verification/readme.md) and the [roadmap](../roadmap.md).
