@@ -15,15 +15,15 @@ The tool's own help is the reference and is always current: `manzanero --help` l
 manzanero --version          # is it installed?
 manzanero doctor             # is this Mac ready? (Xcode 27, macOS 26.6, Apple silicon)
 manzanero devices            # physical devices
-manzanero devices --simulators
+manzanero devices --simulators --booted     # only the booted simulators
 ```
 
 Every device command takes exactly one target: `--device <UDID>` for hardware or `--simulator <UUID>` for a booted simulator. Setting `MANZANERO_DEVICE` or `MANZANERO_SIMULATOR` once saves repeating it.
 
-A simulator is addressed by its UUID, never by its name, and the listings are long (every device with all its details). To find one by name, filter instead of reading the whole output:
+A simulator can also be named by its exact name, `--simulator "<its name>"`, when no other simulator has that name. The tool never guesses: a name that several simulators share (the same name under two runtimes is common) is refused with each match's runtime, state and UUID, so give the UUID then; a name no simulator has is refused too. The full simulator listing is long (every device with all its details): narrow it rather than reading it whole.
 
 ```sh
-manzanero devices --simulators | grep -B8 -A8 '"<its name>"'    # the UUID and "state" are a few lines away
+manzanero devices --simulators --name "<its name>"    # exactly that name, not a search
 ```
 
 A simulator must already be booted. Do not boot, restart or erase one unless the task needs it, because that discards state the user may care about. For hardware, `manzanero readiness --device <UDID>` says whether it is paired, in Developer Mode and awake.
@@ -55,7 +55,7 @@ A tree lists at most 512 nodes by default and says so with `truncated: true`; `-
 Reading a tree:
 
 - It is the tree of ONE application: the one in front, unless `--pid` names another. `application.pid` and each node's `nativeAttributes` (the bundle identifier) say which. Check it is the app you meant before trusting the rest: a system alert, the keyboard or the Home Screen are other processes.
-- Each node has `identifier`, `label`, `value`, `frame` (in points), `visible` and a `handle`. Nodes are not marked as pressable: `traits` is Apple's numeric bit mask (the lowest bit, 1, is a button), and the class name in `nativeAttributes` helps (a `UITextField`, say). A readout with a label and a value but no button bit is usually text to read, not something to press.
+- Each node has `identifier`, `label`, `value`, `frame` (in points), `visible` and a `handle`. What an element is comes in `traitNames`: `button` and `link` can be pressed, `staticText` is text to read, `adjustable` is a slider, `header`, `selected`, `notEnabled` and the others mean what they say. Read it instead of decoding `traits`, Apple's numeric bit mask. It names only the bits Apple documents, so it can be empty; the class name in `nativeAttributes` helps then (a `UITextField`, say). A readout with a label and a value but no `button` is usually text to read, not something to press.
 - A tree is tens of kilobytes of JSON. Pipe it through `jq` or `grep` for the fields you need (`"identifier"`, `"label"`, `"value"`) rather than reading it whole, and keep the filter loose enough not to hide the field that carries the answer.
 
 ### Acting on an element (preferred)
@@ -68,7 +68,7 @@ manzanero press --label "Continue"
 manzanero fill --id email.field "ana@example.com"     # press, empty, enter, read back
 manzanero set-value --id notes.field "any Unicode text"
 manzanero scroll --id settings.privacy                 # bring into view; --search for long lists
-manzanero slider --id volume.slider 70
+manzanero slider --id volume.slider 70                 # compares the slider's own, possibly rounded, value
 manzanero wait --label "Welcome" --timeout 15          # read-only; exits 124 on timeout
 ```
 
@@ -98,13 +98,14 @@ Use these when there is no element to select (system gestures, drawing, a point 
 
 ```sh
 manzanero batch --simulator <UUID> '[["press","--id","login.button"],["wait","--label","Welcome","--timeout","10"],["tree"]]'
+manzanero batch --simulator <UUID> '[["launch","<bundle-id>","--relaunch","--wait-front"],["tree"]]'
 ```
 
 ## Apps, output and evidence
 
 ```sh
 manzanero apps
-manzanero launch <bundle-id> --simulator <UUID> -- -SomeArgument YES   # app arguments go after --, the target before it; --relaunch ends a running copy first
+manzanero launch <bundle-id> --wait-front --simulator <UUID> -- -SomeArgument YES   # app arguments go after --, the target before it; --relaunch ends a running copy first
 manzanero terminate <bundle-id>
 manzanero open-url <url>
 manzanero build-run <project.xcworkspace> <scheme>    # build, install, launch
@@ -118,7 +119,7 @@ Their operands differ between hardware and simulators; read `--help`.
 
 Two things about `launch` that bite:
 
-- **It returns before the app is in front.** A `tree` sent straight after can still read whatever was there before, the Home Screen included, and exit 0. After a launch, `wait` for an element that belongs to the app (`manzanero wait --id <something of the app> --timeout 15`), or compare the tree's `application.pid` with the `processIdentifier` the launch returned, before reading or acting.
+- **It returns before the app is in front.** A `tree` sent straight after can still read whatever was there before, the Home Screen included, and the receipt says so in a `note`. Add `--wait-front`: the launch then waits, read-only, until the app is the foreground application (10 s at most, `--wait-front-seconds` up to 60). Its receipt's `status` is `in-front` (exit 0), `timed-out` (exit 124) or `front-unknown` (exit 1, with the reason, where the foreground cannot be read); in a `batch` anything but `in-front` stops the steps after it. The app is launched in every case.
 - **Launch arguments need `--relaunch`.** Without it an app that is already running is only brought to the front and may ignore the new arguments.
 
 ## Other device families
@@ -135,7 +136,7 @@ Add `--error-format json` to get the failure as one JSON object with three facts
 - `inputSent`: `none`, `possible` or `unknown`. Anything but `none` means the device may have changed: look before doing anything else.
 - `retry`: `safe`, `after-inspection`, `after-action` (with an `action` such as `wake`) or `no`.
 
-Exit status: 0 success, 1 failure, 64 usage error, 124 a `wait` that timed out, 130 or 143 interrupted.
+Exit status: 0 success, 1 failure, 64 usage error, 124 a `wait` (or `launch --wait-front`) that timed out, 130 or 143 interrupted.
 
 Do not repeat an input automatically after a failure. The tool never does, because a second tap or keystroke on a screen that did change can do real harm. `display-off` means run `manzanero wake` first. `device-quarantined` means an earlier input ended in an unknown state: inspect the device, then `manzanero clear-quarantine`.
 

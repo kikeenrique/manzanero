@@ -17,6 +17,8 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Host checks: Xcode and macOS minimums, the firewall, every private interface (`doctor`) ([reading doctor](internals/dependencies.md#reading-doctor-output)) | The Mac, also under the hardened runtime |
 | A guarded wake that never enters a passcode (`wake`; on an Apple TV `remote wake`) ([guide](guides/native-input.md#waking-a-dark-display)) | iPhone with and without a passcode, Apple TV |
 | Simulator lifecycle and restarts (`boot`, `shutdown`, `create-simulator`, `reboot`) | Simulators; `reboot` on an iPhone too |
+| A simulator by its exact name in `--simulator`, `MANZANERO_SIMULATOR` and MCP, resolved once and never guessed: a name several share, or none has, refused with the matches listed ([guide](guides/simulator-input.md#a-simulator-by-name)) | A simulator, a shared name included |
+| The simulator list narrowed to booted ones and an exact name (`devices --simulators --booted --name`; MCP `list_devices` `booted`, `name`) ([guide](guides/simulator-input.md#a-simulator-by-name)) | A simulator |
 | A step for a person that ends by itself when the device shows it (`handoff --until`), or at a terminal or an MCP host's form ([guide](guides/handoff.md)) | iPhone, simulators; `--until` on every family |
 
 ### Touch, buttons and keys
@@ -52,6 +54,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | A tree of more values than the decoder takes listed in part instead of refused whole, and refused by every lookup ([guide](guides/direct-accessibility.md#how-large-a-tree-can-be)) | iPhone, 1,730 of 2,573 nodes; a simulator, 1,728 of 1,961, with `press`, `scroll`, `set-value` and `wait` refused |
 | A simulator's tree read only to depth 10 refused by every lookup, after one more full-depth read ([guide](guides/simulator-input.md#how-it-works)) | A simulator's Home Screen, right after a change of page: refused four times of eight, answered whole twice |
 | Selectors by identifier, label, current value or handle, exact or loose (`--match`), with `--index` for ties ([guide](guides/direct-accessibility.md#current-guarded-native-press)) | iPhone, Apple TV; simulators |
+| What an element is, by name: a node's `traitNames`, the publicly documented trait bits set in its `traits` ([guide](guides/direct-accessibility.md#tree-output-and-consistency)) | A simulator |
 | Bounded waits up to ten minutes, `--until present`, and a timeout that says why (`wait`) ([guide](guides/direct-accessibility.md#bounded-wait-for-a-selector-condition)) | iPhone, Apple TV; simulators |
 | A search through a list that loads its rows, four directions (`scroll --search`) ([guide](guides/direct-accessibility.md#searching-a-list-that-loads-its-rows---search)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
 | Web pages in browsers and in an app's own web view, `--pid` for a page a remote element shows and for the browser's own controls ([guide](guides/direct-accessibility.md#web-content)) | iPhone, in Safari across two sites and four content processes; simulators |
@@ -75,6 +78,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Capability | Checked on |
 | --- | --- |
 | Apps: `apps`, `launch` with arguments, environment and language, `terminate`, `install`, `uninstall`, `open-url` | Every device family; simulators |
+| A launch that waits, read-only, until the app is in front (`launch --wait-front`; MCP `app_action` `wait_front`), and a note on a launch without it ([guide](guides/direct-accessibility.md#waiting-for-a-launched-app-launch---wait-front)) | A simulator |
 | Build, install and launch from an Xcode project (`build-run`) ([guide](guides/build-run.md)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
 | An app's container, saved reports and installed profiles (`files`, `reports`, `profile`) | iPhone, Apple TV, Apple Watch |
 | Unified logs for one process, a group or all, debug lines included on a device (`logs`) ([guide](guides/app-logs.md#physical-devices)) | iPhone, Apple TV, Apple Watch with Apple's logging profile; simulators |
@@ -147,6 +151,7 @@ On other devices, each only when the human owner names it:
 - An iPad, inside the probe: `settings --hardware-keyboard`, which only the iPhone 13 mini has run, and multitasking and windowed apps, whose window places the physical route does not read.
 - An Apple Watch that offers handwriting instead of keys: `type`.
 - `battery`, `storage` and `diagnostics battery` on an Apple Watch (with the probe launched first, as its sleeping link needs) and on an iPad, inside the probe.
+- `launch --wait-front` on any device the human owner names, with the probe: the display-centre selection, the hosted-process rule (`-ProbeWebEmbedded YES`), and `front-unknown` on an Apple TV the tool is not paired with; only a simulator has run it.
 - Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration, CoreDevice UUID resolution and cancellation; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
 
 #### Before and during a run
