@@ -116,7 +116,9 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | --- | --- |
 | An MCP server over stdio sharing the CLI's parser and operations, calls ordered per device, cancellation and shutdown that clean up ([guide](guides/mcp.md)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
 | Several commands in one call, checked before any runs (`batch`, MCP `run_batch`) ([guide](guides/mcp.md#several-steps-in-one-call-run_batch)) | Every device family; simulators |
-| Failures as categories that say whether input was sent and whether a retry is safe (`--error-format json`), an accessibility failure naming the stage it stopped at, `tree` included ([guide](guides/errors.md)) | Unit tests; seen on the iPhone, a tree's stage by unit tests only |
+| Failures as categories that say whether input was sent and whether a retry is safe (`--error-format json`), an accessibility failure naming the stage it stopped at, `tree` included ([guide](guides/errors.md)) | Unit tests; seen on the iPhone, a tree's stage too (`start` with a very large screen in front, `display` with the display off) |
+| A display that is off answered with an error and its reason by every command that needs it, `tree --pid` and `wait --pid` included ([guide](guides/direct-accessibility.md#current-native-tree-route)) | iPhone for `tree`, with and without `--pid`; `wait --pid` by unit tests |
+| A skill that teaches an agent to use the tool, with the two tasks it is checked with ([`skills/manzanero/`](../skills/manzanero/SKILL.md)) | Fresh agents with and without it, on a simulator: the same answers in about half the commands |
 | Every device command planned without touching the device (`--dry-run`) | Unit tests |
 
 ### Delivery
@@ -131,22 +133,28 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 ### Next, in the order suggested
 
-The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither a decision of the human owner's, nor the human owner's hands, nor an event.
+The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither a decision of the human owner's, nor a device the human owner names, nor an event.
 
-1. **Decisions that open work** (`battery` and `storage` are described in their guides, [battery](guides/battery.md) and [storage](guides/storage.md)):
-   - The second route for `battery` and `storage`, the remote lockdown service spoken over the tool's own tunnel, is taken up only if a device refuses the first ([research](archive/battery-interface-research.md)).
-2. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
-3. **Waiting for something outside this repository.**
+1. **Decisions of the human owner's:**
+   - When to push and release: the commits since v0.1.0-beta.4 are local, and they carry the tree's value budget, windowed apps on an iPad simulator, `battery`, `storage`, `diagnostics battery`, `web pages` and `web read`, the remote's gestures, a simulator by name and the skill.
+   - The skill ([`skills/manzanero/`](../skills/manzanero/SKILL.md)): whether it ships in the release archive, and whether its description is tuned with sample requests so agents pick it up reliably.
+   - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
+2. **Small things seen and not fixed:**
+   - Seconds in receipts (`wait`'s and `launch --wait-front`'s `elapsedSeconds`) can print as `1.8009999999999999`: they are rounded to milliseconds as a binary fraction.
+   - A command that names a simulator lists the simulators once to resolve the name, and an MCP call by name twice.
+   - `PhysicalLogCaptureTests` failed once in a full run on 2026-11-28 ("Log relay closed the socket") and passed in every run after, alone and under the strict three-thread pool; if it fails in CI, start from the failing test's name.
+3. **The Apple TV, only if it happens again.** A screenshot of the sleeping Apple TV was refused with 25004 again on 2026-11-28, and `wake` answered at once. Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
+4. **Waiting for something outside this repository.**
    - The `.xcappdata` export: it waits for a sample that Xcode's Devices window downloads from a phone (the human owner's step), whose `AppDataInfo.plist` keys the export then copies. No binary of Xcode 27.2, CoreDevice or `devicectl` names the format, and one written by guess could be refused by Xcode.
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).
-4. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
+   - The second route for `battery` and `storage`, the remote lockdown service spoken over the tool's own tunnel: only if a device refuses the first ([research](archive/battery-interface-research.md)).
+5. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
 
 ### Hardware runs owed
 
 Results go in [verification](verification/readme.md); a run leaves this list once it is recorded there. The runs once owed on the iPhone 13 mini and on the Apple TV 4K were closed by the human owner on 2026-11-28 ([decisions](decisions.md#closed-by-triage-2026-11-28)).
 
 On other devices, each only when the human owner names it:
-
 
 - An iPad, inside the probe: `settings --hardware-keyboard`, which only the iPhone 13 mini has run, and multitasking and windowed apps, whose window places the physical route does not read.
 - An Apple Watch that offers handwriting instead of keys: `type`.

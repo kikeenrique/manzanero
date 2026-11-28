@@ -52,6 +52,10 @@ SIGINT/SIGTERM and MCP EOF attempt owned cleanup. Crashes, forced exits and disc
 
 Launch the installed executable with argument `mcp` from your host configuration. Use an absolute executable path and a suitable working directory. Stdout is the protocol channel; diagnostics go to stderr. The host controls approvals. See [MCP](mcp.md).
 
+## A skill for agents
+
+The repository has a skill, [`skills/manzanero/`](https://github.com/kikeenrique/manzanero/tree/main/skills/manzanero), that teaches an AI agent to use the tool from a shell or over MCP: finding a target, looking before and after every action, selecting elements before tapping points, and reading a failure. It is not in the release archive: copy the folder into the agent's skills directory.
+
 ## Reporting a problem
 
 Include the release version, host macOS/Xcode versions, device model/OS, redacted command, expected result and stderr. Review captures, app inventories, paths and `tmp/` contents before sharing. Never upload pairing records, credentials or commercial application binaries.

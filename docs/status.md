@@ -69,7 +69,7 @@ A result says which accessibility route a command took: `serviceDirectory: own-t
 
 ## What is open
 
-The roadmap's [pending](roadmap.md#pending) part is the list. In short: the runs owed on other devices when the human owner names one; on the Apple TV, a few faults to diagnose only if they happen again; two items waiting for something outside the repository (an `.xcappdata` sample, the next iOS runtime for the Duo simulator's Home Screen); the [hardware runs owed](roadmap.md#hardware-runs-owed); and what is [not built](roadmap.md#not-built), among it `mirror`, web view inspection (the Web Inspector's route lists pages and answers a read on a simulator; no command exists), and `views`, parked on the branch `research/views`.
+The roadmap's [pending](roadmap.md#pending) part is the list. In short: three decisions of the human owner's (when to push and release, whether the skill ships and its description is tuned, whether and when `mirror` is built); three small things seen and not fixed; the [runs owed](roadmap.md#hardware-runs-owed) on other devices when the human owner names one; on the Apple TV, a few faults to diagnose only if they happen again; two items waiting for something outside the repository (an `.xcappdata` sample, the next iOS runtime for the Duo simulator's Home Screen); and what is [not built](roadmap.md#not-built): `mirror`, `views`, parked on the branch `research/views`, and accented letters on an Apple Watch.
 
 A release is one command, `mise run release <version>`, whenever the human owner chooses; its binaries are signed with the Developer ID and notarized on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-beta)).
 
