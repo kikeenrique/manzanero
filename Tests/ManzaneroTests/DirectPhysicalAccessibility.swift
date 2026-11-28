@@ -122,30 +122,51 @@ struct DirectPhysicalAccessibilityTests {
         #expect(String(decoding: bytes, as: UTF8.self).contains("objectID") == false)
     }
 
+    /// An Apple TV's external display: no backlight state, and `off` in it
+    /// says nothing (`DeviceUIReadiness.isExternal`).
+    private static func externalDisplay() throws -> Data {
+        let display: [String: Any] = ["primary": true, "backlightState": "off", "type": ["external": [String: Any]()],
+            "bounds": [[0, 0], [3840, 2160]], "currentOrientation": "rot0", "nativeOrientation": "rot0",
+            "displayId": 1, "pointScale": 1]
+        return try JSONSerialization.data(withJSONObject: ["info": ["outcome": "success"], "result": ["displays": [display]]])
+    }
+
     /// A --pid tree reads the display once and reports it, with no
     /// foreground selection or recheck (no request type 6, no second display
-    /// read); a display read that fails (a dark display) leaves the tree
-    /// without `display`, says why, and still returns the tree.
-    @Test(arguments: ["activeOn", "off"])
+    /// read). A read that fails or cannot tell whether the display is awake
+    /// leaves the tree without `display`, says why, and still returns the
+    /// tree; an external display reads as it is.
+    @Test(arguments: ["activeOn", "unknown", "failed", "external"])
     func aPIDTreeReportsTheDisplayWithoutSelectingByIt(_ backlight: String) throws {
         let transport = try wire()
         var queries = 0
         let bytes = try DirectPhysicalAccessibility.capture(device: "fixture", resolved: UUID().uuidString, pid: 42,
             session: AccessibilitySession(transport: transport), display: {
                 queries += 1
-                return try AccessibilityDisplay(AccessibilityDisplayTests.data(scale: 3, backlight: backlight))
+                switch backlight {
+                case "failed": throw CommandFailure(.transportFailed, "Fixture display query failed.", inputSent: .none)
+                case "external": return try AccessibilityDisplay(Self.externalDisplay())
+                default: return try AccessibilityDisplay(AccessibilityDisplayTests.data(scale: 3, backlight: backlight))
+                }
             })
         let value = try #require(try JSONSerialization.jsonObject(with: bytes) as? [String: Any])
         #expect(queries == 1 && value["nodeCount"] as? Int == 1)
         #expect((value["application"] as? [String: Any])?["selection"] as? String == "explicit-pid")
         #expect((value["limitations"] as? [String])?.first?.hasPrefix("Explicit PID may identify a background app.") == true)
-        if backlight == "activeOn" {
+        switch backlight {
+        case "activeOn":
             let display = try #require(value["display"] as? [String: Any])
             #expect(display["pointScale"] as? Int == 3 && (display["bounds"] as? [String: Any])?["width"] as? Int == 375)
             #expect(value["displayUnavailable"] == nil)
-        } else {
+        case "external":
+            let display = try #require(value["display"] as? [String: Any])
+            #expect((display["bounds"] as? [String: Any])?["width"] as? Int == 1920 && value["displayUnavailable"] == nil)
+        case "failed":
             #expect(value["display"] == nil)
-            #expect((value["displayUnavailable"] as? String)?.contains("Primary display is off") == true)
+            #expect((value["displayUnavailable"] as? String)?.contains("Fixture display query failed.") == true)
+        default:
+            #expect(value["display"] == nil)
+            #expect((value["displayUnavailable"] as? String)?.contains("awake state is unknown") == true)
         }
         let requests = try transport.outgoing.filter { $0.kind == .invocation }.compactMap { message -> AccessibilityArchiveValue? in
             guard try KeyedArchiveInspector.decodeProtocol(message.object) == .string("processDataFromHost:") else { return nil }
@@ -157,6 +178,31 @@ struct DirectPhysicalAccessibilityTests {
             #expect([1, 2].contains(fields["requestType"]?.unsignedInteger ?? 0))
         }
         #expect(transport.closed && transport.incoming.isEmpty)
+    }
+
+    /// A display known to be off (backlight `off`) refuses a --pid tree as it
+    /// refuses a foreground tree: the same text, code and inputSent, at
+    /// stage=display, before any accessibility request. On the iPhone 13 mini
+    /// on 2026-11-28 a --pid tree on a dark phone got no snapshot at all.
+    @Test func aPIDTreeOnADisplayKnownOffIsRefusedAsAForegroundTree() throws {
+        func refusal(pid: Int32?) throws -> (CommandFailure, AccessibilitySessionTests.Transport) {
+            let transport = AccessibilitySessionTests.Transport([])
+            let failure = try #require(#expect(throws: CommandFailure.self) {
+                try DirectPhysicalAccessibility.capture(device: "fixture", resolved: UUID().uuidString, pid: pid,
+                    session: AccessibilitySession(transport: transport), display: {
+                        try AccessibilityDisplay(AccessibilityDisplayTests.data(scale: 3, backlight: "off"))
+                    })
+            })
+            return (failure, transport)
+        }
+        let (explicit, transport) = try refusal(pid: 42)
+        let (foreground, _) = try refusal(pid: nil)
+        #expect(explicit.description == foreground.description)
+        #expect(explicit.code == .displayOff && foreground.code == .displayOff)
+        #expect(explicit.inputSent == .none && foreground.inputSent == .none && explicit.action == foreground.action)
+        #expect(explicit.description.hasPrefix("Direct physical tree failed: Primary display is off or its awake state is unknown."))
+        #expect(explicit.description.contains(" AX tree stage=display. Subscription cleanup: "))
+        #expect(transport.closed && transport.outgoing.filter { $0.kind == .invocation }.isEmpty)
     }
 
     @Test func changedRootsAndMalformedSnapshotsNeverReturnAPartialTree() throws {

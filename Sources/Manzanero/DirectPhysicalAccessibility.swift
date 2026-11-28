@@ -311,14 +311,18 @@ enum DirectPhysicalAccessibility {
             let selectedDisplay: AccessibilityDisplay?
             // With --pid the display is read once and only reported, for the
             // interface size a tree's reader takes (`slider`): it selects
-            // nothing and is not checked again. A read that fails (a dark
-            // physical display, an unreadable answer) leaves the tree without
-            // `display` and says why in `displayUnavailable`, so a `--pid`
-            // tree that worked before still works.
+            // nothing and is not checked again. A display known to be off
+            // (its backlight reads `off`) refuses the tree as a foreground
+            // tree is refused, before any accessibility request: on the
+            // iPhone 13 mini on 2026-11-28 a dark phone's app answered no
+            // snapshot at all. A read that fails or cannot tell (a query
+            // error, an unreadable answer, an unknown awake state) leaves
+            // the tree without `display`, says why in `displayUnavailable`,
+            // and goes on. An external display (an Apple TV's) reads awake.
             var reportedDisplay: AccessibilityDisplay?
             var displayUnavailable: String?
+            stage = "display"
             if pid == nil {
-                stage = "display"
                 do { selectedDisplay = try display() }
                 catch is NoDisplayQuery { throw CommandFailure(.internal, "Foreground AX requires an Apple display query.", inputSent: .none) }
                 reportedDisplay = selectedDisplay
@@ -327,6 +331,7 @@ enum DirectPhysicalAccessibility {
                 do { reportedDisplay = try display() }
                 catch is NoDisplayQuery {}
                 catch let cancelled as CancellationError { throw cancelled }
+                catch let failure as CommandFailure where failure.displayKnownOff { throw failure }
                 catch { displayUnavailable = String("\(error)".prefix(500)) }
             }
             stage = "start"

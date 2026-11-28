@@ -261,3 +261,27 @@ There is no `Temperature` on this entry, as pymobiledevice3 notes for newer iOS 
 | Afterwards, at 13:32:10 | `readiness`: connected, display on, no passcode; `remotectl dumpstate`: `connected`, the same boot session; `reports list .` and `reports list Retired`: nothing newer than 12:28 |
 
 The maximum capacity read 2113 here and 2112 eight minutes earlier: the device's own figure, which moves. `healthPercent` was not compared with Settings › Battery › Battery Health, which was not opened.
+
+## Which free-space value Settings shows, and the battery's maximum capacity, 2026-11-28
+
+**2026-11-28, about 13:50 to 14:00 local time**, the iPhone 13 mini (iOS 27.2.1), on its cable, awake, no passcode; macOS 27.2.1, Xcode 27.2. laia-LLM read two Settings screens with `tree` and compared them with the tool's reads in the same minutes. The phone's language is Spanish; the figures are as shown, in decimal gigabytes.
+
+| Read | Observed by laia-LLM |
+| --- | --- |
+| Settings › General › iPhone Storage, opened with `open-url 'prefs:root=General&path=STORAGE_MGMT'`, read from a `tree` | "In use: 26.18 GB of 128 GB" and "Available: 101.82 GB" |
+| `storage` at that moment | `TotalDataAvailable` 101,977,337,856 bytes (101.98 GB), `AmountDataAvailable` 91,391,881,216 bytes (91.39 GB); `availableBytes` was then `AmountDataAvailable` |
+| Settings › Battery › Battery Health, read from a `tree` | "Maximum capacity, 93 %" |
+| `diagnostics battery` | `healthPercent` 88.3, `healthBasis` "FullChargeCapacity / DesignCapacity" (2113 / 2392) |
+| The raw reply of the diagnostics relay, read with the opt-in `DiagnosticsRelayProbe` test | Its capacity keys: `DesignCapacity` 2392, `FullChargeCapacity` 2113, `AppleRawMaxCapacity` 2113, `AbsoluteCapacity` 2126, `NominalChargeCapacity` 2080, `RemainingCapacity` 2088, and `MaxCapacity` and `CurrentCapacity` both 100. None gives 93 % |
+
+So Settings shows `TotalDataAvailable` as available, and `storage` reported the other value as `availableBytes`; and Settings' maximum capacity is Apple's own figure, not carried by this reply, so a field called `healthPercent` misled.
+
+**Changed after it**: `storage`'s `availableBytes` is `TotalDataAvailable`, and `AmountDataAvailable` is `amountDataAvailableBytes`, with `sourceKeys` naming each ([guide](../guides/storage.md#free-space)). `diagnostics battery` has no field named for health: the ratio is `fullChargeOfDesignPercent` with `fullChargeOfDesignBasis`, and every `read` receipt carries a `note` that Settings' figure is Apple's own, not in this reply, and can differ; `battery`'s `more` and both help texts say what `diagnostics battery` reads, cycle count, capacities, voltage and current ([guide](../guides/diagnostics.md#limits)).
+
+**Checks after the change, at about 14:00**, from the built binary, the phone still on its cable, display on and no passcode (`readiness` first). Settings was not opened again.
+
+| Command | Observed |
+| --- | --- |
+| `storage --device <UDID>` | Exit 0, `status: read`; `availableBytes` 102042112000 (`TotalDataAvailable`), `amountDataAvailableBytes` 91439849472 (`AmountDataAvailable`), so `availableBytes` is the larger; `totalBytes` 128000000000, `notReturned` empty |
+| `diagnostics battery --device <UDID>` | Exit 0, `status: read`; `fullChargeOfDesignPercent` 88.4 (`maximumCapacityMAh` 2114 over `designCapacityMAh` 2392), `fullChargeOfDesignBasis` as above, no field named for health, and `note`: "Settings' Battery Health maximum capacity is Apple's own figure: it is not in this reply and can differ from fullChargeOfDesignPercent, which is only FullChargeCapacity over DesignCapacity." |
+| `battery --device <UDID>` | Exit 0, `status: read`, level 100, and `more`: "The battery's cycle count, capacities, voltage and current are read with diagnostics battery." |

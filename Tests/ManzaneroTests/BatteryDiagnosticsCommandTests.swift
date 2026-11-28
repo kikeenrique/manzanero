@@ -56,8 +56,10 @@ struct BatteryDiagnosticsCommandTests {
         #expect(battery["cycleCount"] as? Int64 == 724)
         #expect(battery["designCapacityMAh"] as? Int64 == 2392 && battery["maximumCapacityMAh"] as? Int64 == 2112)
         #expect(battery["currentCapacityMAh"] as? Int64 == 2088)
-        #expect(battery["healthPercent"] as? NSDecimalNumber == NSDecimalNumber(string: "88.3"))
-        #expect((battery["healthBasis"] as? String)?.contains("FullChargeCapacity / DesignCapacity") == true)
+        #expect(battery["fullChargeOfDesignPercent"] as? NSDecimalNumber == NSDecimalNumber(string: "88.3"))
+        #expect((battery["fullChargeOfDesignBasis"] as? String)?.contains("FullChargeCapacity / DesignCapacity") == true)
+        // No field is named for health: Settings' figure is not in the reply.
+        #expect(!battery.keys.contains { $0.lowercased().contains("health") })
         #expect(battery["voltageMV"] as? Int64 == 4379 && battery["currentMA"] as? Int64 == 4)
         #expect(battery["charging"] as? Bool == false && battery["fullyCharged"] as? Bool == true)
         #expect(battery["externalPower"] as? Bool == true && battery["present"] as? Bool == true)
@@ -84,19 +86,23 @@ struct BatteryDiagnosticsCommandTests {
 
     @Test func missingFactsAreListedAndNoHealthIsMadeUp() throws {
         guard case .read(let battery) = try BatteryDiagnosticsReport.outcome(Self.reply(["CycleCount": 10])) else { Issue.record("not read"); return }
-        #expect(battery["cycleCount"] as? Int64 == 10 && battery["healthPercent"] == nil && battery["present"] == nil)
+        #expect(battery["cycleCount"] as? Int64 == 10 && battery["fullChargeOfDesignPercent"] == nil && battery["present"] == nil)
         #expect(battery["notReturned"] as? [String] == BatteryDiagnosticsReport.fields.map(\.field).filter { $0 != "cycleCount" }
-                + ["temperatureCelsius", "healthPercent"])
+                + ["temperatureCelsius", "fullChargeOfDesignPercent"])
         // Only the maximum: no ratio.
         guard case .read(let half) = try BatteryDiagnosticsReport.outcome(Self.reply(["FullChargeCapacity": 2000])) else { Issue.record("not read"); return }
-        #expect(half["healthPercent"] == nil)
+        #expect(half["fullChargeOfDesignPercent"] == nil)
     }
 
     @Test func identifyingKeysNeverReachTheReceipt() throws {
         let text = String(decoding: try BatteryDiagnosticsCommand(Self.target).execute(Device().environment).data, as: UTF8.self)
         #expect(!text.contains("FIXTURE-SERIAL") && !text.contains("Serial") && !text.contains("ManufacturerData"))
         // Decimal values print as decimals.
-        #expect(text.contains("\"healthPercent\" : 88.3,"))
+        #expect(text.contains("\"fullChargeOfDesignPercent\" : 88.3,"))
+        // A read receipt says that Settings' figure is not this ratio.
+        let receipt = try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        #expect(receipt["note"] as? String == BatteryDiagnosticsReport.settingsNote)
+        #expect(BatteryDiagnosticsReport.settingsNote.contains("Apple's own figure") && BatteryDiagnosticsReport.settingsNote.contains("can differ"))
         var entry = Self.entry
         entry["Temperature"] = -150
         let cold = String(decoding: try BatteryDiagnosticsCommand(Self.target).execute(Device(.success(Self.reply(entry))).environment).data, as: UTF8.self)
@@ -112,7 +118,7 @@ struct BatteryDiagnosticsCommandTests {
         let output = try BatteryDiagnosticsCommand(Self.target).execute(Device(.success(Self.reply(nil))).environment)
         let receipt = try object(output.data)
         #expect(output.exitCode == 0 && receipt["status"] as? String == "not-available" && receipt["battery"] == nil)
-        #expect(receipt["note"] as? String == "The battery's health is not available from this device.")
+        #expect(receipt["note"] as? String == "The battery's diagnostics are not available from this device.")
     }
 
     @Test func onlyTheEntrysOwnWordIsNoBattery() throws {

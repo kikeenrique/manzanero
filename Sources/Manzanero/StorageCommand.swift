@@ -36,12 +36,14 @@ struct StorageCommand: Equatable, Sendable {
 
 /// The typed reading of the disk-usage domain.
 enum StorageReport {
-    /// `availableBytes` is `AmountDataAvailable`, the smaller of the two
-    /// free-space values the device returns (docs/guides/storage.md).
+    /// `availableBytes` is `TotalDataAvailable`, the free space Settings ›
+    /// General › Storage shows as available; the smaller `AmountDataAvailable`
+    /// is reported beside it under its own key's name
+    /// (docs/guides/storage.md#free-space).
     static let fields: [LockdownFields.Field] = [
         ("totalBytes", "TotalDiskCapacity", .bytes),
-        ("availableBytes", "AmountDataAvailable", .bytes),
-        ("totalDataAvailableBytes", "TotalDataAvailable", .bytes),
+        ("availableBytes", "TotalDataAvailable", .bytes),
+        ("amountDataAvailableBytes", "AmountDataAvailable", .bytes),
         ("dataCapacityBytes", "TotalDataCapacity", .bytes),
         ("reservedBytes", "AmountDataReserved", .bytes),
         ("restoreAvailableBytes", "AmountRestoreAvailable", .bytes),

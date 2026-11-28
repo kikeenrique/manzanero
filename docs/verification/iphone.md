@@ -1170,3 +1170,23 @@ The probe was relaunched with `-ProbeSwiftUI YES`; its pid was read from a `wait
 | `tree --pid <probe>` after, and a screenshot | The slider's value `70%`; the screenshot showed Level 70 and the thumb moved right |
 
 A `--pid` tree on a dark display (now returned without `display`, with `displayUnavailable`) was not provoked on the phone; a unit test covers it. Afterwards the probe was relaunched without options.
+
+## `tree --pid` on a dark display, 2026-11-28
+
+iPhone 13 mini (iOS 27.2.1) on its cable, awake at the start, no passcode; macOS 27.2.1, Xcode 27.2. Nothing was sent to any other device.
+
+**Observed by laia-LLM, about 13:50 to 14:00 local time**, with the build of the section above. With the probe in front and its pid in hand, `button lock` turned the display off (`readiness`: `displayPower: off`). Then `tree --pid <pid>` failed, exit 1: "Direct physical tree failed: Invalid accessibility response: request returned no data.. AX tree stage=snapshot. …", on both of its attempts, while `tree` without `--pid` refused at once: "… display is off or its awake state is unknown …", `AX tree stage=display`. `wake` brought the display back (`status: awake`). So going on past a dark display, the choice made earlier that day, protected nothing: a dark phone's app answers no snapshot at all.
+
+**Changed after it**: a `--pid` tree whose display read says the display is off (its backlight reads `off`) is refused before any accessibility request, with the refusal, category (`display-off`) and `inputSent: none` of a tree without `--pid`, at `AX tree stage=display`. A display read that fails or cannot tell still lets the tree go on with `displayUnavailable`; an Apple TV's external display and a simulator are unchanged ([guide](../guides/direct-accessibility.md#current-native-tree-route)). The selector commands were read, not changed: `press`, `scroll` and `set-value` read the display before anything else with or without `--pid` and refuse at `stage=display` on a display that is off or unknown; `slider --pid` reads `--pid` trees and is refused with them; `wait --pid` reads no display and was left as it is (not run on a dark display).
+
+**Check after the change, at about 14:00**, from the built binary:
+
+| Step | Observed |
+| --- | --- |
+| `readiness` | `displayPower: on`, `passcodeRequired: false` |
+| `launch com.lemambo.manzanero.probeapp --relaunch` | The probe launched; its pid read from the result's `processIdentifier` |
+| `button lock` | `status: dispatched` |
+| `readiness` | `displayPower: off` |
+| `tree --pid <pid>` | Exit 1 at once: "Direct physical tree failed: Primary display is off or its awake state is unknown. Wake/unlock the selected device before foreground AX inspection; no point query sent.. AX tree stage=display. Subscription cleanup: not-subscribed; confirmed=false. Route: serviceDirectory=own-tunnel, ownTunnelLink=cable. Tunnel assertion release: acknowledged; confirmed=true." |
+| `wake` | `status: awake`, `displayPowerBefore: off`, `displayPower: on` |
+| `readiness`, then `tree` | `displayPower: on`; the tree's application was the probe, `selection: centre-hit-test`, the same pid |

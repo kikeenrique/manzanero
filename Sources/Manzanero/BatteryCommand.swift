@@ -57,8 +57,8 @@ enum BatteryReport {
     ]
     static let noBatteryNote = "This device has no battery."
     static let notAvailableNote = "The battery state is not available from this device."
-    /// The pointer a read receipt carries to the health command.
-    static let moreNote = "The battery's health (cycle count, capacities, temperature, voltage) is read with diagnostics battery."
+    /// The pointer a read receipt carries to `diagnostics battery`.
+    static let moreNote = "The battery's cycle count, capacities, voltage and current are read with diagnostics battery."
 
     /// What the domain says: a battery read, no battery (the device says
     /// `HasBattery` false), or an answer that cannot tell.

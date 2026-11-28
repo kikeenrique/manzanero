@@ -110,9 +110,12 @@ struct BatteryCommandTests {
 
     @Test func storageIsDecodedWithItsSources() throws {
         let storage = try StorageReport.storage(Self.disk)
-        #expect(storage["totalBytes"] as? Int64 == 128000000000 && storage["availableBytes"] as? Int64 == 91537281024)
-        #expect(storage["totalDataAvailableBytes"] as? Int64 == 102118559744 && storage["systemAvailableBytes"] as? Int64 == 0)
-        #expect((storage["sourceKeys"] as? [String: String])?["availableBytes"] == "AmountDataAvailable")
+        // availableBytes is the larger TotalDataAvailable, the figure Settings shows.
+        #expect(storage["totalBytes"] as? Int64 == 128000000000 && storage["availableBytes"] as? Int64 == 102118559744)
+        #expect(storage["amountDataAvailableBytes"] as? Int64 == 91537281024 && storage["systemAvailableBytes"] as? Int64 == 0)
+        #expect(storage["totalDataAvailableBytes"] == nil)
+        let sources = try #require(storage["sourceKeys"] as? [String: String])
+        #expect(sources["availableBytes"] == "TotalDataAvailable" && sources["amountDataAvailableBytes"] == "AmountDataAvailable")
         #expect(storage["notReturned"] as? [String] == [])
         // The opaque values are not passed on.
         #expect(!storage.keys.contains { $0.contains("NAND") || $0.contains("Calculate") })
@@ -130,7 +133,7 @@ struct BatteryCommandTests {
         #expect(throws: CommandFailure.self) { try BatteryReport.outcome([1, 2]) }
     }
 
-    @Test func batteryHelpPointsAtTheHealthCommand() {
+    @Test func batteryHelpPointsAtDiagnosticsBattery() {
         let help = ManzaneroCLI.Battery.helpMessage(columns: 400)
         #expect(help.contains("diagnostics battery"))
     }
@@ -145,8 +148,8 @@ struct BatteryCommandTests {
         #expect(receipt["readOnly"] as? Bool == true && receipt["device"] as? String == Self.udid)
         #expect((receipt["battery"] as? [String: Any])?["level"] as? Int == 100)
         #expect(receipt["storage"] == nil && receipt["note"] == nil)
-        // The pointer to the health command, present whenever a battery was read.
-        #expect(receipt["more"] as? String == "The battery's health (cycle count, capacities, temperature, voltage) is read with diagnostics battery.")
+        // The pointer to diagnostics battery, present whenever a battery was read.
+        #expect(receipt["more"] as? String == "The battery's cycle count, capacities, voltage and current are read with diagnostics battery.")
         #expect(device.asked == [LockdownValues.batteryDomain])
         // A hardware UDID needs no details.
         #expect(device.detailsAsked.isEmpty)
@@ -158,7 +161,7 @@ struct BatteryCommandTests {
         let receipt = try object(output.data)
         #expect(output.exitCode == 0 && receipt["status"] as? String == "read" && receipt["route"] as? String == "mobiledevice-lockdown")
         #expect(receipt["operation"] as? String == "storage" && receipt["readOnly"] as? Bool == true)
-        #expect((receipt["storage"] as? [String: Any])?["availableBytes"] as? Int64 == 91537281024)
+        #expect((receipt["storage"] as? [String: Any])?["availableBytes"] as? Int64 == 102118559744)
         #expect(receipt["battery"] == nil)
         #expect(device.asked == [LockdownValues.diskUsageDomain])
     }

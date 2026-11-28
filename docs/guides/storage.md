@@ -16,10 +16,10 @@ It shares its route with [`battery`](battery.md#where-the-values-come-from) and 
 {
   "device": "<UDID>", "operation": "storage", "readOnly": true, "route": "mobiledevice-lockdown", "status": "read",
   "storage": {
-    "availableBytes": 91409526784, "dataCapacityBytes": 111398379520, "notReturned": [], "reservedBytes": 209715200,
-    "restoreAvailableBytes": 100008353792, "systemAvailableBytes": 0, "systemCapacityBytes": 8389111808,
-    "totalBytes": 128000000000, "totalDataAvailableBytes": 101985173504,
-    "sourceKeys": { "availableBytes": "AmountDataAvailable", "totalBytes": "TotalDiskCapacity", "…": "…" }
+    "amountDataAvailableBytes": 91439849472, "availableBytes": 102042112000, "dataCapacityBytes": 111460638720,
+    "notReturned": [], "reservedBytes": 209715200, "restoreAvailableBytes": 100038676480,
+    "systemAvailableBytes": 0, "systemCapacityBytes": 8389111808, "totalBytes": 128000000000,
+    "sourceKeys": { "availableBytes": "TotalDataAvailable", "amountDataAvailableBytes": "AmountDataAvailable", "…": "…" }
   }
 }
 ```
@@ -27,8 +27,8 @@ It shares its route with [`battery`](battery.md#where-the-values-come-from) and 
 | Field | Lockdown key | Meaning |
 | --- | --- | --- |
 | `storage.totalBytes` | `TotalDiskCapacity` | The capacity `details` also reports |
-| `storage.availableBytes` | `AmountDataAvailable` | See [free space](#free-space) |
-| `storage.totalDataAvailableBytes` | `TotalDataAvailable` | The larger free-space value |
+| `storage.availableBytes` | `TotalDataAvailable` | The free space Settings › General › iPhone Storage shows as available; see [free space](#free-space) |
+| `storage.amountDataAvailableBytes` | `AmountDataAvailable` | A smaller free-space value, not the one Settings shows |
 | `storage.dataCapacityBytes`, `storage.reservedBytes`, `storage.restoreAvailableBytes` | `TotalDataCapacity`, `AmountDataReserved`, `AmountRestoreAvailable` | |
 | `storage.systemCapacityBytes`, `storage.systemAvailableBytes` | `TotalSystemCapacity`, `TotalSystemAvailable` | |
 
@@ -38,7 +38,7 @@ A device that connects and starts a session but refuses the domain fails the com
 
 ## Free space
 
-The device returns two free-space values. On the iPhone 13 mini they were 91.5 GB (`AmountDataAvailable`) and 102.1 GB (`TotalDataAvailable`), 10.6 GB apart. `availableBytes` is `AmountDataAvailable`, the smaller and so the cautious reading, until a comparison with Settings says otherwise; `TotalDataAvailable` is reported beside it as `totalDataAvailableBytes`. Which of the two Settings › General › Storage counts as available has not been compared ([record](../verification/apps-and-logs.md#battery-and-storage-from-lockdown-values-on-the-phone-2026-11-28)).
+The device returns two free-space values, about 10.6 GB apart on the iPhone 13 mini. `availableBytes` is `TotalDataAvailable`, the larger, because that is the one Settings shows: on the iPhone 13 mini Settings › General › iPhone Storage showed "Available: 101.82 GB" (decimal gigabytes) while `storage` read `TotalDataAvailable` 101.98 GB and `AmountDataAvailable` 91.39 GB in the same minute ([record](../verification/apps-and-logs.md#which-free-space-value-settings-shows-and-the-batterys-maximum-capacity-2026-11-28)). `AmountDataAvailable` is reported beside it as `amountDataAvailableBytes`; what Apple leaves out of it is not documented, and the tool does not say.
 
 ## Limits
 

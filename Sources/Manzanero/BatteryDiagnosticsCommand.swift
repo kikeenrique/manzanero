@@ -1,6 +1,6 @@
 import Foundation
 
-/// `diagnostics battery`: a physical device's battery health, read from the
+/// `diagnostics battery`: a physical device's battery facts, read from the
 /// power-source entry its diagnostics relay returns for the one fixed request
 /// `DiagnosticsRelay` can send (docs/guides/diagnostics.md). Read-only: no
 /// input, no lease, no quarantine, and no service directory connection of the
@@ -52,6 +52,7 @@ struct BatteryDiagnosticsCommand: Equatable, Sendable {
         switch outcome {
         case .read(let battery):
             receipt["battery"] = battery
+            receipt["note"] = BatteryDiagnosticsReport.settingsNote
         case .noBattery:
             receipt["note"] = BatteryReport.noBatteryNote
             receipt["sourceKeys"] = ["status": "BatteryInstalled"]
@@ -63,7 +64,7 @@ struct BatteryDiagnosticsCommand: Equatable, Sendable {
     }
 }
 
-/// The typed reading of the relay's reply: the battery health facts only,
+/// The typed reading of the relay's reply: the battery facts only,
 /// each with the device's own key beside it. A fact the entry does not hold
 /// is listed in `notReturned` and never guessed; a fact of the wrong type
 /// refuses the answer. Everything else in the entry (identifying values such
@@ -86,9 +87,13 @@ enum BatteryDiagnosticsReport {
         ("fullyCharged", "FullyCharged", .flag),
         ("externalPower", "ExternalConnected", .flag),
     ]
-    static let healthBasis = "maximumCapacityMAh / designCapacityMAh (FullChargeCapacity / DesignCapacity), as a percentage to one decimal"
+    static let fullChargeOfDesignBasis = "maximumCapacityMAh / designCapacityMAh (FullChargeCapacity / DesignCapacity), as a percentage to one decimal"
+    /// Carried by every read receipt: Settings' Battery Health figure is
+    /// computed by Apple from something this reply does not hold, so the
+    /// ratio above is no stand-in for it (docs/guides/diagnostics.md#limits).
+    static let settingsNote = "Settings' Battery Health maximum capacity is Apple's own figure: it is not in this reply and can differ from fullChargeOfDesignPercent, which is only FullChargeCapacity over DesignCapacity."
     static let temperatureConversion = "temperatureCelsius = Temperature / 100 (the entry gives hundredths of a degree Celsius)"
-    static let notAvailableNote = "The battery's health is not available from this device."
+    static let notAvailableNote = "The battery's diagnostics are not available from this device."
 
     enum Outcome {
         case read([String: Any])
@@ -153,10 +158,10 @@ enum BatteryDiagnosticsReport {
         if let design = section["designCapacityMAh"] as? Int64, let maximum = section["maximumCapacityMAh"] as? Int64, design > 0 {
             // Tenths, as a decimal, so JSON prints 88.3 and not 88.299999999999997.
             let tenths = (Double(maximum) * 1000 / Double(design)).rounded()
-            section["healthPercent"] = NSDecimalNumber(mantissa: UInt64(tenths), exponent: -1, isNegative: false)
-            section["healthBasis"] = healthBasis
+            section["fullChargeOfDesignPercent"] = NSDecimalNumber(mantissa: UInt64(tenths), exponent: -1, isNegative: false)
+            section["fullChargeOfDesignBasis"] = fullChargeOfDesignBasis
         } else {
-            missing.append("healthPercent")
+            missing.append("fullChargeOfDesignPercent")
         }
         section["notReturned"] = missing
         section["sourceKeys"] = keys

@@ -91,6 +91,11 @@ struct CommandFailure: Error, CustomStringConvertible {
     /// What the CLI prints instead of `description` in the text format: the
     /// argument parser's message with the command's usage line.
     var text: String? = nil
+    /// Set only by `AccessibilityDisplay` when the display's backlight reads
+    /// `off`, as against an awake state it cannot tell: a `--pid` tree is
+    /// refused on the first and goes on after the second. Not printed, and
+    /// not kept by `init(_:wrapping:)`.
+    var displayKnownOff = false
 
     /// An unclassified failure with honest defaults.
     init(description: String) {

@@ -333,8 +333,9 @@ extension ManzaneroCLI {
             Without --pid: on a device the application at the primary display's centre, on a simulator the frontmost application.
 
             With --pid: that process, with no foreground selection or recheck. The display is read once and reported as \
-            display, as without --pid; when that read fails (a physical display that is off) the tree is read all the same, \
-            without display, and displayUnavailable says why.
+            display, as without --pid. A physical display known to be off refuses the tree as without --pid (code \
+            display-off), because an application on a dark device answers no tree; when the read fails or cannot tell \
+            whether the display is awake, the tree is read all the same, without display, and displayUnavailable says why.
 
             A tree of more than --max-nodes nodes (default \(TreeBound.defaultNodes), at most \(TreeBound.maximumNodes)), or deeper \
             than \(TreeBound.maximumDepth) levels, is returned in part: the first nodes in the tree's own order (breadth first, so \
@@ -1100,8 +1101,8 @@ extension ManzaneroCLI {
             not return; nothing is guessed. Status no-battery, with the note "This device has no battery.", is the \
             device's own HasBattery false. Status not-available is an answer that cannot tell: the device refused \
             the domain, or answered it with neither HasBattery nor a level. Storage is the storage command's. The \
-            battery's health (cycle count, capacities, temperature, voltage) is read with diagnostics battery; a read \
-            receipt says so in its more field. A simulator is refused.
+            battery's cycle count, capacities, voltage and current are read with diagnostics battery; a read receipt \
+            says so in its more field. A simulator is refused.
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
@@ -1114,11 +1115,11 @@ extension ManzaneroCLI {
             discussion: """
             Read-only: the device's lockdown domain com.apple.disk_usage alone, read through Apple's MobileDevice \
             framework over the Mac's own remoted; no input is sent. The result gives storage in bytes (totalBytes; \
-            availableBytes, which is the device's AmountDataAvailable, the smaller of its two free-space values; \
-            totalDataAvailableBytes, its TotalDataAvailable; and the other capacity values it returns), each with \
-            the lockdown key it came from, and lists in notReturned every fact the device did not return; nothing \
-            is guessed. Which of the two free-space values Settings shows as available is not confirmed. A domain \
-            the device refuses is a failure (unsupported-operation). A simulator is refused.
+            availableBytes, which is the device's TotalDataAvailable, the free space Settings shows as available; \
+            amountDataAvailableBytes, its AmountDataAvailable, a smaller free-space value; and the other capacity \
+            values it returns), each with the lockdown key it came from, and lists in notReturned every fact the \
+            device did not return; nothing is guessed. A domain the device refuses is a failure \
+            (unsupported-operation). A simulator is refused.
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
@@ -1127,7 +1128,7 @@ extension ManzaneroCLI {
 
     struct Diagnostics: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "diagnostics",
-            abstract: "Read a device's diagnostics: today its battery's health (physical devices).",
+            abstract: "Read a device's diagnostics: today its battery's cycle count, capacities, voltage and current (physical devices).",
             discussion: """
             Read-only, through the device's diagnostics relay (com.apple.mobile.diagnostics_relay), opened by Apple's \
             MobileDevice framework over the Mac's own remoted. That service also restarts, shuts down and sleeps a \
@@ -1139,14 +1140,16 @@ extension ManzaneroCLI {
 
         struct Battery: TargetedCommand {
             static let configuration = CommandConfiguration(commandName: "battery",
-                abstract: "Read the battery's health: cycle count, capacities, temperature, voltage and current.",
+                abstract: "Read the battery's cycle count, capacities, temperature, voltage and current.",
                 discussion: """
                 Sends the diagnostics relay its one request, the IORegistry entry of class IOPMPowerSource, reads the \
                 reply and closes the connection. Status read gives battery: cycleCount; designCapacityMAh, \
-                maximumCapacityMAh and currentCapacityMAh; healthPercent, the maximum over the design capacity, only \
-                when both were returned (healthBasis says so; it is not Settings' figure); temperatureCelsius with \
-                temperatureRaw and the conversion; voltageMV and currentMA; charging, fullyCharged, externalPower and \
-                present as this service says them. sourceKeys names the entry's key for each fact, and notReturned \
+                maximumCapacityMAh and currentCapacityMAh; fullChargeOfDesignPercent, FullChargeCapacity over \
+                DesignCapacity, only when both were returned (fullChargeOfDesignBasis says so); temperatureCelsius \
+                with temperatureRaw and the conversion; voltageMV and currentMA; charging, fullyCharged, \
+                externalPower and present as this service says them. Settings' Battery Health maximum capacity is \
+                Apple's own figure, not in this reply, and can differ from that ratio; a read receipt says so in its \
+                note. sourceKeys names the entry's key for each fact, and notReturned \
                 lists every fact the device did not return; nothing is guessed. Other keys of the entry, identifying \
                 ones such as serial numbers among them, are left out. Status no-battery, with the note "This device has \
                 no battery.", is the entry's own BatteryInstalled false; status not-available is an answer that cannot \

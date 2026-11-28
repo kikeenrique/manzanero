@@ -1,6 +1,6 @@
 # Diagnostics
 
-`diagnostics` reads what a physical device's diagnostics relay reports. It is a group with one subcommand today, `diagnostics battery`, so that other diagnostics can be added later under the same name. Both are read-only and change nothing on the device.
+`diagnostics` reads what a physical device's diagnostics relay reports. It is a group with one subcommand today, `diagnostics battery` (the battery's cycle count, capacities, temperature when returned, voltage and current), so that other diagnostics can be added later under the same name. Both are read-only and change nothing on the device.
 
 ```sh
 manzanero diagnostics battery --device <UDID>
@@ -28,19 +28,21 @@ as an XML property list behind a 4-byte big-endian length. The reply is `Status`
 
 `status` is one of three values, and the command exits 0 with each.
 
-### `read`: the battery's health
+### `read`: the battery's cycle count, capacities, voltage and current
 
 ```json
 {
   "battery": {
-    "charging": false, "currentCapacityMAh": 2088, "currentMA": 2, "cycleCount": 724,
+    "charging": false, "currentCapacityMAh": 2087, "currentMA": 4, "cycleCount": 724,
     "designCapacityMAh": 2392, "externalPower": true, "fullyCharged": true,
-    "healthBasis": "maximumCapacityMAh / designCapacityMAh (FullChargeCapacity / DesignCapacity), as a percentage to one decimal",
-    "healthPercent": 88.3, "maximumCapacityMAh": 2113, "notReturned": ["temperatureRaw", "temperatureCelsius"],
+    "fullChargeOfDesignBasis": "maximumCapacityMAh / designCapacityMAh (FullChargeCapacity / DesignCapacity), as a percentage to one decimal",
+    "fullChargeOfDesignPercent": 88.4, "maximumCapacityMAh": 2114, "notReturned": ["temperatureRaw", "temperatureCelsius"],
     "present": true, "sourceKeys": { "cycleCount": "CycleCount", "designCapacityMAh": "BatteryData.DesignCapacity", "…": "…" },
     "voltageMV": 4378
   },
-  "device": "<UDID>", "operation": "diagnostics-battery", "readOnly": true,
+  "device": "<UDID>",
+  "note": "Settings' Battery Health maximum capacity is Apple's own figure: it is not in this reply and can differ from fullChargeOfDesignPercent, which is only FullChargeCapacity over DesignCapacity.",
+  "operation": "diagnostics-battery", "readOnly": true,
   "request": { "EntryClass": "IOPMPowerSource", "Request": "IORegistry" },
   "route": "mobiledevice-diagnostics-relay", "status": "read"
 }
@@ -52,7 +54,8 @@ as an XML property list behind a 4-byte big-endian length. The reply is `Status`
 | `battery.designCapacityMAh` | `DesignCapacity` | The capacity the battery was designed for, mAh |
 | `battery.maximumCapacityMAh` | `FullChargeCapacity` | What it holds when full now, mAh |
 | `battery.currentCapacityMAh` | `AppleRawCurrentCapacity` | What it holds now, mAh |
-| `battery.healthPercent` | (computed) | `maximumCapacityMAh` over `designCapacityMAh`, to one decimal, only when both were returned; `healthBasis` says so. It is not the figure Settings › Battery shows, which has not been compared |
+| `battery.fullChargeOfDesignPercent` | (computed) | `maximumCapacityMAh` over `designCapacityMAh`, to one decimal, only when both were returned; `fullChargeOfDesignBasis` says so. It is not the maximum capacity Settings › Battery › Battery Health shows ([limits](#limits)) |
+| `note` | | Every `read` receipt: Settings' maximum-capacity figure is Apple's own, is not in this reply, and can differ from the ratio |
 | `battery.temperatureCelsius`, `battery.temperatureRaw` | `Temperature` | The raw value is hundredths of a degree Celsius, so `temperatureCelsius` is it divided by 100; `temperatureConversion` says so |
 | `battery.voltageMV` | `Voltage` | Millivolts |
 | `battery.currentMA` | `InstantAmperage` | Milliamperes; negative while discharging |
@@ -67,10 +70,11 @@ Each key is looked up on the entry first and then in its `BatteryData`, where so
 
 ### `not-available`
 
-`"note": "The battery's health is not available from this device."` with a `reason`: the relay answered a `Status` other than `Success`, the reply had no `Status`, or it had no power-source entry. None of them is read as "no battery". A failed connection is not this: the command fails, with nothing sent.
+`"note": "The battery's diagnostics are not available from this device."` with a `reason`: the relay answered a `Status` other than `Success`, the reply had no `Status`, or it had no power-source entry. None of them is read as "no battery". A failed connection is not this: the command fails, with nothing sent.
 
 ## Limits
 
+- The reply does not carry the maximum capacity Settings shows. On the iPhone 13 mini Settings › Battery › Battery Health showed "Maximum capacity, 93 %" while this command reported 88.3 % (`FullChargeCapacity` 2113 over `DesignCapacity` 2392), and no capacity key of the raw reply gives 93 %: `AppleRawMaxCapacity` 2113, `AbsoluteCapacity` 2126, `NominalChargeCapacity` 2080, `RemainingCapacity` 2088, and `MaxCapacity` and `CurrentCapacity` both 100 ([record](../verification/apps-and-logs.md#which-free-space-value-settings-shows-and-the-batterys-maximum-capacity-2026-11-28)). So the ratio is named for what it is, `fullChargeOfDesignPercent`, the receipt has no field named for health, and its `note` says that Settings' figure can differ.
 - No temperature on the iPhone tried: iOS 27 keeps none on the `IOPMPowerSource` entry. Another entry (`AppleSmartBatteryPack`) carries it, according to a reference project; reading it would be a second fixed request, which is not built.
 - It ran on an iPhone on its cable at 100 %; a discharging device (a negative current), the `no-battery` and `not-available` answers, an Apple TV, an Apple Watch and an iPad have not been read. [Status](../status.md) says where it has run.
 - Whether a locked device answers has not been tried.

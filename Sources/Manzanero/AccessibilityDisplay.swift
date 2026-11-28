@@ -85,7 +85,11 @@ struct AccessibilityDisplay: Equatable, Encodable {
         external = DeviceUIReadiness.isExternal(primary[0])
         focusDriven = external
         guard primary[0]["backlightState"] as? String == "activeOn" || external else {
-            throw CommandFailure(.displayOff, "Primary display is off or its awake state is unknown. Wake/unlock the selected device before foreground AX inspection; no point query sent.", inputSent: .none)
+            var failure = CommandFailure(.displayOff, "Primary display is off or its awake state is unknown. Wake/unlock the selected device before foreground AX inspection; no point query sent.", inputSent: .none)
+            // `off` is known dark, as `readiness` reads it (`displayPower: off`);
+            // any other value is an awake state this read cannot tell.
+            failure.displayKnownOff = primary[0]["backlightState"] as? String == "off"
+            throw failure
         }
         // A phone's display is native portrait; its interface may be turned.
         // An Apple TV's television is taken as it is.

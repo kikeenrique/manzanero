@@ -8,7 +8,7 @@ manzanero battery --device <UDID>
 
 MCP has the same as `read_battery`, with `device` only. It is an observation: it takes no input lease, sends no input, does not touch quarantine, runs while a handoff is pending for the device, and is accepted as a `batch` step. A simulator is refused before anything is contacted (exit 64): it has no battery and no lockdown values. `--dry-run` prints the plan and contacts nothing.
 
-`battery` reports the battery alone. A device's storage capacity and free space are [`storage`](storage.md)'s, over the same route. The battery's health (cycle count, design, maximum and current capacity, temperature, voltage and current) is [`diagnostics battery`](diagnostics.md)'s, read from the device's diagnostics relay; a `read` result says so in its `more` field.
+`battery` reports the battery alone. A device's storage capacity and free space are [`storage`](storage.md)'s, over the same route. The battery's cycle count, design, maximum and current capacity, temperature, voltage and current are [`diagnostics battery`](diagnostics.md)'s, read from the device's diagnostics relay; a `read` result says so in its `more` field. Neither command reports the maximum capacity Settings › Battery › Battery Health shows, which is Apple's own figure ([limits](diagnostics.md#limits)).
 
 ## Where the values come from
 
@@ -30,7 +30,7 @@ The device is found in `remotectl dumpstate` by its hardware UDID; a name or a C
     "sourceKeys": { "charging": "BatteryIsCharging", "level": "BatteryCurrentCapacity", "present": "HasBattery", "…": "…" }
   },
   "device": "<UDID>",
-  "more": "The battery's health (cycle count, capacities, temperature, voltage) is read with diagnostics battery.",
+  "more": "The battery's cycle count, capacities, voltage and current are read with diagnostics battery.",
   "operation": "battery", "readOnly": true, "route": "mobiledevice-lockdown", "status": "read"
 }
 ```
@@ -79,4 +79,4 @@ A failed connection or session is not this: the command fails, as above.
 - On an iPhone it ran on the cable at 100 %; a level below 100 and the phone off its cable have not been read.
 - The `no-battery` and `not-available` answers are unit-tested and have not been seen on a device. An Apple TV is expected to answer `no-battery`, and an Apple Watch to need its link woken first (launch the probe in the same `batch`); neither is refused in code. [Status](../status.md) says where it has run.
 - Whether a locked device answers has not been tried.
-- The battery's health is not `battery`'s: [`diagnostics battery`](diagnostics.md) reads it.
+- The cycle count and capacities are not `battery`'s: [`diagnostics battery`](diagnostics.md) reads them. Settings' maximum-capacity figure is in neither command's answer.

@@ -14,7 +14,7 @@ enum CommandRequest: Sendable, Equatable {
     case battery(BatteryCommand)
     /// `storage`: a device's storage from its lockdown values.
     case storage(StorageCommand)
-    /// `diagnostics battery`: a device's battery health from the one fixed
+    /// `diagnostics battery`: a device's battery facts from the one fixed
     /// read its diagnostics relay is sent (`BatteryDiagnosticsCommand`).
     case batteryDiagnostics(BatteryDiagnosticsCommand)
     /// `web pages`: a simulator's inspectable web pages (`WebPagesCommand`).
