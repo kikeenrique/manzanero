@@ -646,3 +646,36 @@ Each click arrived in the order it was sent, from the probe's log: the indirect 
 What the probe could not see: where on the surface the contact was. UIKit reports an indirect touch from the middle of the screen, whatever its place on the surface, and only its movement after that: a `remote swipe-right` in the same session began at 960,540 and ended at 1920,540, and moved the focus from Button A to Button C. GameController's one controller in the app (category `MFi`, with a micro gamepad) reported no direction-pad change for any click or for the swipe. So on this simulator a click at a point reaches an app as a select with a touch down, and the point itself does not reach any reading the probe has: an app that tells an edge click from a centre click through GameController would see none of these as located. Whether a device's tvOS feeds the micro gamepad from the same touch-pad service is not known; no device was run.
 
 Unit tests cover the sequence's order and timings, cancellation at each point, a failure after the contact is down, an unconfirmed release (which quarantines) and the physical route, which shares the code and has not been run on a device.
+
+## Paths and taps on the remote's touch surface on a simulator (2026-11-28)
+
+`remote gesture <sequence>` and `remote tap` as first built ([guide](../guides/apple-tv.md#remote-touch-surface)), on `manzanero-research-tv-4k` (Apple TV 4K (3rd generation), tvOS 27.2, 24K150), booted for the run and shut down after it, with Xcode 27.2 (27B52). No physical Apple TV received anything. The [tvOS probe](../internals/probe-app.md#where-on-the-touch-surface) was in front throughout and unchanged; the focus was read from a fresh tree before the first command and from each command's `--report-focus` after it. The probe's readout keeps only a touch's start and last place, so each path's shape was read from the probe's own log (category `surface`, one line per UIKit touch event, read with `simctl spawn <UUID> log show --info`). Every command was dispatched and exited 0, and the probe counted no press for any of them: no select.
+
+Points are on the surface, 0...1 from its top-left corner; times are the frames' own; the movement is in the window's points, from the first event to the last.
+
+| Sent | Reports | UIKit: start → end, events | Focus before → after |
+| --- | --- | --- | --- |
+| `tap` (centre, 80 ms) | 5 | began and ended at 960,540, 28 ms apart; no move | Button A → Button A |
+| `tap --at 0 0` (top-left corner) | 5 | began and ended at 960,540, 66 ms apart; no move | Button A → Button A |
+| right, 0.2,0.5 → 0.8,0.5 in 400 ms | 22 | 960,540 → 2112,540 (+1152, 0), 19 moves, y unchanged | Button A → row 1 (into the list) |
+| down, 0.5,0.2 → 0.5,0.8 in 400 ms | 22 | 1546,93 → 1546,1245 (0, +1152), 19 moves | row 1 → row 5 |
+| diagonal, 0.2,0.2 → 0.8,0.8 in 400 ms | 22 | 1544,413 → 2696,1565 (+1152, +1152), 20 moves, each step +57 or +58 on both axes | row 5 → row 5 |
+| L, 0.2,0.2 → 0.7,0.2 at 300 ms → 0.7,0.8 at 600 ms | 32 | 1544,413 → 2504,413 (+960, x only, 15 moves), then → 2504,1565 (+1152, y only, 15 moves) | row 5 → row 9 |
+| square, 0.3,0.3 → 0.7,0.3 → 0.7,0.7 → 0.3,0.7 → 0.3,0.3, 250 ms a side | 54 | 1546,687 → right +768 → down +768 → left −768 → up −768, ended at 1546,687, its start; 52 moves | row 9 → row 9 |
+| right, 0.2 → 0.8 in 1500 ms (slow) | 77 | 1546,527 → 2698,527 (+1152), 75 moves over 1.50 s | row 9 → row 9 (the list's right edge) |
+| right, 0.2 → 0.8 in 100 ms (fast) | 7 | 1546,527 → 2698,527 (+1152), 5 moves over 0.10 s | row 9 → row 9 |
+| `remote swipe-right` (for comparison) | 22 | 1546,527 → 2506,527 (+960), 20 moves | row 9 → row 9 |
+| down, 0.5,0.3 → 0.5,0.7 in 1500 ms (slow) | 77 | 1546,527 → 1546,1295 (+768), over 1.48 s | row 9 → row 11 |
+| down, 0.5,0.3 → 0.5,0.7 in 100 ms (fast) | 7 | 1546,687 → 1546,1455 (+768), over 0.11 s | row 11 → row 14 |
+| `remote swipe-down` (for comparison) | 22 | 1548,687 → 1548,1647 (+960) | row 14 → row 17 |
+| up, 0.5,0.8 → 0.5,0.2 in 400 ms | 22 | 1548,687 → 1548,−465 (−1152) | row 17 → row 13 |
+| left, 0.8,0.5 → 0.2,0.5 in 400 ms | 22 | 1550,367 → 398,367 (−1152) | row 13 → the text field (out of the list) |
+
+What it shows:
+
+- **The shape arrives whole.** Direction, extent and the order of the turns were what was sent: the L moved along x alone and then along y alone, the diagonal moved both at once, and the square went right, down, left and up and ended exactly at its start. Slow and fast versions of one path covered the same distance; only the number of events differed (75 against 5).
+- **Extent maps at 1920 points per surface, on both axes.** A share s of the surface moved the touch s × 1920 points, sideways and vertically alike (0.6 → 1152, 0.5 → 960, 0.4 → 768): the surface is read as a square, although the screen is 1920 by 1080.
+- **Where a touch starts is not the surface's point.** With the focus on Button A (centred at about 468,113) every touch began at 960,540, the screen's middle, as the click run had seen; once the focus was in the list, each began at the focused row's centre (row 1's at 1546,93, row 5's at 1544,413). Neither depends on where on the surface the contact went down: the two taps at the centre and at a corner both read 960,540.
+- **The focus follows the movement, as with a swipe.** A path into the list from the buttons entered it; a vertical path moved the focus by rows, more for a longer or quicker one (0.4 of the surface: 2 rows in 1.5 s, 3 rows in 0.1 s; 0.6 in 0.4 s: 4 rows; the 0.5 swipe-down: 3 rows); a sideways path at the list's right edge moved nothing, and one to the left left the list for the text field. A diagonal and the closed square left the focus where it was; the L moved it by its vertical leg. A tap moved nothing.
+
+Unit tests cover the schedule (first frame down, every frame's point, the points between them, the lift), a tap's schedule, the one-contact refusal, gesture's own limits, the dry-run plans, the parser, the MCP mapping, cancellation in the middle of a path, an unknown outcome that quarantines, the refusals on other families, the physical route (built on the swipes' call, not run on a device) and the swipes' unchanged bytes.

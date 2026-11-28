@@ -91,6 +91,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | The Siri Remote: eight buttons, held keys, swipes, the focus in a receipt (`remote`) ([guide](guides/apple-tv.md#siri-remote-apple-tv)) | Apple TV 4K, simulators |
 | Sleep and wake as checked sequences (`remote sleep`, `remote wake`) ([guide](guides/apple-tv.md#sleep-and-wake)) | Apple TV 4K |
 | A click at a point of the remote's touch surface, a contact held there while select is pressed (`remote select --at`) ([guide](guides/apple-tv.md#remote-touch-surface)) | An Apple TV simulator |
+| One finger along a caller's path on the remote's touch surface, and a tap with no click (`remote gesture`, `remote tap`) ([guide](guides/apple-tv.md#remote-touch-surface)) | An Apple TV simulator |
 | Seeking in Apple's player (`scrub`) ([guide](guides/apple-tv.md#seeking-in-apples-player)) | Apple TV 4K, a simulator |
 | The Digital Crown (`crown`) ([guide](guides/apple-watch.md#digital-crown-and-side-button-apple-watch)) | Apple Watch, simulators |
 | Fold, unfold, the hinge angle and the displays (`fold`, `unfold`, `hinge`, `displays`) ([guide](guides/iphone-duo.md#fold-iphone-duo)) | iPhone Duo simulator |
@@ -143,7 +144,7 @@ Results go in [verification](verification/readme.md); a run leaves this list onc
 
 On other devices, each only when the human owner names it:
 
-- The Apple TV 4K, inside the tvOS probe: `remote select --at` at the centre and the four edges, built on 2026-11-28 and run only on a simulator, where no reading of the probe saw the point; whether a device's GameController direction pad does is the question.
+- The Apple TV 4K, inside the tvOS probe: `remote select --at` at the centre and the four edges, built on 2026-11-28 and run only on a simulator, where no reading of the probe saw the point; whether a device's GameController direction pad does is the question. Also `remote gesture` (a straight path, an L, a closed square, a slow and a fast one) and `remote tap`, built the same day on the swipes' call and run only on a simulator: whether the device draws the path's shape and moves the focus as its swipes do.
 
 - An iPad, inside the probe: `settings --hardware-keyboard`, which only the iPhone 13 mini has run, and multitasking and windowed apps, whose window places the physical route does not read.
 - An Apple Watch that offers handwriting instead of keys: `type`.
