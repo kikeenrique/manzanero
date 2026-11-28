@@ -18,6 +18,9 @@ struct NativeGestureSequence {
     let times: [Int]
     let reports: [[UInt8]]
     let contactCount: Int
+    /// The validated frames as given, before any transform: the remote's
+    /// touch surface draws its own schedule from them (`RemoteTouchPath`).
+    let frames: [Frame]
 
     init(json: String, transform: (Double, Double) -> (Double, Double) = { ($0, $1) }) throws {
         guard (1...65536).contains(json.utf8.count) else {
@@ -56,6 +59,7 @@ struct NativeGestureSequence {
             throw CommandFailure.usage("Gesture contact IDs must form a contiguous set starting at zero across the sequence.")
         }
         contactCount = identities.count
+        self.frames = frames
         times = frames.map(\.ms)
         var positions = Array(repeating: [0, 0], count: contactCount)
         reports = try frames.map { frame in

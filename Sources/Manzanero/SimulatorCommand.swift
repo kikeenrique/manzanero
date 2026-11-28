@@ -200,7 +200,7 @@ struct SimulatorInput: Sendable, Equatable {
                 let (_, route, hold) = try AppleTVRemote.parse(operands)
                 plan.merge(AppleTVRemote.describe(route)) { $1 }
                 plan["family"] = "Refused unless CoreSimulator reports the Apple TV product family."
-                plan["holdMilliseconds"] = hold / 1000
+                if case .path = route {} else { plan["holdMilliseconds"] = hold / 1000 }
                 service = AppleTVRemote.describe(route)["service"] as! String
             case "button":
                 service = "com.apple.coredevice.feature.remote.hid.button"
@@ -219,6 +219,9 @@ struct SimulatorInput: Sendable, Equatable {
             plan["execution"] = "In-process host XPC to the simulator's dtuhidd (\(service)): readiness barrier, the physical Indigo \(service.hasSuffix(".button") ? "button press" : service.hasSuffix(".scroll") ? "scroll events" : service.hasSuffix("universalhidservice") ? "touch reports to a touch-pad service created for this call" : "keyboard schedule") with release on stop, completion barrier and a short drain before disconnect. No clipboard, helper executable or automatic replay."
             if operation == "remote", case .click = try AppleTVRemote.parse(operands).route {
                 plan["execution"] = "In-process host XPC to the simulator's dtuhidd: " + RemoteClick.execution
+            }
+            if operation == "remote", case .path = try AppleTVRemote.parse(operands).route {
+                plan["execution"] = "In-process host XPC to the simulator's dtuhidd: " + RemoteTouchPath.execution
             }
         }
         return plan

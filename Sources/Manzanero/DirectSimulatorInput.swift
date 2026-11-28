@@ -125,6 +125,10 @@ enum DirectSimulatorInput {
                 let frames = AppleTVRemote.swipeFrames(dx: dx, dy: dy, shape: shape)
                 try environment.remoteTouch(input.device, frames.times, frames.reports.flatMap { $0 })
                 result["frameCount"] = frames.times.count
+            case .path(let path):
+                // The swipes' call with the path's reports.
+                try environment.remoteTouch(input.device, path.times, path.flatReports)
+                result["frameCount"] = path.times.count
             case .click(let click):
                 // The contact on its own connection and thread, select on the
                 // keyboard service's, as a plain select is sent.

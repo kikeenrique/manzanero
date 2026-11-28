@@ -19,7 +19,16 @@ enum AppleTVRemote {
         /// one contact is held at a point of that touch-pad service
         /// (`RemoteClick`).
         case click(RemoteClick)
+        /// `gesture <sequence>` and `tap`: one contact along a caller's path
+        /// on the swipes' touch-pad service, by the swipes' scheduled call
+        /// (`RemoteTouchPath`). Nothing is pressed on the select key.
+        case path(RemoteTouchPath)
     }
+
+    /// Every first word `remote` takes: the buttons, swipes and power
+    /// sequences of `names`, and the touch surface's `gesture` and `tap`,
+    /// which take a sequence or a point rather than being one press.
+    static let forms = names + RemoteTouchPath.names
 
     /// How far a swipe goes, as a share of the surface, and how long it
     /// takes. The finger starts half the travel before the centre and ends
@@ -55,14 +64,30 @@ enum AppleTVRemote {
         func position(_ progress: Double) -> [Int] {
             [dx, dy].map { Int(((0.5 + $0 * shape.travel * (progress - 0.5)) * 65535).rounded()) }
         }
-        var times: [UInt64] = [], reports: [[UInt8]] = []
-        for step in 0...moves {
-            times.append(UInt64(step) * swipeFrameMilliseconds * 1_000_000)
-            reports.append(NativeTouchFrames.report(positions: [position(Double(step) / Double(moves))], active: [0]))
+        let points: [TouchPadPoint] = (0...moves).map {
+            TouchPadPoint(nanoseconds: UInt64($0) * swipeFrameMilliseconds * 1_000_000, position: position(Double($0) / Double(moves)))
         }
-        times.append(UInt64(moves + 1) * swipeFrameMilliseconds * 1_000_000)
-        reports.append(NativeTouchFrames.report(positions: [position(1)], active: []))
-        return (times, reports)
+        return touchPadFrames(points + [TouchPadPoint(nanoseconds: UInt64(moves + 1) * swipeFrameMilliseconds * 1_000_000, position: nil)])
+    }
+
+    /// One point of a single contact on the remote's touch pad: its time from
+    /// the first and its place in the pad's 16-bit space, or nil where the
+    /// contact is up (lifted at its last place).
+    struct TouchPadPoint: Equatable {
+        var nanoseconds: UInt64
+        var position: [Int]?
+    }
+
+    /// The touch pad's complete-state reports for one contact along points
+    /// already sampled: a swipe's straight line, or a caller's path
+    /// (`RemoteTouchPath`). The first point must have a place.
+    static func touchPadFrames(_ points: [TouchPadPoint]) -> (times: [UInt64], reports: [[UInt8]]) {
+        var last = points.first?.position ?? [0, 0]
+        let reports = points.map { point in
+            if let position = point.position { last = position }
+            return NativeTouchFrames.report(positions: [last], active: point.position == nil ? [] : [0])
+        }
+        return (points.map(\.nanoseconds), reports)
     }
     /// The remote's button hold, as for the phone's buttons.
     static let holdMicroseconds: UInt32 = 80_000
@@ -89,6 +114,10 @@ enum AppleTVRemote {
         // Sleep and wake are a physical Apple TV's (`AppleTVPower`), which
         // takes them before this is reached.
         if AppleTVPower.handles(operands) { throw CommandFailure.unsupported(AppleTVPower.simulatorRefusal) }
+        // A path or a tap carries its own operands and options.
+        if let first = operands.first, RemoteTouchPath.names.contains(first) {
+            return (first, .path(try RemoteTouchPath(operands)), holdMicroseconds)
+        }
         // `--at <x> <y>` is the one option with two values; the rest come in pairs.
         var operands = operands
         var click: RemoteClick?
@@ -138,7 +167,7 @@ enum AppleTVRemote {
     static let secondsRange = 0.04...2.0
     static let shapeUsage = "remote \(travelOption) takes a share of the touch surface in 0.05...0.9 and \(secondsOption) seconds in 0.04...2, for a swipe only; no input sent."
 
-    static let usage = "Remote buttons: select, menu, home, play-pause, up, down, left, right, and swipe-up, swipe-down, swipe-left, swipe-right; select --at <x> <y> clicks at a point of the touch surface; sleep and wake on a physical Apple TV; no input sent."
+    static let usage = "Remote buttons: select, menu, home, play-pause, up, down, left, right, and swipe-up, swipe-down, swipe-left, swipe-right; select --at <x> <y> clicks at a point of the touch surface; gesture <sequence> draws one contact along a path on it and tap [--at <x> <y>] touches it; sleep and wake on a physical Apple TV; no input sent."
 
     static func describe(_ route: Route) -> [String: Any] {
         switch route {
@@ -150,6 +179,8 @@ enum AppleTVRemote {
         case .click(let click):
             ["service": "com.apple.coredevice.feature.remote.universalhidservice", "usagePage": 13, "usage": 5,
              "click": click.json, "select": describe(.key(RemoteClick.selectUsage))]
+        case .path(let path):
+            ["service": "com.apple.coredevice.feature.remote.universalhidservice", "usagePage": 13, "usage": 5, path.kind: path.json]
         }
     }
 
@@ -207,6 +238,8 @@ enum AppleTVRemote {
     /// one key up that far apart, as on a simulator.
     static func parsePhysical(_ operands: [String]) throws -> (name: String, route: Route, held: UInt32?) {
         let parsed = try parse(operands)
+        // A path's --hold is its tap's, not a held key.
+        if case .path = parsed.route { return (parsed.name, parsed.route, nil) }
         guard var route = physicalRoutes[parsed.name] else { throw CommandFailure.usage(usage) }
         switch parsed.route {
         case .swipe, .click: route = parsed.route
@@ -234,6 +267,9 @@ enum AppleTVRemote {
             "execution": "Read the device's details; only if they say it is an Apple TV, send one press in process over Apple CoreDevice/RemoteXPC, or for a swipe create a touch-pad service on the device's Universal HID service and send it one finger's reports. No helper executable, no retry."]) { $1 }
         if case .click = route {
             plan["execution"] = "Read the device's details; only if they say it is an Apple TV, " + RemoteClick.execution
+        }
+        if case .path = route {
+            plan["execution"] = "Read the device's details; only if they say it is an Apple TV, " + RemoteTouchPath.execution
         }
         return plan
     }
@@ -267,6 +303,9 @@ enum AppleTVRemote {
         case .swipe(let dx, let dy, let shape):
             let frames = swipeFrames(dx: dx, dy: dy, shape: shape)
             try swipe(.init(uuid: identity.uuid, version: identity.version, times: frames.times, reports: frames.reports.flatMap { $0 }))
+        case .path(let path):
+            // The swipes' call with the path's reports.
+            try swipe(.init(uuid: identity.uuid, version: identity.version, times: path.times, reports: path.flatReports))
         case .click(let click):
             let usage = RemoteClick.selectUsage
             clicked = try click.perform(
@@ -286,7 +325,7 @@ enum AppleTVRemote {
         return try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys])
     }
 
-    static let touchRefusal = "Apple TV has no touch screen; move focus and select with remote (up, down, left, right, select, menu, home, play-pause). No input sent."
+    static let touchRefusal = "Apple TV has no touch screen; move focus and select with remote (up, down, left, right, select, menu, home, play-pause), and draw on the remote's touch surface with remote gesture <sequence> or remote tap. No input sent."
 
     /// Family checks for simulator input, made after the read-only lookup and
     /// before any input: touch is refused on Apple TV, and the remote is
