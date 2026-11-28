@@ -349,6 +349,30 @@ struct BuildRunDeadlineTests {
         #expect(BuildRunCommand.progressLine(log: driver, elapsed: 3) == "build-run: 3 s, 1 steps, now SwiftCompile A.swift")
     }
 
+    /// `build-run` owns xcodebuild, so it runs under the signal scope, and a
+    /// build stopped by an interrupt ends the command as a cancellation:
+    /// nothing is deployed, and a log that happens to name a signing error
+    /// is not turned into a failure with a likely cause.
+    @Test func anInterruptedBuildIsACancellationAndNeverDeploys() throws {
+        let parsed = try CLI.invocation(["build-run", "A.xcodeproj", "A", "--simulator", device]).request
+        #expect(parsed.signalContext == "build and run" && !parsed.isReadOnly)
+        let tests = BuildRunCommandTests()
+        try tests.fixture { directory in
+            try tests.writeApp(directory)
+            var runCount = 0
+            #expect(throws: CancellationError.self) {
+                try tests.request().execute(directory: directory, run: { _ in
+                    runCount += 1
+                    return try tests.settings(directory: directory)
+                }, build: { _, log in
+                    try Data("error: No profiles for 'org.example.build-run' were found".utf8).write(to: log)
+                    throw CancellationError()
+                })
+            }
+            #expect(runCount == 1)
+        }
+    }
+
     @Test func theDeadlineIsCheckedBeforeAnyBuildAndReachesMCP() throws {
         let built = try BuildRunCommand(physical: false, device: device, project: "A.xcodeproj", scheme: "A", configuration: nil, appTarget: nil, buildTimeout: "600")
         #expect(built.buildTimeoutSeconds == 600)

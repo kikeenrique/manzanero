@@ -254,6 +254,8 @@ struct BuildRunCommand: Sendable, Equatable {
             do {
                 try build(buildArguments(directory: directory), log)
             } catch {
+                // An interrupt stopped the build: the log so far is no failure to explain.
+                if error is CancellationError { throw error }
                 // Keep the raw failure (including its log path) and add likely causes when the log names them.
                 guard let data = try? Data(contentsOf: log) else { throw error }
                 let findings = failureFindings(log: String(decoding: data, as: UTF8.self))

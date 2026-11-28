@@ -200,6 +200,11 @@ extension CommandRequest {
         // It owns a session to a page: an interrupt closes it
         // (`_rpc_forwardDidClose:`) before the process exits.
         case .webRead: "web inspector session"
+        // It owns xcodebuild. Outside the scope an interrupt ended the tool
+        // at once and left xcodebuild building to its end (2026-11-28);
+        // inside it the build is stopped, and a step already sent to the
+        // device finishes before the command ends.
+        case .buildRun: "build and run"
         default: nil
         }
     }

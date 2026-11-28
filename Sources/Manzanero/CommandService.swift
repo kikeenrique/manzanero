@@ -1182,7 +1182,11 @@ actor CommandService {
                 command = try command.resolvingDestination(details: details ?? Data())
             }
             return CommandOutput(data: try command.execute(directory: directory, run: {
-                try runner.run($0.arguments, executable: $0.executable)
+                // An interrupt (`CommandRequest.signalContext`) ends the
+                // command between its steps: an install under way finishes,
+                // and the launch after it is not sent.
+                try Task.checkCancellation()
+                return try runner.run($0.arguments, executable: $0.executable)
             }, build: { arguments, log in
                 try runner.build(arguments, log: log, timeout: command.buildTimeoutSeconds.map(Double.init),
                                  progressInterval: BuildRunCommand.progressSeconds) { data, elapsed in
