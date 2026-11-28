@@ -1,4 +1,5 @@
 import Foundation
+import MCP
 import Testing
 @testable import Manzanero
 
@@ -94,6 +95,102 @@ struct DeviceCommandsTests {
         guard case .tool(let tool) = parsed else { Issue.record("launch is not a tool request"); return }
         #expect(tool.command == (try DeviceCommand.launch(physical: true, device: "fixture-phone", bundle: "com.example.app",
             options: LaunchOptions(arguments: ["-x", "--y"], environment: ["A=1"], language: "es", relaunch: true))))
+    }
+
+    @Test func launchWaitsForTheFrontOnlyWhenAsked() throws {
+        let simulator = "11111111-2222-3333-4444-555555555555"
+        guard case .tool(let plain) = try request(["launch", "a.b", "--simulator", simulator]) else { Issue.record("not a tool"); return }
+        #expect(plain.waitFront == nil && plain.launchBundle == "a.b")
+        guard case .tool(let waiting) = try request(["launch", "a.b", "--wait-front", "--simulator", simulator]) else { Issue.record("not a tool"); return }
+        #expect(waiting.waitFront == (try LaunchFront(seconds: nil)) && waiting.waitFront?.seconds == 10)
+        // The launch itself plans as without the option.
+        #expect(waiting.command == plain.command)
+        guard case .tool(let longer) = try request(["launch", "a.b", "--wait-front", "--wait-front-seconds", "60", "--simulator", simulator]) else { Issue.record("not a tool"); return }
+        #expect(longer.waitFront?.seconds == 60)
+        for bad in [["launch", "a.b", "--wait-front", "--wait-front-seconds", "0.5", "--simulator", simulator],
+                    ["launch", "a.b", "--wait-front", "--wait-front-seconds", "61", "--simulator", simulator],
+                    ["launch", "a.b", "--wait-front-seconds", "5", "--simulator", simulator]] {
+            let failure = try #require(throws: CommandFailure.self) { try request(bad) }
+            #expect(failure.code == .usage && failure.inputSent == .none, "\(bad)")
+        }
+        // MCP app_action takes the same, and a batch step parses it.
+        let tool = try #require(MCPTools.definitions.first { $0.name == "app_action" })
+        let arguments = try tool.command(["platform": "simulator", "device": .string(simulator), "operation": "launch", "value": "a.b",
+                                          "wait_front": true, "wait_front_seconds": 5])
+        #expect(arguments == ["launch", "--simulator=\(simulator)", "--wait-front", "--wait-front-seconds=5", "a.b"])
+        #expect(tool.answerExitCodes == [0, 124])
+        let batch = try BatchCommand(target: Target(platform: .simulator, identifier: simulator), steps: [["launch", "a.b", "--wait-front"], ["tree"]])
+        guard case .tool(let step) = batch.requests[0] else { Issue.record("not a tool"); return }
+        #expect(step.waitFront?.seconds == 10)
+    }
+
+    @Test func aLaunchWithoutTheWaitSaysTheAppMayNotBeInFrontYet() throws {
+        let text = String(decoding: LaunchFront.noted(Data("a.b: 4242\n".utf8)), as: UTF8.self)
+        #expect(text == "a.b: 4242\nnote: \(LaunchFront.note)\n")
+        let json = try #require(JSONSerialization.jsonObject(with: LaunchFront.noted(Data(#"{"info":{"outcome":"success"},"result":{"process":{"processIdentifier":7}}}"#.utf8))) as? [String: Any])
+        #expect(json["note"] as? String == LaunchFront.note && (json["result"] as? [String: Any]) != nil)
+        // The note states the limit and the option, and names no device.
+        #expect(LaunchFront.note.contains("--wait-front") && !LaunchFront.note.contains("iPhone") && !LaunchFront.note.contains("simulator"))
+        #expect(LaunchFront.launchedPID(Data("a.b: 4242\n".utf8), bundle: "a.b") == 4242)
+        #expect(LaunchFront.launchedPID(Data(#"{"result":{"process":{"processIdentifier":7}}}"#.utf8), bundle: "a.b") == 7)
+        #expect(LaunchFront.launchedPID(Data("other: 1\n".utf8), bundle: "a.b") == nil)
+    }
+
+    /// A clock whose sleeps end at once at their deadline: the wait's bound
+    /// is reached by its own polls, with no wall-clock time.
+    final class SteppingClock: Clock, @unchecked Sendable {
+        private let lock = NSLock()
+        private var offset: Duration = .zero
+        var now: ManualTestClock.Instant { lock.withLock { ManualTestClock.Instant(offset: offset) } }
+        var minimumResolution: Duration { .zero }
+        func sleep(until deadline: ManualTestClock.Instant, tolerance: Duration?) async throws {
+            lock.withLock { offset = max(offset, deadline.offset) }
+        }
+    }
+
+    private func frontWait(_ looks: [Result<LaunchFront.Look, CommandFailure>], seconds: String? = "2",
+                           launch: String = "a.b: 4242\n") async throws -> (output: CommandOutput, receipt: [String: Any], calls: Int) {
+        var remaining = looks, calls = 0
+        let output = try await LaunchFront(seconds: seconds).run(launch: Data(launch.utf8), platform: .simulator, device: "D", bundle: "a.b", look: { pid in
+            #expect(pid == 4242)
+            calls += 1
+            let next = remaining.count > 1 ? remaining.removeFirst() : remaining[0]
+            return try next.get()
+        }, clock: SteppingClock())
+        return (output, try #require(JSONSerialization.jsonObject(with: output.data) as? [String: Any]), calls)
+    }
+
+    @Test func theFrontWaitReportsWhetherAndWhenTheAppCameToTheFront() async throws {
+        let springBoard = LaunchFront.Look(pid: 100, selection: "frontmost-or-centre-hit", inFront: false)
+        let probe = LaunchFront.Look(pid: 4242, selection: "frontmost-or-centre-hit", inFront: true)
+        // In front at the first look.
+        let atOnce = try await frontWait([.success(probe)])
+        #expect(atOnce.output.exitCode == 0 && atOnce.receipt["status"] as? String == "in-front" && atOnce.calls == 1)
+        let front = try #require(atOnce.receipt["front"] as? [String: Any])
+        #expect(front["inFront"] as? Bool == true && front["polls"] as? Int == 1 && front["elapsedSeconds"] as? Double == 0)
+        #expect(atOnce.receipt["pid"] as? Int == 4242 && atOnce.receipt["launch"] as? String == "a.b: 4242\n")
+        // After two looks at another process, half a second apart.
+        let later = try await frontWait([.success(springBoard), .success(springBoard), .success(probe)])
+        let laterFront = try #require(later.receipt["front"] as? [String: Any])
+        #expect(later.output.exitCode == 0 && laterFront["polls"] as? Int == 3 && laterFront["elapsedSeconds"] as? Double == 1)
+        #expect(laterFront["processesObserved"] as? [Int] == [100, 4242])
+        // Never: the bound ends it as wait's timeout does, the app launched.
+        let never = try await frontWait([.success(springBoard)])
+        let neverFront = try #require(never.receipt["front"] as? [String: Any])
+        #expect(never.output.exitCode == 124 && never.receipt["status"] as? String == "timed-out")
+        #expect(neverFront["inFront"] as? Bool == false && neverFront["elapsedSeconds"] as? Double == 2 && neverFront["polls"] as? Int == 5)
+        #expect((neverFront["reason"] as? String)?.contains("The app was launched.") == true)
+    }
+
+    @Test func aFrontWaitThatCannotLookSaysSoWithoutFailingTheLaunch() async throws {
+        let refused = CommandFailure(.deviceNotReady, "The tool's own tunnel is unavailable.", inputSent: .none)
+        let unknown = try await frontWait([.failure(refused)])
+        #expect(unknown.output.exitCode == 1 && unknown.receipt["status"] as? String == "front-unknown" && unknown.calls == 1)
+        let front = try #require(unknown.receipt["front"] as? [String: Any])
+        #expect((front["reason"] as? String)?.hasSuffix(refused.description) == true && front["inFront"] as? Bool == false)
+        // No process ID in the launch's output: nothing to look for.
+        let noPID = try await frontWait([.failure(refused)], launch: "")
+        #expect(noPID.output.exitCode == 1 && noPID.calls == 0 && noPID.receipt["pid"] is NSNull)
     }
 
     @Test func physicalTerminateByBundleResolvesItsOneProcess() throws {

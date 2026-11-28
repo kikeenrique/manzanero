@@ -215,7 +215,8 @@ enum DirectPhysicalAccessibility {
                 bytes = try await wait.execute(device: input.device, resolved: identity.uuid, session: session,
                                                display: display, clock: ContinuousClock())
             }
-            else { bytes = try capture(device: input.device, resolved: identity.uuid, pid: pid, maxNodes: maxNodes, session: session, display: display) }
+            else { bytes = try capture(device: input.device, resolved: identity.uuid, pid: pid, maxNodes: maxNodes, session: session, display: display,
+                                       frontOf: TreeBound.frontOf(input.operands)) }
             directory?.close()
             let release = assertion.close()
             if action != nil || setValue != nil, Task.isCancelled {
@@ -297,8 +298,13 @@ enum DirectPhysicalAccessibility {
     /// The tree of one application. With `maxNodes` (`tree --max-nodes`) a
     /// larger tree is returned in part and marked `truncated`; without it,
     /// as the commands that look an element up in it read it, whole or refused.
+    /// `frontOf`, `launch --wait-front`'s look: select the foreground process
+    /// exactly as a tree without `--pid` does, say whether it is that
+    /// launched process, and read nothing more, except the snapshot's root
+    /// when the selection may be a process the launched one hosts.
     static func capture(device: String, resolved: String, pid: Int32?, maxNodes: Int? = nil, session: any AccessibilityExchange,
-                        display: () throws -> AccessibilityDisplay = { throw NoDisplayQuery() }, readFocus: Bool = false) throws -> Data {
+                        display: () throws -> AccessibilityDisplay = { throw NoDisplayQuery() }, readFocus: Bool = false,
+                        frontOf: Int32? = nil) throws -> Data {
         defer { session.close() }
         let platform = session.platform
         // The step a failure happened in, named as `press` and `wait` name
@@ -306,6 +312,7 @@ enum DirectPhysicalAccessibility {
         var stage: String?
         do {
             if let pid, pid <= 0 { throw CommandFailure.usage("Application PID must be positive.") }
+            if frontOf != nil, pid != nil { throw CommandFailure.usage("A front check selects the foreground process; it takes no PID.") }
             // Read Apple display geometry before subscribing, then bracket the
             // tree with centre-process and geometry rechecks. No action is sent.
             let selectedDisplay: AccessibilityDisplay?
@@ -342,6 +349,10 @@ enum DirectPhysicalAccessibility {
             else if let selectedDisplay {
                 selectedPID = try session.foregroundProcess(selectedDisplay).pid
             } else { throw CommandFailure(.internal, "Missing AX selection.", inputSent: .none) }
+            let selection = pid != nil ? "explicit-pid" : selectedDisplay?.external == true ? "frontmost" : platform.selection
+            if let launched = frontOf {
+                return try front(launched: launched, selected: selectedPID, selection: selection, session: session, stage: &stage)
+            }
             stage = "application"
             let root = try session.application(pid: selectedPID)
             stage = "snapshot"
@@ -374,7 +385,7 @@ enum DirectPhysicalAccessibility {
             let cleanup = Cleanup(session.close())
             try Task.checkCancellation()
             return try JSONEncoder().encode(Observation(platform: platform, device: device, resolvedCoreDeviceUUID: resolved,
-                application: Application(pid: selectedPID, selection: pid != nil ? "explicit-pid" : selectedDisplay?.external == true ? "frontmost" : platform.selection),
+                application: Application(pid: selectedPID, selection: selection),
                 display: reportedDisplay, displayUnavailable: displayUnavailable, nodes: nodes, maxNodes: maxNodes,
                 truncation: bounded.truncation, cleanup: cleanup))
         } catch {
@@ -389,6 +400,33 @@ enum DirectPhysicalAccessibility {
     /// What `capture` is given when its caller has no display query (unit
     /// tests): a foreground tree refuses, a `--pid` tree reports no display.
     struct NoDisplayQuery: Error {}
+
+    /// One front check's answer. The selected process is the launched one,
+    /// or, where the selection can land on a process another one shows (a
+    /// device's display-centre hit, a simulator's centre hit when it reports
+    /// no frontmost application), a process whose snapshot is rooted at the
+    /// launched process's remote element: the tree's hosted-process rule.
+    private static func front(launched: Int32, selected: Int32, selection: String, session: any AccessibilityExchange,
+                              stage: inout String?) throws -> Data {
+        var hostedBy: Int32?
+        let byHit = session.platform.backend == AccessibilityPlatform.physical.backend
+            || (session as? SimulatorAccessibilitySession)?.selections.last == "centre-hit"
+        if selected != launched, byHit {
+            stage = "application"
+            let root = try session.application(pid: selected)
+            stage = "snapshot"
+            let nodes = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, maxNodes: 1, truncating: true).nodes
+            if let host = nodes.first, host.externalProcessReference == true, host.processIdentifier == launched { hostedBy = launched }
+        }
+        try Task.checkCancellation()
+        let cleanup = Cleanup(session.close())
+        var front: [String: Any] = ["launchedPid": Int(launched), "inFront": selected == launched || hostedBy != nil]
+        if let hostedBy { front["hostedBy"] = Int(hostedBy) }
+        let result: [String: Any] = ["backend": session.platform.backend, "operation": "front-check", "readOnly": true,
+            "application": ["pid": Int(selected), "selection": selection], "front": front,
+            "cleanup": try JSONSerialization.jsonObject(with: JSONEncoder().encode(cleanup))]
+        return try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
+    }
 
     /// The application's focused element (attribute 19), or nil when it
     /// answers with none. One read-only request.

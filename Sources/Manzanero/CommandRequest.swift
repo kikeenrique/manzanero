@@ -89,14 +89,22 @@ struct DeviceOperation: Sendable, Equatable {
         self.operation = operation
         command = try DeviceCommand.plan(physical: target.platform == .physical, device: target.identifier, operation: operation, operands: operands)
         if command.arguments.contains(DeviceCommand.resolvedPIDPlaceholder) { bundleToResolve = operands.first }
+        if operation == "launch" { launchBundle = operands.first }
     }
 
-    /// `launch` with arguments, environment, language, locale or a relaunch.
-    init(_ target: Target, launch bundle: String, options: LaunchOptions) throws {
+    /// `launch`: the bundle it launches, and `--wait-front`'s bound when given.
+    private(set) var launchBundle: String?
+    private(set) var waitFront: LaunchFront?
+
+    /// `launch` with arguments, environment, language, locale, a relaunch
+    /// or a wait until the app is in front.
+    init(_ target: Target, launch bundle: String, options: LaunchOptions, waitFront: LaunchFront? = nil) throws {
         platform = target.platform
         device = target.identifier
         operation = "launch"
         command = try DeviceCommand.launch(physical: target.platform == .physical, device: target.identifier, bundle: bundle, options: options)
+        launchBundle = bundle
+        self.waitFront = waitFront
     }
 
 

@@ -62,7 +62,7 @@ struct SimulatorInput: Sendable, Equatable {
         switch operation {
         case "tree":
             let tree = try TreeBound.parse(operands, subject: "Simulator")
-            operands = TreeBound.operands(pid: tree.pid, maxNodes: tree.maxNodes)
+            if try TreeBound.frontOf(operands) == nil { operands = TreeBound.operands(pid: tree.pid, maxNodes: tree.maxNodes) }
         case let value where Self.selectorActions.contains(value):
             _ = try DirectAccessibilityAction(probe)
         case let value where DirectAccessibilitySetValue.operations.contains(value):
@@ -339,14 +339,16 @@ enum DirectSimulatorAccessibility {
         } else {
             guard let tree = bound else { throw CommandFailure(.internal, "Simulator tree without a parsed bound.", inputSent: .none) }
             bytes = try DirectPhysicalAccessibility.capture(device: input.device, resolved: info.uuid, pid: tree.pid, maxNodes: tree.maxNodes,
-                                                            session: session, display: display, readFocus: info.isAppleTV)
+                                                            session: session, display: display, readFocus: info.isAppleTV,
+                                                            frontOf: TreeBound.frontOf(input.operands))
         }
         let screen = (try? SimulatorDisplay.read(input.device, environment: environment))?.screenJSON(info)
         let simulatorSession = session as? SimulatorAccessibilitySession
         let annotated = try annotate(bytes, info: info, screen: screen, selections: simulatorSession?.selections ?? [],
                                      shallowPIDs: simulatorSession?.shallowPIDs ?? [], shallowWait: simulatorSession?.shallowWait ?? .zero,
                                      truncatedRecords: simulatorSession?.truncatedRecords ?? 0, windows: simulatorSession?.windowsJSON ?? [:])
-        return input.operation == "tree" && info.isAppleTV ? try annotateFocus(annotated) : annotated
+        let frontCheck = try TreeBound.frontOf(input.operands) != nil
+        return input.operation == "tree" && info.isAppleTV && !frontCheck ? try annotateFocus(annotated) : annotated
     }
 
     /// `focus` on an Apple TV tree: the snapshot node marked `focused`, or

@@ -635,6 +635,15 @@ extension ManzaneroCLI {
             they change that launch only, not the device's settings. --env sets a variable in the app's environment \
             (devicectl --environment-variables on a device, a SIMCTL_CHILD_ variable on a simulator). \
             Without --relaunch, an app that is already running is brought to the front and may ignore the new arguments.
+
+            Apple's tool returns once the app has started, before it is in front, so a tree read at once can be \
+            another app's, or refused because the foreground changed while it was read; the receipt says so in a \
+            note. --wait-front then looks, read-only, until the foreground application is the launched process \
+            (selected as a tree without --pid selects it), at most --wait-front-seconds (default \
+            \(Int(LaunchFront.defaultSeconds)), 1...\(Int(LaunchFront.secondsRange.upperBound))). The receipt says \
+            whether it was in front (front.inFront) and after how long; status timed-out exits \
+            \(LaunchFront.timeoutExitCode) as wait does, and front-unknown (no look could be made, such as on an \
+            Apple TV the tool is not paired with) exits 1; the app is launched either way. No lease, no input.
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
@@ -643,10 +652,16 @@ extension ManzaneroCLI {
         @Option(help: ArgumentHelp("The app's language for this launch, such as es or pt-BR.", valueName: "code")) var language: String?
         @Option(help: ArgumentHelp("The app's locale for this launch, such as es_ES.", valueName: "identifier")) var locale: String?
         @Flag(help: "End a running copy of the app first.") var relaunch = false
+        @Flag(help: "After the launch, wait until the app is the foreground application (read-only).") var waitFront = false
+        @Option(help: ArgumentHelp("With --wait-front: the longest wait, 1...60 seconds (default 10).", valueName: "seconds")) var waitFrontSeconds: String?
         @Argument(parsing: .postTerminator, help: ArgumentHelp("Arguments for the app, after --.", valueName: "app-argument")) var appArguments: [String] = []
         func request(_ target: Target) throws -> CommandRequest {
-            .tool(try DeviceOperation(target, launch: bundleID, options: LaunchOptions(arguments: appArguments, environment: env,
-                                                                                         language: language, locale: locale, relaunch: relaunch)))
+            guard waitFront || waitFrontSeconds == nil else {
+                throw CommandFailure.usage("\(LaunchFront.secondsOption) needs \(LaunchFront.flag). Nothing was launched.")
+            }
+            return .tool(try DeviceOperation(target, launch: bundleID, options: LaunchOptions(arguments: appArguments, environment: env,
+                                                                                                language: language, locale: locale, relaunch: relaunch),
+                                             waitFront: waitFront ? LaunchFront(seconds: waitFrontSeconds) : nil))
         }
     }
 

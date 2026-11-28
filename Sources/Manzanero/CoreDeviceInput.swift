@@ -37,7 +37,7 @@ struct CoreDeviceInput: Sendable, Equatable {
             _ = try DigitalCrown.events(operands.count == 2 ? operands[1] : nil, units: try DigitalCrown.units(operands[0]))
         } else if operation == "tree" {
             let tree = try TreeBound.parse(operands, subject: "Direct physical")
-            operands = TreeBound.operands(pid: tree.pid, maxNodes: tree.maxNodes)
+            if try TreeBound.frontOf(operands) == nil { operands = TreeBound.operands(pid: tree.pid, maxNodes: tree.maxNodes) }
         } else if operation == "type" {
             operands = try DirectPhysicalTyping.operands(operands, subject: "Physical")
         } else if operation == "paste" {

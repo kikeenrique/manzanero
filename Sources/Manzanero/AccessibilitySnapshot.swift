@@ -26,6 +26,8 @@ enum TreeBound {
     /// `--max-nodes <n>`. Without the bound a read is whole or refused, as a
     /// selector command needs it; `tree` itself always carries one.
     static func parse(_ operands: [String], subject: String) throws -> (pid: Int32?, maxNodes: Int?) {
+        // A front check selects the foreground process and reads no tree.
+        if operands.first == frontOption { _ = try frontOf(operands); return (nil, nil) }
         var rest = operands
         var maxNodes: Int?
         if rest.count >= 2, rest[rest.count - 2] == option {
@@ -47,6 +49,21 @@ enum TreeBound {
 
     static func operands(pid: Int32?, maxNodes: Int?) -> [String] {
         (pid.map { [String($0)] } ?? []) + (maxNodes.map { [option, String($0)] } ?? [])
+    }
+
+    /// The internal operands of `launch --wait-front`'s look: a tree request
+    /// that only selects the foreground process, as a tree without `--pid`
+    /// does, and says whether it is this launched process (or a process
+    /// it hosts). No command line reaches it.
+    static let frontOption = "--front-of"
+
+    /// The launched PID of a front check, or nil for an ordinary tree.
+    static func frontOf(_ operands: [String]) throws -> Int32? {
+        guard operands.first == frontOption else { return nil }
+        guard operands.count == 2, let pid = Int32(operands[1]), pid > 0 else {
+            throw CommandFailure.usage("A front check takes one launched PID in 1...2147483647.")
+        }
+        return pid
     }
 }
 

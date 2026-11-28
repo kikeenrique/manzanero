@@ -1005,3 +1005,38 @@ An iPad simulator's windowed app was not run again (no iPad simulator was booted
 | `web read` of the probe started in the background with `terminate` of the probe beside it; then twelve reads in a row with a `terminate` beside them | Every read refused with the probe not listed: `terminate` took the application out of the listing before a session was set up. The application going away inside a session was not caught on the simulator and is held by unit tests only |
 
 Put back afterwards: the data tab closed (its close button answered a hit test with the tab's own view, so it was closed with `press --tap-if-hidden`), leaving Safari on one tab at `about:blank`, confirmed by `web pages`; the probe relaunched without options and in front, confirmed by a screenshot; the hardware keyboard not touched.
+
+## Five rough edges from the skill's tests (2026-11-28)
+
+**2026-11-28**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52), macOS 27.2.1, the probe (`com.lemambo.manzanero.probeapp`). Four agents that tried the skill in `skills/manzanero/` on a simulator that day all met the same five rough edges, and the human owner asked for them to be fixed. The simulator was booted for this run (it had been shut down) and shut down at the end; no other simulator and no device was used, except a second simulator created for check 1 and deleted again.
+
+**1. A simulator by name** ([guide](../guides/simulator-input.md#a-simulator-by-name)):
+
+| Command | Observed |
+| --- | --- |
+| `tree --simulator manzanero-research-phone --dry-run` | The plan's `device` was the name, with `simulatorName` and `simulatorResolution`; nothing looked up |
+| `tree --simulator manzanero-research-phone`, just after the boot | Resolved and reached the simulator: the Home Screen's snapshot came back empty at full depth and at depth 10 for 12 s (the known limit of a fresh boot) |
+| `launch com.lemambo.manzanero.probeapp --simulator manzanero-research-phone`, then `tree --simulator manzanero-research-phone --max-nodes 3` | The probe's tree; `device` and `resolvedSimulatorUUID` the UUID, `simulatorName` the name |
+| `tree --simulator nonesuch-xyz` | Exit 1: "No available simulator is named "nonesuch-xyz" (names are compared exactly, case and spaces included). See devices --simulators, or give the simulator's UUID; nothing was sent." |
+| No two simulators on this Mac shared a name, so `create-simulator manzanero-research-phone --type "iPhone 18 Pro"` made a second one; then `tree --simulator manzanero-research-phone` | Exit 1, `ambiguous-or-missing-target`, `retry: no`: "2 available simulators are named "manzanero-research-phone": manzanero-research-phone (iOS 27.2, Shutdown, `<UUID>`); manzanero-research-phone (iOS 27.2, Booted, `<UUID>`). Give the UUID of the one meant; nothing was sent." The second simulator was deleted with `xcrun simctl delete <UUID>` straight after |
+
+**2. `devices --simulators` narrowed:**
+
+| Command | Observed |
+| --- | --- |
+| `devices --simulators --booted` | Two simulators: the research phone and another project's booted simulator, nothing else |
+| `devices --simulators --name manzanero-research-phone` | That one simulator |
+| `devices --simulators --name nope` | `{"devices": {}}`, exit 0 |
+| `devices --simulators`, compared with `xcrun simctl list devices available --json` | Identical, byte for byte (362 lines) |
+| `devices --booted` | Exit 64: "--booted and --name filter simulators: add --simulators. Physical devices are not filtered." |
+
+**3. `traitNames`** ([guide](../guides/direct-accessibility.md#tree-output-and-consistency)). The values of the public `UIAccessibilityTraits` constants were printed on this simulator by a small program compiled for it (the SDK header declares them without values): button 1, link 2, image 4, selected 8, playsSound 16, keyboardKey 32, staticText 64, summaryElement 128, notEnabled 256, updatesFrequently 512, searchField 1024, startsMediaSession 2048, adjustable 4096, allowsDirectInteraction 8192, causesPageTurn 16384, tabBar 32768, header 65536, supportsZoom 2^46, toggleButton 2^53. A `tree` of the probe: its buttons (`probe.touch.reset`, `probe.log.emit`, `probe.permission.request`, `probe.biometrics.request`; `traits` 8589934593) carried `traitNames` `["button"]`; its readouts (`probe.touch.summary`, `probe.text.value` and the others; 8589935168) `["staticText", "updatesFrequently"]` and `probe.url` (8589934656) `["staticText"]`, none of them `button`; the text field (146029150208) and the containers (8589934592) an empty list, their bits (33, and 18 and 37 for the field) having no public name.
+
+**4. `launch --wait-front`** ([guide](../guides/direct-accessibility.md#waiting-for-a-launched-app-launch---wait-front)):
+
+| Run | Observed |
+| --- | --- |
+| Six `batch` runs of `[["launch","com.lemambo.manzanero.probeapp","--relaunch"],["tree","--max-nodes","3"]]`, without the option | The tree step failed all six times: "Foreground application AX process changed during observation; no tree returned.. AX tree stage=selection-recheck". It read another process first, and its recheck caught the change |
+| Five pairs of separate commands, `launch … --relaunch` then `tree` | The probe all five times: the second process starts late enough |
+| `launch … --relaunch` alone, without the option | `com.lemambo.manzanero.probeapp: <pid>` and the line `note: The app may not be in front yet: …` |
+| Ten `batch` runs of `[["launch","com.lemambo.manzanero.probeapp","--relaunch","--wait-front"],["tree","--max-nodes","3"]]` | Status `in-front` all ten times, after 2 looks and 0.67 to 0.72 s; `processesObserved` was SpringBoard's PID then the probe's every time, and the tree that followed was the probe's (`application.pid` the launched PID, label "Probe") |

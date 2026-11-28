@@ -66,6 +66,37 @@ struct HostedProcessActionTests {
         #expect(json["selection"] as? String == "explicit-pid-hosting-centre-hit-test")
     }
 
+    /// `launch --wait-front`'s look: the tree's foreground selection, the
+    /// launched process or one it hosts, and no snapshot when the selection
+    /// is the launched process itself.
+    @Test func aFrontCheckFindsTheLaunchedProcessOrOneItHosts() throws {
+        let display = AccessibilityDisplay(bounds: .init(x: 0, y: 0, width: 375, height: 812), displayId: 1, pointScale: 3, orientation: "rot0")
+        func check(_ launched: Int32, _ session: Session) throws -> [String: Any] {
+            let data = try DirectPhysicalAccessibility.capture(device: "fixture", resolved: UUID().uuidString, pid: nil, session: session,
+                                                               display: { display }, frontOf: launched)
+            return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        }
+        let itself = Session()
+        let centre = try check(itself.page, itself)
+        #expect((centre["front"] as? [String: Any])?["inFront"] as? Bool == true && (centre["front"] as? [String: Any])?["hostedBy"] == nil)
+        #expect(centre["nodes"] == nil && itself.applications.isEmpty)
+        #expect(try LaunchFront.Look(JSONSerialization.data(withJSONObject: centre)) == LaunchFront.Look(pid: itself.page, selection: "centre-hit-test", inFront: true))
+        // The page at the centre is shown by the launched host.
+        let hosted = Session()
+        let host = try check(hosted.host, hosted)
+        #expect((host["front"] as? [String: Any])?["inFront"] as? Bool == true && (host["front"] as? [String: Any])?["hostedBy"] as? Int == Int(hosted.host))
+        #expect((host["application"] as? [String: Any])?["pid"] as? Int == Int(hosted.page))
+        // Another process is not in front, hosted or not.
+        let other = Session()
+        other.hosted = false
+        #expect((try check(other.host, other)["front"] as? [String: Any])?["inFront"] as? Bool == false)
+        #expect((try check(99, Session())["front"] as? [String: Any])?["inFront"] as? Bool == false)
+        // A front check is a tree request no command line can make.
+        #expect(try TreeBound.frontOf([TreeBound.frontOption, "42"]) == 42 && TreeBound.frontOf(["42"]) == nil)
+        #expect(throws: CommandFailure.self) { try TreeBound.frontOf([TreeBound.frontOption, "0"]) }
+        #expect(try CoreDeviceInput.validated(device: "00008110-000A11112222801E", operation: "tree", operands: [TreeBound.frontOption, "42"]).operands == [TreeBound.frontOption, "42"])
+    }
+
     /// `remote sleep` names an Apple TV's system UI process, which draws
     /// Control Centre over the frontmost application and hosts nothing. Only
     /// the process set as the overlay passes; the same PID without it, and

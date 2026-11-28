@@ -338,6 +338,7 @@ actor CommandService {
                     plan["resolve"] = ["bundleId": bundle, "from": ["devicectl device info apps", "devicectl device info processes"],
                                        "rule": "Exactly one running process whose executable is in the app's folder; none or several refuse with nothing terminated."]
                 }
+                if let front = tool.waitFront { plan["waitFront"] = front.plan }
                 return try json(plan)
             }
             if tool.needsPreflight { try preflight(tool.device, operation: tool.operation) }
@@ -376,6 +377,16 @@ actor CommandService {
             }
             var data = try runner.run(arguments, executable: command.executable, environment: command.environment)
             if command.jsonOutput { _ = try JSONSerialization.jsonObject(with: data) }
+            if tool.operation == "launch", let bundle = tool.launchBundle {
+                guard let front = tool.waitFront else { return CommandOutput(data: LaunchFront.noted(data)) }
+                // Each look is a tree request that stops after the
+                // foreground selection: read-only, no lease, no input.
+                let target = Target(platform: tool.platform, identifier: tool.device)
+                return try await front.run(launch: data, platform: tool.platform, device: tool.device, bundle: bundle, look: { pid in
+                    try LaunchFront.Look(try await self.perform(.input(target, "tree", [TreeBound.frontOption, String(pid)]), dryRun: false,
+                                                                allowInteractive: false, handoffConfirmation: nil).data)
+                }, clock: ContinuousClock())
+            }
             if arguments.contains("settings"), arguments.contains("biometrics") { data = DeviceSettings.annotateBiometrics(data) }
             if tool.platform == .physical, tool.operation == "screenshot" {
                 let annotated = DeviceUIReadiness.annotateScreenshot(data, device: tool.device, query: uiReadinessQuery)
