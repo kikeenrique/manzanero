@@ -1201,3 +1201,51 @@ iPhone 13 mini (iOS 27.2.1) on its cable, awake at the start, no passcode; macOS
 | The same without `--wait-front` | Exit 0 each time, and the tree was the probe's every time too |
 
 So on the phone the option works by the display-centre selection, and a tree sent straight after a plain launch did not read the Home Screen in five runs: Apple's `devicectl` returns later than a simulator's launch does, by which time the app is in front. The option still removes the dependence on that timing. The hosted-process rule and a device with no accessibility route were not run. The probe was left in front on its default screen.
+
+## `launch --wait-front` with a hosted web page, on the phone and the iPad, 2026-11-28
+
+**2026-11-28, late evening**, the iPhone 13 mini (iOS 27.2.1, on its cable, awake, no passcode) and the iPad mini (6th generation) (iPadOS 27.2.1, over the network, in landscape), Xcode 27.2 (27B52), macOS 27.2.1, on the human owner's word. On the phone `button home` put the Home Screen in front before each run; then one `batch` launched the probe and read a tree.
+
+| Batch | Observed |
+| --- | --- |
+| Phone, five runs: `[["launch","com.lemambo.manzanero.probeapp","--relaunch","--wait-front","--","-ProbeWeb","YES"],["tree","--max-nodes","6"]]` | Exit 0 each time; `front.status: in-front` on the first look, 1.78 to 2.44 s after the launch, with `observedPid` the page's process and `hostedBy` the launched one (the next PID each time); the tree that followed was the page's ("Web probe", "Top button") |
+| Phone, five runs, the same with `-ProbeWebEmbedded YES` | Exit 0 each time; `in-front` on the first look after 1.48 to 1.83 s, `observedPid` the launched process and no `hostedBy`: the app holds the display centre there, and the tree was the app's |
+| iPad, once, `-ProbeWeb YES` | `in-front` on the first look after 3.24 s, `observedPid` the page's process, `hostedBy` the launched one; the tree was the page's |
+| iPad, plain launches of the default screen and of the SwiftUI form | `in-front` on the first look each time (4.09 s after the first launch following the install) |
+
+So the hosted-process rule holds on a device: a web page that fills the display centre counts as the launched app in front, and the receipt says which process hosts it. `front-unknown` on an Apple TV the tool is not paired with was not run.
+
+## The iPad mini, second run: a held hardware keyboard, the lockdown reads and the probe in a window, 2026-11-28
+
+**2026-11-28, late evening**, the iPad mini (6th generation) (iPadOS 27.2.1), over the network (`ownTunnelLink: network` on every accessibility command), held in landscape (`rot270`, 1133 × 744 points), Xcode 27.2 (27B52), macOS 27.2.1. The device has top privacy restrictions: the human owner approved the list of steps beforehand, everything ran inside the probe app, every capture was deleted after reading, no value the lockdown reads returned is recorded here, and the probe was uninstalled at the end (a `launch` afterwards was refused as not installed). `build-run` with the hardware UDID and no signing option built, installed and launched the probe.
+
+**`settings --hardware-keyboard`**, in the probe's SwiftUI form (`-ProbeSwiftUI YES`). Each look is a `tree --max-nodes 2048`, read for the key elements (`UIAccessibilityElementKBKey`), and a screenshot of the probe where one is named.
+
+| Step | Observed |
+| --- | --- |
+| `press --id probe.swiftui.field`, `wait --label q --until visible` | Met. The software keyboard up: 42 key elements, 39 visible, `q` at (4, 381); the screenshot showed the docked landscape keyboard under the form |
+| `batch`: `settings --hardware-keyboard on`, `tree`, `fill --id probe.swiftui.field iPad`, `tree`, `screenshot`, `settings --hardware-keyboard off`, `wait --label q --until visible`, `tree` | Exit 0, `completed`. While held: no key element in the tree at all (20 nodes against 83), the screenshot with no keyboard, the field still focused, and the form 7.5 points lower than with the keyboard up. `fill` answered `filled`, `route: set-value`, `valueMatches: true`, and the form's `Bound: "iPad"`, `Changes: 1`. The `off` step: `release: connection-closed`, `releasedBy: off-step`, held 17.1 s. The wait was met and the last tree had the keyboard back, 39 keys visible at the same frames |
+| `settings --hardware-keyboard on --hardware-keyboard-seconds 5` | `status: released`, `releasedBy: deadline`, `release: connection-closed`, `listedOnItsConnection: true`, `releaseVerified: false`, held 5.1 s; a `wait --label q --until visible` after it was met on its first poll |
+
+So a held keyboard service keeps an iPad's software keyboard away as it does a phone's. Unlike the phone, whose key elements stay in the tree below the screen, the iPad's leave the tree while the service is held, as on the iPad simulator in portrait ([record](simulators.md#a-simulated-hardware-keyboard-on-an-ipad-simulator-2026-11-27)). The floating and split keyboards were not run on the device.
+
+**`battery`, `storage` and `diagnostics battery`.** Each answered `status: read` (exit 0) with every field of its receipt present: `battery` its `level`, `charging`, `externalPower`, `fullyCharged`, `present`, `externalChargeCapable` and `gasGauge`; `storage` its eight byte counts; `diagnostics battery` its cycle count, three capacities, voltage, current and the design ratio with its basis. Nothing was listed in `notReturned`.
+
+They answer only while the Mac's `remoted` holds a connection to the device, and over the network that connection does not last: about a minute after the last `devicectl`-backed command, `storage` was refused once with "The device refused the connection (0xe800000c)" and then all three, five times in a row, with "The Mac's remoted has no connected CoreDevice connection for the device; nothing was read." (`remotectl dumpstate` listed no CoreDevice entry for the iPad then). A `readiness` brought the connection back, and the three read at once after it. The refusal is the documented one ([battery](../guides/battery.md)); what it does not say is that a command through `devicectl`, such as `readiness`, brings the connection up.
+
+**The probe in a window (Windowed Apps).** The iPad had Windowed Apps chosen as found; no setting was read or changed. While the probe was a window only its own tree was read (`tree --pid`), no screenshot was taken, and no touch was sent to a point not known to be the probe's.
+
+| Step | Observed |
+| --- | --- |
+| The default screen, `drag` from the window's corner curve inwards, three start points | The probe stayed full screen and its readout recorded each drag: its default screen defers the system's edge gestures (`preferredScreenEdgesDeferringSystemGestures`) |
+| The SwiftUI form, `drag 0.987 0.978 0.65 0.60 1.0`, then `tree --pid <probe>` | A window: the application's windows 395 × 486, the root 486 × 395, every frame in the window's own coordinates from (0, 0) (the field at (24, 70.5)), the display still 1133 × 744. The result has no `applicationWindows` entry and nothing else that says the application is in a window |
+| `launch --wait-front` (the window kept its size across a relaunch) | `in-front`: the hit test at the display centre answered the probe |
+| `tap 0.6275 0.2796`, a point inside the window whatever its place within the bounds two earlier centre taps had given (they focused the probe's text field), then `tree --pid` | The probe's readout: the touch at (0.86582, 0.25514) of its 395 × 486 view, which is (342, 124) in the window for (711, 208) on the screen. So the window was at **(369, 84)**: centred across, 84 points from the top, not centred down |
+| `press --id probe.touch.reset --pid <probe>` | Refused, nothing sent: "target centre hit is another native element (label 'Opened URL', identifier 'probe.url', frame 16,460 343x36)". The reset button's centre is (197.5, 380) in the window, (566.5, 464) on the screen; the tool hit-tested (521, 554.5) |
+| `drag 0.6690 0.7580 0.992 0.988 1.0`, from the window's corner, then `tree --pid` | Full screen again: the window 1133 × 744 (the root now 744 × 1133); a screenshot showed the probe's default screen whole |
+
+So on a physical iPad a windowed application answers as on the simulator, with frames in its window's coordinates, and the physical route does not notice the window. What it does instead is wrong in one particular: in a landscape interface `letterboxOffset` takes any root smaller than the display for an iPhone Duo's letterboxed application and moves the hit to a centred window of the root's size. Here that was (323.5, 174.5) for a window at (369, 84), with the root's sides the other way round from the window's. The press guard caught it, because the point answered another element. `slider` and `press --tap-if-hidden`, which refuse an unplaced window on an iPad simulator, have nothing to refuse by on a device: a drag or a tap computed from such frames would land on another point of the screen. Neither was run. Reading the window's place from SpringBoard's card, as the simulator route does, means reading SpringBoard's tree, which this iPad's rule forbids and which was not tried.
+
+## `build-run` ended from outside during its build, 2026-11-28
+
+**2026-11-28, late evening**, the iPhone 13 mini (iOS 27.2.1, on its cable), Xcode 27.2 (27B52). `build-run … ProbeApp --configuration Release --device <UDID>` started in the background and sent SIGTERM 5 s later, while `xcodebuild` was compiling: the tool exited 143 at once, with no receipt and nothing on stderr. `xcodebuild` went on alone, was still compiling 6 s later and had ended by itself 18 s after the signal. Nothing was installed or launched, since those are the tool's own later steps, and the build directory stayed. Two runs sent SIGINT instead built, installed and launched as if nothing had been sent (exit 0): a background job of a non-interactive shell starts with SIGINT ignored, and `build-run`, which is not under the signal scope, does not take it back. So an interrupted `build-run` touches no device and leaves a build running to its end.

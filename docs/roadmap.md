@@ -43,7 +43,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Any Unicode text into a named element (`set-value`), and by the clipboard (`paste`) ([set-value](guides/simulator-input.md#unicode-text-set-value), [paste](guides/native-input.md#direct-unicode-paste)) | `set-value` on iPhone, iPad, Apple TV and the Duo, and simulators; `paste` on iPhone and the Duo |
 | Press, empty, enter and read back a field in one command (`fill`, by set-value or `--keys`) ([guide](guides/direct-accessibility.md#filling-a-field-fill)) | iPhone, including a web input; a simulator |
 | Typing on an Apple Watch by its on-screen keys ([guide](guides/apple-watch.md#digital-crown-and-side-button-apple-watch)) | Apple Watch; simulators in three languages |
-| The software keyboard kept away while text still goes in (`settings --hardware-keyboard`): a state on a simulator; on a device while a command (`--hardware-keyboard-seconds`) or a `batch` (`on` and `off` steps) holds a keyboard service of the tool's own ([simulator](guides/device-settings.md#a-simulated-hardware-keyboard), [device](guides/device-settings.md#a-hardware-keyboard-on-a-device)) | iPhone, to its deadline, interrupted, and in batches that ended and failed, in a SwiftUI field and a web input; iPhone and iPad simulators, held forms too, and on the iPad simulator with the floating and split keyboards, in landscape and in a window |
+| The software keyboard kept away while text still goes in (`settings --hardware-keyboard`): a state on a simulator; on a device while a command (`--hardware-keyboard-seconds`) or a `batch` (`on` and `off` steps) holds a keyboard service of the tool's own ([simulator](guides/device-settings.md#a-simulated-hardware-keyboard), [device](guides/device-settings.md#a-hardware-keyboard-on-a-device)) | iPhone, to its deadline, interrupted, and in batches that ended and failed, in a SwiftUI field and a web input; iPad, to its deadline and in a batch with `fill`; iPhone and iPad simulators, held forms too, and on the iPad simulator with the floating and split keyboards, in landscape and in a window |
 
 ### Accessibility
 
@@ -78,14 +78,14 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Capability | Checked on |
 | --- | --- |
 | Apps: `apps`, `launch` with arguments, environment and language, `terminate`, `install`, `uninstall`, `open-url` | Every device family; simulators |
-| A launch that waits, read-only, until the app is in front (`launch --wait-front`; MCP `app_action` `wait_front`), and a note on a launch without it ([guide](guides/direct-accessibility.md#waiting-for-a-launched-app-launch---wait-front)) | iPhone, from its Home Screen; a simulator |
-| Build, install and launch from an Xcode project (`build-run`) ([guide](guides/build-run.md)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
+| A launch that waits, read-only, until the app is in front (`launch --wait-front`; MCP `app_action` `wait_front`), and a note on a launch without it ([guide](guides/direct-accessibility.md#waiting-for-a-launched-app-launch---wait-front)) | iPhone, from its Home Screen, and with a web page the app hosts at the display centre; iPad; a simulator |
+| Build, install and launch from an Xcode project (`build-run`) ([guide](guides/build-run.md)) | iPhone, iPad, Apple TV, Apple Watch, iPhone Duo; simulators |
 | An app's container, saved reports and installed profiles (`files`, `reports`, `profile`) | iPhone, Apple TV, Apple Watch |
 | Unified logs for one process, a group or all, debug lines included on a device (`logs`) ([guide](guides/app-logs.md#physical-devices)) | iPhone, Apple TV, Apple Watch with Apple's logging profile; simulators |
 | An app's output and its newest crash, symbolicated (`console`, `last-crash`) ([guide](guides/app-logs.md)) | iPhone, Apple TV, Apple Watch; simulators |
-| A device's battery level and charging state, read-only, from its battery lockdown domain over the Mac's own `remoted` (`battery`; MCP `read_battery`) ([guide](guides/battery.md)) | iPhone, on its cable; Apple TV 4K, which answers that it has no battery |
-| A device's storage capacity and free space, read-only, from its disk-usage lockdown domain over the same route (`storage`; MCP `read_storage`) ([guide](guides/storage.md)) | iPhone, its free space compared with Settings; Apple TV 4K |
-| A device's battery cycle count, capacities, voltage and current, read-only, from the one fixed request its diagnostics relay is sent over the same route (`diagnostics battery`; MCP `read_battery_diagnostics`) ([guide](guides/diagnostics.md)) | iPhone, its capacity ratio found to differ from Settings' maximum capacity; Apple TV 4K, no battery |
+| A device's battery level and charging state, read-only, from its battery lockdown domain over the Mac's own `remoted` (`battery`; MCP `read_battery`) ([guide](guides/battery.md)) | iPhone, on its cable; iPad, over the network; Apple TV 4K, which answers that it has no battery |
+| A device's storage capacity and free space, read-only, from its disk-usage lockdown domain over the same route (`storage`; MCP `read_storage`) ([guide](guides/storage.md)) | iPhone, its free space compared with Settings; iPad; Apple TV 4K |
+| A device's battery cycle count, capacities, voltage and current, read-only, from the one fixed request its diagnostics relay is sent over the same route (`diagnostics battery`; MCP `read_battery_diagnostics`) ([guide](guides/diagnostics.md)) | iPhone, its capacity ratio found to differ from Settings' maximum capacity; iPad; Apple TV 4K, no battery |
 | Orientation, appearance and text size, VoiceOver, biometric enrolment, location, status bar, clipboard (`rotate`, `settings`, `location`, `status-bar`, `clipboard`) ([guide](guides/device-settings.md)) | iPhone, simulators |
 
 ### Other families
@@ -139,9 +139,10 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - When to push and release: the commits since v0.1.0-beta.4 are local, and they carry the tree's value budget, windowed apps on an iPad simulator, `battery`, `storage`, `diagnostics battery`, `web pages` and `web read`, the remote's gestures, a simulator by name and the skill.
    - The skill ([`skills/manzanero/`](../skills/manzanero/SKILL.md)): whether it ships in the release archive, and whether its description is tuned with sample requests so agents pick it up reliably.
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
+   - A windowed application on a physical iPad: the route does not notice the window, a `press` is refused only because its hit test lands elsewhere, and `slider` and `press --tap-if-hidden` would act at another point of the screen ([record](verification/iphone.md#the-ipad-mini-second-run-a-held-hardware-keyboard-the-lockdown-reads-and-the-probe-in-a-window-2026-11-28)). laia-LLM suggests refusing all three before any input when an iPad's application window is smaller than the display, and no longer taking it for a letterboxed one. Reading the window's place, as on a simulator, means reading SpringBoard's tree on the device, which is a larger step and a question of what a device's Home Screen may be read for.
 2. **Small things seen and not fixed:**
-   - Seconds in receipts (`wait`'s and `launch --wait-front`'s `elapsedSeconds`) can print as `1.8009999999999999`: they are rounded to milliseconds as a binary fraction.
-   - A command that names a simulator lists the simulators once to resolve the name, and an MCP call by name twice.
+   - `battery`, `storage` and `diagnostics battery` are refused while the Mac's `remoted` holds no connection to a device on the network, which was the case a minute after the last command on the iPad; the refusal does not say that a command through `devicectl`, such as `readiness`, brings the connection up.
+   - `build-run` is not under the signal scope: ended from outside during its build it exits at once and leaves `xcodebuild` building to its end, with nothing installed ([record](verification/iphone.md#build-run-ended-from-outside-during-its-build-2026-11-28)).
    - `PhysicalLogCaptureTests` failed once in a full run on 2026-11-28 ("Log relay closed the socket") and passed in every run after, alone and under the strict three-thread pool; if it fails in CI, start from the failing test's name.
 3. **The Apple TV, only if it happens again.** A screenshot of the sleeping Apple TV was refused with 25004 again on 2026-11-28, and `wake` answered at once. Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
 4. **Waiting for something outside this repository.**
@@ -156,11 +157,11 @@ Results go in [verification](verification/readme.md); a run leaves this list onc
 
 On other devices, each only when the human owner names it:
 
-- An iPad, inside the probe: `settings --hardware-keyboard`, which only the iPhone 13 mini has run, and multitasking and windowed apps, whose window places the physical route does not read.
+- An iPad, inside the probe: `settings --hardware-keyboard` with the floating and split keyboards, and two windows side by side; whatever is decided for a windowed application there ([next](#next-in-the-order-suggested)).
 - An Apple Watch that offers handwriting instead of keys: `type`.
-- `battery`, `storage` and `diagnostics battery` on an Apple Watch (with the probe launched first, as its sleeping link needs) and on an iPad, inside the probe.
-- `launch --wait-front` beyond the iPhone 13 mini's plain launch, on any device the human owner names: the hosted-process rule (`-ProbeWebEmbedded YES`), and `front-unknown` on an Apple TV the tool is not paired with.
-- Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration, CoreDevice UUID resolution and cancellation; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
+- `battery`, `storage` and `diagnostics battery` on an Apple Watch (with the probe launched first, as its sleeping link needs).
+- `launch --wait-front`'s `front-unknown` on an Apple TV the tool is not paired with.
+- Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration and CoreDevice UUID resolution; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
 
 #### Before and during a run
 

@@ -48,7 +48,7 @@ The tool runs on an Apple silicon Mac with macOS 26.6 or later and Xcode 27 or l
 
 Not in the table: `doctor`, `keyboard-layouts`, `ocr` and `decode-ax-archive` contact no device; `clear-quarantine` changes only the Mac's mark; `media-status` reads a device's media support (run on the phone and the Apple TV); `pair` is an Apple TV's ([the routes](#the-routes)).
 
-An iPad mini (6th generation) ran on 2026-11-24 inside the probe app only (its owner's privacy rule): `tree` and `press` in both orientations after a fix for its landscape-native panel, the whole touch plan, `type` and `set-value`, `rotate` and a recording; iPadOS cancels a four-path `multi-drag` there as on simulators. The Apple Watch column is that night's run and the next one's, inside the watchOS probe.
+An iPad mini (6th generation) ran on 2026-11-24 inside the probe app only (its owner's privacy rule): `tree` and `press` in both orientations after a fix for its landscape-native panel, the whole touch plan, `type` and `set-value`, `rotate` and a recording; iPadOS cancels a four-path `multi-drag` there as on simulators. On 2026-11-28, again inside the probe: `settings --hardware-keyboard` held in a batch and to a deadline, `launch --wait-front`, and `battery`, `storage` and `diagnostics battery`, which answer over the network only while the Mac holds a connection to the iPad (a `readiness` first brings it up). The Apple Watch column is that night's run and the next one's, inside the watchOS probe.
 
 ## The routes
 
@@ -106,7 +106,7 @@ Accessibility:
 - A phone or iPad whose display is off answers no tree: `tree` and `wait` are refused there with or without `--pid` (`display-off`); with `--pid` they go on only when the display read fails or cannot tell ([native tree route](guides/direct-accessibility.md#current-native-tree-route)).
 - An Apple TV's accessibility commands need `manzanero pair`; without it only `press` works, by the Inspector's cursor (the routes above).
 - The iPhone Duo simulator's Home Screen tree is empty; other simulators' Home Screen trees take 3 to 12 s. A tree a simulator answers only to depth 10, as a Home Screen's is at times, is listed by `tree` with `shallowSnapshot` and refused by every lookup ([simulator input](guides/simulator-input.md#how-it-works)).
-- An app in a window on an iPad simulator is read and acted on with its frames on the screen; with two windows open a lookup reaches only the app the simulator calls frontmost. A physical iPad's windowed apps have not been run ([applications in windows](guides/direct-accessibility.md#applications-in-windows)).
+- An app in a window on an iPad simulator is read and acted on with its frames on the screen; with two windows open a lookup reaches only the app the simulator calls frontmost. On a physical iPad a windowed app is not noticed: its tree has the window's own coordinates, a `press` was refused at its hit test, and `slider` and `press --tap-if-hidden` would act at another point of the screen, so make the app full screen first ([applications in windows](guides/direct-accessibility.md#applications-in-windows)).
 - On a phone, with a screen of some thousands of elements in front, the device's accessibility service can stop answering new sessions: commands fail at `stage=start` until the screen is replaced, and a longer allowance does not help.
 
 Pictures, video and sound:
