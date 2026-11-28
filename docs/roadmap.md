@@ -79,7 +79,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | --- | --- |
 | Apps: `apps`, `launch` with arguments, environment and language, `terminate`, `install`, `uninstall`, `open-url` | Every device family; simulators |
 | A launch that waits, read-only, until the app is in front (`launch --wait-front`; MCP `app_action` `wait_front`), and a note on a launch without it ([guide](guides/direct-accessibility.md#waiting-for-a-launched-app-launch---wait-front)) | iPhone, from its Home Screen, and with a web page the app hosts at the display centre; iPad; a simulator |
-| Build, install and launch from an Xcode project (`build-run`) ([guide](guides/build-run.md)) | iPhone, iPad, Apple TV, Apple Watch, iPhone Duo; simulators |
+| Build, install and launch from an Xcode project (`build-run`) ([guide](guides/build-run.md)) | iPhone, iPad, Apple TV, Apple Watch, iPhone Duo; simulators; interrupted during its build, which stops `xcodebuild` too, for an iPhone |
 | An app's container, saved reports and installed profiles (`files`, `reports`, `profile`) | iPhone, Apple TV, Apple Watch |
 | Unified logs for one process, a group or all, debug lines included on a device (`logs`) ([guide](guides/app-logs.md#physical-devices)) | iPhone, Apple TV, Apple Watch with Apple's logging profile; simulators |
 | An app's output and its newest crash, symbolicated (`console`, `last-crash`) ([guide](guides/app-logs.md)) | iPhone, Apple TV, Apple Watch; simulators |
@@ -134,7 +134,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 ### Next, in the order suggested
 
-The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Two of the small things under 2 need neither a decision, nor a device, nor an event; everything else does.
+The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither a decision of the human owner's, nor a device the human owner names, nor an event.
 
 1. **Decisions of the human owner's:**
    - A windowed application on a physical iPad, first because it is the one known case where the tool could touch the wrong place: the route does not notice the window, a `press` is refused only because its hit test lands elsewhere, and `slider` and `press --tap-if-hidden` would act at another point of the screen ([record](verification/iphone.md#the-ipad-mini-second-run-a-held-hardware-keyboard-the-lockdown-reads-and-the-probe-in-a-window-2026-11-28)). laia-LLM suggests refusing all three before any input when an iPad's application window is smaller than the display, and no longer taking it for a letterboxed one. Reading the window's place, as on a simulator, means reading SpringBoard's tree on the device, which is a larger step and a question of what a device's Home Screen may be read for.
@@ -142,8 +142,8 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - The skill ([`skills/manzanero/`](../skills/manzanero/SKILL.md)): whether it ships in the release archive, and whether its description is tuned with sample requests so agents pick it up reliably.
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
 2. **Small things seen and not fixed:**
-   - `battery`, `storage` and `diagnostics battery` are refused while the Mac's `remoted` holds no connection to a device on the network, which was the case a minute after the last command on the iPad; the refusal does not say that a command through `devicectl`, such as `readiness`, brings the connection up.
-   - `build-run` is not under the signal scope: ended from outside during its build it exits at once and leaves `xcodebuild` building to its end, with nothing installed ([record](verification/iphone.md#build-run-ended-from-outside-during-its-build-2026-11-28)).
+   - The new sentence in `battery`'s, `storage`'s and `diagnostics battery`'s refusal for a device the Mac holds no connection to (a `readiness` brings it up) is unit-tested; it has not been read off a device whose connection had lapsed.
+   - An interrupt of `build-run` during its install or launch, as opposed to its build, has not been run.
    - `PhysicalLogCaptureTests` failed once in a full run on 2026-11-28 ("Log relay closed the socket") and passed in every run after, alone and under the strict three-thread pool; if it fails in CI, start from the failing test's name.
 3. **The Apple TV, only if it happens again.** A screenshot of the sleeping Apple TV was refused with 25004 again on 2026-11-28, and `wake` answered at once. Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
 4. **Waiting for something outside this repository.**

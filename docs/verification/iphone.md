@@ -1249,3 +1249,14 @@ So on a physical iPad a windowed application answers as on the simulator, with f
 ## `build-run` ended from outside during its build, 2026-11-28
 
 **2026-11-28, late evening**, the iPhone 13 mini (iOS 27.2.1, on its cable), Xcode 27.2 (27B52). `build-run … ProbeApp --configuration Release --device <UDID>` started in the background and sent SIGTERM 5 s later, while `xcodebuild` was compiling: the tool exited 143 at once, with no receipt and nothing on stderr. `xcodebuild` went on alone, was still compiling 6 s later and had ended by itself 18 s after the signal. Nothing was installed or launched, since those are the tool's own later steps, and the build directory stayed. Two runs sent SIGINT instead built, installed and launched as if nothing had been sent (exit 0): a background job of a non-interactive shell starts with SIGINT ignored, and `build-run`, which is not under the signal scope, does not take it back. So an interrupted `build-run` touches no device and leaves a build running to its end.
+
+## `build-run` interrupted during its build, with the signal scope, 2026-11-29
+
+**2026-11-29**, the iPhone 13 mini (iOS 27.2.1, on its cable), Xcode 27.2 (27B52), macOS 27.2.1, with the build that puts `build-run` under the signal scope ([earlier](#build-run-ended-from-outside-during-its-build-2026-11-28)). `build-run … ProbeApp --configuration Release --device <UDID>` started in the background and signalled 5 s later, while `xcodebuild` was compiling.
+
+| Signal | Observed |
+| --- | --- |
+| SIGTERM | Exit 143; stderr "Interrupted by SIGTERM; stopping build and run and attempting release."; nothing on stdout. Two seconds later no `xcodebuild` and no compiler of the build was running |
+| SIGINT | Exit 130, the same line for SIGINT, nothing on stdout, and no `xcodebuild` or compiler left. The command now takes the signal although the shell had started it with SIGINT ignored |
+
+Nothing reached the phone in either run. An interrupt during the install or the launch was not run.
