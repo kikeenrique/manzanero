@@ -967,3 +967,27 @@ The probe was launched with `-ProbeSwiftUI YES`; its pid was read from a `wait -
 | `tree --pid <probe>` after, and a screenshot | The slider's value `69%`; the screenshot showed Level 69 and the thumb moved right |
 
 An iPad simulator's windowed app was not run again (no iPad simulator was booted, and the task booted none); the unit tests hold that a `--pid` tree there still places a window or reports it unplaced, and that `slider` refuses an unplaced window from the tree it reads. Afterwards the probe was relaunched without options.
+
+## `web pages` and `web read` on an iPhone simulator, 2026-11-28
+
+`manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52), macOS 27.2.1; already booted, not restarted, and no other simulator or device received anything. The commands of the second stage of [web view inspection](../guides/web-pages.md), built on the [research](#the-web-inspectors-route-on-a-simulator-2026-11-28)'s route, run from the repository's binary. Pages: the probe's own (`launch … --relaunch -- -ProbeWeb YES`) and Safari, on its tab at `about:blank` and on a `data:` page typed into its address bar with `press --label Address`, `type` and `key return` (`data:text/html,<title>Inspector check</title><h1>Web read check</h1><p>Hello from a data page.</p><button>Check button</button>`).
+
+| Command | Observed |
+| --- | --- |
+| `web pages --dry-run`, `web read … --dry-run` | Plans with the `simctl getenv` invocation, the messages and, for `web read`, the five expressions; nothing contacted |
+| `web pages --device <UDID>` | Exit 64: "the route to a physical device's Web Inspector is not built. Nothing was contacted." |
+| `web pages`, the probe in front with its web view | Three applications: `com.apple.fitcored` (no pages), Safari (page 1, `about:blank`) and the probe (page 1, `web-page`, empty title, `about:blank`); every application's listing answered, none marked `listingAnswered: false` |
+| `web read com.lemambo.manzanero.probeapp` | Title empty, URL `about:blank`, `readyState` `complete`, text `"Web probe\nTop button Web field \nBottom button"` (45 units, not cut) |
+| `tree --pid <the probe's page>` (the `processIdentifier` of its `AXRemoteElement`) | Labels "Web probe", "Top button", "Web field" (value "Type here", the placeholder) and "Bottom button": the same words as the text; no title or address |
+| `web pages` after the `data:` page | Safari's page 1: title "Inspector check", URL the whole `data:` address with its spaces as `%20` |
+| `web read com.apple.mobilesafari` | Title "Inspector check", that URL, `complete`, text `"Web read check\n\nHello from a data page.\n\nCheck button"` (53 units) |
+| `tree --pid <WebViewProcessID>`, `tree` of Safari, a screenshot | The page's tree had the heading, the paragraph and the button; Safari's address field read `data:` and the screenshot showed "data:" in the address bar, the heading, the paragraph and the button |
+| `web read com.apple.mobilesafari 9` | Refused, exit 1, `ambiguous-or-missing-target`: "Page 9 is not listed for Safari (…); its pages: 1 (web-page, "Inspector check", data:…). Nothing was read." |
+| `web read com.apple.fitcored` | Refused: "… lists no pages; nothing was read." |
+| `web read com.example.none --error-format json` | Refused, `inputSent: none`, `retry: safe`, the listed applications named, Safari's web content process among them as `process-com.apple.WebKit.WebContent` with no pages |
+| A second Safari tab (the tab overview's New Tab button), then `web read com.apple.mobilesafari` | Refused: "Safari (…) has 2 pages; name one: 1 (…), 2 (web-page, "", about:blank). Nothing was read." |
+| `web read com.apple.mobilesafari 2` | First run refused: "The page's answer to the textLength read is not a number." The empty page's length, 0, decodes as an `NSNumber` that Swift's `is Bool` also matches; the check now asks Core Foundation for a boolean, with a unit test. Then: empty title, `about:blank`, `complete`, empty text, `textLength` 0 |
+| The two MCP tools in process (`WebInspectorSimulatorProbeTests` with `MANZANERO_WEBINSPECTOR_SIMULATOR` and the probe's bundle) | `list_web_pages` and `read_web_page` returned the same listing and the same read as the CLI |
+| `web read` of the probe started in the background with `terminate` of the probe beside it; then twelve reads in a row with a `terminate` beside them | Every read refused with the probe not listed: `terminate` took the application out of the listing before a session was set up. The application going away inside a session was not caught on the simulator and is held by unit tests only |
+
+Put back afterwards: the data tab closed (its close button answered a hit test with the tab's own view, so it was closed with `press --tap-if-hidden`), leaving Safari on one tab at `about:blank`, confirmed by `web pages`; the probe relaunched without options and in front, confirmed by a screenshot; the hardware keyboard not touched.

@@ -39,7 +39,7 @@ The device does not check who connects; `remoted` on the Mac does. That is why a
 | The screen capture and display services (`com.apple.coredevice.screencaptureservice` was seen fetched for Apple's Device Hub) | `screenshot`, `record` (the picture, and with `--audio` the device's system audio as a second stream), `frames` | CoreDevice, asked by its media and display capabilities. Which directory entry carries each is CoreDevice's business and was not traced |
 | The app, file, diagnostics and device information services | Apps, files, reports, details, `console` | Apple's `devicectl`, which the tool runs. Not traced to entries either |
 
-One entry is named by research and used by no command yet (2026-11-28): `com.apple.webinspector.shim.remote`, a device's Web Inspector, whose route was run on a simulator only ([research](../archive/web-inspection-research.md)). The second route proposed for battery and storage values, the same `com.apple.mobile.lockdown.remote.trusted` spoken directly over the tool's own tunnel ([research](../archive/battery-interface-research.md)), is not built.
+One entry is named by research and used by no command yet (2026-11-28): `com.apple.webinspector.shim.remote`, a device's Web Inspector. The same daemon's route is built for simulators only, where `web pages` and `web read` reach the simulator's `webinspectord` over a socket on the Mac and no device service is used ([web pages](../guides/web-pages.md), [research](../archive/web-inspection-research.md)); a physical device is refused. The second route proposed for battery and storage values, the same `com.apple.mobile.lockdown.remote.trusted` spoken directly over the tool's own tunnel ([research](../archive/battery-interface-research.md)), is not built.
 
 ## The whole list
 

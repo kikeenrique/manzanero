@@ -66,5 +66,6 @@ Lasting limits worth knowing before reading a failure:
 - An Apple Watch's `logs` receives nothing unless Apple's watchOS logging profile is installed, for three days at a time ([app logs](app-logs.md#an-apple-watch)).
 - `fold`, `unfold` and `hinge` are for an iPhone Duo simulator; a physical Duo is folded by hand, and every command follows the display in use.
 - A simulator refuses `wake` and `paste`.
+- `web pages` and `web read` take a booted simulator only, and `web read` reads fixed facts of a page (title, address, ready state, visible text); no script of the caller's is evaluated ([web pages](web-pages.md)).
 
 What is open now, and what has run where, is in the [status page](../status.md); the evidence is in [verification](../verification/readme.md).
