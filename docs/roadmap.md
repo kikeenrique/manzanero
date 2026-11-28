@@ -145,13 +145,10 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - The new sentence in `battery`'s, `storage`'s and `diagnostics battery`'s refusal for a device the Mac holds no connection to (a `readiness` brings it up) is unit-tested; it has not been read off a device whose connection had lapsed.
    - An interrupt of `build-run` during its install or launch, as opposed to its build, has not been run.
    - `PhysicalLogCaptureTests` failed once in a full run on 2026-11-28 ("Log relay closed the socket") and passed in every run after, alone and under the strict three-thread pool; if it fails in CI, start from the failing test's name.
-3. **The Apple TV, only if it happens again.** A screenshot of the sleeping Apple TV was refused with 25004 again on 2026-11-28, and `wake` answered at once. Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
-4. **Waiting for something outside this repository.**
+3. **Waiting for something outside this repository.**
    - The `.xcappdata` export: it waits for a sample that Xcode's Devices window downloads from a phone (the human owner's step), whose `AppDataInfo.plist` keys the export then copies. No binary of Xcode 27.2, CoreDevice or `devicectl` names the format, and one written by guess could be refused by Xcode.
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).
    - The second route for `battery` and `storage`, the remote lockdown service spoken over the tool's own tunnel: only if a device refuses the first ([research](archive/battery-interface-research.md)).
-5. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
-
 ### Hardware runs owed
 
 Results go in [verification](verification/readme.md); a run leaves this list once it is recorded there. The runs once owed on the iPhone 13 mini and on the Apple TV 4K were closed by the human owner on 2026-11-28 ([decisions](decisions.md#closed-by-triage-2026-11-28)).
@@ -204,6 +201,7 @@ Each is recorded with its reason in [decisions](decisions.md).
 - Commands for volume, Wi‑Fi and Bluetooth: Apple offers no command for them on a device, and pressing them in the interface is something a caller composes from `press`, `swipe` and `batch` (the human owner, 2026-11-28).
 - The runs once owed on the iPhone 13 mini (the first unlock after a restart with a passcode; nine more keyboard layouts) and on the Apple TV 4K (the pairing over hours; the accessibility shim's four points), closed by the human owner on 2026-11-28. `battery`, `storage` and `diagnostics battery` on the Apple TV were closed with them and run later that day after all, on the human owner's word.
 - More runs of the tool's own tunnel across a pulled cable, a real `profile remove`, the question of why a phone's accessibility service stops answering with a 3,500-element screen in front, and the battery's temperature in `diagnostics battery` (the human owner, 2026-11-28, [decisions](decisions.md#closed-by-triage-2026-11-28)).
+- The two "only if it happens again" items, closed by the human owner on 2026-11-29 ([decisions](decisions.md#closed-2026-11-29)): the Apple TV's occasional faults (error 25004 on `wake`, a `wake` that waits for the HID service, services that answer nothing, a `remote wake` ignored after a sleep, a stale connection) and giving each `unclassified` failure a category. Neither is a task; the rules for when one happens stay in `AGENTS.md` and the [errors guide](guides/errors.md#unclassified-sites).
 - The items [closed by triage on 2026-11-28](decisions.md#closed-by-triage-2026-11-28): four questions that have not come back, and five capabilities nobody has asked for (noticing a prompt unasked, a release on the device after an unknown input, deleting a report and replacing a container, an assertion system, MCP over HTTP with an activity view). Reopen a question if it happens again, a capability when someone asks for it.
 
 ### To be looked at again later

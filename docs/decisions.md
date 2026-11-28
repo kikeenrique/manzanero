@@ -233,6 +233,15 @@ On the human owner's go-ahead of 2026-11-28, after the pending list stood at 39 
 | Commands for volume, Wi‑Fi and Bluetooth | The human owner, the same day: close it if no internal command exists, because pressing the interface is not what a command of the tool should do and a caller can compose that. None exists on a device: `devicectl` sets and reads audio only where the capability is offered (the iPhone refuses it, error 1001; a simulator answers with the Mac's own output and volume), the phone's 61 CoreDevice features name no radio or network control, and its 87 services hold only a Bluetooth packet logger |
 | A display that is off (2026-11-28) | A command that needs the display answers with an error and its reason | `tree --pid` refuses a display known to be off as a tree without `--pid` does; `wait --pid` is brought in line the same day |
 
+### Closed, 2026-11-29
+
+On the human owner's word of 2026-11-29 ("close this"), for the roadmap's two "only if it happens again" items. Each stays in its record.
+
+| Item | Why it is closed |
+| --- | --- |
+| The Apple TV's occasional faults: error 25004 on `wake`, a `wake` that waits for the HID service, services that take requests and answer none, a `remote wake` ignored seconds after a sleep, a connection gone stale | None is a task until it happens. The rule for when one does stands: collect `mise run diagnose:device-services` and the device's own logs, write what they show into verification, and ask before a restart (`AGENTS.md`) |
+| A category for each failure that still reports `unclassified` | Done as each is met, as part of whatever work meets it ([errors](guides/errors.md#unclassified-sites)); it needs no line of its own |
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
