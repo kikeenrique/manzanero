@@ -192,6 +192,23 @@ The human owner confirmed on 2026-11-25 that these lower-priority items are clos
 | The two limits of the tree, and the runs owed on the iPhone 13 mini (2026-11-27, evening) | "Go ahead task by task" | Done: lookups refuse a simulator's snapshot read only to depth 10, the decoder stops before its value budget and `tree` lists that part (`truncation.valueLimited`), and on the phone trees past 512 nodes and past the budget, and `settings --hardware-keyboard` in a web input ([simulators](verification/simulators.md#a-tree-of-more-values-than-the-decoder-takes-read-in-part-2026-11-27), [phone](verification/iphone.md#trees-past-512-nodes-and-past-the-decoders-value-budget-on-the-phone-2026-11-27)) |
 | The Safari runs on the phone and three small faults (2026-11-27, night) | Go ahead, with no site named; laia-LLM kept to two of Apple's own, `www.apple.com` and `www.swift.org` | Run: Apple's iPhone page in part and whole, a press on Safari's own controls, first reads into new content processes ([record](verification/iphone.md#safari-on-the-phone-apples-iphone-page-the-browsers-own-controls-and-loads-into-new-content-processes-2026-11-27)); `batch`'s help corrected, a test's grace timer removed, and which request runs out on a very large screen recorded |
 | Every task that needs no physical device, implementations by a delegated agent (2026-11-28) | Go ahead | Done: a failed `tree` names its stage, Command chords on a simulator answered, the iPad simulator's keyboards run, lookups in a windowed app on the iPad simulator fixed, and two researches from sources and a simulator, for `battery` ([research](archive/battery-interface-research.md)) and for web view inspection ([research](archive/web-inspection-research.md)). laia-LLM left out `mirror` (its picture comes from a device's stream), the 4 s allowance (only a phone can confirm a change) and what has no design yet |
+| The length of the pending list (2026-11-28) | Go ahead with laia-LLM's triage and with everything that can be done now | Triaged that day (below); `slider --pid`, the `battery` check and command, and a second stage of web view inspection on a simulator started, with laia-LLM's two cautious choices where nothing was decided: `battery` as a command of its own, and web view inspection without free script evaluation and refused on a device |
+
+### Closed by triage, 2026-11-28
+
+On the human owner's go-ahead of 2026-11-28, after the pending list stood at 39 lines of which 10 were tasks. Each stays in its record; reopen a question if it happens again, a capability when someone asks for it.
+
+| Item | Why it is closed |
+| --- | --- |
+| What made Apple's device services stop answering for the phone on 2026-11-16 | Nothing was read before the restart that fixed it, and it has not happened to the phone again; the rule to read the logs first stands in `AGENTS.md` |
+| A contact a phone released by itself, reported at `[0,0]` | Seen only after a killed owner or a pulled cable; no app was seen to take it as a touch |
+| The Mac's connection to the Apple TV going stale, and `remoted` not reconnecting | Not reproduced since Apple's tunnel was taken out of an Apple TV's routes on 2026-11-21 |
+| Observation alone switching a sleeping Apple TV on | Once, on 2026-11-18; the rule to tell the human owner before the first command stands |
+| Noticing a permission, Face ID or purchase prompt unasked | A caller asks with `handoff --until gone` on the prompt's button |
+| A release on the device after an input whose outcome is unknown | A held key or button has never been observed; quarantine on the Mac covers the case |
+| Deleting a saved report, and replacing a whole app container | Nobody has asked for either |
+| A complete assertion system | No design and no request; `wait` and the receipts' checks cover what runs today |
+| MCP over HTTP, and an activity view | No request; the host controls approvals over stdio |
 
 ## Waiting for the human owner
 

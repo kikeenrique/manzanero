@@ -157,12 +157,9 @@ On the Apple TV 4K (tell the human owner before the first command; the room stay
 
 On other devices, each only when the human owner names it:
 
-- Anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
-- An iPad's multitasking and windowed apps.
-- `settings --hardware-keyboard` on an iPad, inside the probe; only the iPhone 13 mini has run it.
-- `logs` on a device other than the iPhone 13 mini, the Apple TV 4K and the Apple Watch.
-- `build-run`'s device registration, its CoreDevice UUID resolution and its cancellation.
-- `type` on an Apple Watch that offers handwriting instead of keys.
+- An iPad, inside the probe: `settings --hardware-keyboard`, which only the iPhone 13 mini has run, and multitasking and windowed apps, whose window places the physical route does not read.
+- An Apple Watch that offers handwriting instead of keys: `type`.
+- Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration, CoreDevice UUID resolution and cancellation; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
 
 #### Before and during a run
 
@@ -174,10 +171,6 @@ If every query to a connected device times out, read the state of Apple's device
 
 ### Questions still open
 
-- What made Apple's device services stop answering for the phone on 2026-11-16? Nothing was read before the restart that fixed it.
-- Why does a phone report a contact it released by itself (after a killed owner or a pulled cable) at `[0,0]`, and does an app take that release as a touch at the top-left corner?
-- What makes the Mac's connection to the Apple TV go stale, and why does `remoted` not reconnect? It has not been reproduced since Apple's tunnel was taken out of an Apple TV's routes.
-- Why did observation alone switch a sleeping Apple TV on, once?
 - Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
 - With two windows on an iPad simulator, the frontmost request does not follow the window in front (taps, window controls and launches leave it as it was, in Windowed Apps and under Stage Manager), and none of the reads the session makes says reliably which window is in front; what does, beyond the status bar's app name, which no tree read shows ([record](verification/simulators.md#windowed-apps-under-stage-manager-and-the-frontmost-answer-with-two-windows-ipad-simulator-2026-11-28))?
 - Should a request beside a large snapshot get more than 4 s? On the phone, with a screen of 3,500 elements, the snapshot arrives in 8 s and the centre hit or the recheck after it runs out, so `tree` fails where a lookup is answered; a tree's error names its stage since 2026-11-28 (`AX tree stage=…`), so the next run says which request it is ([record](verification/iphone.md#trees-past-512-nodes-and-past-the-decoders-value-budget-on-the-phone-2026-11-27)).
@@ -189,12 +182,7 @@ If every query to a connected device times out, read the state of Apple's device
 - Web view inspection: Safari's tabs and an app's inspectable web views, by the Web Inspector's route. Today a page is read and acted on through accessibility only. On a simulator the route works from the project's own code since 2026-11-28: the daemon's socket listed Safari's page and the probe's, and answered one read-only `Runtime.evaluate` inside `Target.sendMessageToTarget` ([research](archive/web-inspection-research.md)). Next are the human owner's decisions on evaluating script at all and on which pages it may touch, then a read-only check of the device's `com.apple.webinspector` shim.
 - `views`, parked on the branch `research/views` by the human owner's decision of 2026-11-27: the view hierarchy of the developer's own debug build, with classes, frames, constraints and a picture per layer, through a scripted `lldb` attach. The research is recorded ([simulator](verification/simulators.md#views-stage-1-one-capture-that-returns-everything-2026-11-27), [phone](verification/iphone.md#views-stage-4-a-debugger-attach-to-the-probe-on-the-phone-2026-11-27)) and the command built from it is on that branch, not on `main`. It works, in about 4 s on a simulator and 20 to 25 s on a phone with the app stopped meanwhile, but a SwiftUI screen comes out as hosting views with no view for its text, buttons or shapes, it is for debug builds only, and on a device an attach cut short can end the app. To take it up again: a UIKit app that needs it, then the branch brought up to `main`.
 - `hide-keyboard` as an action: nothing the tool can send dismissed an iPhone's software keyboard in every field tried ([record](verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator)); `settings --hardware-keyboard` keeps it away instead, which is built.
-- Noticing a permission, Face ID or purchase prompt without being told to watch for it. A caller asks: `handoff --until gone` on the prompt's button.
-- Release on the device after an input whose outcome is unknown. Quarantine is host-side only and sends the device nothing; a held key or button has never been observed and cannot be produced from the CLI.
 - Accented letters in `type` on an Apple Watch: their long-press row is not in the keyboard's tree.
-- Deleting a saved report, and replacing a whole app container.
-- A complete assertion system.
-- MCP over HTTP, and an activity view. The host controls approvals.
 
 ### Not to be built, by decision
 
@@ -210,6 +198,7 @@ Each is recorded with its reason in [decisions](decisions.md).
 - A stapled notarization ticket, which a bare executable cannot hold.
 - Anything for the Apple TV HD paired with the same Mac.
 - The items [closed by triage on 2026-11-25](decisions.md#closed-by-triage-2026-11-25): reopen one only if it happens again or new equipment arrives.
+- The items [closed by triage on 2026-11-28](decisions.md#closed-by-triage-2026-11-28): four questions that have not come back, and five capabilities nobody has asked for (noticing a prompt unasked, a release on the device after an unknown input, deleting a report and replacing a container, an assertion system, MCP over HTTP with an activity view). Reopen a question if it happens again, a capability when someone asks for it.
 
 ### To be looked at again later
 
