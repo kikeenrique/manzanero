@@ -164,7 +164,7 @@ struct AccessibilityWait {
          "timeoutSeconds": Double(timeoutMilliseconds) / 1000, "intervalSeconds": Double(intervalMilliseconds) / 1000,
          "maximumPolls": maximumPolls, "timeoutExitCode": Int(Self.timeoutExitCode),
          "identityArguments": identityArguments, "liveVerified": false,
-         "execution": "Native Apple tunnel assertion, exact-address RSD discovery and one raw AX DTX session for the whole wait. Omitted PID requires an awake portrait primary display and re-selects its centre process on every poll; an explicit PID is observed even in the background. Each poll reads application identity and one bounded snapshot, evaluates the exact selector, and rechecks the selection before reporting a met condition. No input, fallback or reconnection."]
+         "execution": "Native Apple tunnel assertion, exact-address RSD discovery and one raw AX DTX session for the whole wait. Omitted PID requires an awake portrait primary display and re-selects its centre process on every poll; an explicit PID is observed even in the background, and on a physical device is refused before any request when the display is known to be off. Each poll reads application identity and one bounded snapshot, evaluates the exact selector, and rechecks the selection before reporting a met condition. No input, fallback or reconnection."]
     }
 
     // MARK: - Execution
@@ -224,6 +224,19 @@ struct AccessibilityWait {
         do {
             // Display geometry is read before subscribing, as for a tree.
             let selectedDisplay: AccessibilityDisplay? = pid == nil ? try display() : nil
+            // With --pid on a physical device the display is read once and
+            // selects nothing: a display known to be off (backlight `off`)
+            // refuses the wait as a wait without --pid is refused, before any
+            // accessibility request, because a dark phone's app answers no
+            // snapshot (iPhone 13 mini, 2026-11-28). A read that fails or
+            // cannot tell goes on as before; an external display reads awake.
+            // A simulator's wait is unchanged.
+            if pid != nil, platform.backend == AccessibilityPlatform.physical.backend {
+                do { _ = try display() }
+                catch let cancelled as CancellationError { throw cancelled }
+                catch let failure as CommandFailure where failure.displayKnownOff { throw failure }
+                catch {}
+            }
             stage = "start"
             try session.start()
             let deadline = start.advanced(by: timeout)

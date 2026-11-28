@@ -407,8 +407,45 @@ struct AccessibilityWaitTests {
         let json = try #require(run.json)
         #expect(json["status"] as? String == "condition-met" && json["polls"] as? Int == 2)
         #expect((json["application"] as? [String: Any])?["selection"] as? String == "explicit-pid")
-        // An explicit PID needs no display: neither selection nor recheck.
-        #expect(run.displays == 0 && json["display"] == nil && !run.wire.kinds.contains(6))
+        // An explicit PID selects nothing by the display: one read for the
+        // display-off refusal, no recheck, no hit test, nothing reported.
+        #expect(run.displays == 1 && json["display"] == nil && !run.wire.kinds.contains(6))
+    }
+
+    /// A physical `wait --pid` on a display known to be off is refused as a
+    /// wait without `--pid` is, before any accessibility request.
+    @Test func explicitPIDOnADisplayKnownOffIsRefusedLikeAForegroundWait() async throws {
+        let dark = { (_: Int) in try AccessibilityDisplayTests.data(backlight: "off") }
+        let explicit = try await run(["42", "fixture.target"], display: dark) { _ in
+            Issue.record("A sleeping display reached AX"); return Screen()
+        }
+        let foreground = try await run(["fixture.target"], display: dark) { _ in Screen() }
+        #expect(explicit.json == nil && explicit.displays == 1 && explicit.wire.kinds.isEmpty)
+        #expect(explicit.error.contains("Primary display is off") && explicit.error.contains("stage=display,"))
+        #expect(explicit.error.contains("No input was sent") && explicit.error.contains("Subscription cleanup: not-subscribed"))
+        #expect(explicit.error == foreground.error)
+        guard case .failure(let explicitError) = explicit.result, case .failure(let foregroundError) = foreground.result else {
+            Issue.record("Both waits should fail"); return
+        }
+        let failure = try #require(explicitError as? CommandFailure)
+        let reference = try #require(foregroundError as? CommandFailure)
+        #expect(failure.code == reference.code && failure.code == .displayOff)
+        #expect(failure.inputSent == reference.inputSent && failure.inputSent == CommandFailure.InputSent.none)
+    }
+
+    /// A display read that fails, or that cannot tell whether the display is
+    /// awake, does not stop a `wait --pid`; nor does an external display.
+    @Test(arguments: ["fails", "unknown", "external"])
+    func explicitPIDGoesOnWhenTheDisplayIsNotKnownOff(_ kind: String) async throws {
+        let run = try await run(["42", "fixture.target"], display: { _ in
+            switch kind {
+            case "fails": throw CommandFailure(.transportFailed, "Fixture display query failed.", inputSent: .none)
+            case "unknown": return try AccessibilityDisplayTests.data(backlight: "unknown")
+            default: return try DirectPhysicalAccessibilityTests.externalDisplay()
+            }
+        }) { _ in Screen(elements: [Element()]) }
+        let json = try #require(run.json)
+        #expect(json["status"] as? String == "condition-met" && run.displays == 1 && json["display"] == nil)
     }
 
     @Test(arguments: ["enabled", "disabled", "value"])

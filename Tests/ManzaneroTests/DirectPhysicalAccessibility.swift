@@ -124,7 +124,7 @@ struct DirectPhysicalAccessibilityTests {
 
     /// An Apple TV's external display: no backlight state, and `off` in it
     /// says nothing (`DeviceUIReadiness.isExternal`).
-    private static func externalDisplay() throws -> Data {
+    static func externalDisplay() throws -> Data {
         let display: [String: Any] = ["primary": true, "backlightState": "off", "type": ["external": [String: Any]()],
             "bounds": [[0, 0], [3840, 2160]], "currentOrientation": "rot0", "nativeOrientation": "rot0",
             "displayId": 1, "pointScale": 1]
