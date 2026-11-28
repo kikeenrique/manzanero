@@ -238,12 +238,12 @@ actor CommandService {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             return CommandOutput(data: try encoder.encode(result))
-        case .devices(let simulators):
+        case .devices(let simulators, let filter):
             guard !dryRun else { throw CommandFailure.usage(CLI.noPlanMessage) }
-            let data = try runner.run(simulators ? ["simctl", "list", "devices", "available", "--json"]
+            let data = try runner.run(simulators ? SimulatorListing.arguments
                                                  : ["devicectl", "list", "devices", "--timeout", "15", "--json-output", "-"])
             _ = try JSONSerialization.jsonObject(with: data)
-            guard !simulators else { return CommandOutput(data: data) }
+            guard !simulators else { return CommandOutput(data: try filter.apply(data)) }
             // Which of them a tunnel of the tool's own can be opened to.
             let annotated = try DeviceTunnelLinks.annotate(data, links: tunnelLinks())
             return CommandOutput(data: annotated.data, note: annotated.summary.joined(separator: "\n"))

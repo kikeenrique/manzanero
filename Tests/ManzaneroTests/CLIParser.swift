@@ -104,6 +104,7 @@ struct CLIParserTests {
          ["simulator", simulator, "last-crash", "--process", "App", "--since", "2026-01-01T00:00:00Z", "--download", "tmp"]),
         (["devices"], ["devices", "physical"]),
         (["devices", "--simulators"], ["devices", "simulators"]),
+        (["devices", "--simulators", "--booted", "--name", "phone"], ["devices", "simulators", "--booted", "--name", "phone"]),
         (["details", "--device", device], ["physical", device, "details"]),
         (["processes", "--device", device], ["physical", device, "processes"]),
         (["readiness", "--device", device], ["physical", device, "readiness"]),
@@ -205,6 +206,25 @@ struct CLIParserTests {
         ])
         #expect(throws: CommandFailure.self) { try SimulatorListing.parse(Data("[]".utf8)) }
         #expect(SimulatorListing.runtimeName("com.apple.CoreSimulator.SimRuntime.xrOS-27-0") == "xrOS 27.0")
+    }
+
+    @Test func theSimulatorListIsFilteredByStateAndExactName() throws {
+        let json = #"{"devices":{"r1":[{"name":"phone","state":"Booted","udid":"A"},{"name":"pad","state":"Shutdown","udid":"B"}],"r2":[{"name":"phone","state":"Shutdown","udid":"C"}]}}"#
+        let data = Data(json.utf8)
+        func udids(_ filter: SimulatorFilter) throws -> [String] {
+            let root = try #require(JSONSerialization.jsonObject(with: try filter.apply(data)) as? [String: Any])
+            let devices = try #require(root["devices"] as? [String: [[String: Any]]])
+            return devices.keys.sorted().flatMap { devices[$0]!.compactMap { $0["udid"] as? String } }
+        }
+        // Without a filter the output is simctl's, byte for byte.
+        #expect(try SimulatorFilter().apply(data) == data)
+        #expect(try udids(SimulatorFilter(booted: true)) == ["A"])
+        #expect(try udids(SimulatorFilter(name: "phone")) == ["A", "C"])
+        #expect(try udids(SimulatorFilter(booted: true, name: "pad")) == [])
+        // Exact, not a search: no prefix, no case folding.
+        #expect(try udids(SimulatorFilter(name: "Phone")) == [] && udids(SimulatorFilter(name: "ph")) == [])
+        let empty = try #require(JSONSerialization.jsonObject(with: try SimulatorFilter(name: "none").apply(data)) as? [String: Any])
+        #expect((empty["devices"] as? [String: Any])?.isEmpty == true)
     }
 
     @Test func aSimulatorNameIsComparedExactlyAndNeverGuessed() throws {
@@ -370,6 +390,9 @@ struct CLIParserTests {
         ["record", "a.mp4", "--device", device],
         ["console", "a.b", "--device", device],
         ["devices", "physical"],
+        // The filters are for simulators: physical devices are not filtered.
+        ["devices", "--booted"],
+        ["devices", "--name", "phone"],
         ["--error-format", "xml", "doctor"],
         ["physical", device, "tap", "0.5", "0.5"],
     ])

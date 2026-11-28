@@ -68,6 +68,38 @@ struct SimulatorListing: Sendable, Equatable {
     }
 }
 
+/// `devices --simulators --booted --name <name>`: which simulators the list
+/// keeps. Without either it keeps simctl's JSON exactly as printed.
+struct SimulatorFilter: Sendable, Equatable {
+    var booted = false
+    /// Exact, as a target's name is compared: not a search.
+    var name: String?
+
+    var isEmpty: Bool { !booted && name == nil }
+
+    func accepts(name entryName: String?, state: String?) -> Bool {
+        (!booted || state == "Booted") && (name == nil || entryName == name)
+    }
+
+    /// simctl's `{"devices": {runtime: [simulator]}}`, keeping only the
+    /// simulators the filter accepts and the runtimes that still list one;
+    /// nothing kept is `{"devices": {}}`. Unfiltered, the data unchanged.
+    func apply(_ data: Data) throws -> Data {
+        guard !isEmpty else { return data }
+        guard var root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let devices = root["devices"] as? [String: Any] else {
+            throw CommandFailure(.toolFailed, "simctl list devices did not return its JSON device list.", inputSent: .none)
+        }
+        var kept: [String: Any] = [:]
+        for (runtime, value) in devices {
+            let entries = (value as? [[String: Any]] ?? []).filter { accepts(name: $0["name"] as? String, state: $0["state"] as? String) }
+            if !entries.isEmpty { kept[runtime] = entries }
+        }
+        root["devices"] = kept
+        return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+    }
+}
+
 /// What `--simulator` (and `MANZANERO_SIMULATOR`, and an MCP tool's simulator
 /// device) names: a UUID, taken as it is, or a simulator's exact name,
 /// resolved here to the one available simulator that has it. The resolution

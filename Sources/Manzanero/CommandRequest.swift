@@ -41,7 +41,8 @@ enum CommandRequest: Sendable, Equatable {
     case simulatorDisplay(SimulatorDisplayRequest)
     case decodeArchive(path: String)
     case ocr(path: String)
-    case devices(simulators: Bool)
+    /// `devices`; the filter applies to simulators only.
+    case devices(simulators: Bool, filter: SimulatorFilter = SimulatorFilter())
     /// `create-simulator`: `simctl create`, addressing no device yet.
     case createSimulator(name: String, type: String, runtime: String?)
     case doctor

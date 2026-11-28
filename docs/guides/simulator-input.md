@@ -30,7 +30,7 @@ Every selector command also takes `--handle`, `--match` and `--index` as on a de
 
 ### A simulator by name
 
-`--simulator`, `MANZANERO_SIMULATOR` and an MCP tool's `device` (with `platform: simulator`) take a simulator's exact name as well as its UUID: `tree --simulator <name>`. The name is resolved once, when the command line is parsed, against the available simulators (`devices --simulators`), and it never guesses:
+`--simulator`, `MANZANERO_SIMULATOR` and an MCP tool's `device` (with `platform: simulator`) take a simulator's exact name as well as its UUID: `tree --simulator <name>`. `devices --simulators --booted` lists the booted ones, and `--name <name>` the simulators with exactly that name (MCP `list_devices` with `booted` and `name`). The name is resolved once, when the command line is parsed, against the available simulators (`devices --simulators`), and it never guesses:
 
 - a value that parses as a UUID is always taken as a UUID;
 - a name that exactly one simulator has resolves to that simulator's UUID (the comparison is exact, case and spaces included);

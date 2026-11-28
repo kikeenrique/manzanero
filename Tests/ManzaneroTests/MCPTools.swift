@@ -271,6 +271,17 @@ struct MCPToolsTests {
         #expect(message.contains("fixture unavailable"))
     }
 
+    @Test func listDevicesFiltersSimulatorsAndRefusesFiltersForPhysicalDevices() throws {
+        let definition = try #require(MCPTools.definitions.first { $0.name == "list_devices" })
+        #expect(try definition.command(["platform": "simulator"]) == ["devices", "--simulators"])
+        let filtered = try definition.command(["platform": "simulator", "booted": true, "name": "phone"])
+        #expect(filtered == ["devices", "--simulators", "--booted", "--name=phone"])
+        #expect(try CLI.invocation(filtered).request == .devices(simulators: true, filter: SimulatorFilter(booted: true, name: "phone")))
+        #expect(try definition.command(["platform": "simulator", "booted": false]) == ["devices", "--simulators"])
+        let physical = try definition.command(["platform": "physical", "name": "phone"])
+        #expect(throws: CommandFailure.self) { try CLI.invocation(physical) }
+    }
+
     @Test func physicalTypingRoutesThroughTheSharedPlanner() throws {
         let definition = try #require(MCPTools.definitions.first { $0.name == "type_text" })
         let args = try definition.command(["platform": "physical", "device": "fixture", "text": "Hello!"])

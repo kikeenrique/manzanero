@@ -115,8 +115,8 @@ func summary(_ request: CommandRequest) -> [String] {
         return ["decode-ax-archive", path]
     case .ocr(let path):
         return ["ocr", path]
-    case .devices(let simulators):
-        return ["devices", simulators ? "simulators" : "physical"]
+    case .devices(let simulators, let filter):
+        return ["devices", simulators ? "simulators" : "physical"] + (filter.booted ? ["--booted"] : []) + (filter.name.map { ["--name", $0] } ?? [])
     case .createSimulator(let name, let type, let runtime):
         return ["create-simulator", name, type] + (runtime.map { [$0] } ?? [])
     case .doctor:

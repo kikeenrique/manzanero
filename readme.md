@@ -30,8 +30,11 @@ mise run build
 mise run cli -- --help
 mise run cli devices
 mise run cli devices --simulators
+mise run cli devices --simulators --booted
 mise run cli doctor
 ```
+
+`devices --simulators` lists every available simulator with all its details; `--booted` keeps the booted ones and `--name <name>` those with exactly that name (not a search). A filter that matches nothing prints an empty list and exits 0; without a filter the output is simctl's JSON as it is. Physical devices are not filtered, so both options without `--simulators` are a usage error.
 
 `mise run cli` runs the built executable; it does not build it. In the guides below, substitute `mise run cli` for bare `manzanero` when working from this checkout, or run `.build/debug/manzanero` directly. A source build does not install a global command. `manzanero <command> --help` describes one command; `mise run completions` writes shell completion scripts under `tmp/completions`.
 
