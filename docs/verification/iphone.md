@@ -1190,3 +1190,14 @@ iPhone 13 mini (iOS 27.2.1) on its cable, awake at the start, no passcode; macOS
 | `tree --pid <pid>` | Exit 1 at once: "Direct physical tree failed: Primary display is off or its awake state is unknown. Wake/unlock the selected device before foreground AX inspection; no point query sent.. AX tree stage=display. Subscription cleanup: not-subscribed; confirmed=false. Route: serviceDirectory=own-tunnel, ownTunnelLink=cable. Tunnel assertion release: acknowledged; confirmed=true." |
 | `wake` | `status: awake`, `displayPowerBefore: off`, `displayPower: on` |
 | `readiness`, then `tree` | `displayPower: on`; the tree's application was the probe, `selection: centre-hit-test`, the same pid |
+
+## `launch --wait-front` on the phone, 2026-11-28
+
+**2026-11-28, evening**, the iPhone 13 mini (iOS 27.2.1, on its cable, awake, no passcode), Xcode 27.2 (27B52), macOS 27.2.1, on the human owner's word. Before each run `button home` put the Home Screen in front; then one `batch` launched the probe and read a tree, as an agent sends the two.
+
+| Batch | Five runs each |
+| --- | --- |
+| `[["launch","com.lemambo.manzanero.probeapp","--relaunch","--wait-front"],["tree"]]` | Exit 0 each time; `front.status: in-front` on the first look, 1.80 to 1.86 s after the launch; the tree that followed was the probe's every time |
+| The same without `--wait-front` | Exit 0 each time, and the tree was the probe's every time too |
+
+So on the phone the option works by the display-centre selection, and a tree sent straight after a plain launch did not read the Home Screen in five runs: Apple's `devicectl` returns later than a simulator's launch does, by which time the app is in front. The option still removes the dependence on that timing. The hosted-process rule and a device with no accessibility route were not run. The probe was left in front on its default screen.

@@ -78,7 +78,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Capability | Checked on |
 | --- | --- |
 | Apps: `apps`, `launch` with arguments, environment and language, `terminate`, `install`, `uninstall`, `open-url` | Every device family; simulators |
-| A launch that waits, read-only, until the app is in front (`launch --wait-front`; MCP `app_action` `wait_front`), and a note on a launch without it ([guide](guides/direct-accessibility.md#waiting-for-a-launched-app-launch---wait-front)) | A simulator |
+| A launch that waits, read-only, until the app is in front (`launch --wait-front`; MCP `app_action` `wait_front`), and a note on a launch without it ([guide](guides/direct-accessibility.md#waiting-for-a-launched-app-launch---wait-front)) | iPhone, from its Home Screen; a simulator |
 | Build, install and launch from an Xcode project (`build-run`) ([guide](guides/build-run.md)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
 | An app's container, saved reports and installed profiles (`files`, `reports`, `profile`) | iPhone, Apple TV, Apple Watch |
 | Unified logs for one process, a group or all, debug lines included on a device (`logs`) ([guide](guides/app-logs.md#physical-devices)) | iPhone, Apple TV, Apple Watch with Apple's logging profile; simulators |
@@ -151,7 +151,7 @@ On other devices, each only when the human owner names it:
 - An iPad, inside the probe: `settings --hardware-keyboard`, which only the iPhone 13 mini has run, and multitasking and windowed apps, whose window places the physical route does not read.
 - An Apple Watch that offers handwriting instead of keys: `type`.
 - `battery`, `storage` and `diagnostics battery` on an Apple Watch (with the probe launched first, as its sleeping link needs) and on an iPad, inside the probe.
-- `launch --wait-front` on any device the human owner names, with the probe: the display-centre selection, the hosted-process rule (`-ProbeWebEmbedded YES`), and `front-unknown` on an Apple TV the tool is not paired with; only a simulator has run it.
+- `launch --wait-front` beyond the iPhone 13 mini's plain launch, on any device the human owner names: the hosted-process rule (`-ProbeWebEmbedded YES`), and `front-unknown` on an Apple TV the tool is not paired with.
 - Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration, CoreDevice UUID resolution and cancellation; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
 
 #### Before and during a run
