@@ -172,7 +172,8 @@ int ADCCopyLockdownValue(const char *remoteUUID, const char *domain, uint8_t **b
         f->disconnect(handle);
         if (!value) {
             if (status) *status = readStatus;
-            return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The device returned no value for %@ (0x%x).", domainName, readStatus]);
+            ADCShimFail(error, capacity, [NSString stringWithFormat:@"The device returned no value for %@ (0x%x).", domainName, readStatus]);
+            return 2;
         }
         CFErrorRef serialized = NULL;
         CFDataRef data = CFPropertyListCreateData(kCFAllocatorDefault, value, kCFPropertyListBinaryFormat_v1_0, 0, &serialized);

@@ -80,7 +80,8 @@ Physical touch coordinates are normalized `0...1`, with the origin at the top le
 | A physical Apple Watch: Digital Crown, side and Action buttons, typing by the on-screen keys, and recording its H.264 screen, checked inside the project's watchOS probe | [Other families](docs/guides/apple-watch.md#digital-crown-and-side-button-apple-watch), [watchOS probe](docs/internals/probe-app.md#watchos-probe) |
 | A physical iPhone Duo: every command follows the display in use, folded or unfolded, with touch on each display's own touchscreen | [Other families](docs/guides/iphone-duo.md#a-physical-iphone-duo) |
 | A new simulator of a named type and runtime | `manzanero create-simulator --help` |
-| A device's battery level, charging state and storage, read-only | [Battery and storage](docs/guides/battery.md) (`battery`, MCP `read_battery`) |
+| A device's battery level and charging state, read-only | [Battery](docs/guides/battery.md) (`battery`, MCP `read_battery`) |
+| A device's storage capacity and free space, read-only | [Storage](docs/guides/storage.md) (`storage`, MCP `read_storage`) |
 | A simulator's inspectable web pages, and one page's title, address, ready state and visible text, read-only through its Web Inspector | [Web pages](docs/guides/web-pages.md) (`web pages`, `web read`; MCP `list_web_pages`, `read_web_page`) |
 | Restarting a device or a simulator | `manzanero reboot --help` (MCP `reboot_device`) |
 | A device's installed profiles, such as Apple's watchOS logging profile | `manzanero profile list --help`, `manzanero profile remove --help` |

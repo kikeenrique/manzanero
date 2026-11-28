@@ -79,7 +79,8 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | An app's container, saved reports and installed profiles (`files`, `reports`, `profile`) | iPhone, Apple TV, Apple Watch |
 | Unified logs for one process, a group or all, debug lines included on a device (`logs`) ([guide](guides/app-logs.md#physical-devices)) | iPhone, Apple TV, Apple Watch with Apple's logging profile; simulators |
 | An app's output and its newest crash, symbolicated (`console`, `last-crash`) ([guide](guides/app-logs.md)) | iPhone, Apple TV, Apple Watch; simulators |
-| A device's battery level, charging state and storage, read-only, from its lockdown values over the Mac's own `remoted` (`battery`; MCP `read_battery`) ([guide](guides/battery.md)) | iPhone, on its cable |
+| A device's battery level and charging state, read-only, from its battery lockdown domain over the Mac's own `remoted` (`battery`; MCP `read_battery`) ([guide](guides/battery.md)) | iPhone, on its cable |
+| A device's storage capacity and free space, read-only, from its disk-usage lockdown domain over the same route (`storage`; MCP `read_storage`) ([guide](guides/storage.md)) | iPhone |
 | Orientation, appearance and text size, VoiceOver, biometric enrolment, location, status bar, clipboard (`rotate`, `settings`, `location`, `status-bar`, `clipboard`) ([guide](guides/device-settings.md)) | iPhone, simulators |
 
 ### Other families
@@ -126,9 +127,9 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither a decision of the human owner's, nor the human owner's hands, nor an event.
 
-1. **Decisions that open work** (web view inspection is described under [not built](#not-built), `battery` in its [guide](guides/battery.md)):
+1. **Decisions that open work** (web view inspection is described under [not built](#not-built), `battery` and `storage` in their guides, [battery](guides/battery.md) and [storage](guides/storage.md)):
    - Web view inspection, with `web pages` and `web read` built on simulators: whether a caller's script may be evaluated in a page at all; whether selectors should ever resolve against the document; whether the device stage is wanted, on which device first, and which pages it may list there.
-   - `battery`, built as a command of its own: whether the same facts should also appear in `details`; which free-space value Settings › General › Storage shows (a look at Settings on the iPhone 13 mini, the human owner's word, decides whether `availableBytes` stays `AmountDataAvailable`); whether the diagnostics relay's extra detail (maximum capacity, cycle count, temperature) is wanted; and the second route, the remote lockdown service spoken over the tool's own tunnel, only if a device refuses the first ([research](archive/battery-interface-research.md)).
+   - `battery` and `storage`, two commands of their own since the human owner's word of 2026-11-28 (the battery alone; the storage alone): whether the same facts should also appear in `details`; which free-space value Settings › General › Storage shows (a look at Settings on the iPhone 13 mini, the human owner's word, decides whether `storage`'s `availableBytes` stays `AmountDataAvailable`); whether the diagnostics relay's extra detail (maximum capacity, cycle count, temperature) is wanted; and the second route, the remote lockdown service spoken over the tool's own tunnel, only if a device refuses the first ([research](archive/battery-interface-research.md)).
 2. **The runs owed on the iPhone 13 mini** ([below](#hardware-runs-owed)), each of which needs the human owner's hands: a cable pulled, a passcode set, another keyboard language.
 3. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
 4. **Waiting for something outside this repository.**
@@ -150,14 +151,14 @@ On the iPhone 13 mini:
 On the Apple TV 4K (tell the human owner before the first command; the room stays quiet):
 
 - The tool's own pairing over a session of hours (thirty minutes is the longest so far).
-- `battery`: what the battery domain answers on a device with no battery, the storage, and whether the read switches the television on.
+- `battery` and `storage`: this is where `battery`'s `no-battery` answer is checked (what the battery domain answers on a device with no battery), `storage`'s reading, and whether either read switches the television on.
 - Through the accessibility shim: the cursor put on an element with `deviceInspectorFocusOnElement:`, a press of a row inside a list, a screen other than the probe's, and why one walk of ten entered the lists ([record](verification/transport.md#the-inspectors-cursor-the-whole-hierarchy-and-a-press-through-the-shim)).
 
 On other devices, each only when the human owner names it:
 
 - An iPad, inside the probe: `settings --hardware-keyboard`, which only the iPhone 13 mini has run, and multitasking and windowed apps, whose window places the physical route does not read.
 - An Apple Watch that offers handwriting instead of keys: `type`.
-- `battery` on an Apple Watch (with the probe launched first, as its sleeping link needs) and on an iPad, inside the probe.
+- `battery` and `storage` on an Apple Watch (with the probe launched first, as its sleeping link needs) and on an iPad, inside the probe.
 - Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration, CoreDevice UUID resolution and cancellation; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
 
 #### Before and during a run

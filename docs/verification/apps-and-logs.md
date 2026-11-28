@@ -194,3 +194,15 @@ The `battery` command built on these reads, run the same morning on the same pho
 | `remoted`'s log for the phone from 11:45 to 11:47, `remotectl dumpstate` and `reports list .` afterwards | Heartbeats only, no refusal and no interruption; the connection `connected`; the same reports as before the first read |
 
 The level could again not be compared on the screen, for the reason above.
+
+## `battery` and `storage` as two commands on the phone, 2026-11-28
+
+**2026-11-28, 13:07**, the iPhone 13 mini, on its cable, display on, no passcode (`readiness`); the same Mac, Xcode and phone software as the morning's runs above. By the human owner's word that day, `battery` reads the battery domain alone and `storage` the disk-usage domain alone ([decisions](../decisions.md)); the bridge call now tells a domain the device refused (it connected and started a session but returned no value) from a failed connection. One run of each, from the built binary, two read-only lockdown reads and nothing else sent to the phone:
+
+| Step | Observed |
+| --- | --- |
+| `battery --device <UDID>` | Exit 0, `status: read`, `route: mobiledevice-lockdown`, no `storage` section; `battery`: `present` true, `level` 100, `charging` false, `fullyCharged` true, `externalPower` true, `externalChargeCapable` true, `gasGauge` true, `notReturned` empty |
+| `storage --device <UDID>` | Exit 0, `status: read`, same route, no `battery` section; `storage`: `totalBytes` 128000000000, `availableBytes` 91409526784 (`AmountDataAvailable`), `totalDataAvailableBytes` 101985173504 (`TotalDataAvailable`), the five other capacity values, `notReturned` empty |
+| `storage --simulator <UUID>` and `storage --dry-run` | Refused at once with exit 64, nothing contacted; the plan names the one domain `com.apple.disk_usage` |
+
+Not run on a device: the `no-battery` answer (a device whose battery domain says `HasBattery` false; the Apple TV 4K is where it is to be checked) and the `not-available` answer (a refused or silent battery domain). Both are covered by unit tests only. Which free-space value Settings › General › Storage shows as available is still not compared.

@@ -61,6 +61,8 @@ func summary(_ request: CommandRequest) -> [String] {
         return [target.platform.rawValue, target.identifier, DeviceQuarantine.operation]
     case .battery(let battery):
         return ["physical", battery.device, BatteryCommand.operation]
+    case .storage(let storage):
+        return ["physical", storage.device, StorageCommand.operation]
     case .webPages(let web):
         return ["simulator", web.device, WebPagesCommand.operation]
     case .webRead(let web):

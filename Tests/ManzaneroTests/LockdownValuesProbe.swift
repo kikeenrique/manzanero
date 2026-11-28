@@ -8,7 +8,7 @@ import Testing
 /// and `com.apple.disk_usage` through Apple's MobileDevice framework over the
 /// Mac's own remoted (`ADCCopyLockdownValue`) and prints each key, its value
 /// type and its value on stderr; then reads the device once more through the
-/// MCP tool `read_battery`, in process. Read-only: nothing is sent to an app.
+/// MCP tools `read_battery` and `read_storage`, in process. Read-only: nothing is sent to an app.
 struct LockdownValuesProbeTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["MANZANERO_LOCKDOWN_DEVICE"] != nil))
     func theBatteryAndDiskUsageDomainsAreRead() throws {
@@ -26,16 +26,18 @@ struct LockdownValuesProbeTests {
         #expect(failures.isEmpty, "\(failures)")
     }
 
-    /// The same device through the MCP tool `read_battery`, in process: its
-    /// mapping to `battery`, the command service and the tool's result.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["MANZANERO_LOCKDOWN_DEVICE"] != nil))
-    func theMCPToolReadsTheDevice() async throws {
+    /// The same device through the MCP tools `read_battery` and
+    /// `read_storage`, in process: their mappings to `battery` and `storage`,
+    /// the command service and each tool's result.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["MANZANERO_LOCKDOWN_DEVICE"] != nil),
+          arguments: ["read_battery", "read_storage"])
+    func theMCPToolReadsTheDevice(_ tool: String) async throws {
         let device = try #require(ProcessInfo.processInfo.environment["MANZANERO_LOCKDOWN_DEVICE"])
         let service = CommandService()
-        let result = try await MCPTools.call(name: "read_battery", arguments: ["device": .string(device)]) { try await service.run($0) }
+        let result = try await MCPTools.call(name: tool, arguments: ["device": .string(device)]) { try await service.run($0) }
         #expect(result.isError != true)
         let text = result.content.compactMap { if case .text(let text, _, _) = $0 { text } else { nil } }.joined()
-        FileHandle.standardError.write(Data("== read_battery\n\(text)\n".utf8))
+        FileHandle.standardError.write(Data("== \(tool)\n\(text)\n".utf8))
         let receipt = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
         #expect(receipt["status"] as? String == "read")
     }

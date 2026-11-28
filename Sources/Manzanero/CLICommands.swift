@@ -1091,19 +1091,37 @@ extension ManzaneroCLI {
 
     struct Battery: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: BatteryCommand.operation,
-            abstract: "Read a device's battery level and charging state and its storage (physical devices).",
+            abstract: "Read a device's battery level and charging state (physical devices).",
             discussion: """
-            Read-only: the device's lockdown values com.apple.mobile.battery and com.apple.disk_usage, read through \
-            Apple's MobileDevice framework over the Mac's own remoted; no input is sent. The result gives battery \
-            (present, level in percent, charging, fullyCharged, externalPower) and storage in bytes (totalBytes, \
-            availableBytes, which is the device's AmountDataAvailable, and the other capacity values it returns), \
-            each with the lockdown key it came from, and lists in notReturned every fact the device did not return; \
-            nothing is guessed. A domain the device refuses is marked unavailable, with status partial; both refused \
-            is a failure. A device that says it has no battery reports present false. A simulator is refused.
+            Read-only: the device's lockdown domain com.apple.mobile.battery alone, read through Apple's \
+            MobileDevice framework over the Mac's own remoted; no input is sent. Status read gives battery \
+            (present, level in percent, charging, fullyCharged, externalPower and the other flags the device \
+            returns), each with the lockdown key it came from, and lists in notReturned every fact the device did \
+            not return; nothing is guessed. Status no-battery, with the note "This device has no battery.", is the \
+            device's own HasBattery false. Status not-available is an answer that cannot tell: the device refused \
+            the domain, or answered it with neither HasBattery nor a level. Storage is the storage command's. A \
+            simulator is refused.
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         func request(_ target: Target) throws -> CommandRequest { .battery(try BatteryCommand(target)) }
+    }
+
+    struct Storage: TargetedCommand {
+        static let configuration = CommandConfiguration(commandName: StorageCommand.operation,
+            abstract: "Read a device's storage capacity and free space (physical devices).",
+            discussion: """
+            Read-only: the device's lockdown domain com.apple.disk_usage alone, read through Apple's MobileDevice \
+            framework over the Mac's own remoted; no input is sent. The result gives storage in bytes (totalBytes; \
+            availableBytes, which is the device's AmountDataAvailable, the smaller of its two free-space values; \
+            totalDataAvailableBytes, its TotalDataAvailable; and the other capacity values it returns), each with \
+            the lockdown key it came from, and lists in notReturned every fact the device did not return; nothing \
+            is guessed. Which of the two free-space values Settings shows as available is not confirmed. A domain \
+            the device refuses is a failure (unsupported-operation). A simulator is refused.
+            """)
+        @OptionGroup var target: TargetOptions
+        @OptionGroup var common: CommonOptions
+        func request(_ target: Target) throws -> CommandRequest { .storage(try StorageCommand(target)) }
     }
 
     struct Web: ParsableCommand {

@@ -284,7 +284,10 @@ actor CommandService {
             // An observation: no lease, no quarantine, and the handoff pause
             // lets it through.
             if dryRun { return try json(battery.plan()) }
-            return try battery.execute(BatteryCommand.Environment(details: readinessQuery))
+            return try battery.execute(LockdownValues.Environment(details: readinessQuery))
+        case .storage(let storage):
+            if dryRun { return try json(storage.plan()) }
+            return try storage.execute(LockdownValues.Environment(details: readinessQuery))
         case .webPages(let web):
             // Observations too: no lease, no input, no quarantine, no handoff pause.
             if dryRun { return try json(web.plan()) }
@@ -1207,7 +1210,7 @@ actor CommandService {
     static let nativeObservations = ["tree"] + AccessibilityWait.operations
 
     /// Device operations that only read: not paused by a pending handoff.
-    static let observationOperations = ["readiness", BatteryCommand.operation, WebPagesCommand.operation, WebReadCommand.operation,"details", "apps", "processes", "screen", "screenshot", "files", "pull", "reports", "report", ProfileCommand.listOperation, "clipboard", DeviceSettings.readOperation, DeviceSettings.biometricsReadOperation]
+    static let observationOperations = ["readiness", BatteryCommand.operation, StorageCommand.operation, WebPagesCommand.operation, WebReadCommand.operation, "details", "apps", "processes", "screen", "screenshot", "files", "pull", "reports", "report", ProfileCommand.listOperation, "clipboard", DeviceSettings.readOperation, DeviceSettings.biometricsReadOperation]
         + nativeObservations + AppDiagnosticsCommand.observations + ["displays", SimulatorHinge.angleOperation]
 
     /// `logs`, `console` and `last-crash` (docs/guides/app-logs.md). The handoff

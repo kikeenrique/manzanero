@@ -10,8 +10,10 @@ enum CommandRequest: Sendable, Equatable {
     case simulatorInput(SimulatorInput)
     case mediaStatus(device: String)
     case readiness(device: String)
-    /// `battery`: a device's battery and storage from its lockdown values.
+    /// `battery`: a device's battery from its lockdown values.
     case battery(BatteryCommand)
+    /// `storage`: a device's storage from its lockdown values.
+    case storage(StorageCommand)
     /// `web pages`: a simulator's inspectable web pages (`WebPagesCommand`).
     case webPages(WebPagesCommand)
     /// `web read`: fixed reads of one page through the Web Inspector (`WebReadCommand`).
@@ -119,6 +121,7 @@ extension CommandRequest {
         case .mediaStatus(let device): ("physical", device, "media-status")
         case .readiness(let device): ("physical", device, "readiness")
         case .battery(let battery): ("physical", battery.device, BatteryCommand.operation)
+        case .storage(let storage): ("physical", storage.device, StorageCommand.operation)
         case .webPages(let web): ("simulator", web.device, WebPagesCommand.operation)
         case .webRead(let web): ("simulator", web.device, WebReadCommand.operation)
         case .handoff(let handoff): (handoff.platform, handoff.device, "handoff")

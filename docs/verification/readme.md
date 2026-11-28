@@ -12,7 +12,7 @@ What has actually been observed on a device or a simulator, and the material fai
 | [Tunnels, pairing and the accessibility routes](transport.md) | Apple's tunnel, the tool's own tunnel and pairing, the Inspector's shim |
 | [Recording, frames and sound](media.md) | The video and sound streams, `record`, `frames`, recovery |
 | [Human handoff](handoff.md) | `handoff` runs with the human owner at the device |
-| [Apps, files, logs and crashes](apps-and-logs.md) | App operations, files, reports, `logs`, `console`, `last-crash`, profiles, `reboot`, `battery` |
+| [Apps, files, logs and crashes](apps-and-logs.md) | App operations, files, reports, `logs`, `console`, `last-crash`, profiles, `reboot`, `battery`, `storage` |
 | [Builds, releases and distribution](distribution.md) | Local validation, the hardened-runtime check, release rehearsals and the published betas |
 
 **A build, fixture or dispatch receipt is not a hardware assertion.** Each result applies to its stated backend, device and environment. Results of retired helpers are labeled separately.

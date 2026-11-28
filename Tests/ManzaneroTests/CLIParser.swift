@@ -107,6 +107,7 @@ struct CLIParserTests {
         (["processes", "--device", device], ["physical", device, "processes"]),
         (["readiness", "--device", device], ["physical", device, "readiness"]),
         (["battery", "--device", device], ["physical", device, "battery"]),
+        (["storage", "--device", device], ["physical", device, "storage"]),
         (["media-status", "--device", device], ["physical", device, "media-status"]),
         (["web", "pages", "--simulator", simulator], ["simulator", simulator, "web-pages"]),
         (["web", "read", "com.apple.mobilesafari", "--simulator", simulator], ["simulator", simulator, "web-read", "com.apple.mobilesafari"]),
@@ -134,7 +135,7 @@ struct CLIParserTests {
 
     @Test func commandsCoverEveryOperationOnce() {
         let names = Self.forms.map { ["files", "reports", "web"].contains($0.0[0]) ? "\($0.0[0]) \($0.0[1])" : $0.0[0] }
-        #expect(Set(names).count == 53)
+        #expect(Set(names).count == 54)
     }
 
     @Test func dryRunAndErrorFormatAreAcceptedInAnyPosition() throws {

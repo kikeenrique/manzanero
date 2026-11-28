@@ -519,7 +519,9 @@ void ADCReleaseAccessibilityShim(void *owner);
 /// and `*bytes` holds the value as a binary property list of `*length` bytes,
 /// freed with ADCFreeLockdownValue. On failure returns one with the message
 /// in `error` and, when the device or framework gave one, its code in
-/// `*status`. The session is stopped and the device disconnected on every path.
+/// `*status`; it returns two instead when the device connected and started a
+/// session but returned no value for the domain (the domain refused, not the
+/// connection). The session is stopped and the device disconnected on every path.
 int ADCCopyLockdownValue(const char *remoteUUID, const char *domain, uint8_t **bytes, size_t *length,
                          int32_t *status, char *error, size_t errorCapacity);
 void ADCFreeLockdownValue(uint8_t *bytes);
