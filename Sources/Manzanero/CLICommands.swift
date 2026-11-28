@@ -1144,7 +1144,7 @@ extension ManzaneroCLI {
                 discussion: """
                 Sends the diagnostics relay its one request, the IORegistry entry of class IOPMPowerSource, reads the \
                 reply and closes the connection. Status read gives battery: cycleCount; designCapacityMAh, \
-                maximumCapacityMAh and currentCapacityMAh; fullChargeOfDesignPercent, FullChargeCapacity over \
+                fullChargeCapacityMAh and currentCapacityMAh; fullChargeOfDesignPercent, FullChargeCapacity over \
                 DesignCapacity, only when both were returned (fullChargeOfDesignBasis says so); temperatureCelsius \
                 with temperatureRaw and the conversion; voltageMV and currentMA; charging, fullyCharged, \
                 externalPower and present as this service says them. Settings' Battery Health maximum capacity is \

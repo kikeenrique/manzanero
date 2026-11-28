@@ -78,7 +78,7 @@ enum BatteryDiagnosticsReport {
         ("present", "BatteryInstalled", .flag),
         ("cycleCount", "CycleCount", .count),
         ("designCapacityMAh", "DesignCapacity", .count),
-        ("maximumCapacityMAh", "FullChargeCapacity", .count),
+        ("fullChargeCapacityMAh", "FullChargeCapacity", .count),
         ("currentCapacityMAh", "AppleRawCurrentCapacity", .count),
         ("temperatureRaw", "Temperature", .signed),
         ("voltageMV", "Voltage", .count),
@@ -87,7 +87,7 @@ enum BatteryDiagnosticsReport {
         ("fullyCharged", "FullyCharged", .flag),
         ("externalPower", "ExternalConnected", .flag),
     ]
-    static let fullChargeOfDesignBasis = "maximumCapacityMAh / designCapacityMAh (FullChargeCapacity / DesignCapacity), as a percentage to one decimal"
+    static let fullChargeOfDesignBasis = "fullChargeCapacityMAh / designCapacityMAh (FullChargeCapacity / DesignCapacity), as a percentage to one decimal"
     /// Carried by every read receipt: Settings' Battery Health figure is
     /// computed by Apple from something this reply does not hold, so the
     /// ratio above is no stand-in for it (docs/guides/diagnostics.md#limits).
@@ -155,7 +155,7 @@ enum BatteryDiagnosticsReport {
         } else {
             missing.append("temperatureCelsius")
         }
-        if let design = section["designCapacityMAh"] as? Int64, let maximum = section["maximumCapacityMAh"] as? Int64, design > 0 {
+        if let design = section["designCapacityMAh"] as? Int64, let maximum = section["fullChargeCapacityMAh"] as? Int64, design > 0 {
             // Tenths, as a decimal, so JSON prints 88.3 and not 88.299999999999997.
             let tenths = (Double(maximum) * 1000 / Double(design)).rounded()
             section["fullChargeOfDesignPercent"] = NSDecimalNumber(mantissa: UInt64(tenths), exponent: -1, isNegative: false)

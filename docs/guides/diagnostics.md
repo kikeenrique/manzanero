@@ -35,8 +35,8 @@ as an XML property list behind a 4-byte big-endian length. The reply is `Status`
   "battery": {
     "charging": false, "currentCapacityMAh": 2087, "currentMA": 4, "cycleCount": 724,
     "designCapacityMAh": 2392, "externalPower": true, "fullyCharged": true,
-    "fullChargeOfDesignBasis": "maximumCapacityMAh / designCapacityMAh (FullChargeCapacity / DesignCapacity), as a percentage to one decimal",
-    "fullChargeOfDesignPercent": 88.4, "maximumCapacityMAh": 2114, "notReturned": ["temperatureRaw", "temperatureCelsius"],
+    "fullChargeOfDesignBasis": "fullChargeCapacityMAh / designCapacityMAh (FullChargeCapacity / DesignCapacity), as a percentage to one decimal",
+    "fullChargeOfDesignPercent": 88.4, "fullChargeCapacityMAh": 2114, "notReturned": ["temperatureRaw", "temperatureCelsius"],
     "present": true, "sourceKeys": { "cycleCount": "CycleCount", "designCapacityMAh": "BatteryData.DesignCapacity", "…": "…" },
     "voltageMV": 4378
   },
@@ -52,9 +52,9 @@ as an XML property list behind a 4-byte big-endian length. The reply is `Status`
 | --- | --- | --- |
 | `battery.cycleCount` | `CycleCount` | Charge cycles |
 | `battery.designCapacityMAh` | `DesignCapacity` | The capacity the battery was designed for, mAh |
-| `battery.maximumCapacityMAh` | `FullChargeCapacity` | What it holds when full now, mAh |
+| `battery.fullChargeCapacityMAh` | `FullChargeCapacity` | What it holds when full now, mAh |
 | `battery.currentCapacityMAh` | `AppleRawCurrentCapacity` | What it holds now, mAh |
-| `battery.fullChargeOfDesignPercent` | (computed) | `maximumCapacityMAh` over `designCapacityMAh`, to one decimal, only when both were returned; `fullChargeOfDesignBasis` says so. It is not the maximum capacity Settings › Battery › Battery Health shows ([limits](#limits)) |
+| `battery.fullChargeOfDesignPercent` | (computed) | `fullChargeCapacityMAh` over `designCapacityMAh`, to one decimal, only when both were returned; `fullChargeOfDesignBasis` says so. It is not the maximum capacity Settings › Battery › Battery Health shows ([limits](#limits)) |
 | `note` | | Every `read` receipt: Settings' maximum-capacity figure is Apple's own, is not in this reply, and can differ from the ratio |
 | `battery.temperatureCelsius`, `battery.temperatureRaw` | `Temperature` | The raw value is hundredths of a degree Celsius, so `temperatureCelsius` is it divided by 100; `temperatureConversion` says so |
 | `battery.voltageMV` | `Voltage` | Millivolts |

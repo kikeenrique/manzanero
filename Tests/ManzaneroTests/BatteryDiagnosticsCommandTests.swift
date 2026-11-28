@@ -54,7 +54,7 @@ struct BatteryDiagnosticsCommandTests {
     @Test func everyHealthFactIsDecodedWithItsKey() throws {
         guard case .read(let battery) = try BatteryDiagnosticsReport.outcome(Self.reply(Self.entry)) else { Issue.record("not read"); return }
         #expect(battery["cycleCount"] as? Int64 == 724)
-        #expect(battery["designCapacityMAh"] as? Int64 == 2392 && battery["maximumCapacityMAh"] as? Int64 == 2112)
+        #expect(battery["designCapacityMAh"] as? Int64 == 2392 && battery["fullChargeCapacityMAh"] as? Int64 == 2112)
         #expect(battery["currentCapacityMAh"] as? Int64 == 2088)
         #expect(battery["fullChargeOfDesignPercent"] as? NSDecimalNumber == NSDecimalNumber(string: "88.3"))
         #expect((battery["fullChargeOfDesignBasis"] as? String)?.contains("FullChargeCapacity / DesignCapacity") == true)
