@@ -206,3 +206,45 @@ The level could again not be compared on the screen, for the reason above.
 | `storage --simulator <UUID>` and `storage --dry-run` | Refused at once with exit 64, nothing contacted; the plan names the one domain `com.apple.disk_usage` |
 
 Not run on a device: the `no-battery` answer (a device whose battery domain says `HasBattery` false; the Apple TV 4K is where it is to be checked) and the `not-available` answer (a refused or silent battery domain). Both are covered by unit tests only. Which free-space value Settings › General › Storage shows as available is still not compared.
+
+## The diagnostics relay's power-source entry on the phone, 2026-11-28
+
+**2026-11-28, 13:23:01**, the iPhone 13 mini (iPhone14,4, iOS 27.2.1, 24B156), on its cable, display on, no passcode, unlocked since boot (`readiness` just before); macOS 27.2.1 (26B131), Xcode 27.2 (27B52). By the human owner's decision of that day, more about the battery than its level and charging state goes into a diagnostics command ([decisions](../decisions.md)); this is the read-only check that came before building it. One request, sent once, by the opt-in `DiagnosticsRelayProbeTests` (`MANZANERO_DIAGNOSTICS_DEVICE=<UDID>`).
+
+**The route.** Apple's MobileDevice framework over the Mac's own `remoted`, as `battery` reads lockdown: `ADCOpenDiagnosticsRelay` runs the accessibility shim's open sequence (`remote_device_copy_device_with_uuid`, `AMDeviceCreateWithRemoteDeviceWithError`, `AMDeviceConnect`, `AMDeviceStartSession`), then `AMDeviceSecureStartService(device, "com.apple.mobile.diagnostics_relay", NULL, &service)`, stops the session, disconnects, and hands over a duplicate of the service connection's socket after checking that it has no secure (TLS) context. Chosen over the log relay's route (the tool's own tunnel and a directory connection of its own) because it opens no service directory connection of the tool's own, so the device does not reset the connection `remoted` holds ([transport](../internals/transport.md#the-cost-of-this-route)); and the framework's helper does the shim's check-in itself, as it does for the accessibility shim.
+
+**The request as sent**, the only one: `{"Request": "IORegistry", "EntryClass": "IOPMPowerSource"}` as an XML property list behind a 4-byte big-endian length; then the one reply was read and the connection closed, with no `Goodbye`. Where each part came from:
+
+| Part | Source |
+| --- | --- |
+| The service name, and that a remote device serves it as `com.apple.mobile.diagnostics_relay.shim.remote` | pymobiledevice3 `services/diagnostics.py` (`SERVICE_NAME`, `RSD_SERVICE_NAME`) and idevice `services/diagnostics_relay.rs` (`service_name`, `rsd_service_name`); the shim name is in the phone's own directory ([device services](../internals/device-services.md)) |
+| `Request: IORegistry`, and `EntryClass` as the only other key (`CurrentPlane` and `EntryName` are left out, as both references leave out what they are not given) | Both references' `ioregistry`; pymobiledevice3's `get_battery` sends `EntryClass: IOPMPowerSource` alone |
+| The reply: `Status` (`Success`), and the entry under `Diagnostics` › `IORegistry` | Both references, which check `Status` and take `Diagnostics` › `IORegistry` |
+| The framing: a property list behind a 4-byte big-endian length, each way | Both references' plist send and receive (the lockdown service framing, the same as the log relay's) |
+| No closing message | idevice has a `Goodbye` request, which it reads `UnknownRequest` for; pymobiledevice3 sends none. Not sent: a request whose answer is not known is not sent to this service |
+
+Apple's code on this Mac was searched first and holds no client of this service: no binary under Xcode, MobileDevice's on-disk framework or the dyld shared cache contains `diagnostics_relay`, and the phone's daemon is not in Xcode's symbol cache for iOS 27.2.1, which holds frameworks and libraries only. So the form rests on the two references, which agree.
+
+**What the phone answered**: in about 0.2 s, `Status` `Success` and one dictionary under `Diagnostics` › `IORegistry`, the power-source entry, with about 60 keys. The ones a battery's health is read from:
+
+| Key | Type | Value |
+| --- | --- | --- |
+| `CycleCount` | integer | 724 |
+| `BatteryData` › `DesignCapacity` | integer | 2392 (mAh) |
+| `BatteryData` › `FullChargeCapacity` | integer | 2112 (mAh) |
+| `BatteryData` › `NominalChargeCapacity` | integer | 2080 |
+| `AppleRawMaxCapacity`, `AppleRawCurrentCapacity` (in `BatteryData`) | integer | 2112, 2088 |
+| `CurrentCapacity`, `MaxCapacity` | integer | 100, 100 (percent, not mAh, on this phone) |
+| `Voltage`, `AppleRawBatteryVoltage` | integer | 4379, 4379 (mV) |
+| `InstantAmperage`, `Amperage` | integer | 4, 0 (mA) |
+| `IsCharging` | boolean | false |
+| `FullyCharged` | boolean | true |
+| `ExternalConnected`, `ExternalChargeCapable` | boolean | true, true |
+| `BatteryInstalled` | boolean | true |
+| `AtCriticalLevel` | boolean | false |
+| `AvgTimeToEmpty` | integer | 3975 |
+| `Temperature` | | not returned |
+
+There is no `Temperature` on this entry, as pymobiledevice3 notes for newer iOS (it reads a second entry, `AppleSmartBatteryPack`, for it, which this tool does not send). The other keys are charger and adapter details (`AdapterDetails`, `ChargerData`), power telemetry, boot and shutdown data (all numbers), and three identifying ones, the battery's serial number among them (`Serial`, `BatteryData` › `SerialString`, and a 32-byte `ManufacturerData`), which are not written here.
+
+**After the run**: `remoted`'s log from 13:22:25 to 13:23:40 (`/usr/bin/log show --predicate 'process == "remoted"'`) has for the phone's connection (`coredevice-<n>`) the heartbeats at 13:22:25 and 13:22:55, each answered, and no "lacks privilege", no "Device connection interrupted" and no new handshake. At 13:23:01.911 and .924 `remoted` gave the framework's helper (`MDRemoteServiceSupport`) `com.apple.mobile.lockdown.remote.trusted` and then `com.apple.mobile.diagnostics_relay.shim.remote` (`device_get_service: Returning service …`); the only error lines, "No local identity available", belong to `remotectl dumpstate`, as in the battery runs above. At 13:23:57 `readiness` still read the display on, no passcode and connected, `battery` answered (level 100, not charging), `remotectl dumpstate` showed the connection `connected` with the same boot session as before (no restart), and `reports list .` and `reports list Retired` showed no report newer than 12:28. The gate passed.

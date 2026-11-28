@@ -525,6 +525,16 @@ void ADCReleaseAccessibilityShim(void *owner);
 int ADCCopyLockdownValue(const char *remoteUUID, const char *domain, uint8_t **bytes, size_t *length,
                          int32_t *status, char *error, size_t errorCapacity);
 void ADCFreeLockdownValue(uint8_t *bytes);
+/// The device's diagnostics relay (com.apple.mobile.diagnostics_relay, served
+/// to Apple's MobileDevice framework as its .shim.remote service) through the
+/// same open sequence as ADCOpenAccessibilityShim; no service directory
+/// connection of this process is opened. It only opens: the caller owns
+/// `descriptor`, a plain stream of length-prefixed property lists, and
+/// releases `owner` after closing it. That service also restarts, shuts down
+/// and sleeps a device, so the only request ever written on the stream is
+/// DiagnosticsRelay's one constant (DiagnosticsRelay.swift).
+int ADCOpenDiagnosticsRelay(const char *remoteUUID, int *descriptor, void **owner, char *error, size_t errorCapacity);
+void ADCReleaseDiagnosticsRelay(void *owner);
 /// The devices a tunnel of the tool's own could be opened to: one call per
 /// entry Apple's usbmuxd lists, with its UDID and 1 for the cable or 2 for
 /// the network. Asks the Mac's daemon only; no device is contacted. Returns

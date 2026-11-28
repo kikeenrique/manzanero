@@ -73,15 +73,19 @@ static const ADCShimFunctions *ADCLoadShimFunctions(void) {
 @implementation ADCAccessibilityShimOwner
 @end
 
-int ADCOpenAccessibilityShim(const char *remoteUUID, int *descriptor, void **owner, char *error, size_t capacity) {
+// The open sequence of a service served through remoted to the framework's
+// helper. Static: each exported function below passes its own constant
+// service name, so no caller of the bridge chooses the service.
+static int ADCOpenRemotedService(const char *remoteUUID, CFStringRef serviceName, NSString *what,
+                                 int *descriptor, void **owner, char *error, size_t capacity) {
     @autoreleasepool {
         if (owner) *owner = NULL;
         if (descriptor) *descriptor = -1;
         uuid_t uuid;
         if (!remoteUUID || !descriptor || !owner || uuid_parse(remoteUUID, uuid) != 0)
-            return ADCShimFail(error, capacity, @"The accessibility shim requires the device's identifier in remoted; nothing was contacted.");
+            return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The %@ requires the device's identifier in remoted; nothing was contacted.", what]);
         const ADCShimFunctions *f = ADCLoadShimFunctions();
-        if (!f) return ADCShimFail(error, capacity, @"Apple's RemoteServiceDiscovery or MobileDevice interfaces for the accessibility shim are unavailable; nothing was contacted.");
+        if (!f) return ADCShimFail(error, capacity, [NSString stringWithFormat:@"Apple's RemoteServiceDiscovery or MobileDevice interfaces for the %@ are unavailable; nothing was contacted.", what]);
         id remote = (__bridge_transfer id)f->copyRemoteDevice(uuid);
         if (!remote) return ADCShimFail(error, capacity, @"remoted does not know the device under that identifier; nothing was contacted.");
         CFErrorRef created = NULL;
@@ -93,30 +97,30 @@ int ADCOpenAccessibilityShim(const char *remoteUUID, int *descriptor, void **own
         }
         void *handle = (__bridge void *)device;
         int status = f->connect(handle);
-        if (status) return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The device refused the connection (0x%x); no accessibility connection was opened.", status]);
+        if (status) return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The device refused the connection (0x%x); no %@ connection was opened.", status, what]);
         status = f->startSession(handle);
         if (status) {
             f->disconnect(handle);
-            return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The device did not start a session (0x%x); no accessibility connection was opened.", status]);
+            return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The device did not start a session (0x%x); no %@ connection was opened.", status, what]);
         }
         void *service = NULL;
-        status = f->startService(handle, CFSTR("com.apple.accessibility.axAuditDaemon.remoteserver"), NULL, &service);
+        status = f->startService(handle, serviceName, NULL, &service);
         // The service connection lives on by itself, as the tunnel's does.
         f->stopSession(handle);
         f->disconnect(handle);
         if (status || !service)
-            return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The device did not start its accessibility service (0x%x); no accessibility connection was opened.", status]);
-        // The accessibility code reads and writes a stream descriptor. An
-        // encrypted service connection could not be handed over that way.
+            return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The device did not start the %@ service (0x%x); no connection was opened.", what, status]);
+        // The Swift side reads and writes a stream descriptor. An encrypted
+        // service connection could not be handed over that way.
         int socket = f->serviceSocket(service);
         if (f->secureContext(service) || socket < 0) {
             f->invalidate(service);
-            return ADCShimFail(error, capacity, @"The accessibility service connection is encrypted or has no socket; it was closed.");
+            return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The %@ service connection is encrypted or has no socket; it was closed.", what]);
         }
         int copy = dup(socket);
         if (copy < 0) {
             f->invalidate(service);
-            return ADCShimFail(error, capacity, @"The accessibility service's socket could not be duplicated; it was closed.");
+            return ADCShimFail(error, capacity, [NSString stringWithFormat:@"The %@ service's socket could not be duplicated; it was closed.", what]);
         }
         ADCAccessibilityShimOwner *lifetime = [ADCAccessibilityShimOwner new];
         lifetime.remoteDevice = remote;
@@ -126,6 +130,21 @@ int ADCOpenAccessibilityShim(const char *remoteUUID, int *descriptor, void **own
         *owner = (void *)CFBridgingRetain(lifetime);
         return 0;
     }
+}
+
+int ADCOpenAccessibilityShim(const char *remoteUUID, int *descriptor, void **owner, char *error, size_t capacity) {
+    return ADCOpenRemotedService(remoteUUID, CFSTR("com.apple.accessibility.axAuditDaemon.remoteserver"),
+                                 @"accessibility", descriptor, owner, error, capacity);
+}
+
+// The device's diagnostics relay, served to the framework's helper as
+// com.apple.mobile.diagnostics_relay.shim.remote. The same service restarts,
+// shuts down and sleeps a device: this function only opens the connection,
+// and the one request ever sent on it is a constant of DiagnosticsRelay.swift
+// (the IORegistry read of IOPMPowerSource). Nothing here takes a request.
+int ADCOpenDiagnosticsRelay(const char *remoteUUID, int *descriptor, void **owner, char *error, size_t capacity) {
+    return ADCOpenRemotedService(remoteUUID, CFSTR("com.apple.mobile.diagnostics_relay"),
+                                 @"diagnostics relay", descriptor, owner, error, capacity);
 }
 
 // One lockdown domain of the device, through the same open sequence: the
@@ -206,4 +225,8 @@ void ADCReleaseAccessibilityShim(void *owner) {
     const ADCShimFunctions *f = ADCLoadShimFunctions();
     if (f && lifetime.service) f->invalidate(lifetime.service);
     lifetime.service = NULL;
+}
+
+void ADCReleaseDiagnosticsRelay(void *owner) {
+    ADCReleaseAccessibilityShim(owner);
 }
