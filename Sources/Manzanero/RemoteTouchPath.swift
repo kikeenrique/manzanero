@@ -1,22 +1,31 @@
 import Foundation
 
-/// `remote gesture <sequence>` and `remote tap [--at <x> <y>] [--hold <seconds>]`:
+/// `remote gesture <sequence>` and `remote tap [--hold <seconds>]`:
 /// one contact drawn on the Siri Remote's touch surface along a caller's path,
-/// or put down and lifted where it is (docs/guides/apple-tv.md#remote-touch-surface).
+/// or put down at its centre and lifted (docs/guides/apple-tv.md#remote-touch-surface).
 ///
 /// The path is `gesture`'s JSON sequence, parsed and bounded by the same code
 /// (`NativeGestureSequence`), with one contact only. Its points are normalized
-/// 0...1 from the surface's top-left corner, as `select --at` takes them. The
+/// 0...1 from the surface's top-left corner. The
 /// schedule is a swipe's (`AppleTVRemote.touchPadFrames`): the contact's
 /// report every `AppleTVRemote.swipeFrameMilliseconds` while it is down,
 /// moved in a straight line between one frame and the next, held still
 /// before a frame that lifts it, and the reports go to the same touch-pad
 /// service by the same scheduled call as a swipe's. A tap is a path of two
-/// frames: down at the point, up after the hold.
+/// frames: down at the centre, up after the hold.
+///
+/// The starting point of a touch on the remote's surface does not reach an
+/// app on tvOS, only its movement does: on a simulator and on a physical
+/// Apple TV on 2026-11-28 every touch began at the middle of the screen
+/// whatever point was sent. That is why no option takes a point and a tap is
+/// sent at the centre; `tap --at` and `select --at` were built and removed
+/// that day (docs/verification/apple-tv.md, its last sections).
 struct RemoteTouchPath: Equatable, Sendable {
     static let gesture = "gesture"
     static let tap = "tap"
     static let names = [gesture, tap]
+    /// Where a tap's contact goes down: the surface's centre.
+    static let tapCentre = [0.5, 0.5]
     /// A tap's contact without `--hold`: a touch screen's tap, 80 ms.
     static let tapMilliseconds = 80
     /// The bridge's limit on a scheduled call's reports.
@@ -24,7 +33,7 @@ struct RemoteTouchPath: Equatable, Sendable {
 
     static let gestureUsage = "remote gesture takes one JSON sequence, gesture's form {frames:[{ms:integer,touches:[{id:0,x:number,y:number}]}]}, with points 0...1 from the touch surface's top-left corner and no other option; no input sent."
     static let oneContact = "remote gesture draws one contact: the remote's touch surface takes one finger, so every touch must have id 0 and a frame at most one touch; no input sent."
-    static let tapUsage = "remote tap takes --at <x> <y> (each 0...1 from the touch surface's top-left corner; the centre by default) and --hold <seconds> (0.08...3; 0.08 by default), each at most once; no input sent."
+    static let tapUsage = "remote tap touches the centre of the touch surface and takes only --hold <seconds> (0.08...3; 0.08 by default), at most once; no input sent."
     static let execution = "create a touch-pad service on the Universal HID service for this call and send it one contact's complete-state reports at their times, as a swipe is sent: down at the first frame, a report every \(AppleTVRemote.swipeFrameMilliseconds) ms (or the shortest interval that keeps the schedule within \(maximumReports) reports) on a straight line from each frame to the next, and up at the frame that lifts it. Cancellation stops the movement and lifts the contact; a release that cannot be confirmed quarantines the device. No select, no helper executable, no retry."
 
     let kind: String
@@ -39,8 +48,8 @@ struct RemoteTouchPath: Equatable, Sendable {
     var durationMilliseconds: Int { Int((times.last ?? 0) / 1_000_000) }
     var flatReports: [UInt8] { reports.flatMap { $0 } }
 
-    /// `gesture <json>` or `tap [--at <x> <y>] [--hold <seconds>]`, checked
-    /// before any contact.
+    /// `gesture <json>` or `tap [--hold <seconds>]`, checked before any
+    /// contact.
     init(_ operands: [String]) throws {
         switch operands.first {
         case Self.gesture:
@@ -49,23 +58,15 @@ struct RemoteTouchPath: Equatable, Sendable {
             guard sequence.contactCount == 1 else { throw CommandFailure.usage(Self.oneContact) }
             try self.init(kind: Self.gesture, frames: sequence.frames, tapPoint: nil, tapHold: nil)
         case Self.tap:
-            var point = [0.5, 0.5], hold = Self.tapMilliseconds, seen = Set<String>()
-            var index = 1
-            while index < operands.count {
-                guard seen.insert(operands[index]).inserted else { throw CommandFailure.usage(Self.tapUsage) }
-                switch operands[index] {
-                case RemoteClick.option:
-                    guard index + 2 < operands.count, let x = Double(operands[index + 1]), let y = Double(operands[index + 2]),
-                          x.isFinite, y.isFinite, (0...1).contains(x), (0...1).contains(y) else { throw CommandFailure.usage(Self.tapUsage) }
-                    point = [x, y]
-                    index += 3
-                case AppleTVRemote.holdOption:
-                    guard index + 1 < operands.count, let seconds = Double(operands[index + 1]),
-                          AppleTVRemote.holdRange.contains(seconds) else { throw CommandFailure.usage(Self.tapUsage) }
-                    hold = Int((seconds * 1000).rounded())
-                    index += 2
-                default: throw CommandFailure.usage(Self.tapUsage)
-                }
+            let point = Self.tapCentre
+            var hold = Self.tapMilliseconds
+            switch operands.count {
+            case 1: break
+            case 3:
+                guard operands[1] == AppleTVRemote.holdOption, let seconds = Double(operands[2]),
+                      AppleTVRemote.holdRange.contains(seconds) else { throw CommandFailure.usage(Self.tapUsage) }
+                hold = Int((seconds * 1000).rounded())
+            default: throw CommandFailure.usage(Self.tapUsage)
             }
             let frames = [NativeGestureSequence.Frame(ms: 0, touches: [.init(id: 0, x: point[0], y: point[1])]),
                           NativeGestureSequence.Frame(ms: hold, touches: [])]

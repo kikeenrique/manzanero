@@ -47,9 +47,6 @@ struct RemoteTouchPathTests {
         environment.key = { _, usage in sent.keys.append(usage) }
         environment.keyboard = { _, _ in Issue.record("A path pressed a key") }
         environment.remoteButton = { _, _, _, _ in Issue.record("A path pressed a button") }
-        environment.remoteTouchStream = HoldTransport { _, _, _, _ in
-            Issue.record("A path started a live stream"); return HoldStream.Outcome(status: 1, surface: 0, message: "")
-        }
         return CommandService(leases: SimulatorAccessibilityTests.usableLeases(), simulator: environment,
                               readinessQuery: { _ in Issue.record("Simulator input queried CoreDevice"); return Data() })
     }
@@ -101,15 +98,20 @@ struct RemoteTouchPathTests {
         #expect(slow.intervalMilliseconds == 20 && slow.times.count == 501)
     }
 
-    @Test func aTapRestsAtItsPointAndLifts() throws {
+    @Test func aTapRestsAtTheCentreAndLifts() throws {
         let centre = try RemoteTouchPath(["tap"])
         #expect(centre.times == [0, 20, 40, 60, 80].map { UInt64($0) * 1_000_000 })
         let points = centre.reports.map(Self.point)
         #expect(points.allSatisfy { $0.x == 32768 && $0.y == 32768 } && points.map(\.active) == [true, true, true, true, false])
-        let corner = try RemoteTouchPath(["tap", "--at", "0", "1", "--hold", "0.1"])
-        #expect(corner.times.count == 6 && corner.times.last == 100_000_000 && corner.tapPoint == [0, 1] && corner.tapHoldMilliseconds == 100)
-        #expect(corner.reports.map(Self.point).allSatisfy { $0.x == 0 && $0.y == 65535 })
-        #expect(try RemoteTouchPath(["tap", "--hold", "3", "--at", "0.5", "0.5"]).durationMilliseconds == 3000)
+        let held = try RemoteTouchPath(["tap", "--hold", "0.1"])
+        #expect(held.times.count == 6 && held.times.last == 100_000_000 && held.tapPoint == [0.5, 0.5] && held.tapHoldMilliseconds == 100)
+        #expect(held.reports.map(Self.point).allSatisfy { $0.x == 32768 && $0.y == 32768 })
+        #expect(try RemoteTouchPath(["tap", "--hold", "3"]).durationMilliseconds == 3000)
+        // A point is not taken: it does not reach an app on tvOS.
+        for operands in [["tap", "--at", "0", "1"], ["tap", "--hold", "0.1", "--at", "0.5", "0.5"], ["tap", "--hold", "0.1", "--hold", "0.2"]] {
+            let failure = #expect(throws: CommandFailure.self) { try RemoteTouchPath(operands) }
+            #expect(failure?.code == .usage && failure?.description == RemoteTouchPath.tapUsage, "\(operands)")
+        }
     }
 
     // MARK: - Checks when the request is built
@@ -153,20 +155,25 @@ struct RemoteTouchPathTests {
             == .simulatorInput(try SimulatorInput(device: Self.uuid, operation: "remote", operands: ["gesture", Self.lShape])))
         #expect(try request(["remote", "gesture", Self.lShape, "--device", "tv"])
             == .physicalInput(CoreDeviceInput(device: "tv", operation: "remote", operands: ["gesture", Self.lShape])))
-        #expect(try request(["remote", "tap", "--at", "0.1", "0.2", "--hold", "1", "--simulator", Self.uuid])
-            == .simulatorInput(try SimulatorInput(device: Self.uuid, operation: "remote", operands: ["tap", "--hold", "1", "--at", "0.1", "0.2"])))
+        #expect(try request(["remote", "tap", "--hold", "1", "--simulator", Self.uuid])
+            == .simulatorInput(try SimulatorInput(device: Self.uuid, operation: "remote", operands: ["tap", "--hold", "1"])))
         #expect(try request(["remote", "tap", "--device", "tv"]) == .physicalInput(CoreDeviceInput(device: "tv", operation: "remote", operands: ["tap"])))
         for arguments in [["remote", "gesture"], ["remote", "select", Self.lShape], ["remote", "gesture", Self.lShape, "--hold", "1"],
                           ["remote", "gesture", Self.lShape, "--at", "0.5", "0.5"], ["remote", "tap", "--travel", "0.5"],
-                          ["remote", "tap", "--seconds", "0.5"], ["remote", "tap", "--at", "0.5"], ["remote", "tap", "--at", "1.5", "0.5"],
+                          ["remote", "tap", "--seconds", "0.5"], ["remote", "tap", "--at", "0.5", "0.5"], ["remote", "select", "--at", "0.5", "0.5"],
                           ["remote", "tap", "--hold", "5"], ["remote", "tap", "--hold", "0.01"], ["remote", "tap", Self.lShape]] {
             for target in [["--simulator", Self.uuid], ["--device", "tv"]] {
                 let failure = #expect(throws: CommandFailure.self) { try request(arguments + target) }
                 #expect(failure?.code == .usage, "\(arguments + target)")
             }
         }
+        // --at is gone: the parser refuses it as an unknown option.
+        for name in ["tap", "select"] {
+            let at = #expect(throws: CommandFailure.self) { try request(["remote", name, "--at", "0.5", "0.5", "--simulator", Self.uuid]) }
+            #expect(at?.description.contains("--at") == true, "\(name)")
+        }
         // The usage says what a tap takes.
-        let tap = #expect(throws: CommandFailure.self) { try request(["remote", "tap", "--at", "0.5", "--simulator", Self.uuid]) }
+        let tap = #expect(throws: CommandFailure.self) { try request(["remote", "tap", "--hold", "5", "--simulator", Self.uuid]) }
         #expect(tap?.description == RemoteTouchPath.tapUsage)
         // --report-focus reads the focus after a path as after a swipe.
         guard case .reportingFocus(let press, _) = try request(["remote", "gesture", Self.lShape, "--report-focus", "--simulator", Self.uuid]) else {
@@ -191,7 +198,7 @@ struct RemoteTouchPathTests {
         #expect(route["service"] as? String == "com.apple.coredevice.feature.remote.universalhidservice")
         #expect((route["gesture"] as? [String: Any])?["select"] as? Bool == false && receipt["holdMilliseconds"] == nil)
         // A tap, with no select either.
-        let tap = try SimulatorInputTests.json(await service.run(["remote", "tap", "--at", "0", "0", "--simulator", Self.uuid]))
+        let tap = try SimulatorInputTests.json(await service.run(["remote", "tap", "--simulator", Self.uuid]))
         #expect(sent.touches.count == 2 && sent.touches[1].times.count == 5 && sent.keys.isEmpty)
         #expect(((tap["route"] as? [String: Any])?["tap"] as? [String: Any])?["holdMilliseconds"] as? Int == 80)
     }
@@ -230,8 +237,8 @@ struct RemoteTouchPathTests {
         #expect(plan["execution"] as? String == "In-process host XPC to the simulator's dtuhidd: " + RemoteTouchPath.execution)
         let tap = try SimulatorInputTests.json(await service.run(["remote", "tap", "--hold", "2", "--simulator", Self.uuid], dryRun: true))
         #expect((tap["tap"] as? [String: Any])?["holdMilliseconds"] as? Int == 2000)
-        let physical = try AppleTVRemote.plan(CoreDeviceInput(device: "tv", operation: "remote", operands: ["tap", "--at", "0.2", "0.8"]))
-        #expect((physical["tap"] as? [String: Any])?["x"] as? Double == 0.2 && physical["holdMilliseconds"] == nil)
+        let physical = try AppleTVRemote.plan(CoreDeviceInput(device: "tv", operation: "remote", operands: ["tap"]))
+        #expect((physical["tap"] as? [String: Any])?["x"] as? Double == 0.5 && physical["holdMilliseconds"] == nil)
         #expect((physical["execution"] as? String)?.hasSuffix(RemoteTouchPath.execution) == true && physical["remote"] as? String == "tap")
         let device = CommandService(readinessQuery: { _ in Issue.record("Dry run queried the device"); return Data() })
         let output = try await device.run(["remote", "gesture", Self.lShape, "--device", "00008110-000A11112222801E"], dryRun: true)
@@ -245,14 +252,11 @@ struct RemoteTouchPathTests {
             "identifier": "6F1D2C3B-4A59-4E87-9C10-0A1B2C3D4E5F", "properties": ["state": ["developerModeStatus": "enabled"],
                                                                                  "hardware": ["deviceType": "appleTV"]]]])
         var swipes: [AppleTVRemote.Swipe] = []
-        for operands in [["gesture", Self.lShape], ["tap", "--at", "0.9", "0.1", "--hold", "0.5"]] {
+        for operands in [["gesture", Self.lShape], ["tap", "--hold", "0.5"]] {
             let input = try CoreDeviceInput.validated(device: "tv", operation: "remote", operands: operands)
             let data = try AppleTVRemote.execute(input, query: { _ in details }, key: { _ in Issue.record("a key was pressed") },
                                                  button: { _ in Issue.record("a button was pressed") },
-                                                 heldKey: { _ in Issue.record("a key was held") }, swipe: { swipes.append($0) },
-                                                 clickTransport: HoldTransport { _, _, _, _ in
-                                                     Issue.record("a live stream started"); return HoldStream.Outcome(status: 1, surface: 0, message: "")
-                                                 })
+                                                 heldKey: { _ in Issue.record("a key was held") }, swipe: { swipes.append($0) })
             let receipt = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
             let path = try RemoteTouchPath(operands)
             #expect(swipes.last?.times == path.times && swipes.last?.reports == path.flatReports)
@@ -301,9 +305,14 @@ struct RemoteTouchPathTests {
         let gesture = try tool.command(["device": .string(Self.uuid), "button": "gesture", "sequence": .string(Self.lShape)])
         #expect(gesture == ["remote", "--simulator=\(Self.uuid)", "--", "gesture", Self.lShape])
         #expect(try request(gesture) == .simulatorInput(try SimulatorInput(device: Self.uuid, operation: "remote", operands: ["gesture", Self.lShape])))
-        let tap = try tool.command(["device": .string(Self.uuid), "platform": "physical", "button": "tap", "at_x": 0.25, "at_y": 0.75, "hold_seconds": 0.5])
-        #expect(tap == ["remote", "--device=\(Self.uuid)", "--hold=0.5", "--at=0.25", "--at=0.75", "--", "tap"])
-        #expect(try request(tap) == .physicalInput(CoreDeviceInput(device: Self.uuid, operation: "remote", operands: ["tap", "--hold", "0.5", "--at", "0.25", "0.75"])))
+        let tap = try tool.command(["device": .string(Self.uuid), "platform": "physical", "button": "tap", "hold_seconds": 0.5])
+        #expect(tap == ["remote", "--device=\(Self.uuid)", "--hold=0.5", "--", "tap"])
+        #expect(try request(tap) == .physicalInput(CoreDeviceInput(device: Self.uuid, operation: "remote", operands: ["tap", "--hold", "0.5"])))
+        // The point fields are gone: a host that sends them is told so.
+        #expect(!tool.fields.contains { $0.name == "at_x" || $0.name == "at_y" })
+        for button in ["select", "tap"] {
+            #expect(throws: MCPError.self) { try tool.command(["device": .string(Self.uuid), "button": .string(button), "at_x": 0.25, "at_y": 0.75]) }
+        }
         // A sequence without gesture, and gesture without one, are refused when the request is built.
         for arguments: [String: Value] in [["device": .string(Self.uuid), "button": "select", "sequence": .string(Self.lShape)],
                                            ["device": .string(Self.uuid), "button": "gesture"]] {

@@ -636,29 +636,6 @@ int ADCSimulatorPerformRemoteTouch(void *owner, const uint64_t *times, const uin
         }, error, capacity);
 }
 
-int ADCSimulatorPerformLiveRemoteTouch(void *owner, ADCDigitizerProvider next, ADCInputShouldStop shouldCancel,
-                                       char *error, size_t capacity) {
-    if (!next) return ADCSimulatorFail(error, capacity, @"A live remote-touch stream needs a report provider; no input sent.");
-    __block int live = 0;
-    // The touch-pad service of ADCSimulatorPerformRemoteTouch, fed by the live
-    // scheduler that holds use (ADCSimulatorPerformLiveDigitizerReports).
-    int status = ADCSimulatorPerformInput(owner, @"com.apple.coredevice.feature.remote.universalhidservice", shouldCancel,
-        ^int(xpc_connection_t connection, dispatch_queue_t queue, ADCSimulatorReply *state) {
-            xpc_object_t reply = ADCSimulatorRequest(connection, queue, ADCRemoteTouchCreateRequest());
-            if (!state.arrived && ADCRemoteTouchCreated(reply)) return 0;
-            ADCSimulatorFail(error, capacity, @"The simulator's Universal HID service did not create a touch-pad service for the remote; no report sent.");
-            return 1;
-        },
-        ^int(xpc_connection_t connection, ADCInputShouldStop stop) {
-            live = ADCRunLiveDigitizer(next, stop, ^(const uint8_t *bytes) {
-                xpc_connection_send_message(connection, ADCUniversalReport(bytes, ADCRemoteTouchServiceID));
-            });
-            return live;
-        }, error, capacity);
-    if (live == 2) return ADCSimulatorFail(error, capacity, @"The live stream's first report was invalid; no input sent.");
-    return status;
-}
-
 // MARK: - Display information
 
 /// XPC to Foundation for JSON: dictionaries, arrays, strings, Booleans,

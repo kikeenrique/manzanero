@@ -15,10 +15,6 @@ enum AppleTVRemote {
         /// service the simulator's universalhidservice creates for the call.
         /// The direction as a unit step: y grows downward.
         case swipe(dx: Double, dy: Double, shape: SwipeShape = .standard)
-        /// `select --at <x> <y>`: select pressed on its key (usage 40) while
-        /// one contact is held at a point of that touch-pad service
-        /// (`RemoteClick`).
-        case click(RemoteClick)
         /// `gesture <sequence>` and `tap`: one contact along a caller's path
         /// on the swipes' touch-pad service, by the swipes' scheduled call
         /// (`RemoteTouchPath`). Nothing is pressed on the select key.
@@ -27,7 +23,7 @@ enum AppleTVRemote {
 
     /// Every first word `remote` takes: the buttons, swipes and power
     /// sequences of `names`, and the touch surface's `gesture` and `tap`,
-    /// which take a sequence or a point rather than being one press.
+    /// which take a sequence or a hold rather than being one press.
     static let forms = names + RemoteTouchPath.names
 
     /// How far a swipe goes, as a share of the surface, and how long it
@@ -81,6 +77,8 @@ enum AppleTVRemote {
     /// The touch pad's complete-state reports for one contact along points
     /// already sampled: a swipe's straight line, or a caller's path
     /// (`RemoteTouchPath`). The first point must have a place.
+    /// Where a contact starts here does not reach an app on tvOS, only its
+    /// movement does, so no command takes a point (see `RemoteTouchPath`).
     static func touchPadFrames(_ points: [TouchPadPoint]) -> (times: [UInt64], reports: [[UInt8]]) {
         var last = points.first?.position ?? [0, 0]
         let reports = points.map { point in
@@ -118,17 +116,6 @@ enum AppleTVRemote {
         if let first = operands.first, RemoteTouchPath.names.contains(first) {
             return (first, .path(try RemoteTouchPath(operands)), holdMicroseconds)
         }
-        // `--at <x> <y>` is the one option with two values; the rest come in pairs.
-        var operands = operands
-        var click: RemoteClick?
-        if let at = operands.firstIndex(of: RemoteClick.option) {
-            guard at > 0, at + 2 < operands.count, operands.filter({ $0 == RemoteClick.option }).count == 1 else {
-                throw CommandFailure.usage(RemoteClick.usage)
-            }
-            click = try RemoteClick(x: operands[at + 1], y: operands[at + 2])
-            operands.removeSubrange(at...(at + 2))
-            guard operands.first == RemoteClick.button else { throw CommandFailure.usage(RemoteClick.usage) }
-        }
         guard let name = operands.first, let route = routes[name], operands.count % 2 == 1, operands.count <= 5 else {
             throw CommandFailure.usage(usage)
         }
@@ -151,8 +138,8 @@ enum AppleTVRemote {
             }
         }
         guard case .swipe(let dx, let dy, _) = route else {
-            if seen.contains(travelOption) || seen.contains(secondsOption) { throw CommandFailure.usage(click == nil ? shapeUsage : RemoteClick.usage) }
-            return (name, click.map { .click($0) } ?? route, hold ?? holdMicroseconds)
+            if seen.contains(travelOption) || seen.contains(secondsOption) { throw CommandFailure.usage(shapeUsage) }
+            return (name, route, hold ?? holdMicroseconds)
         }
         if hold != nil { throw CommandFailure.usage(holdUsage) }
         return (name, .swipe(dx: dx, dy: dy, shape: shape), holdMicroseconds)
@@ -167,7 +154,7 @@ enum AppleTVRemote {
     static let secondsRange = 0.04...2.0
     static let shapeUsage = "remote \(travelOption) takes a share of the touch surface in 0.05...0.9 and \(secondsOption) seconds in 0.04...2, for a swipe only; no input sent."
 
-    static let usage = "Remote buttons: select, menu, home, play-pause, up, down, left, right, and swipe-up, swipe-down, swipe-left, swipe-right; select --at <x> <y> clicks at a point of the touch surface; gesture <sequence> draws one contact along a path on it and tap [--at <x> <y>] touches it; sleep and wake on a physical Apple TV; no input sent."
+    static let usage = "Remote buttons: select, menu, home, play-pause, up, down, left, right, and swipe-up, swipe-down, swipe-left, swipe-right; gesture <sequence> draws one contact along a path on the touch surface and tap [--hold <seconds>] touches its centre; sleep and wake on a physical Apple TV; no input sent."
 
     static func describe(_ route: Route) -> [String: Any] {
         switch route {
@@ -176,9 +163,6 @@ enum AppleTVRemote {
         case .swipe(let dx, let dy, let shape):
             ["service": "com.apple.coredevice.feature.remote.universalhidservice", "usagePage": 13, "usage": 5,
              "swipe": ["dx": dx, "dy": dy, "travel": shape.travel, "durationMilliseconds": shape.milliseconds]]
-        case .click(let click):
-            ["service": "com.apple.coredevice.feature.remote.universalhidservice", "usagePage": 13, "usage": 5,
-             "click": click.json, "select": describe(.key(RemoteClick.selectUsage))]
         case .path(let path):
             ["service": "com.apple.coredevice.feature.remote.universalhidservice", "usagePage": 13, "usage": 5, path.kind: path.json]
         }
@@ -241,10 +225,7 @@ enum AppleTVRemote {
         // A path's --hold is its tap's, not a held key.
         if case .path = parsed.route { return (parsed.name, parsed.route, nil) }
         guard var route = physicalRoutes[parsed.name] else { throw CommandFailure.usage(usage) }
-        switch parsed.route {
-        case .swipe, .click: route = parsed.route
-        default: break
-        }
+        if case .swipe = parsed.route { route = parsed.route }
         let held = operands.contains(holdOption) ? parsed.holdMicroseconds : nil
         if held != nil, case .button = route { throw CommandFailure.unsupported(physicalHomeHoldRefusal) }
         return (parsed.name, route, held)
@@ -265,9 +246,6 @@ enum AppleTVRemote {
         plan.merge(["backend": "coredevice-direct", "operation": "remote", "remote": input.operands[0],
             "identityArguments": try input.identityPlan().arguments,
             "execution": "Read the device's details; only if they say it is an Apple TV, send one press in process over Apple CoreDevice/RemoteXPC, or for a swipe create a touch-pad service on the device's Universal HID service and send it one finger's reports. No helper executable, no retry."]) { $1 }
-        if case .click = route {
-            plan["execution"] = "Read the device's details; only if they say it is an Apple TV, " + RemoteClick.execution
-        }
         if case .path = route {
             plan["execution"] = "Read the device's details; only if they say it is an Apple TV, " + RemoteTouchPath.execution
         }
@@ -281,9 +259,7 @@ enum AppleTVRemote {
                         key: (DirectPhysicalKeyboard.Key) throws -> Void = DirectPhysicalKeyboard.dispatch,
                         button: (DirectPhysicalInput.Button) throws -> Void = DirectPhysicalInput.dispatch,
                         heldKey: (DirectPhysicalKeyboard.Sequence) throws -> Void = DirectPhysicalKeyboard.dispatchSequence,
-                        swipe: (Swipe) throws -> Void = AppleTVRemote.dispatchSwipe,
-                        clickTransport: HoldTransport = .remoteTouch,
-                        pause: (Duration) throws -> Void = SimulatorHinge.sleep) throws -> Data {
+                        swipe: (Swipe) throws -> Void = AppleTVRemote.dispatchSwipe) throws -> Data {
         let (name, route, held) = try parsePhysical(input.operands)
         guard input.operation == "remote" else { throw CommandFailure.usage(usage) }
         let details = try query(input.identityPlan())
@@ -292,7 +268,6 @@ enum AppleTVRemote {
             throw CommandFailure.unsupported("remote drives an Apple TV; this device reports the type \(deviceType(details) ?? "unknown"). No input sent.")
         }
         try Task.checkCancellation()
-        var clicked: [String: Any]?
         switch route {
         case .key(let usage):
             if let held {
@@ -306,19 +281,8 @@ enum AppleTVRemote {
         case .path(let path):
             // The swipes' call with the path's reports.
             try swipe(.init(uuid: identity.uuid, version: identity.version, times: path.times, reports: path.flatReports))
-        case .click(let click):
-            let usage = RemoteClick.selectUsage
-            clicked = try click.perform(
-                start: { clickTransport.start($0, uuid: identity.uuid, version: identity.version) },
-                press: {
-                    if let held {
-                        try heldKey(.init(uuid: identity.uuid, version: identity.version, samples: Self.heldKey(usage, holdMicroseconds: held)))
-                    } else { try key(.init(uuid: identity.uuid, version: identity.version, name: RemoteClick.button, usage: usage)) }
-                },
-                pause: pause)
         }
         var receipt = describe(route)
-        if let clicked { receipt["click"] = clicked }
         if let held { receipt["holdMilliseconds"] = held / 1000 }
         receipt.merge(["backend": "coredevice-direct", "operation": "remote", "remote": name, "status": "dispatched",
             "verified": false, "releaseVerified": false, "device": input.device, "resolvedCoreDeviceUUID": identity.uuid]) { $1 }

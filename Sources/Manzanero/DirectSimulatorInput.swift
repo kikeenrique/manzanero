@@ -129,18 +129,6 @@ enum DirectSimulatorInput {
                 // The swipes' call with the path's reports.
                 try environment.remoteTouch(input.device, path.times, path.flatReports)
                 result["frameCount"] = path.times.count
-            case .click(let click):
-                // The contact on its own connection and thread, select on the
-                // keyboard service's, as a plain select is sent.
-                let usage = RemoteClick.selectUsage
-                result["click"] = try click.perform(
-                    start: { environment.remoteTouchStream.start($0, uuid: input.device, version: "") },
-                    press: {
-                        if hold != AppleTVRemote.holdMicroseconds {
-                            try environment.keyboard(input.device, AppleTVRemote.heldKey(usage, holdMicroseconds: hold))
-                        } else { try environment.key(input.device, usage) }
-                    },
-                    pause: environment.pause)
             }
             if hold != AppleTVRemote.holdMicroseconds { result["holdMilliseconds"] = hold / 1000 }
             result["remote"] = name

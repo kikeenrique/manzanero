@@ -217,9 +217,6 @@ struct SimulatorInput: Sendable, Equatable {
                 plan["deviceLayoutCheck"] = DeviceKeyboardLayout.simulatorPlan(layout)
             }
             plan["execution"] = "In-process host XPC to the simulator's dtuhidd (\(service)): readiness barrier, the physical Indigo \(service.hasSuffix(".button") ? "button press" : service.hasSuffix(".scroll") ? "scroll events" : service.hasSuffix("universalhidservice") ? "touch reports to a touch-pad service created for this call" : "keyboard schedule") with release on stop, completion barrier and a short drain before disconnect. No clipboard, helper executable or automatic replay."
-            if operation == "remote", case .click = try AppleTVRemote.parse(operands).route {
-                plan["execution"] = "In-process host XPC to the simulator's dtuhidd: " + RemoteClick.execution
-            }
             if operation == "remote", case .path = try AppleTVRemote.parse(operands).route {
                 plan["execution"] = "In-process host XPC to the simulator's dtuhidd: " + RemoteTouchPath.execution
             }
@@ -244,9 +241,6 @@ struct SimulatorEnvironment: Sendable {
     var digitizerReports: @Sendable (String, String, [UInt64], [UInt8]) throws -> UInt64 = DirectSimulatorInput.digitizerReports
     /// The Apple TV remote's touch surface: report times and 58-byte reports.
     var remoteTouch: @Sendable (String, [UInt64], [UInt8]) throws -> Void = DirectSimulatorInput.remoteTouch
-    /// The remote's touch surface as one live stream (`remote select --at`):
-    /// a contact held on a touch-pad service created for the connection.
-    var remoteTouchStream: HoldTransport = .simulatorRemoteTouch
     /// The simulator's display information as devicectl-shaped JSON.
     var displayInfo: @Sendable (String) throws -> Data = DirectSimulatorInput.displayInfo
     /// A complete keyboard schedule (`type`).

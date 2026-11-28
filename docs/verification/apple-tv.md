@@ -698,3 +698,9 @@ Unit tests cover the schedule (first frame down, every frame's point, the points
 So the device behaves as the simulator did. A path's direction and extent reach the app, at the same scale (a share of the surface is that share of 1,920 points on both axes), and a path moves the focus as a swipe does. A tap is a touch with no press. The point of the surface does not reach the app: every touch begins at mid-screen whatever point is sent, for a tap and for a located click alike, so `--at` changed nothing the probe can read. A closed path, a slow against a fast one and a diagonal were run on the simulator only.
 
 Afterwards the probe was ended with `terminate` and `remote sleep` answered `status: asleep`, `verified: true`; a screenshot was then refused with 25005. `remotectl dumpstate` showed no stale connection. The probe stays installed on the Apple TV.
+
+## The point options removed from the remote (2026-11-28)
+
+After the three runs above, on the human owner's decision of the same day, `--at` was taken out of `remote select` and `remote tap` (and `at_x` and `at_y` out of MCP `press_remote`): on a simulator and on the Apple TV 4K the point never reached the app, so the option changed nothing an app can read. With it went the located click's sequence and the two bridge functions that fed its held contact to the remote's touch-pad service. Nothing was run on a device or a simulator for the removal; a caller who passes `--at` now gets the parser's unknown-option error.
+
+What remains: `remote tap` touches the surface's centre and lifts (`--hold` for a resting finger), `remote select` is the plain select it always was, and `remote gesture` and the four swipes, whose movement does reach the app, are unchanged. The tvOS probe keeps its surface readouts (`probe.tv.surface`, `.touch`, `.select`, `.events`), which are how a gesture's movement is read.
