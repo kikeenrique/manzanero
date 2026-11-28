@@ -892,3 +892,25 @@ Put back afterwards: Safari's tab on `about:blank` (it had been found on an unlo
 **What follows.** Under Stage Manager the window in front, alone or with another window on the stage, is placed and every lookup works on it in portrait and landscape, once its card is taken whatever its visibility; a window behind is placed only when its card is drawn at the window's size. The frontmost request does not follow the window in front: it kept its answer through taps in either window (a text field's focus included), window-control presses and launches, and changed only when a stage was built or rebuilt (a stage of one app; an app dragged onto a stage, which it named twice out of three times). No read the session already makes says reliably which window is in front: the centre hit names whatever covers the centre, card visibility and scale differ between the two modes and are not always set, the order of the cards in SpringBoard's tree put the front window's card first in the four Stage Manager reads but did not change in Windowed Apps when the probe came in front, and the focused-element attribute names an element only while a field holds the caret. The status bar's app name did follow the window in front, but it is not in the trees read here. `tree --pid` and `wait --pid` of a windowed app report its frames in the window's coordinates without saying so; `slider` on an unplaced window drags where the frames say instead of refusing; an accessibility press on a window behind does not bring it in front, so keys typed after it go elsewhere. Not fixed here.
 
 Put back afterwards: Windowed Apps chosen again in Settings (screenshot); Settings made full screen and quit; the probe made full screen in portrait and relaunched without options (screenshot; its tree had no `applicationWindows`); the hardware keyboard not touched; the simulator shut down. No other simulator and no physical device received anything.
+
+## The two refusals a lookup owed on a simulator: the value budget and the second full-depth read, 2026-11-28
+
+`manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52). Two runs the earlier records left to unit tests: [the value budget](#a-tree-of-more-values-than-the-decoder-takes-read-in-part-2026-11-27) had been seen to refuse a `wait` only, and [the shallow snapshot](#lookups-refuse-a-shallow-snapshot-2026-11-27) had refused before lookups asked at full depth a second time.
+
+**The value budget**, the probe launched with `-ProbeMany 1900`, five rounds of `press --id probe.many.deep`, `scroll --id probe.many.deep` and `set-value --id probe.many.item.1 x`:
+
+| Round | Each of the three |
+| --- | --- |
+| 1 | No snapshot from the simulator in 13 to 16 s: `transport-failed`, `inputSent: none`, `stage=first-snapshot` |
+| 2 | Refused by the budget in 13 to 14 s: `ambiguous-or-missing-target`, `inputSent: none`, "… more values than one read decodes …", `stage=first-snapshot` |
+| 3 to 5 | The same refusal in 3 to 5 s |
+
+**The second full-depth read**, on the Home Screen: a `swipe` between its last page and the App Library, and at once `wait --label NoSuchLabel --until gone --timeout 30`, eight times. A `tree` read right after such a swipe had come back shallow (136 nodes, 4 records cut) and the next two whole (217 nodes), so the first read after the screen changes is the one whose full-depth snapshot comes back empty.
+
+| Lookups | Result |
+| --- | --- |
+| Four | Refused in 6 to 15 s on the first poll, `ambiguous-or-missing-target`, `inputSent: none`: "The simulator answered this application's accessibility tree only to depth 10 (its full-depth snapshot came back empty, twice), with 36 element(s) cut there …" (4 elements on the App Library's side) |
+| Two | Met in 9 and 14 s on the first poll, in the whole tree: the time of an empty full-depth read, the wait for the shallow answer and a second full-depth read that answered, which is inferred from the time and not read |
+| Two | No snapshot at all in 12 and 16 s (`transport-failed`), at full depth and at depth 10 |
+
+So both refusals happen as built, with nothing sent, and the second full-depth read does spare a refusal when the simulator has caught up. The probe was relaunched without options and left in front; the simulator was not restarted.

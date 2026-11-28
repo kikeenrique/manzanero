@@ -49,8 +49,8 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | --- | --- |
 | Trees and guarded actions in process: `tree`, `press`, `scroll`, `set-value`, in any orientation ([guide](guides/direct-accessibility.md)) | Every device family; simulators |
 | A tree larger than its bound returned in part and marked, `--max-nodes` up to 2048 (MCP `max_nodes`), selector commands reading the whole tree or refusing; the probe's `-ProbeMany` screen to test it ([guide](guides/direct-accessibility.md#how-large-a-tree-can-be)) | iPhone and a simulator, up to 1,553 nodes |
-| A tree of more values than the decoder takes listed in part instead of refused whole, and refused by every lookup ([guide](guides/direct-accessibility.md#how-large-a-tree-can-be)) | iPhone, 1,730 of 2,573 nodes; a simulator, 1,728 of 1,961 |
-| A simulator's tree read only to depth 10 refused by every lookup, after one more full-depth read ([guide](guides/simulator-input.md#how-it-works)) | A simulator's Home Screen, the refusal; the second read by unit tests only |
+| A tree of more values than the decoder takes listed in part instead of refused whole, and refused by every lookup ([guide](guides/direct-accessibility.md#how-large-a-tree-can-be)) | iPhone, 1,730 of 2,573 nodes; a simulator, 1,728 of 1,961, with `press`, `scroll`, `set-value` and `wait` refused |
+| A simulator's tree read only to depth 10 refused by every lookup, after one more full-depth read ([guide](guides/simulator-input.md#how-it-works)) | A simulator's Home Screen, right after a change of page: refused four times of eight, answered whole twice |
 | Selectors by identifier, label, current value or handle, exact or loose (`--match`), with `--index` for ties ([guide](guides/direct-accessibility.md#current-guarded-native-press)) | iPhone, Apple TV; simulators |
 | Bounded waits up to ten minutes, `--until present`, and a timeout that says why (`wait`) ([guide](guides/direct-accessibility.md#bounded-wait-for-a-selector-condition)) | iPhone, Apple TV; simulators |
 | A search through a list that loads its rows, four directions (`scroll --search`) ([guide](guides/direct-accessibility.md#searching-a-list-that-loads-its-rows---search)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
@@ -128,24 +128,18 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - Web view inspection, second stage: whether the tool may evaluate script in a page at all, and which pages a listing may show. With them, `web pages` and a read command are about two days on a simulator.
    - `battery`: a command of its own or fields in `details`, and the word for the read-only check on the iPhone 13 mini that confirms or refutes the interface chosen on paper.
    - Whether a request beside a large snapshot gets more than 4 s ([open question](#questions-still-open)).
-2. **The runs owed on simulators** ([below](#hardware-runs-owed)), which need no device.
-3. **The runs owed on the iPhone 13 mini**, each of which needs the human owner's hands: a cable pulled, a passcode set, another keyboard language.
-4. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
-5. **Waiting for something outside this repository.**
+2. **The runs owed on the iPhone 13 mini** ([below](#hardware-runs-owed)), each of which needs the human owner's hands: a cable pulled, a passcode set, another keyboard language.
+3. **The Apple TV, only if it happens again.** Error 25004 on `wake`; a `wake` that has to wait for the HID service (`hidWaits` above 0); services that take requests and answer none while the device is awake; a `remote wake` ignored seconds after a sleep; a connection gone stale. In each case collect `mise run diagnose:device-services` and the device's own logs before a restart.
+4. **Waiting for something outside this repository.**
    - The `.xcappdata` export: it waits for a sample that Xcode's Devices window downloads from a phone (the human owner's step), whose `AppDataInfo.plist` keys the export then copies. No binary of Xcode 27.2, CoreDevice or `devicectl` names the format, and one written by guess could be refused by Xcode.
    - A press at a point of the first-generation Siri Remote's touch surface (a click there is not built): it needs a touch held on the touch-pad service while select is pressed, two connections at once, and waits for a case that needs it ([remote touch surface](guides/apple-tv.md#remote-touch-surface)).
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime.
    - A real `profile remove` through the tool, the next time Apple's watchOS logging profile is installed.
-6. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
+5. **Unclassified failures, as each is met.** A failure that still reports `unclassified` gets a category when it is seen ([errors](guides/errors.md#unclassified-sites)).
 
 ### Hardware runs owed
 
 Results go in [verification](verification/readme.md); a run leaves this list once it is recorded there.
-
-On simulators, with no device:
-
-- A lookup refused after its second full-depth read of a tree the simulator answers only to depth 10: the refusal was seen before that second read existed, and has been unit-tested only since ([record](verification/simulators.md#lookups-refuse-a-shallow-snapshot-2026-11-27)).
-- `press`, `scroll` and `set-value` refused by the decoder's value budget: on a simulator only a `wait` reached that refusal, the others got no snapshot at all ([record](verification/simulators.md#a-tree-of-more-values-than-the-decoder-takes-read-in-part-2026-11-27)).
 
 On the iPhone 13 mini:
 
