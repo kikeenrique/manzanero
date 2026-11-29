@@ -50,6 +50,15 @@ struct DirectAccessibilityAction {
     /// read as one: the shortest operands that carry it are three.
     static let tapLocateOperands = ["--locate-for-tap", "frame-centre"]
     static let locatePlan = "Read only, for press --tap-if-hidden: the press's foreground selection and two unique snapshots, then enabled, live identifier and frame, a live visibility that agrees with the snapshot (its value not required), the centre on the display, one hit test at it, and the application and display rechecked. Refused when the element reads visible and the hit answers it; otherwise returns the centre as a point of the current interface. No action is sent."
+    /// A point gesture's first step by element (`ElementGestureCommand`):
+    /// every guard of a press, read only, and the point the gesture takes
+    /// instead of the press. Set by the trailing operands below, which only
+    /// that command appends.
+    private(set) var locatesForGesture = false
+    static let gestureLocateOperands = ["--locate-for-gesture", "frame-centre"]
+    static let gestureLocatePlan = "Read only, for a gesture by element: the press's foreground selection and two unique snapshots, then every press guard (enabled, visible in the snapshot and live, live identifier and frame, the centre on the display, a hit test there that answers the element, the application and display rechecked); an application in a window whose place was not read is refused. Returns the frame and its centre as a point of the current interface instead of pressing. No action is sent."
+    /// Either read-only locate step: nothing is pressed or scrolled.
+    var locates: Bool { locatesForTap || locatesForGesture }
 
     /// The edge of the tree a search step scrolls from.
     enum SearchDirection: String, CaseIterable, Sendable {
@@ -91,6 +100,12 @@ struct DirectAccessibilityAction {
                 throw CommandFailure.usage("The frame-centre tap belongs to press --tap-if-hidden.")
             }
             locatesForTap = true
+            operands.removeLast(2)
+        } else if operands.count >= 3, Array(operands.suffix(2)) == Self.gestureLocateOperands {
+            guard input.operation.hasPrefix("press-") else {
+                throw CommandFailure.usage("The gesture's locate step belongs to a gesture by element.")
+            }
+            locatesForGesture = true
             operands.removeLast(2)
         }
         if operands.count >= 5, operands[operands.count - 2] == Self.towardOption, operands[operands.count - 4] == Self.searchOption {
@@ -346,6 +361,7 @@ struct DirectAccessibilityAction {
         do {
             let geometry = try display()
             if locatesForTap, geometry.focusDriven { throw failure(TapIfHiddenCommand.focusRefusal, .unsupportedOperation) }
+            if locatesForGesture, geometry.focusDriven { throw failure(ElementGestureCommand.locateFocusRefusal, .unsupportedOperation) }
             stage = "start"
             try session.start()
             stage = "select-process"
@@ -367,6 +383,13 @@ struct DirectAccessibilityAction {
             if locatesForTap {
                 var result = try locateForTap(target, matches: matches, root: root, centre: selected.pid, shown: shown, geometry: geometry,
                                               session: session, display: display, stage: &stage)
+                try Task.checkCancellation()
+                result["cleanup"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(DirectPhysicalAccessibility.Cleanup(session.close())))
+                return try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
+            }
+            if locatesForGesture {
+                var result = try locateForGesture(target, matches: matches, root: root, centre: selected.pid, shown: shown, geometry: geometry,
+                                                  session: session, display: display, stage: &stage)
                 try Task.checkCancellation()
                 result["cleanup"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(DirectPhysicalAccessibility.Cleanup(session.close())))
                 return try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
@@ -670,6 +693,43 @@ struct DirectAccessibilityAction {
             "selector": selector.json, "target": live.json, "accessibility": accessibility,
             "point": ["x": point.x, "y": point.y], "normalized": ["x": normal(point.x, bounds.x, bounds.width), "y": normal(point.y, bounds.y, bounds.height)],
             "interface": ["width": bounds.width, "height": bounds.height, "orientation": geometry.orientation],
+            "coordinateSpace": "device-logical-points"]
+        if offset.dx != 0 || offset.dy != 0 { result["letterboxOffset"] = ["dx": offset.dx, "dy": offset.dy] }
+        return result
+    }
+
+    /// A gesture by element's reading (`ElementGestureCommand`): after the
+    /// press's selection and two snapshots, every guard a press relies on,
+    /// unchanged (enabled and visible, live identifier and frame, the
+    /// centre on the display, a hit test there that answers the element,
+    /// the application and display rechecked), then the frame's centre as
+    /// a point of the current interface instead of the press. An
+    /// application in a window whose place was not read is refused before
+    /// the hit, on every route. Read only; nothing is sent.
+    func locateForGesture(_ target: AccessibilitySnapshot.Node, matches: Int, root: AccessibilityRequest.Token, centre: Int32, shown: Bool,
+                          geometry: AccessibilityDisplay, session: any AccessibilityExchange,
+                          display: () throws -> AccessibilityDisplay, stage: inout String) throws -> [String: Any] {
+        let live = try checkedLiveState(target, matches: matches, session: session, requireVisible: true, geometry: geometry)
+        if case .unplaced(let reason)? = try session.window(pid: root.pid) ?? deviceWindow(geometry: geometry, session: session, root: root) {
+            throw failure(ApplicationWindow.unplacedText(reason) + ", so the centre of the element's frame is another point of the screen "
+                + "and a gesture there would land elsewhere. Make the application full screen first. Nothing was sent", .targetUnresolved)
+        }
+        stage = "target-hit"
+        try verifyHit(target, frame: live.frame, geometry: geometry, session: session, root: root)
+        stage = "centre"
+        let (x, y) = try centreOnDisplay(live.frame, geometry: geometry)
+        let offset = try letterboxOffset(geometry: geometry, session: session, root: root)
+        let point = (x: x + offset.dx, y: y + offset.dy)
+        stage = "application/display-recheck"
+        try verifySelection(root, centre: centre, geometry: geometry, session: session, display: display)
+        let bounds = geometry.bounds
+        func normal(_ value: Double, _ origin: Double, _ length: Double) -> Double { min(max((value - origin) / length, 0), 1) }
+        var result: [String: Any] = ["backend": session.platform.backend, "operation": operation, "step": "locate-for-gesture", "sent": false,
+            "application": applicationJSON(root.pid, centre: centre, platform: session.platform, shown: shown),
+            "selector": selector.json, "target": live.json,
+            "point": ["x": point.x, "y": point.y], "normalized": ["x": normal(point.x, bounds.x, bounds.width), "y": normal(point.y, bounds.y, bounds.height)],
+            "frame": ["x": live.frame.x + offset.dx, "y": live.frame.y + offset.dy, "width": live.frame.width, "height": live.frame.height],
+            "interface": ["x": bounds.x, "y": bounds.y, "width": bounds.width, "height": bounds.height, "orientation": geometry.orientation],
             "coordinateSpace": "device-logical-points"]
         if offset.dx != 0 || offset.dy != 0 { result["letterboxOffset"] = ["dx": offset.dx, "dy": offset.dy] }
         return result

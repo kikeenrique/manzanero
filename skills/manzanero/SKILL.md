@@ -71,7 +71,13 @@ manzanero fill --id password.field --text-file secret.txt   # text from a file (
 manzanero scroll --id settings.privacy                 # bring into view; --search for long lists
 manzanero slider --id volume.slider 70                 # compares the slider's own, possibly rounded, value
 manzanero wait --label "Welcome" --timeout 15          # read-only; exits 124 on timeout
+manzanero long-press --id photo.cell 1.2               # gestures by element, same checks as press
+manzanero double-tap --label "Map"
+manzanero swipe --id inbox.row.3 --toward left --travel 0.4   # from the element's centre; also drag
+manzanero multi-tap --id map.view --contacts 2
 ```
+
+`long-press`, `double-tap`, `multi-tap`, `swipe` and `drag` take a selector instead of coordinates, so there is no frame to convert by hand. A swipe by element starts at the element's centre and moves `--toward` up, down, left or right by `--travel`, a share of the screen (default 0.25).
 
 For a password or other secret, give `type`, `set-value` and `fill` the text with `--text-file <path>` (or `-` to read standard input, for example piped from `security find-generic-password -w`) rather than as an argument, which the process list and the transcript show; over MCP use the `text_file` field. Text from a file is not echoed in refusals or read-backs.
 
@@ -79,7 +85,7 @@ Select by `--id` (accessibility identifier, the most stable), `--label`, `--with
 
 After an action, `wait` for the thing that should appear instead of guessing a delay: `wait --until gone`, `--until value --value <text>`, `--until enabled` and others are in its help.
 
-On a physical iPad, make an app full screen before acting on it: in a window smaller than the screen its frames are the window's own, and the tool does not know where the window is. `tree` says so (`applicationWindows` with `placed: false`), the selector commands and `slider` are refused, and a `tap` at a frame from that tree would land elsewhere. An iPad simulator places the window and is fine. Also on an iPad, four contacts moving the same way are taken by the system and never reach the app; use three or five.
+On a physical iPad, make an app full screen before acting on it: in a window smaller than the screen its frames are the window's own, and the tool does not know where the window is. `tree` says so (`applicationWindows` with `placed: false`), the selector commands, the gestures by element and `slider` are refused, and a `tap` at a frame from that tree would land elsewhere. An iPad simulator places the window and is fine. Also on an iPad, four contacts moving the same way are taken by the system and never reach the app; use three or five.
 
 When a selector is refused, read the message: it says why (not visible, another element answers at its centre, several matches, no match). Do not fall back to a tap at the element's frame without understanding the refusal, since the refusal often means the element is covered.
 

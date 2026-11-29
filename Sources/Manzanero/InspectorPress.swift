@@ -258,8 +258,13 @@ enum InspectorRoute {
         guard AppleTVRemote.deviceType(details) == "appleTV" else { return nil }
         // press --tap-if-hidden's read-only step never reaches the press
         // routes: an Apple TV has no touch to tap with.
-        if (try? DirectAccessibilityAction(input))?.locatesForTap == true {
+        // Nor does a gesture by element's: an Apple TV has no touch screen.
+        let parsed = try? DirectAccessibilityAction(input)
+        if parsed?.locatesForTap == true {
             throw CommandFailure.unsupported("\(TapIfHiddenCommand.focusRefusal).")
+        }
+        if parsed?.locatesForGesture == true {
+            throw CommandFailure.unsupported("\(ElementGestureCommand.locateFocusRefusal).")
         }
         return details
     }

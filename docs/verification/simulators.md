@@ -1095,3 +1095,27 @@ Both secure fields, UIKit's and SwiftUI's, replace their whole text with the fir
 None of the three strings appeared in a receipt or on stderr: a `grep` for each over the kept stdout and stderr of every `fill`, `set-value` and 10-character `type` found no match, and the 4-character `type` runs wrote nothing on stderr (their stdout was not kept). The only place one appeared was the plain field's value in a `tree`, which is that field's own text; the secure fields' values read as bullets.
 
 Left on the simulator: the probe in front on its controls screen, the switch on, the toggle off, the hardware keyboard setting off; the simulator still running.
+
+## Gestures by element on the touch probe, 2026-11-30
+
+**2026-11-30**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2, macOS 27.2.1, manzanero built from `main` with `long-press`, `double-tap`, `multi-tap`, `swipe` and `drag` taking a selector instead of coordinates ([guide](../guides/direct-accessibility.md#gestures-by-element)). The probe (`com.lemambo.manzanero.probeapp`) was relaunched on its default touch screen (402 x 874 points, portrait), whose readouts are accessibility elements over the full-screen touch view; each effect below is the probe's own `probe.touch.last-gesture` or `probe.touch.recent-gestures` readout, read from a fresh `tree` after the command. `probe.touch.recent-gestures` has the frame 16,292 370x92, so its centre is (201, 338), normalized (0.5, 0.38673); `probe.touch.summary`'s is (201, 110), (0.5, 0.12586). No other simulator and no device was used.
+
+| Command | Receipt | What the probe recorded |
+| --- | --- | --- |
+| `long-press --id probe.touch.recent-gestures 1.2` | exit 0, `operation: long-press`, `status: dispatched`, `holdSeconds: 1.2`; `element.route: gesture-at-frame-centre`, `element.normalized` (0.5, 0.38673) | One contact from and to [0.5, 0.38673], 0 moves, 1.2011 s |
+| `double-tap --id probe.touch.recent-gestures` | `operation: gesture` (the coordinate form's), `dispatched` | Two gestures, each one contact at [0.5, 0.38673], 0.062 s and 0.062 s |
+| `multi-tap --id probe.touch.recent-gestures --contacts 3` | `operation: multi-tap`, `dispatched` | One gesture of three contacts at once (`maxActive: 3`), at x 0.4005, 0.5 and 0.5995, y 0.38673, 0.083 s: 40 points apart, the largest spacing, inside the 370-point frame |
+| `swipe --id probe.touch.recent-gestures --toward up --travel 0.2` | `dispatched`, `element.points.travelClamped: false` | From [0.5, 0.38673] to [0.5, 0.18688], 22 moves, 0.501 s |
+| `drag --label 'Probe recent gestures' --toward right --travel 0.4 1` | `dispatched` | From [0.5, 0.38673] to [0.89967, 0.38673], 30 moves, 1.002 s |
+| `batch` of `swipe --id probe.touch.recent-gestures --toward down --travel 1 0.3`, `double-tap --id probe.touch.summary`, `hold 0.5 0.9`, `release` | `status: completed`, 4 steps; the swipe's `travelClamped: true` | From [0.5, 0.38673] to [0.5, 1] (stopped at the edge), 0.303 s; then two taps at [0.5, 0.12586]; then the hold's contact at [0.5, 0.90008] |
+| `batch` of `hold 0.5 0.9`, `long-press --id probe.touch.summary 1`, `release` | Exit 64 before anything ran: "batch step 2: long-press by element touches with a contact of its own and cannot run while the contact of step 1 is held; its coordinate form joins the hold. Nothing was run." | Nothing |
+
+Then on the sheet screen over a map (`-ProbeSheet YES -ProbeSheetOverlay YES -ProbeSheetMap YES`, [probe](../internals/probe-app.md#sheet-probe)), where accessibility misreads the panel ([a SwiftUI panel over a map](#a-swiftui-panel-over-a-map-2026-11-26)):
+
+| Command | Receipt | Readouts afterwards |
+| --- | --- | --- |
+| `long-press --id probe.sheet.advance 0.5` | Exit 1, nothing sent: "long-press by element: Native AX press: target enabled/visible state is unsuitable: accessibility reports the element not visible …; Accessibility's hit test at its centre answers another element (label 'Map', frame 0,0 402x874) …", `state=not-sent, stage=live-attributes` | `Tick 0`, `List taps: 0` |
+| `double-tap --id probe.sheet.row.2` | The same refusal, nothing sent | Unchanged |
+| `double-tap --id probe.sheet.covered` (the button under the panel, which accessibility reports visible with its centre answering itself) | `dispatched`: every press guard passed | `List taps: 2`, `Covered button (0)`: both taps went to the panel's list drawn over the button |
+
+So the gestures by element keep the press guards and their faults alike: an element a press refuses is refused, and the button accessibility wrongly reports visible is passed, as `press` passes it, and the touches land on what is drawn there.

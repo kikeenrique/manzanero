@@ -136,6 +136,9 @@ struct BatchCommand: Sendable, Equatable {
                 if case .tapIfHidden = request {
                     throw CommandFailure.usage("batch step \(number): press \(TapIfHiddenCommand.option) taps with a contact of its own and cannot run while the contact of step \(holds[current].step) is held. Nothing was run.")
                 }
+                if case .elementGesture(let gesture) = request {
+                    throw CommandFailure.usage("batch step \(number): \(gesture.operation) by element touches with a contact of its own and cannot run while the contact of step \(holds[current].step) is held; its coordinate form joins the hold. Nothing was run.")
+                }
                 holds[current].stepsWhileHeld.append(number)
                 guard let input = request.holdTouch else { continue }
                 let segment = try HoldSegment(input)

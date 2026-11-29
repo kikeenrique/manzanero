@@ -121,6 +121,21 @@ actor CommandService {
         }
     }
 
+    /// The target's family as the element-placed touches refuse by it:
+    /// `appleTV`, `appleWatch` or nil, read before anything is sent.
+    private func family(_ target: Target) -> () async throws -> String? {
+        let lookup = simulator.lookup, details = readinessQuery
+        return {
+            do {
+                if target.platform == .simulator {
+                    let info = try lookup(target.identifier)
+                    return info.isAppleTV ? "appleTV" : info.isAppleWatch ? "appleWatch" : nil
+                }
+                return AppleTVRemote.deviceType(try details(target.identifier))
+            } catch let failure as CommandFailure { throw failure.noInputSent() }
+        }
+    }
+
     private func perform(_ request: CommandRequest, dryRun: Bool, allowInteractive: Bool,
                          handoffConfirmation: (@Sendable (HandoffCommand) async throws -> HandoffStatus)?) async throws -> CommandOutput {
         try Task.checkCancellation()
@@ -186,19 +201,20 @@ actor CommandService {
                 return try json(command.plan(locate: locate, tap: tap))
             }
             try checkHandoffPause(request)
-            let target = command.target
-            let lookup = simulator.lookup, details = readinessQuery
             return try await command.run(TapIfHiddenCommand.Steps(
                 perform: { try await self.perform($0, dryRun: false, allowInteractive: false, handoffConfirmation: nil) },
-                family: {
-                    do {
-                        if target.platform == .simulator {
-                            let info = try lookup(target.identifier)
-                            return info.isAppleTV ? "appleTV" : info.isAppleWatch ? "appleWatch" : nil
-                        }
-                        return AppleTVRemote.deviceType(try details(target.identifier))
-                    } catch let failure as CommandFailure { throw failure.noInputSent() }
-                }))
+                family: family(command.target)))
+        case .elementGesture(let command):
+            if dryRun {
+                let locate = FillCommand.object(try await perform(command.locate, dryRun: true, allowInteractive: false, handoffConfirmation: nil).data)
+                let gesture = FillCommand.object(try await perform(try command.request(at: ElementGestureCommand.placeholder).request, dryRun: true,
+                                                                   allowInteractive: false, handoffConfirmation: nil).data)
+                return try json(command.plan(locate: locate, gesture: gesture))
+            }
+            try checkHandoffPause(request)
+            return try await command.run(ElementGestureCommand.Steps(
+                perform: { try await self.perform($0, dryRun: false, allowInteractive: false, handoffConfirmation: nil) },
+                family: family(command.target)))
         case .reportingFocus(let press, let tree):
             let pressed = try await perform(press, dryRun: dryRun, allowInteractive: allowInteractive, handoffConfirmation: handoffConfirmation)
             if dryRun {
@@ -813,6 +829,11 @@ actor CommandService {
                         return try json(["backend": "coredevice-direct", "operation": press.operation, "step": "locate-for-tap", "selector": press.selector.json,
                             "identityArguments": identity.arguments, "liveVerified": false, "sent": false,
                             "execution": DirectAccessibilityAction.locatePlan])
+                    }
+                    if press.locatesForGesture {
+                        return try json(["backend": "coredevice-direct", "operation": press.operation, "step": "locate-for-gesture", "selector": press.selector.json,
+                            "identityArguments": identity.arguments, "liveVerified": false, "sent": false,
+                            "execution": DirectAccessibilityAction.gestureLocatePlan])
                     }
                     return try json(["backend": "coredevice-direct", "operation": press.operation, "selector": press.selector.json,
                         "identityArguments": identity.arguments, "liveVerified": false,

@@ -28,6 +28,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | One contact: `tap`, `long-press`, `swipe`, `drag` (0.5 s by default), `double-tap`; delivery measured with the probe, 150 of 150 actions ([guide](guides/native-input.md)) | iPhone, iPad, iPhone Duo (both displays), Apple Watch (`tap`); simulators |
 | Two to five contacts: `multi-tap`, `multi-drag`, `pinch`, timed `gesture` sequences ([multitouch](guides/multitouch.md), [sequences](guides/gesture-sequences.md)) | iPhone, iPad, iPhone Duo; simulators |
 | A contact held across `batch` steps (`hold`, `release`), the steps between joining its stream ([guide](guides/gesture-sequences.md#holding-a-contact-across-steps)) | Two iPhones; a simulator |
+| `long-press`, `double-tap`, `multi-tap`, `swipe` and `drag` by element, with `press`'s selector and guards and the gesture sent at the frame's centre (a swipe toward a direction by a share of the screen), CLI, MCP and batch ([guide](guides/direct-accessibility.md#gestures-by-element)) | An iPhone simulator, against the probe's touch screen and its panel over a map |
 | Touch in any orientation of the interface, and on the display the interface is on ([touch](guides/native-input.md#touch-preparation-and-dispatch)) | iPhone and iPad in landscape, iPhone Duo folded and unfolded; simulators |
 | Hardware buttons, the Apple Watch's side and Action buttons (`button`) ([guide](guides/native-input.md#direct-buttons)) | iPhone, Apple TV, Apple Watch; simulators |
 | Named keys with modifiers, letters, digits, punctuation and F1 to F12 (`key`) ([guide](guides/native-input.md#direct-named-keyboard-keys)) | iPhone, Apple TV; simulators, where Command-A, Command-C and Command-V select, copy and paste |
@@ -160,6 +161,7 @@ On other devices, each only when the human owner names it:
 - An Apple Watch that offers handwriting instead of keys: `type`.
 - `battery`, `storage` and `diagnostics battery` on an Apple Watch (with the probe launched first, as its sleeping link needs).
 - `launch --wait-front`'s `front-unknown` on an Apple TV the tool is not paired with.
+- Gestures by element (`long-press`, `double-tap`, `multi-tap`, `swipe`, `drag` with a selector) on an iPhone, in portrait and landscape, against the probe's touch screen; and their refusal on a physical iPad's windowed app, which is unit-tested only.
 - `--text-file` on a device: `fill`, `set-value` and `type --text-file -` into a secure field, and `press` on a switch, with the probe's controls screen (`-ProbeControls YES`); both were run on a simulator only.
 - Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration and CoreDevice UUID resolution; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
 

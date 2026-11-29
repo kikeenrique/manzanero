@@ -66,6 +66,10 @@ enum CommandRequest: Sendable, Equatable {
     /// `press --tap-if-hidden`: the press's guards read, then a tap at the
     /// element's frame centre (`TapIfHiddenCommand`).
     indirect case tapIfHidden(TapIfHiddenCommand)
+    /// `long-press`, `double-tap`, `multi-tap`, `swipe` or `drag` by
+    /// element: every press guard read, then the gesture at the element's
+    /// frame centre (`ElementGestureCommand`).
+    indirect case elementGesture(ElementGestureCommand)
     /// `settings --hardware-keyboard` held for a while: on a device always,
     /// on a simulator in its timed form (`HardwareKeyboardCommand`).
     case hardwareKeyboard(HardwareKeyboardCommand)
@@ -156,6 +160,7 @@ extension CommandRequest {
         case .fill(let fill): (fill.target.platform.rawValue, fill.target.identifier, FillCommand.operation)
         case .slider(let slider): (slider.target.platform.rawValue, slider.target.identifier, SliderCommand.operation)
         case .tapIfHidden(let tap): (tap.target.platform.rawValue, tap.target.identifier, "press")
+        case .elementGesture(let gesture): (gesture.target.platform.rawValue, gesture.target.identifier, gesture.operation)
         case .hardwareKeyboard(let keyboard): (keyboard.target.platform.rawValue, keyboard.target.identifier, HardwareKeyboardCommand.operation)
         case .decodeArchive, .ocr, .devices, .createSimulator, .doctor, .keyboardLayouts: nil
         }
@@ -194,6 +199,7 @@ extension CommandRequest {
         case .fill(let fill): fill.target.platform == .simulator ? "simulator input" : "physical input"
         case .slider(let slider): slider.target.platform == .simulator ? "simulator input" : "physical input"
         case .tapIfHidden(let tap): tap.target.platform == .simulator ? "simulator input" : "physical input"
+        case .elementGesture(let gesture): gesture.target.platform == .simulator ? "simulator input" : "physical input"
         // It owns a connection (or a simulator's setting) until it ends: an
         // interrupt must let it go before the process exits.
         case .hardwareKeyboard: "hardware keyboard"

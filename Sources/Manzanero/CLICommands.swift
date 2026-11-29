@@ -10,6 +10,15 @@ private let coordinateNote = "Coordinates are normalized 0...1 from the top left
 /// `swipe` and `drag`'s duration when none is given: a deliberate drag,
 /// slow enough for a list or a slider to follow it. MCP `drag` uses it too.
 let defaultPathSeconds = "0.5"
+private let elementNote = "By element, instead of coordinates: the element is chosen and checked exactly as press chooses and checks it (one match, --index, --match, --handle and --pid as for press; enabled, visible, live identifier and frame, its centre on the display and a hit test there that answers it; the application and display rechecked), then the gesture is sent at its frame's centre through the coordinate form's route, whose receipt gains an element object. An element a press refuses is refused, with nothing sent; refused on an Apple TV and an Apple Watch, and as a batch step while a hold is down. Give coordinates or a selector, not both."
+private let pathElementNote = "By element the contact starts at the element's frame centre and moves --toward up, down, left or right by --travel, a share of the interface's height or width (default \(ElementGestureCommand.defaultTravel)), stopping at the interface's edge; the only operand is the optional duration."
+
+/// The usage error of a point gesture given both forms, or neither.
+private func elementUsage(_ operation: String, _ elementOperands: String, coordinates: String? = nil) -> String {
+    let element = "\(operation) (--id|--label|--with-value|--handle) <selector>\(elementOperands.isEmpty ? "" : " \(elementOperands)")"
+    guard let coordinates else { return "\(operation) takes coordinates or an element selector, not both; by element: \(element). No input sent." }
+    return "\(operation) needs coordinates, \(operation) \(coordinates), or an element selector, \(element). No input sent."
+}
 private let pathNote = "The contact goes down at x1 y1, moves to x2 y2 in the given seconds (0.03...10, default \(defaultPathSeconds)) and is lifted; a short duration flicks, a long one drags."
 
 extension ManzaneroCLI {
@@ -26,42 +35,81 @@ extension ManzaneroCLI {
     }
 
     struct LongPress: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "long-press", abstract: "Hold one touch, then release.",
-                                                        discussion: "\(coordinateNote) \(receiptCaveat)")
+        static let configuration = CommandConfiguration(commandName: "long-press", abstract: "Hold one touch at a point or on an element, then release.",
+                                                        discussion: "long-press x y seconds, or long-press (--id|--label|--with-value|--handle) <selector> seconds. \(coordinateNote) \(elementNote) \(receiptCaveat)")
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
-        @Argument(help: "Normalized x, 0...1.") var x: String
-        @Argument(help: "Normalized y, 0...1.") var y: String
-        @Argument(help: "Hold duration, 0.1...10 seconds.") var seconds: String
-        func request(_ target: Target) throws -> CommandRequest { try .input(target, "long-press", [x, y, seconds]) }
+        @OptionGroup var selector: OptionalSelectorOptions
+        @Argument(help: "Normalized x, 0...1 (not with a selector).") var x: String?
+        @Argument(help: "Normalized y, 0...1 (not with a selector).") var y: String?
+        @Argument(help: "Hold duration, 0.1...10 seconds; with a selector, the only operand.") var seconds: String?
+        func request(_ target: Target) throws -> CommandRequest {
+            let operands = [x, y, seconds].compactMap { $0 }
+            if selector.given {
+                guard operands.count == 1 else { throw CommandFailure.usage(elementUsage("long-press", "<seconds>")) }
+                return .elementGesture(try ElementGestureCommand(target, selector: selector, gesture: .longPress(seconds: operands[0])))
+            }
+            guard operands.count == 3 else { throw CommandFailure.usage(elementUsage("long-press", "<seconds>", coordinates: "<x> <y> <seconds>")) }
+            return try .input(target, "long-press", operands)
+        }
     }
 
-    /// The operands of `swipe` and `drag`, which are one movement.
+    /// The operands of `swipe` and `drag`, which are one movement: four
+    /// coordinates, or with a selector a direction and a share to move.
     struct PathOperands: ParsableArguments {
-        @Argument(help: "Normalized start x.") var x1: String
-        @Argument(help: "Normalized start y.") var y1: String
-        @Argument(help: "Normalized end x.") var x2: String
-        @Argument(help: "Normalized end y.") var y2: String
+        @Argument(help: "Normalized start x (not with a selector).") var x1: String?
+        @Argument(help: "Normalized start y (not with a selector).") var y1: String?
+        @Argument(help: "Normalized end x (not with a selector).") var x2: String?
+        @Argument(help: "Normalized end y (not with a selector).") var y2: String?
         @Argument(help: "Duration of the movement, 0.03...10 seconds (default \(defaultPathSeconds)).") var seconds: String?
-        var values: [String] { [x1, y1, x2, y2, seconds ?? defaultPathSeconds] }
+        @Option(help: ArgumentHelp("With a selector: the way the contact moves from the element's centre, up, down, left or right.", valueName: "direction"),
+                completion: .list(DirectAccessibilityAction.SearchDirection.allCases.map(\.rawValue))) var toward: String?
+        @Option(help: ArgumentHelp("With a selector: how far it moves, a share of the interface's height (up, down) or width (left, right), \(ElementGestureCommand.travelRange.lowerBound)...\(ElementGestureCommand.travelRange.upperBound) (default \(ElementGestureCommand.defaultTravel)); it stops at the interface's edge.", valueName: "share")) var travel: String?
+
+        func request<Requirement>(_ target: Target, _ operation: String, selector: ElementSelectorOptions<Requirement>) throws -> CommandRequest {
+            let operands = [x1, y1, x2, y2, seconds].compactMap { $0 }
+            guard selector.given else {
+                guard toward == nil, travel == nil else {
+                    throw CommandFailure.usage("\(ElementGestureCommand.towardOption) and \(ElementGestureCommand.travelOption) belong to \(operation) by element; with coordinates give the end point. No input sent.")
+                }
+                guard (4...5).contains(operands.count) else {
+                    throw CommandFailure.usage(elementUsage(operation, "--toward <direction> [--travel <share>] [<seconds>]", coordinates: "<x1> <y1> <x2> <y2> [<seconds>]"))
+                }
+                return try .input(target, operation, Array(operands.prefix(4)) + [operands.count == 5 ? operands[4] : defaultPathSeconds])
+            }
+            guard operands.count <= 1 else { throw CommandFailure.usage(elementUsage(operation, "--toward <direction> [--travel <share>] [<seconds>]")) }
+            guard let toward, let direction = DirectAccessibilityAction.SearchDirection(rawValue: toward) else {
+                throw CommandFailure.usage("\(operation) by element needs \(ElementGestureCommand.towardOption) up, down, left or right: the way the contact moves from the element's centre. No input sent.")
+            }
+            let share = try travel.map { text in
+                guard let value = Double(text), value.isFinite, ElementGestureCommand.travelRange.contains(value) else {
+                    throw CommandFailure.usage("\(ElementGestureCommand.travelOption) is a share of the interface, \(ElementGestureCommand.travelRange.lowerBound)...\(ElementGestureCommand.travelRange.upperBound). No input sent.")
+                }
+                return value
+            } ?? ElementGestureCommand.defaultTravel
+            return .elementGesture(try ElementGestureCommand(target, selector: selector, gesture: .path(
+                operation: operation, toward: direction, travel: share, seconds: operands.first ?? defaultPathSeconds)))
+        }
     }
 
     struct Swipe: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "swipe", abstract: "Move one contact in a straight line over an optional duration (same as drag).",
-                                                        discussion: "\(pathNote) \(coordinateNote) \(receiptCaveat)")
+        static let configuration = CommandConfiguration(commandName: "swipe", abstract: "Move one contact in a straight line, between two points or from an element (same as drag).",
+                                                        discussion: "\(pathNote) \(coordinateNote) \(pathElementNote) \(elementNote) \(receiptCaveat)")
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
+        @OptionGroup var selector: OptionalSelectorOptions
         @OptionGroup var path: PathOperands
-        func request(_ target: Target) throws -> CommandRequest { try .input(target, "swipe", path.values) }
+        func request(_ target: Target) throws -> CommandRequest { try path.request(target, "swipe", selector: selector) }
     }
 
     struct Drag: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "drag", abstract: "Move one contact in a straight line over an optional duration (same as swipe).",
-                                                        discussion: "\(pathNote) \(coordinateNote) \(receiptCaveat)")
+        static let configuration = CommandConfiguration(commandName: "drag", abstract: "Move one contact in a straight line, between two points or from an element (same as swipe).",
+                                                        discussion: "\(pathNote) \(coordinateNote) \(pathElementNote) \(elementNote) \(receiptCaveat)")
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
+        @OptionGroup var selector: OptionalSelectorOptions
         @OptionGroup var path: PathOperands
-        func request(_ target: Target) throws -> CommandRequest { try .input(target, "drag", path.values) }
+        func request(_ target: Target) throws -> CommandRequest { try path.request(target, "drag", selector: selector) }
     }
 
     struct Pinch: TargetedCommand {
@@ -80,12 +128,28 @@ extension ManzaneroCLI {
     }
 
     struct MultiTap: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "multi-tap", abstract: "Touch two to five points at once, then release after 80 ms.",
-                                                        discussion: "\(coordinateNote) \(receiptCaveat)")
+        static let configuration = CommandConfiguration(commandName: "multi-tap", abstract: "Touch two to five points at once, or an element with two to five contacts, then release after 80 ms.",
+                                                        discussion: "multi-tap x y x y ..., or multi-tap (--id|--label|--with-value|--handle) <selector> [--contacts <n>]: n contacts (2...5, default \(ElementGestureCommand.defaultContacts)) in a row through the element's centre along its longer side, at the centres of n equal parts of it and at most \(Int(ElementGestureCommand.maximumSpacing)) points apart, so every contact is inside the frame; only the centre is hit-tested. \(coordinateNote) \(elementNote) \(receiptCaveat)")
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
-        @Argument(help: ArgumentHelp("Two to five x y pairs.", valueName: "x y")) var coordinates: [String]
-        func request(_ target: Target) throws -> CommandRequest { try .input(target, "multi-tap", coordinates) }
+        @OptionGroup var selector: OptionalSelectorOptions
+        @Option(help: ArgumentHelp("With a selector: how many contacts, 2...5 (default \(ElementGestureCommand.defaultContacts)).", valueName: "n")) var contacts: String?
+        @Argument(help: ArgumentHelp("Two to five x y pairs (not with a selector).", valueName: "x y")) var coordinates: [String] = []
+        func request(_ target: Target) throws -> CommandRequest {
+            guard selector.given else {
+                guard contacts == nil else { throw CommandFailure.usage("\(ElementGestureCommand.contactsOption) belongs to multi-tap by element; with coordinates each pair is a contact. No input sent.") }
+                guard !coordinates.isEmpty else { throw CommandFailure.usage(elementUsage("multi-tap", "[--contacts <n>]", coordinates: "<x> <y> <x> <y> ...")) }
+                return try .input(target, "multi-tap", coordinates)
+            }
+            guard coordinates.isEmpty else { throw CommandFailure.usage(elementUsage("multi-tap", "[--contacts <n>]")) }
+            let count = try contacts.map { text in
+                guard let value = Int(text), ElementGestureCommand.contactRange.contains(value) else {
+                    throw CommandFailure.usage("\(ElementGestureCommand.contactsOption) is a whole number of contacts, \(ElementGestureCommand.contactRange.lowerBound)...\(ElementGestureCommand.contactRange.upperBound). No input sent.")
+                }
+                return value
+            } ?? ElementGestureCommand.defaultContacts
+            return .elementGesture(try ElementGestureCommand(target, selector: selector, gesture: .multiTap(contacts: count)))
+        }
     }
 
     struct MultiDrag: TargetedCommand {
@@ -108,13 +172,21 @@ extension ManzaneroCLI {
     }
 
     struct DoubleTap: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "double-tap", abstract: "Tap twice at one point.",
-            discussion: "Two 60 ms taps 160 ms apart, sent as one gesture sequence. \(receiptCaveat)")
+        static let configuration = CommandConfiguration(commandName: "double-tap", abstract: "Tap twice at one point or on an element.",
+            discussion: "double-tap x y, or double-tap (--id|--label|--with-value|--handle) <selector>. Two 60 ms taps 160 ms apart, sent as one gesture sequence. \(coordinateNote) \(elementNote) \(receiptCaveat)")
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
-        @Argument(help: "Normalized x, 0...1.") var x: Double
-        @Argument(help: "Normalized y, 0...1.") var y: Double
-        func request(_ target: Target) throws -> CommandRequest { try .input(target, "gesture", [GesturePresets.doubleTap(x: x, y: y)]) }
+        @OptionGroup var selector: OptionalSelectorOptions
+        @Argument(help: "Normalized x, 0...1 (not with a selector).") var x: Double?
+        @Argument(help: "Normalized y, 0...1 (not with a selector).") var y: Double?
+        func request(_ target: Target) throws -> CommandRequest {
+            if selector.given {
+                guard x == nil, y == nil else { throw CommandFailure.usage(elementUsage("double-tap", "")) }
+                return .elementGesture(try ElementGestureCommand(target, selector: selector, gesture: .doubleTap))
+            }
+            guard let x, let y else { throw CommandFailure.usage(elementUsage("double-tap", "", coordinates: "<x> <y>")) }
+            return try .input(target, "gesture", [GesturePresets.doubleTap(x: x, y: y)])
+        }
     }
 
     struct Button: TargetedCommand {

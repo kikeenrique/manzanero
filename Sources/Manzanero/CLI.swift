@@ -192,9 +192,22 @@ struct TargetOptions: ParsableArguments {
     }
 }
 
+/// Whether a command needs its selector: every selector command does, and
+/// the point gestures (`long-press`, `double-tap`, `multi-tap`, `swipe`,
+/// `drag`) take one as an alternative to their coordinates.
+protocol SelectorRequirement { static var required: Bool { get } }
+enum SelectorRequired: SelectorRequirement { static var required: Bool { true } }
+enum SelectorAlternative: SelectorRequirement { static var required: Bool { false } }
+
+/// The selector commands' group: exactly one selector.
+typealias SelectorOptions = ElementSelectorOptions<SelectorRequired>
+/// The point gestures' group: a selector or none, the coordinates then
+/// deciding (`ElementGestureCommand`).
+typealias OptionalSelectorOptions = ElementSelectorOptions<SelectorAlternative>
+
 /// An accessibility selector: `--id`, `--label` or `--with-value`, how it
 /// matches, and an optional PID.
-struct SelectorOptions: ParsableArguments {
+struct ElementSelectorOptions<Requirement: SelectorRequirement>: ParsableArguments {
     @Option(parsing: .unconditional, help: ArgumentHelp("Current value, for an element with neither identifier nor label (a search field that only shows its placeholder).", valueName: "value"))
     var withValue: String?
 
@@ -217,9 +230,20 @@ struct SelectorOptions: ParsableArguments {
     @Option(help: ArgumentHelp("Choose among several matching elements by position, counted from 1 in the tree's node order (the order an ambiguous-selector failure lists them). Positional: check the tree first.", valueName: "position"))
     var index: String?
 
+    /// Whether a selector was given; only a gesture's group may have none.
+    var given: Bool { [id, label, withValue, handle].contains { $0 != nil } }
+
     func validate() throws {
-        guard [id, label, withValue, handle].compactMap({ $0 }).count == 1 else {
-            throw ValidationError("Give exactly one of --id, --label, --with-value or --handle.")
+        let count = [id, label, withValue, handle].compactMap({ $0 }).count
+        if !Requirement.required, count == 0 {
+            guard pid == nil, match == nil, index == nil else {
+                throw ValidationError("--pid, --match and --index belong to a selector: give --id, --label, --with-value or --handle with them, or coordinates without them.")
+            }
+            return
+        }
+        guard count == 1 else {
+            throw ValidationError(Requirement.required ? "Give exactly one of --id, --label, --with-value or --handle."
+                                  : "Give at most one of --id, --label, --with-value or --handle.")
         }
         if let handle {
             _ = try ElementHandle(handle)
@@ -254,7 +278,7 @@ extension TargetedCommand {
     }
 }
 
-extension SelectorOptions {
+extension ElementSelectorOptions {
     /// The internal name of a selector operation: `press-id`, `wait-label`, …
     func operation(_ base: String) -> String { "\(base)-\(AccessibilitySelector.suffix(by: by))" }
 
