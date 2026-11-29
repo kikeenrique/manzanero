@@ -204,7 +204,8 @@ extension CommandRequest {
         // at once and left xcodebuild building to its end (2026-11-28);
         // inside it the build is stopped, and a step already sent to the
         // device finishes before the command ends.
-        case .buildRun: "build and run"
+        // `CLIInputSignals.interruptedText` gives it its own wording.
+        case .buildRun: CLIInputSignals.buildRunContext
         default: nil
         }
     }

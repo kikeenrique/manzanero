@@ -71,6 +71,27 @@ struct CLIInputSignalsTests {
         #expect(controller.finish() == 143)
     }
 
+    // build-run holds nothing to release, so its line says what an interrupt
+    // does to it; every other context keeps the input commands' wording.
+    @Test func buildRunHasItsOwnInterruptText() throws {
+        let parsed = try request(["build-run", "A.xcodeproj", "A", "--simulator", "11111111-2222-3333-4444-555555555555"])
+        let context = try #require(parsed.signalContext)
+        let texts = Mutex<[String]>([])
+        let controller = CLIInputSignals.Controller(queue: DispatchQueue(label: "test.cli.build-run"), grace: .never, context: context,
+            forceExit: { _ in }, diagnostic: { text in texts.withLock { $0.append(text) } })
+        controller.receive(SIGTERM)
+        #expect(controller.finish() == 143)
+        let text = try #require(texts.withLock { $0.first })
+        #expect(text.hasPrefix("Interrupted by SIGTERM; stopping build and run."))
+        #expect(text.contains("nothing after it is sent"))
+        #expect(!text.contains("release") && !text.contains("UI effect"))
+        #expect(!CLIInputSignals.graceExceededText(context: context).contains("release"))
+        for other in ["physical input", "simulator input", "native recording"] {
+            #expect(CLIInputSignals.interruptedText(signal: SIGINT, context: other)
+                == "Interrupted by SIGINT; stopping \(other) and attempting release. UI effect and release remain unverified. A second signal forces exit.\n")
+        }
+    }
+
     @Test func completionDisarmsCleanupDeadline() async throws {
         let forced = Mutex<[Int32]>([])
         let controller = CLIInputSignals.Controller(queue: DispatchQueue(label: "test.cli.signal-finished"), grace: .milliseconds(10),

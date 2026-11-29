@@ -45,11 +45,11 @@ enum CLIInputSignals {
             guard let decision else { return }
             if !decision.first { forceExit(128 + signal); return }
             decision.task?.cancel()
-            diagnostic("Interrupted by \(signal == SIGINT ? "SIGINT" : "SIGTERM"); stopping \(context) and attempting release. UI effect and release remain unverified. A second signal forces exit.\n")
+            diagnostic(CLIInputSignals.interruptedText(signal: signal, context: context))
             queue.asyncAfter(deadline: .now() + grace) { [self] in
                 let pending = state.withLock { $0.finished ? nil : $0.signal }
                 if let pending {
-                    diagnostic("\(context) cleanup exceeded its 30-second grace period; forcing exit. Device-side release is unknown.\n")
+                    diagnostic(CLIInputSignals.graceExceededText(context: context))
                     forceExit(128 + pending)
                 }
             }
@@ -62,6 +62,27 @@ enum CLIInputSignals {
                 return $0.signal.map { 128 + $0 }
             }
         }
+    }
+
+    /// The context `CommandRequest.signalContext` gives `build-run`. It holds
+    /// nothing on the device to release, so its lines say what an interrupt
+    /// does to it instead of the input commands' wording.
+    static let buildRunContext = "build and run"
+
+    static func interruptedText(signal: Int32, context: String) -> String {
+        let name = signal == SIGINT ? "SIGINT" : "SIGTERM"
+        if context == buildRunContext {
+            return "Interrupted by \(name); stopping build and run. A build under way is stopped; a device step under way "
+                + "(install or launch) finishes, and nothing after it is sent. A second signal forces exit.\n"
+        }
+        return "Interrupted by \(name); stopping \(context) and attempting release. UI effect and release remain unverified. A second signal forces exit.\n"
+    }
+
+    static func graceExceededText(context: String) -> String {
+        if context == buildRunContext {
+            return "build and run did not stop within its 30-second grace period; forcing exit. Whether the device step under way finished is unknown.\n"
+        }
+        return "\(context) cleanup exceeded its 30-second grace period; forcing exit. Device-side release is unknown.\n"
     }
 
     static func run(context: String = "physical input", _ operation: @escaping @Sendable () async throws -> CommandOutput) async throws -> CommandOutput {
