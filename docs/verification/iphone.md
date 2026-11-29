@@ -1260,3 +1260,59 @@ So on a physical iPad a windowed application answers as on the simulator, with f
 | SIGINT | Exit 130, the same line for SIGINT, nothing on stdout, and no `xcodebuild` or compiler left. The command now takes the signal although the shell had started it with SIGINT ignored |
 
 Nothing reached the phone in either run. An interrupt during the install or the launch was not run.
+
+## The iPad mini, third run: the refusals on a windowed probe, a floating keyboard, four contacts and a window beside Settings, 2026-11-29
+
+**2026-11-29, about 01:45 to 02:15 local time**, the iPad mini (6th generation) (iPadOS 27.2.1), held in landscape (`rot270`, 1133 × 744 points), Xcode 27.2 (27B52), macOS 27.2.1, with the build that refuses a windowed application on a physical iPad. Every accessibility command ran over Apple's tunnel this time (`serviceDirectory: reused-saved-port`; `ownTunnelUnavailable`: "Apple's MobileDevice framework does not list the device"). The device has top privacy restrictions: the human owner approved the steps beforehand, including Apple's Settings for two of them; captures were taken only with the probe full screen and deleted after reading; of Settings only the identifiers and values of the Multitasking & Gestures page's own switches were printed, and no other content of it is recorded; the probe was uninstalled at the end (a `launch` afterwards was refused as not installed). Settings was already running and is left on that page.
+
+**The refusals on a windowed probe**, the SwiftUI form (`-ProbeSwiftUI YES`).
+
+| Step | Observed |
+| --- | --- |
+| `tree --pid <probe>`, full screen | Root 744 × 1133, window 1133 × 744, no `applicationWindows` |
+| `drag 0.987 0.978 0.65 0.60 1.0` from the corner, `tree --pid <probe>` | A window of 395 × 486 (root 486 × 395). The tree has `applicationWindows.<pid>`: `placed: false`, `reason: "a device's window places are not read"`, and its note; the frames are the window's own (the field at (24, 70.5)) |
+| `press --id probe.swiftui.field --pid <probe>` | Exit 1, `state=not-sent`, `stage=target-hit`: "The application is in a window whose place on the screen was not read (a device's window places are not read); its frames are in the window's own coordinates, so a hit test at the centre of the element's frame asks about another point of the screen. Make the application full screen first." |
+| `set-value --id probe.swiftui.field windowed --pid <probe>` | Exit 1, the same sentence, `state=not-sent` |
+| `press --id probe.swiftui.field --tap-if-hidden --pid <probe>` | Exit 1, `stage=live-attributes`: "…so the centre of the element's frame is another point of the screen and a tap there would land elsewhere. Nothing was sent." |
+| `slider --id probe.swiftui.slider 60` | Exit 1: "slider: The application is in a window whose place on the screen was not read (a device's window places are not read); its frames are in the window's own coordinates, so a drag computed from them would land on another point of the screen. Nothing was sent." |
+| `tree --pid <probe>` after the four | `Bound: ""`, `Changes: 0`, `Level: 25`: nothing had changed |
+| The corner dragged back out, then `press`, `set-value … full`, `slider … 60`, `tree` | Full screen (no `applicationWindows`); `accepted`, `acknowledged`, `reached` with `observedPercent: 60`; `Bound: "full"`, `Changes: 1`, `Level: 60` |
+
+So each refusal comes before any hit test, tap or drag, and a full-screen application is acted on as before.
+
+**The floating keyboard under a held hardware keyboard.** Docked first: 42 key elements, 39 visible, the host 1133 × 428 at y 316.
+
+| Step | Observed |
+| --- | --- |
+| `pinch 0.5 0.76 0.5 0.15 0.6` over the keyboard | Floating: the host 320 × 278.5 at (406, 291.5), 32 of 38 keys visible, `q` 32 wide |
+| `batch`: `settings --hardware-keyboard on`, `tree`, `type hola`, `fill --id probe.swiftui.field 'Año flot'`, `tree`, `screenshot`, `settings --hardware-keyboard off`, `wait --label q --until visible`, `tree`, `screenshot` | Completed. While held: no key element in the tree, the host 1133 × 66 at y 675.5 and not visible; the screenshot showed no keyboard, only a small bar at the bottom right with the language key and the microphone, and the field with its caret. `type` was `dispatched` and the form's change count rose by four for its four letters; `fill` answered `filled` and `Bound: "Año flot"`. After the `off` step the wait was met and the keyboard was back floating, a little lower (the host 320 × 270.5 at (406, 322.5)), which the second screenshot showed |
+| `pinch 0.5 0.615 0.15 0.7 0.6` over the floating keyboard | Docked again, at the frames it had |
+| The Hide keyboard key held (`hold 0.9354 0.9156`, a wait, a `tree`, a screenshot, `release`), twice | No menu: the key drew pressed in the screenshot and the tree gained nothing, where the iPad simulator's key offers Undock, Split and Floating. The release hid the keyboard. The split keyboard was therefore not reached on this iPad |
+
+**Four contacts**, the probe's default screen, each after `press --id probe.touch.reset`, with Settings › Multitasking & Gestures › Four & Five Finger Gestures and Productivity Gestures both switched off for the test (both were on as found; `press` by their identifiers, `…multitaskingAndGestures.fourAndFiveFingers` and `….productivityGestures`, read back 0 and 0, and afterwards 1 and 1 again).
+
+| `multi-drag` | What the probe received |
+| --- | --- |
+| Four paths upward over 0.6 s, over 3 s, downward, sideways | 4 began, 4 moves in all, 4 cancelled |
+| Four that stay put | 4 began, 4 ended |
+| Three upward; five upward | All began and ended, 78 and 110 moves |
+| Four, of which one moves; of which two move | 4 began, 4 ended, none cancelled |
+| Four upward by 4 points | 4 began, 4 ended |
+| Four upward by 15 points; by 37 points | 4 cancelled |
+| Four moving apart from one another | 4 began, 88 moves, 4 ended |
+
+So the device does what the simulator did ([record](simulators.md#simulator-completeness-run-ipad-iphone-duo-and-apple-watch)), and the cancellation is narrower than "four moving contacts": it takes all four moving the same way by more than a few points (between 4 and 15). One or two of the four moving, or the four spreading, reach the app whole. That is the shape of a four-finger pan that both switches leave in place; which component owns it is still not known.
+
+**A window beside another application.** Settings open behind, the probe's SwiftUI form in its 395 × 486 window.
+
+| Step | Observed |
+| --- | --- |
+| Window where the corner drag leaves it: `tree`, `launch --wait-front` | The display centre answers the probe: the tree is the probe's, marked windowed, and the launch reads `in-front` |
+| `drag 0.5 0.126 0.2207 0.126 1.0` on the window's top edge, moving it left; `launch <probe> --wait-front --wait-front-seconds 3` | Exit 124, `timed-out`: "the last look found 37", another process, although the probe had just been launched and was on the screen. A `tree` without `--pid` gave no result for the probe; `press --id probe.swiftui.field` found no match, and with `--pid <probe>` was refused at `select-process` ("requested PID differs from display-centre process…"); `tree --pid <probe>` still read the probe, marked windowed |
+| The window dragged back by its top edge | `in-front` again |
+| The corner dragged to the screen's corner | The window grew to 736.5 × 660 and stopped. A tap at the screen centre, read from the probe's readout (the default screen, relaunched in the same window), placed it at (370, 84): a window keeps its top-left corner while it is resized, so it could not reach the display's size from there. The day before the same drag had ended full screen |
+| The top edge dragged to the top-left corner, then the corner dragged out again | Full screen: window 1133 × 744, no `applicationWindows`; a screenshot showed the probe's default screen whole |
+
+So on a device a windowed application that does not cover the display centre is not what `tree`, `press` and `launch --wait-front` take as the foreground application: they follow the display-centre process. `--pid` reads its tree, and nothing acts on it.
+
+**The lockdown reads' refusal.** `battery` was run 2, 3 and 8 minutes after the last command and answered each time (`status: read`); `remotectl dumpstate` still listed the iPad. The connection did not lapse as it had the night before, so the refusal's new sentence was not seen on a device.

@@ -43,7 +43,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Any Unicode text into a named element (`set-value`), and by the clipboard (`paste`) ([set-value](guides/simulator-input.md#unicode-text-set-value), [paste](guides/native-input.md#direct-unicode-paste)) | `set-value` on iPhone, iPad, Apple TV and the Duo, and simulators; `paste` on iPhone and the Duo |
 | Press, empty, enter and read back a field in one command (`fill`, by set-value or `--keys`) ([guide](guides/direct-accessibility.md#filling-a-field-fill)) | iPhone, including a web input; a simulator |
 | Typing on an Apple Watch by its on-screen keys ([guide](guides/apple-watch.md#digital-crown-and-side-button-apple-watch)) | Apple Watch; simulators in three languages |
-| The software keyboard kept away while text still goes in (`settings --hardware-keyboard`): a state on a simulator; on a device while a command (`--hardware-keyboard-seconds`) or a `batch` (`on` and `off` steps) holds a keyboard service of the tool's own ([simulator](guides/device-settings.md#a-simulated-hardware-keyboard), [device](guides/device-settings.md#a-hardware-keyboard-on-a-device)) | iPhone, to its deadline, interrupted, and in batches that ended and failed, in a SwiftUI field and a web input; iPad, to its deadline and in a batch with `fill`; iPhone and iPad simulators, held forms too, and on the iPad simulator with the floating and split keyboards, in landscape and in a window |
+| The software keyboard kept away while text still goes in (`settings --hardware-keyboard`): a state on a simulator; on a device while a command (`--hardware-keyboard-seconds`) or a `batch` (`on` and `off` steps) holds a keyboard service of the tool's own ([simulator](guides/device-settings.md#a-simulated-hardware-keyboard), [device](guides/device-settings.md#a-hardware-keyboard-on-a-device)) | iPhone, to its deadline, interrupted, and in batches that ended and failed, in a SwiftUI field and a web input; iPad, to its deadline and in a batch with `fill`, with the keyboard docked and floating; iPhone and iPad simulators, held forms too, and on the iPad simulator with the floating and split keyboards, in landscape and in a window |
 
 ### Accessibility
 
@@ -63,7 +63,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | A slider dragged to a percentage and read back (`slider`), with `--pid` too, whose tree now reports the display and is refused on a dark display ([guide](guides/direct-accessibility.md#setting-a-slider-slider)) | iPhone, iPhone simulator; the dark-display refusal of a `--pid` tree on the iPhone |
 | System overlays read and pressed: permission prompts, Control Centre by identifier ([guide](guides/direct-accessibility.md#current-native-tree-route)) | iPhone, simulators |
 | Lookups in an app in a window smaller than the screen, its frames reported on the screen from SpringBoard's card for it, and a refusal that says why when the place cannot be read; `tree` and `wait` with `--pid` placed the same way, and `slider` and `press --tap-if-hidden` refusing an unplaced window before any input ([guide](guides/direct-accessibility.md#applications-in-windows)) | iPad simulator, portrait and landscape, a window in four places and behind another; under Stage Manager too, alone and with a second window on the stage |
-| On a physical iPad, where a window's place is not read: a windowed app told from its own tree, marked in `tree`, and `press`, `set-value`, `scroll`'s check, `slider` and `press --tap-if-hidden` refused before any hit test or input ([guide](guides/direct-accessibility.md#applications-in-windows)) | Unit tests, from what an iPad mini's windowed probe answered; the refusal itself not yet on an iPad |
+| On a physical iPad, where a window's place is not read: a windowed app told from its own tree, marked in `tree`, and `press`, `set-value`, `scroll`'s check, `slider` and `press --tap-if-hidden` refused before any hit test or input ([guide](guides/direct-accessibility.md#applications-in-windows)) | iPad mini: the mark and all four refusals with nothing sent, and the same commands accepted full screen; `scroll`'s check by unit tests |
 
 ### Pictures, video and sound
 
@@ -142,7 +142,7 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
    - Reading where a physical iPad's window is, so that a windowed app can be acted on instead of refused: by SpringBoard's card, which means reading SpringBoard's tree on a device, or by hit tests along the screen that keep only which process answers, which is untried there. Not started; the refusal covers the case until someone needs it.
 2. **Small things seen and not fixed:**
-   - The new sentence in `battery`'s, `storage`'s and `diagnostics battery`'s refusal for a device the Mac holds no connection to (a `readiness` brings it up) is unit-tested; it has not been read off a device whose connection had lapsed.
+   - The new sentence in `battery`'s, `storage`'s and `diagnostics battery`'s refusal for a device the Mac holds no connection to (a `readiness` brings it up) is unit-tested; it has not been read off a device whose connection had lapsed. On 2026-11-29 the iPad's connection held for eight minutes and the refusal did not come.
    - An interrupt of `build-run` during its install or launch, as opposed to its build, has not been run.
    - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured.
    - `PhysicalLogCaptureTests` failed once in a full run on 2026-11-28 ("Log relay closed the socket") and passed in every run after, alone and under the strict three-thread pool; if it fails in CI, start from the failing test's name.
@@ -155,7 +155,7 @@ Results go in [verification](verification/readme.md); a run leaves this list onc
 
 On other devices, each only when the human owner names it:
 
-- An iPad, inside the probe: `settings --hardware-keyboard` with the floating and split keyboards, and two windows side by side; the refusals on a windowed application (`tree`'s mark, `press`, `slider`, `press --tap-if-hidden`), which are unit-tested only.
+- An iPad whose keyboard offers Split: `settings --hardware-keyboard` with the split keyboard. The iPad mini's keyboard key opened no menu when held, so it was not reached there.
 - An Apple Watch that offers handwriting instead of keys: `type`.
 - `battery`, `storage` and `diagnostics battery` on an Apple Watch (with the probe launched first, as its sleeping link needs).
 - `launch --wait-front`'s `front-unknown` on an Apple TV the tool is not paired with.
@@ -171,7 +171,8 @@ If every query to a connected device times out, read the state of Apple's device
 
 ### Questions still open
 
-- Which recognizer of iPadOS cancels four moving contacts, with the multitasking gesture settings off?
+- Which component of iPadOS cancels four contacts that all move the same way, with both multitasking gesture switches off? What it takes is measured, on a simulator and on the iPad mini: all four moving the same way by more than a few points; one or two of the four moving, the four spreading apart, and three or five contacts all reach the app ([record](verification/iphone.md#the-ipad-mini-third-run-the-refusals-on-a-windowed-probe-a-floating-keyboard-four-contacts-and-a-window-beside-settings-2026-11-29)). Naming the owner would take the multitasking mode changed (Full Screen Apps against Windowed Apps), which rearranges the owner's windows and was not done.
+- On a device a windowed app that does not cover the display centre is not the foreground application for `tree`, the selector commands and `launch --wait-front`, which then times out with the app on the screen. Whether the device route should ask for the frontmost application, as a simulator's does, instead of the display-centre process is not decided.
 
 ### Not built
 
