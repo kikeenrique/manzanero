@@ -101,7 +101,7 @@ One-time setup:
 `mise run release:notarize <version>` then:
 
 - downloads the draft release's archive and `SHA256SUMS` and checks them (it refuses a release that is not a draft, so a published asset is never replaced);
-- signs the bundled Swift runtimes and the executable with the Developer ID and a secure timestamp, the executable with the hardened runtime, and checks all three;
+- signs the bundled Swift runtimes and the executable with the Developer ID and a secure timestamp, the executable with the hardened runtime, and checks all three. Just before the first signature it plays a sound and says the keychain may ask for the password: answered minutes late, `codesign` fails with "timestamps differ by N seconds" and is tried again;
 - submits a zip of the same files to the notary service and waits, without a time limit, until it answers; it requires `Accepted` and keeps the service's log beside the archive. Apple says notarization ends for most software within 5 minutes, for 98 percent within 15, and typically within an hour;
 - waits until Gatekeeper's own assessment (`spctl --assess --type install`) reports the executable "Notarized Developer ID", at most 60 minutes (five minutes after acceptance in the trial, at once in a later run);
 - packs the archive again as the package task does, writes `SHA256SUMS`, runs `test:package`, replaces the draft's archive and checksum and publishes it: as a release, or as a prerelease when the tag has a suffix.
