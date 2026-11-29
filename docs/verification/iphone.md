@@ -1316,3 +1316,14 @@ So the device does what the simulator did ([record](simulators.md#simulator-comp
 So on a device a windowed application that does not cover the display centre is not what `tree`, `press` and `launch --wait-front` take as the foreground application: they follow the display-centre process. `--pid` reads its tree, and nothing acts on it.
 
 **The lockdown reads' refusal.** `battery` was run 2, 3 and 8 minutes after the last command and answered each time (`status: read`); `remotectl dumpstate` still listed the iPad. The connection did not lapse as it had the night before, so the refusal's new sentence was not seen on a device.
+
+## `build-run` interrupted after its build, and `last-crash`'s quiet listing, on the iPhone 13 mini (2026-11-29)
+
+The iPhone 13 mini (iOS 27.2.1, on external power), Xcode 27's `devicectl` 651.32, the probe's workspace built by `build-run` from a fresh build directory each time. A script sent SIGTERM to the tool the moment a `devicectl device install app`, or then a `devicectl device process launch`, appeared in the Mac's process list.
+
+| Step | Observed |
+|---|---|
+| SIGTERM while `devicectl device install app` ran | Exit 143, nothing on stdout. The install ran to its end (`devicectl` printed the new installation URL) and the launch was not sent: the probe, running before with its old install, was no longer running afterwards. No `devicectl` process was left a second later |
+| SIGTERM while `devicectl device process launch --terminate-existing` ran | Exit 143, nothing on stdout. The launch ran to its end ("Launched application with com.lemambo.manzanero.probeapp bundle identifier.") and the probe was running afterwards. No `devicectl` process was left. The tool's stderr line reads "Interrupted by SIGTERM; stopping build and run and attempting release. UI effect and release remain unverified.", the input commands' wording, although `build-run` holds nothing to release |
+| `battery`, `storage` and `diagnostics battery` 150 s after the last command | Each answered (`status: read`). The phone was on external power and its connection did not lapse, so the refusal that names a lapsed connection was again not seen; it needs a device reached over the network only |
+| `last-crash --bundle com.lemambo.manzanero.probeapp` | Exit 0, `found: false`, `candidatesListed: 0`, and stderr empty (0 bytes), while `reports list .` gave 38 entries on the same phone: the listing was read and none of it was printed, which before the 2026-11-25 fix `devicectl` wrote to stderr as a table |

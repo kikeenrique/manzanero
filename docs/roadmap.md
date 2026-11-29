@@ -80,7 +80,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | --- | --- |
 | Apps: `apps`, `launch` with arguments, environment and language, `terminate`, `install`, `uninstall`, `open-url` | Every device family; simulators |
 | A launch that waits, read-only, until the app is in front (`launch --wait-front`; MCP `app_action` `wait_front`), and a note on a launch without it ([guide](guides/direct-accessibility.md#waiting-for-a-launched-app-launch---wait-front)) | iPhone, from its Home Screen, and with a web page the app hosts at the display centre; iPad; a simulator |
-| Build, install and launch from an Xcode project (`build-run`) ([guide](guides/build-run.md)) | iPhone, iPad, Apple TV, Apple Watch, iPhone Duo; simulators; interrupted during its build, which stops `xcodebuild` too, for an iPhone |
+| Build, install and launch from an Xcode project (`build-run`) ([guide](guides/build-run.md)) | iPhone, iPad, Apple TV, Apple Watch, iPhone Duo; simulators; interrupted during its build (which stops `xcodebuild` too), its install and its launch (each of which finishes, and nothing after it is sent), for an iPhone |
 | An app's container, saved reports and installed profiles (`files`, `reports`, `profile`); a whole container saved as a folder (`files pull <bundle-id> . <directory>`) and a folder pushed into one | iPhone, Apple TV, Apple Watch; the whole container on the iPhone, the same as Device Hub's download of it |
 | Unified logs for one process, a group or all, debug lines included on a device (`logs`) ([guide](guides/app-logs.md#physical-devices)) | iPhone, Apple TV, Apple Watch with Apple's logging profile; simulators |
 | An app's output and its newest crash, symbolicated (`console`, `last-crash`) ([guide](guides/app-logs.md)) | iPhone, Apple TV, Apple Watch; simulators |
@@ -142,9 +142,8 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
    - Reading where a physical iPad's window is, so that a windowed app can be acted on instead of refused: by SpringBoard's card, which means reading SpringBoard's tree on a device, or by hit tests along the screen that keep only which process answers, which is untried there. Not started; the refusal covers the case until someone needs it.
 2. **Small things not yet run or measured:**
-   - The new sentence in `battery`'s, `storage`'s and `diagnostics battery`'s refusal for a device the Mac holds no connection to (a `readiness` brings it up) is unit-tested; it has not been read off a device whose connection had lapsed. On 2026-11-29 the iPad's connection held for eight minutes and the refusal did not come.
-   - An interrupt of `build-run` during its install or launch, as opposed to its build, has not been run.
-   - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured.
+   - The new sentence in `battery`'s, `storage`'s and `diagnostics battery`'s refusal for a device the Mac holds no connection to (a `readiness` brings it up) is unit-tested; it has not been read off a device whose connection had lapsed. On 2026-11-29 the iPad's connection held for eight minutes, and the iPhone 13 mini's, on external power, for 150 s, and the refusal did not come: it needs a device reached over the network only.
+   - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured. The requests are written and reviewed by the human owner (`skills/manzanero/evals/trigger-queries.json`: ten the skill should catch, ten near-misses); the tuning run (each request three times through `claude -p`, up to five rewrites, some 360 short runs) was put off on 2026-11-29 for want of quota.
    - `PhysicalLogCaptureTests` failed once in a full run on 2026-11-28 ("Log relay closed the socket") and passed in every run after, alone and under the strict three-thread pool; if it fails in CI, start from the failing test's name.
 3. **Waiting for something outside this repository.**
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).
@@ -159,7 +158,6 @@ On other devices, each only when the human owner names it:
 - An Apple Watch that offers handwriting instead of keys: `type`.
 - `battery`, `storage` and `diagnostics battery` on an Apple Watch (with the probe launched first, as its sleeping link needs).
 - `launch --wait-front`'s `front-unknown` on an Apple TV the tool is not paired with.
-- `last-crash --bundle <probe>` on a device without a privacy rule (the iPhone 13 mini), to see that stderr stays empty: on 2026-11-25 it printed the iPhone Duo's whole crash-report listing, and the fix (`--quiet` on the listing and the downloads) has only a plan test.
 - Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration and CoreDevice UUID resolution; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
 
 #### Before and during a run

@@ -1,0 +1,82 @@
+[
+  {
+    "query": "the cart screen in my app (bundle com.acme.shop) looks broken on my iphone after the last build. can you check what's actually on screen and tap through to checkout to see if the Pay button shows up?",
+    "should_trigger": true
+  },
+  {
+    "query": "I need to verify that in my tvOS app the focus lands on the 'Play' button after pressing down twice on the Siri Remote. The Apple TV 4K is on my desk, paired with this Mac.",
+    "should_trigger": true
+  },
+  {
+    "query": "rotate the digital crown on the apple watch simulator a few notches and confirm the counter in my watchOS app actually goes up",
+    "should_trigger": true
+  },
+  {
+    "query": "record a 20 second video of the onboarding flow on my physical iPhone, with sound, I want to send it to the designer",
+    "should_trigger": true
+  },
+  {
+    "query": "the app crashed on my iPad right when I rotated it to landscape. grab the latest crash report from the device for com.acme.notes and tell me which frame blew up",
+    "should_trigger": true
+  },
+  {
+    "query": "fill in the signup form in the booted iPhone 16 simulator: name Jane Doe, email jane@example.com, then hit Continue and tell me what the error label says",
+    "should_trigger": true
+  },
+  {
+    "query": "iphone duo sim: unfold it and check whether my two-column layout actually appears on the inner display",
+    "should_trigger": true
+  },
+  {
+    "query": "is there any way to type into a text field on my real apple watch from the mac? typing on the watch keyboard for every test is killing me",
+    "should_trigger": true
+  },
+  {
+    "query": "on my actual phone (not the sim) put one finger down on the map and drag a second finger around it to rotate, then tell me if the compass button appears",
+    "should_trigger": true
+  },
+  {
+    "query": "after this change to SettingsView, launch the app on the simulator, wait until the 'Saved' toast appears, and read me the accessibility tree of that screen",
+    "should_trigger": true
+  },
+  {
+    "query": "write an XCUITest in LoginUITests.swift that taps the login button and asserts the welcome label appears",
+    "should_trigger": false
+  },
+  {
+    "query": "my SwiftUI List stutters when scrolling on device. how do I profile it with Instruments and find which view body is slow?",
+    "should_trigger": false
+  },
+  {
+    "query": "xcrun simctl boot fails in our CI script with 'Unable to boot device in current state: Booted', how do I make the script idempotent?",
+    "should_trigger": false
+  },
+  {
+    "query": "add accessibilityIdentifier to every button in Sources/Login/LoginView.swift so our UI tests can find them",
+    "should_trigger": false
+  },
+  {
+    "query": "my Apple Watch won't pair with my new iPhone 17, it keeps failing at the 'Pairing' step with the spinning circle. what can I try?",
+    "should_trigger": false
+  },
+  {
+    "query": "build the android app and tap through onboarding on the Pixel 8 emulator, then screenshot the home screen",
+    "should_trigger": false
+  },
+  {
+    "query": "set up fastlane so a push to main uploads the iOS build to TestFlight with the changelog from CHANGELOG.md",
+    "should_trigger": false
+  },
+  {
+    "query": "I downloaded a .ips crash from App Store Connect (in ~/Downloads/Acme-2026-11-20.ips). symbolicate it against the dSYM in build/Acme.app.dSYM",
+    "should_trigger": false
+  },
+  {
+    "query": "write a Playwright test that clicks through checkout on our web store in Chrome and checks the order total",
+    "should_trigger": false
+  },
+  {
+    "query": "how do I set up the AXe CLI in GitHub Actions so it can drive the simulator in our UI smoke job?",
+    "should_trigger": false
+  }
+]
