@@ -74,6 +74,11 @@ done
 mkdir -p "$work/payload/ThirdParty/packages/swift-nio/CNIOLLHTTP"
 cp tmp/release-build/checkouts/swift-nio/Sources/CNIOLLHTTP/LICENSE "$work/payload/ThirdParty/packages/swift-nio/CNIOLLHTTP/"
 cp docs/guides/beta-testing.md "$work/payload/beta-testing.md"
+# The skill that teaches an agent to use the tool, beside the binary it
+# describes: SKILL.md alone, since its evals run against this repository's
+# probe app.
+mkdir -p "$work/payload/skills/manzanero"
+cp skills/manzanero/SKILL.md "$work/payload/skills/manzanero/SKILL.md"
 cp license "$work/payload/license"
 cp "$work/linkage.txt" "$destination/linkage.txt"
 # One archive, named by its target triple. An archive left by an earlier

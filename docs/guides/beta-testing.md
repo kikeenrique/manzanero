@@ -54,7 +54,7 @@ Launch the installed executable with argument `mcp` from your host configuration
 
 ## A skill for agents
 
-The repository has a skill, [`skills/manzanero/`](https://github.com/kikeenrique/manzanero/tree/main/skills/manzanero), that teaches an AI agent to use the tool from a shell or over MCP: finding a target, looking before and after every action, selecting elements before tapping points, and reading a failure. It is not in the release archive: copy the folder into the agent's skills directory.
+The repository has a skill, [`skills/manzanero/`](https://github.com/kikeenrique/manzanero/tree/main/skills/manzanero), that teaches an AI agent to use the tool from a shell or over MCP: finding a target, looking before and after every action, selecting elements before tapping points, and reading a failure. The release archive carries it beside the binary, as `skills/manzanero/SKILL.md`, so it describes the version installed; a Homebrew install keeps the archive's layout under the formula's `libexec` (`$(brew --prefix manzanero)/libexec/skills/manzanero`). Copy that folder into the agent's skills directory.
 
 ## Reporting a problem
 
