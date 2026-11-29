@@ -147,7 +147,7 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured.
    - `PhysicalLogCaptureTests` failed once in a full run on 2026-11-28 ("Log relay closed the socket") and passed in every run after, alone and under the strict three-thread pool; if it fails in CI, start from the failing test's name.
 3. **Waiting for something outside this repository.**
-   - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).### Hardware runs owed
+   - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).
 
 ### Hardware runs owed
 
@@ -159,6 +159,7 @@ On other devices, each only when the human owner names it:
 - An Apple Watch that offers handwriting instead of keys: `type`.
 - `battery`, `storage` and `diagnostics battery` on an Apple Watch (with the probe launched first, as its sleeping link needs).
 - `launch --wait-front`'s `front-unknown` on an Apple TV the tool is not paired with.
+- `last-crash --bundle <probe>` on a device without a privacy rule (the iPhone 13 mini), to see that stderr stays empty: on 2026-11-25 it printed the iPhone Duo's whole crash-report listing, and the fix (`--quiet` on the listing and the downloads) has only a plan test.
 - Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration and CoreDevice UUID resolution; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
 
 #### Before and during a run

@@ -94,4 +94,4 @@ Accessibility reads a page as the browser exposes it ([web content](direct-acces
 
 ## Open decisions
 
-The human owner's, from the research's questions: whether a caller's script may be evaluated at all, and in what form; whether selectors should ever resolve against the document; which pages a device stage may list given the privacy rules on the iPad, the iPhone 17 Pro Max and the iPhone Duo; and whether the device stage is wanted, and on which device first. This stage took the cautious side of each: simulators only, fixed reads, every page listed.
+The human owner's, from the research's questions: whether a caller's script may be evaluated at all, and in what form; whether selectors should ever resolve against the document; which pages a device stage should list, since a device's Safari holds its owner's own tabs (every inspectable page, or only the probe and pages the caller names); and whether the device stage is wanted, and on which device first. This stage took the cautious side of each: simulators only, fixed reads, every page listed.
