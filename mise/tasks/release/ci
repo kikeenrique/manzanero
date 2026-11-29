@@ -34,7 +34,8 @@ mise run test:package
 
 directory="tmp/dist/$version"
 (cd "$directory" && shasum -a 256 -c SHA256SUMS)
-kind=(); [[ "$tag" == *-* ]] && kind=(--prerelease)
+# A plain flag value, not an array: macOS's Bash 3.2 calls an empty array unbound under set -u.
+prerelease=false; [[ "$tag" == *-* ]] && prerelease=true
 gh release create "$tag" "$directory/manzanero-aarch64-apple-darwin.tar.gz" "$directory/SHA256SUMS" \
-  --repo "$repository" --verify-tag --draft "${kind[@]}" --generate-notes --title "$tag"
+  --repo "$repository" --verify-tag --draft --prerelease="$prerelease" --generate-notes --title "$tag"
 echo "Created the draft release $tag; mise run release:notarize $tag signs, notarizes and publishes it."
