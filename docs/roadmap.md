@@ -63,6 +63,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | A slider dragged to a percentage and read back (`slider`), with `--pid` too, whose tree now reports the display and is refused on a dark display ([guide](guides/direct-accessibility.md#setting-a-slider-slider)) | iPhone, iPhone simulator; the dark-display refusal of a `--pid` tree on the iPhone |
 | System overlays read and pressed: permission prompts, Control Centre by identifier ([guide](guides/direct-accessibility.md#current-native-tree-route)) | iPhone, simulators |
 | Lookups in an app in a window smaller than the screen, its frames reported on the screen from SpringBoard's card for it, and a refusal that says why when the place cannot be read; `tree` and `wait` with `--pid` placed the same way, and `slider` and `press --tap-if-hidden` refusing an unplaced window before any input ([guide](guides/direct-accessibility.md#applications-in-windows)) | iPad simulator, portrait and landscape, a window in four places and behind another; under Stage Manager too, alone and with a second window on the stage |
+| On a physical iPad, where a window's place is not read: a windowed app told from its own tree, marked in `tree`, and `press`, `set-value`, `scroll`'s check, `slider` and `press --tap-if-hidden` refused before any hit test or input ([guide](guides/direct-accessibility.md#applications-in-windows)) | Unit tests, from what an iPad mini's windowed probe answered; the refusal itself not yet on an iPad |
 
 ### Pictures, video and sound
 
@@ -80,7 +81,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Apps: `apps`, `launch` with arguments, environment and language, `terminate`, `install`, `uninstall`, `open-url` | Every device family; simulators |
 | A launch that waits, read-only, until the app is in front (`launch --wait-front`; MCP `app_action` `wait_front`), and a note on a launch without it ([guide](guides/direct-accessibility.md#waiting-for-a-launched-app-launch---wait-front)) | iPhone, from its Home Screen, and with a web page the app hosts at the display centre; iPad; a simulator |
 | Build, install and launch from an Xcode project (`build-run`) ([guide](guides/build-run.md)) | iPhone, iPad, Apple TV, Apple Watch, iPhone Duo; simulators; interrupted during its build, which stops `xcodebuild` too, for an iPhone |
-| An app's container, saved reports and installed profiles (`files`, `reports`, `profile`) | iPhone, Apple TV, Apple Watch |
+| An app's container, saved reports and installed profiles (`files`, `reports`, `profile`); a whole container saved as a folder (`files pull <bundle-id> . <directory>`) and a folder pushed into one | iPhone, Apple TV, Apple Watch; the whole container on the iPhone, the same as Device Hub's download of it |
 | Unified logs for one process, a group or all, debug lines included on a device (`logs`) ([guide](guides/app-logs.md#physical-devices)) | iPhone, Apple TV, Apple Watch with Apple's logging profile; simulators |
 | An app's output and its newest crash, symbolicated (`console`, `last-crash`) ([guide](guides/app-logs.md)) | iPhone, Apple TV, Apple Watch; simulators |
 | A device's battery level and charging state, read-only, from its battery lockdown domain over the Mac's own `remoted` (`battery`; MCP `read_battery`) ([guide](guides/battery.md)) | iPhone, on its cable; iPad, over the network; Apple TV 4K, which answers that it has no battery |
@@ -118,7 +119,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Several commands in one call, checked before any runs (`batch`, MCP `run_batch`) ([guide](guides/mcp.md#several-steps-in-one-call-run_batch)) | Every device family; simulators |
 | Failures as categories that say whether input was sent and whether a retry is safe (`--error-format json`), an accessibility failure naming the stage it stopped at, `tree` included ([guide](guides/errors.md)) | Unit tests; seen on the iPhone, a tree's stage too (`start` with a very large screen in front, `display` with the display off) |
 | A display that is off answered with an error and its reason by every command that needs it, `tree --pid` and `wait --pid` included ([guide](guides/direct-accessibility.md#current-native-tree-route)) | iPhone for `tree`, with and without `--pid`; `wait --pid` by unit tests |
-| A skill that teaches an agent to use the tool, with the two tasks it is checked with ([`skills/manzanero/`](../skills/manzanero/SKILL.md)) | Fresh agents with and without it, on a simulator: the same answers in about half the commands |
+| A skill that teaches an agent to use the tool, with the two tasks it is checked with, carried in the release archive beside the binary ([`skills/manzanero/`](../skills/manzanero/SKILL.md)) | Fresh agents with and without it, on a simulator: the same answers in about half the commands; the archive's check compares the file |
 | Every device command planned without touching the device (`--dry-run`) | Unit tests |
 | A receipt's times in seconds printed as decimals of milliseconds (`1.781`, `0.3`), also after a receipt is annotated or put in a batch's result | Unit tests; a `launch --wait-front` and a `wait` on the iPhone |
 
@@ -137,25 +138,24 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither a decision of the human owner's, nor a device the human owner names, nor an event.
 
 1. **Decisions of the human owner's:**
-   - A windowed application on a physical iPad, first because it is the one known case where the tool could touch the wrong place: the route does not notice the window, a `press` is refused only because its hit test lands elsewhere, and `slider` and `press --tap-if-hidden` would act at another point of the screen ([record](verification/iphone.md#the-ipad-mini-second-run-a-held-hardware-keyboard-the-lockdown-reads-and-the-probe-in-a-window-2026-11-28)). laia-LLM suggests refusing all three before any input when an iPad's application window is smaller than the display, and no longer taking it for a letterboxed one. Reading the window's place, as on a simulator, means reading SpringBoard's tree on the device, which is a larger step and a question of what a device's Home Screen may be read for.
-   - When to push and release: the commits since v0.1.0-beta.4 are local, and they carry the tree's value budget, windowed apps on an iPad simulator, `battery`, `storage`, `diagnostics battery`, `web pages` and `web read`, the remote's gestures, a simulator by name, `launch --wait-front`, receipts' seconds as decimals and the skill.
-   - The skill ([`skills/manzanero/`](../skills/manzanero/SKILL.md)): whether it ships in the release archive, and whether its description is tuned with sample requests so agents pick it up reliably.
+   - When to push and release: the commits since v0.1.0-beta.4 are local, and they carry the tree's value budget, windowed apps on an iPad simulator, `battery`, `storage`, `diagnostics battery`, `web pages` and `web read`, the remote's gestures, a simulator by name, `launch --wait-front`, receipts' seconds as decimals, the refusal on a physical iPad's windowed app, `build-run`'s interrupt and the skill, which the archive now carries.
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
+   - Reading where a physical iPad's window is, so that a windowed app can be acted on instead of refused: by SpringBoard's card, which means reading SpringBoard's tree on a device, or by hit tests along the screen that keep only which process answers, which is untried there. Not started; the refusal covers the case until someone needs it.
 2. **Small things seen and not fixed:**
    - The new sentence in `battery`'s, `storage`'s and `diagnostics battery`'s refusal for a device the Mac holds no connection to (a `readiness` brings it up) is unit-tested; it has not been read off a device whose connection had lapsed.
    - An interrupt of `build-run` during its install or launch, as opposed to its build, has not been run.
+   - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured.
    - `PhysicalLogCaptureTests` failed once in a full run on 2026-11-28 ("Log relay closed the socket") and passed in every run after, alone and under the strict three-thread pool; if it fails in CI, start from the failing test's name.
 3. **Waiting for something outside this repository.**
-   - The `.xcappdata` export: it waits for a sample that Xcode's Devices window downloads from a phone (the human owner's step), whose `AppDataInfo.plist` keys the export then copies. No binary of Xcode 27.2, CoreDevice or `devicectl` names the format, and one written by guess could be refused by Xcode.
-   - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).
-   - The second route for `battery` and `storage`, the remote lockdown service spoken over the tool's own tunnel: only if a device refuses the first ([research](archive/battery-interface-research.md)).
+   - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).### Hardware runs owed
+
 ### Hardware runs owed
 
 Results go in [verification](verification/readme.md); a run leaves this list once it is recorded there. The runs once owed on the iPhone 13 mini and on the Apple TV 4K were closed by the human owner on 2026-11-28 ([decisions](decisions.md#closed-by-triage-2026-11-28)).
 
 On other devices, each only when the human owner names it:
 
-- An iPad, inside the probe: `settings --hardware-keyboard` with the floating and split keyboards, and two windows side by side; whatever is decided for a windowed application there ([next](#next-in-the-order-suggested)).
+- An iPad, inside the probe: `settings --hardware-keyboard` with the floating and split keyboards, and two windows side by side; the refusals on a windowed application (`tree`'s mark, `press`, `slider`, `press --tap-if-hidden`), which are unit-tested only.
 - An Apple Watch that offers handwriting instead of keys: `type`.
 - `battery`, `storage` and `diagnostics battery` on an Apple Watch (with the probe launched first, as its sleeping link needs).
 - `launch --wait-front`'s `front-unknown` on an Apple TV the tool is not paired with.
@@ -201,6 +201,8 @@ Each is recorded with its reason in [decisions](decisions.md).
 - Commands for volume, Wi‑Fi and Bluetooth: Apple offers no command for them on a device, and pressing them in the interface is something a caller composes from `press`, `swipe` and `batch` (the human owner, 2026-11-28).
 - The runs once owed on the iPhone 13 mini (the first unlock after a restart with a passcode; nine more keyboard layouts) and on the Apple TV 4K (the pairing over hours; the accessibility shim's four points), closed by the human owner on 2026-11-28. `battery`, `storage` and `diagnostics battery` on the Apple TV were closed with them and run later that day after all, on the human owner's word.
 - More runs of the tool's own tunnel across a pulled cable, a real `profile remove`, the question of why a phone's accessibility service stops answering with a 3,500-element screen in front, and the battery's temperature in `diagnostics battery` (the human owner, 2026-11-28, [decisions](decisions.md#closed-by-triage-2026-11-28)).
+- The second route for `battery` and `storage`, the remote lockdown service spoken over the tool's own tunnel, closed by the human owner on 2026-11-29: the first route has answered on every device tried ([decisions](decisions.md#closed-2026-11-29), [research](archive/battery-interface-research.md)).
+- An `.xcappdata` bundle as the form of a container export: Xcode 27's Device Hub downloads a plain folder, which `files pull <bundle-id> . <directory>` already gives ([decisions](decisions.md#closed-2026-11-29)).
 - The two "only if it happens again" items, closed by the human owner on 2026-11-29 ([decisions](decisions.md#closed-2026-11-29)): the Apple TV's occasional faults (error 25004 on `wake`, a `wake` that waits for the HID service, services that answer nothing, a `remote wake` ignored after a sleep, a stale connection) and giving each `unclassified` failure a category. Neither is a task; the rules for when one happens stay in `AGENTS.md` and the [errors guide](guides/errors.md#unclassified-sites).
 - The items [closed by triage on 2026-11-28](decisions.md#closed-by-triage-2026-11-28): four questions that have not come back, and five capabilities nobody has asked for (noticing a prompt unasked, a release on the device after an unknown input, deleting a report and replacing a container, an assertion system, MCP over HTTP with an activity view). Reopen a question if it happens again, a capability when someone asks for it.
 

@@ -298,3 +298,16 @@ So Settings shows `TotalDataAvailable` as available, and `storage` reported the 
 | `readiness` afterwards | `connection: connected`, `pairing: paired` |
 
 So the route answers on an Apple TV as on the phone, and the answer for a device with no battery, until then unit-tested only, is what the device itself says, by both commands. Whether the reads switched the television on was not observed from the Mac; the Apple TV was still asleep to a screenshot afterwards (refused), and was woken on purpose for [the remote's run](apple-tv.md#the-remotes-taps-paths-and-located-clicks-on-the-apple-tv-4k-2026-11-28) that followed.
+
+## A whole container pulled, and Device Hub's download of it, 2026-11-29
+
+**2026-11-29**, the iPhone 13 mini (iOS 27.2.1, on its cable), Xcode 27.2 (27B52), macOS 27.2.1, the probe's own container (`com.lemambo.manzanero.probeapp`). The question was what an exported container looks like, for the export that waited for a sample.
+
+The human owner downloaded the container with Xcode 27's Device Hub (the app's container download; Xcode's Devices and Simulators window is gone). It is a plain folder named by the bundle identifier, holding `Documents`, `Library`, `SystemData` and `tmp`: no `.xcappdata` bundle, no `AppData` folder inside one, no `AppDataInfo.plist`.
+
+| Command | Observed |
+| --- | --- |
+| `files pull com.lemambo.manzanero.probeapp . <directory>`, five minutes after that download | Exit 0, `outcome: success`. The same four folders, 100 entries in each tree, and `diff -rq` between the two found no difference |
+| `files push com.lemambo.manzanero.probeapp <a folder with a file and a subfolder> Documents/manzanero-push-test` | `outcome: success`; `files list` of the new directory showed the file and the subfolder |
+
+So `files pull` and `files push` copy directories with everything under them, and a pull of `.` is the export Device Hub makes. The help and the MCP tool's description said "a file" and "not .xcappdata export" until this day. Nothing in a container can be deleted with the tool, so the pushed test folder stays in the probe's Documents until the probe is reinstalled.

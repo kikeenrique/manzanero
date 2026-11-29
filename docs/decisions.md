@@ -241,6 +241,15 @@ On the human owner's word of 2026-11-29 ("close this"), for the roadmap's two "o
 | --- | --- |
 | The Apple TV's occasional faults: error 25004 on `wake`, a `wake` that waits for the HID service, services that take requests and answer none, a `remote wake` ignored seconds after a sleep, a connection gone stale | None is a task until it happens. The rule for when one does stands: collect `mise run diagnose:device-services` and the device's own logs, write what they show into verification, and ask before a restart (`AGENTS.md`) |
 | A category for each failure that still reports `unclassified` | Done as each is met, as part of whatever work meets it ([errors](guides/errors.md#unclassified-sites)); it needs no line of its own |
+| The second route for `battery` and `storage`, the remote lockdown service over the tool's own tunnel | "Close": the first route has answered on an iPhone, an iPad and an Apple TV, and the second was only for a device that refuses it ([research](archive/battery-interface-research.md)) |
+| An `.xcappdata` export | The human owner downloaded the probe's container from the iPhone 13 mini with Xcode 27's Device Hub, which has replaced the Devices window: it is a plain folder (`Documents`, `Library`, `SystemData`, `tmp`) with no bundle around it and no `AppDataInfo.plist`. `files pull <bundle-id> . <directory>` gave the same folder, file for file, so the export exists and no format is left to write ([record](verification/apps-and-logs.md#a-whole-container-pulled-and-device-hubs-download-of-it-2026-11-29)) |
+
+Also on 2026-11-29:
+
+| Question | The human owner's answer | What followed |
+| --- | --- | --- |
+| A windowed application on a physical iPad | Actions there fail with an error message that says what the problem is | Built that day: the window is told from the application's own tree, `tree` marks it, and `press`, `set-value`, `scroll`'s check, `slider` and `press --tap-if-hidden` are refused before any hit test or input, saying to make the application full screen ([guide](guides/direct-accessibility.md#applications-in-windows)). Unit-tested; a run on an iPad is owed. Reading where the window is stays not started |
+| Whether the skill ships in the release archive | "Ship it" | `mise run package` copies `skills/manzanero/SKILL.md` into the archive and `test:package` compares it; its evals stay in the repository. Tuning its description is not done |
 
 ## Waiting for the human owner
 
