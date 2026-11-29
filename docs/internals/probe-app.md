@@ -472,7 +472,7 @@ manzanero press --id probe.controls.toggle --simulator <simulator-UUID>
 manzanero wait --id probe.controls.toggleState --until value --value on --simulator <simulator-UUID>
 ```
 
-Built for and launched on an iPhone 17 simulator (iOS 27.2) on 2026-11-30: a tree lists every element above, with its readout.
+Built for and launched on an iPhone 17 simulator (iOS 27.2) on 2026-11-30: a tree lists every element above, with its readout, and the runs of `press`, `fill`, `type` and `set-value` on it are in [verification](../verification/simulators.md#switches-and-secret-fields-on-the-controls-probe-2026-11-30). On that phone the SwiftUI section lies under the software keyboard, so a selector command there needs the keyboard hidden first (`settings --hardware-keyboard on`, and `off` afterwards).
 
 ## Web probe
 

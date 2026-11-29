@@ -1059,3 +1059,39 @@ Put back afterwards: the data tab closed (its close button answered a hit test w
 The SwiftUI slider's accessibility value is a whole percentage, rounded to the nearest (45.8 is `46%`, 58.6 `59%`; 31.5 read `31%`, which the one-decimal readout leaves undecided). The tool is right by what it can read, so this was not a fault and no logic changed: `slider`'s help, `set_slider`'s `tolerance` and the guide now say that the percentage is the element's own value, which an app may round, so the app's value can sit up to half a point beyond the tolerance, and a unit test pins the comparison with and without decimals.
 
 Left on the simulator: the probe relaunched without options and in front; the simulator then shut down.
+
+## Switches and secret fields on the controls probe, 2026-11-30
+
+**2026-11-30**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52), macOS 27.2.1, manzanero 0.2.0 built from `main`, the probe (`com.lemambo.manzanero.probeapp`) installed by `build-run` and relaunched with `-ProbeControls YES` ([controls probe](../internals/probe-app.md#controls-probe)). The simulator had been shut down and was booted for this run; no other simulator and no device was used. Every state below was read from a fresh `tree` after the command, from the probe's readouts. The text was made up for the run: a 10-character string in a file with a trailing newline, a 4-character one piped by `printf`, and a 6-character one in a file.
+
+**Switches** ([guide](../guides/direct-accessibility.md#pressing-a-switch)):
+
+| Command | Observed |
+| --- | --- |
+| `press --id probe.controls.toggle` (SwiftUI `Toggle` in a `Form` row; traits `button`, `toggleButton`, value `0`) | `status: accepted`; the readout went from `Toggle: off` to `Toggle: on`, and the element's value to `1`. A second press turned it off again |
+| `press --id probe.controls.switch` (the `UISwitch`, the accessory view of a table row) | Refused before anything was sent (exit 1, `stage=live-attributes`): the switch reads not visible, and the hit test at its centre answers the row (`probe.controls.switchRow`, label "Probe switch"). The readout stayed `Switch: off` |
+| `press --id probe.controls.switchRow` (the row; traits `button`, `toggleButton`, value `0`) | `status: accepted`; `Switch: on`. A second press: `Switch: off` |
+| `press --id probe.controls.switch --tap-if-hidden` | `route: tap-at-frame-centre`, `status: tapped`; `Switch: on` |
+
+UIKit folds a table row's `UISwitch` into the row's own element, which carries the switch's traits and value: a press by the row's identifier flips it, and the switch's own identifier is refused as covered.
+
+**Secret fields from a file or standard input** ([guide](../guides/physical-typing.md#passwords-and-other-secret-text)):
+
+| Command | Receipt | Readout afterwards |
+| --- | --- | --- |
+| `fill --id probe.controls.secure --text-file <file>` (UIKit, `isSecureTextEntry`) | `status: filled`, `route: set-value`, `requestedCharacters: 10`, `readBack: {readBack: masked, maskedLengthMatches: true, valueMatches: null}`; the set-value step `readBackUTF8Bytes: 30` (ten bullets) | `UIKit secure: 10 characters`. The software keyboard came up |
+| `fill --id probe.controls.swiftuiSecure --text-file <file>`, keyboard up | Exit 1, nothing sent: the field reads not visible and its centre's hit test answers a keyboard key. The probe's form sits under the keyboard on this phone, so `settings --hardware-keyboard on` was set for the rest of the run and `off` at its end | Unchanged |
+| The same, keyboard hidden | `status: filled`, the same masked read-back, `maskedLengthMatches: true` | `SwiftUI secure: 10 characters` |
+| `fill --id probe.controls.plain --text-file <file>` | `status: filled`, `readBack: {valueMatches: true}`, no `readBackValue` | `Plain: 10 characters` |
+| `press --id probe.controls.plain`, then `printf '<10 characters>\n' \| type --text-file -` | `status: dispatched`, `characterCount: 10` | `Plain: 20 characters`: appended, and the trailing newline was not typed as Return |
+| `press` on each secure field, then the same `type` | `dispatched` | Both still 10, which could not tell a lost typing from a replaced text, so: |
+| With the SwiftUI field still focused, `printf '<4 characters>' \| type --text-file -` | `dispatched` | `SwiftUI secure: 14 characters` |
+| `press --id probe.controls.secure`, the same 4; then 4 more | `dispatched` | `UIKit secure: 4`, then `8 characters` |
+| `press --id probe.controls.swiftuiSecure`, the same 4 | `dispatched` | `SwiftUI secure: 4 characters` |
+| `set-value --id probe.controls.secure --text-file <6-character file>`, and the same for `probe.controls.swiftuiSecure` | Each `status: acknowledged`, `requestedUTF8Bytes: 6`, `readBack: masked`, `readBackUTF8Bytes: 18`, `maskedLengthMatches: true`, `valueMatches: null` | `UIKit secure: 6`, `SwiftUI secure: 6 characters`; the UIKit field's tree value six bullets |
+
+Both secure fields, UIKit's and SwiftUI's, replace their whole text with the first key typed after they take the focus again, and append after that, as a person's typing does; a plain field appends. A `type` into a secure field that already holds text therefore leaves only what was typed; `fill` and `set-value` replace the value either way.
+
+None of the three strings appeared in a receipt or on stderr: a `grep` for each over the kept stdout and stderr of every `fill`, `set-value` and 10-character `type` found no match, and the 4-character `type` runs wrote nothing on stderr (their stdout was not kept). The only place one appeared was the plain field's value in a `tree`, which is that field's own text; the secure fields' values read as bullets.
+
+Left on the simulator: the probe in front on its controls screen, the switch on, the toggle off, the hardware keyboard setting off; the simulator still running.
