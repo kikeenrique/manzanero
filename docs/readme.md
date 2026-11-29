@@ -12,7 +12,7 @@ Start with [status](status.md): what works on which device, and the limits that 
 
 | Guide | Covers |
 | --- | --- |
-| [Beta testing](guides/beta-testing.md) | Installing a beta and what to try first; copied into every release archive |
+| [Installing](guides/installing.md) | Installing a release and what to try first; copied into every release archive |
 | [Readiness](guides/readiness.md) | Preparing a device, `readiness` and `doctor` |
 | [Physical input](guides/native-input.md) | Touch, buttons, keys, receipts, ownership and quarantine |
 | [Multitouch](guides/multitouch.md), [gesture sequences](guides/gesture-sequences.md) | Several contacts, timed sequences, presets, a contact held across `batch` steps |

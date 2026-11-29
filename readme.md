@@ -2,7 +2,7 @@
 
 Manzanero lets you inspect and control Apple devices from your Mac, either through terminal commands or an AI agent. Use it to capture screens, read on-screen controls, tap, swipe, type, manage apps and record test sessions. Its command-line interface and optional MCP server share the same operations, using Apple developer tools and frameworks.
 
-The project is in beta.
+The project is young: version 0.x, and commands may still change between releases.
 
 Physical iPhone control is the current priority, and reliable unattended testing is still unfinished. iPhone, iPad, Apple Watch, Apple TV and iPhone Duo are in scope, with support varying by device and operation.
 
@@ -12,14 +12,14 @@ Most live evidence comes from one iPhone 13 mini; one Apple TV 4K runs almost ev
 
 *Manzanero* is Spanish for an apple tree or a person who grows or gathers apples—a fitting name for a tool that tends to your Apple devices.
 
-## Install the beta
+## Install
 
 ```sh
 brew install kikeenrique/tap/manzanero
 manzanero doctor
 ```
 
-Betas are published as prereleases on [GitHub](https://github.com/kikeenrique/manzanero/releases), each with its notes, and the Homebrew tap follows the newest: `brew install kikeenrique/tap/manzanero`. Each is one Apple silicon archive that states the requirements below; from v0.1.0-beta.3 its binaries are signed with a Developer ID and notarized, so a hand-downloaded copy runs too. See [beta installation](docs/guides/beta-testing.md), [release preparation](docs/contributing/releasing.md) and the [public-readiness review](docs/contributing/public-readiness.md).
+Releases are published on [GitHub](https://github.com/kikeenrique/manzanero/releases), each with its notes, and the Homebrew tap follows the newest: `brew install kikeenrique/tap/manzanero`. Each is one Apple silicon archive that states the requirements below; from v0.1.0-beta.3 its binaries are signed with a Developer ID and notarized, so a hand-downloaded copy runs too. See [installation](docs/guides/installing.md), [release preparation](docs/contributing/releasing.md) and the [public-readiness review](docs/contributing/public-readiness.md).
 
 ## Build and start
 

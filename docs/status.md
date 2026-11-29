@@ -71,7 +71,7 @@ A result says which accessibility route a command took: `serviceDirectory: own-t
 
 The roadmap's [pending](roadmap.md#pending) part is the list. In short: three decisions of the human owner's (when to push and release, whether and when `mirror` is built, whether a physical iPad's window is to be placed and not only refused); a few small things not yet run or measured; two open questions about iPadOS (what cancels four contacts, and which app a device takes as in front when windows are open); the [runs owed](roadmap.md#hardware-runs-owed) on other devices when the human owner names one; one item waiting for something outside the repository (the next iOS runtime for the Duo simulator's Home Screen); and what is [not built](roadmap.md#not-built): `mirror`, `views`, parked on the branch `research/views`, and accented letters on an Apple Watch.
 
-A release is one command, `mise run release <version>`, whenever the human owner chooses; its binaries are signed with the Developer ID and notarized on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-beta)).
+A release is one command, `mise run release <version>`, whenever the human owner chooses; its binaries are signed with the Developer ID and notarized on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-release)).
 
 ## Limits that matter
 

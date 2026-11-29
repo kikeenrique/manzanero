@@ -127,8 +127,8 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 | Capability | Checked on |
 | --- | --- |
-| Betas as GitHub prereleases and a Homebrew tap, Apple silicon only ([beta testing](guides/beta-testing.md)) | Installs from the tap |
-| One-command release with the identifier and secrets scans, Developer ID signing and notarization on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-beta)) | Every beta since v0.1.0-beta.3 |
+| Releases on GitHub and a Homebrew tap, Apple silicon only ([installing](guides/installing.md)) | Installs from the tap |
+| One-command release with the identifier and secrets scans, Developer ID signing and notarization on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-release)) | Every beta since v0.1.0-beta.3 |
 | The build checked under the hardened runtime on every commit and before publishing ([releasing](contributing/releasing.md#the-hardened-runtime)) | CI and the release |
 
 ## Pending
@@ -138,7 +138,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither a decision of the human owner's, nor a device the human owner names, nor an event.
 
 1. **Decisions of the human owner's:**
-   - When to push and release: the commits since v0.1.0-beta.4 are local, and they carry the tree's value budget, windowed apps on an iPad simulator, `battery`, `storage`, `diagnostics battery`, `web pages` and `web read`, the remote's gestures, a simulator by name, `launch --wait-front`, receipts' seconds as decimals, the refusal on a physical iPad's windowed app, `build-run`'s interrupt and the skill, which the archive now carries.
+   - When to release: the commits since v0.1.0-beta.4 are pushed, and they carry the tree's value budget, windowed apps on an iPad simulator, `battery`, `storage`, `diagnostics battery`, `web pages` and `web read`, the remote's gestures, a simulator by name, `launch --wait-front`, receipts' seconds as decimals, the refusal on a physical iPad's windowed app, `build-run`'s interrupt and the skill, which the archive now carries.
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
    - Reading where a physical iPad's window is, so that a windowed app can be acted on instead of refused: by SpringBoard's card, which means reading SpringBoard's tree on a device, or by hit tests along the screen that keep only which process answers, which is untried there. Not started; the refusal covers the case until someone needs it.
 2. **Small things not yet run or measured:**
@@ -215,7 +215,7 @@ By the human owner's word of 2026-11-27; until then each stays not built.
 
 ## Delivery
 
-Betas are published as prereleases on [GitHub](https://github.com/kikeenrique/manzanero/releases) and install with `brew install kikeenrique/tap/manzanero`, whose formula lives in the tap's own repository. A release is one command, `mise run release <version>`, from the human owner's terminal ([releasing](contributing/releasing.md#publish-a-beta)); it runs the identifier check, the secrets scan and the archive check itself, needs no documentation change, and its notes on GitHub say what it carries.
+Releases are published on [GitHub](https://github.com/kikeenrique/manzanero/releases) and install with `brew install kikeenrique/tap/manzanero`, whose formula lives in the tap's own repository. A release is one command, `mise run release <version>`, from the human owner's terminal ([releasing](contributing/releasing.md#publish-a-release)); it runs the identifier check, the secrets scan and the archive check itself, needs no documentation change, and its notes on GitHub say what it carries.
 
 ## Architecture constraints
 

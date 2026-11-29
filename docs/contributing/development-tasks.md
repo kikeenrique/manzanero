@@ -19,8 +19,8 @@ mise tasks validate
 | Task | Purpose |
 | --- | --- |
 | `build`, `test`, `cli`, `completions` | Main executable, local regression checks and shell completion scripts |
-| `package`, `test:package` | [Beta packaging](releasing.md) and the archive smoke test |
-| `release <version>` | The whole release from the human owner's own terminal: `check:secrets` and `check:identifiers` since the previous tag, the version commit, the tag and one atomic push of `main` and the tag, CI's draft (or `release:ci` here), `release:notarize`; a rerun continues ([releasing](releasing.md#publish-a-beta)) |
+| `package`, `test:package` | [Release packaging](releasing.md) and the archive smoke test |
+| `release <version>` | The whole release from the human owner's own terminal: `check:secrets` and `check:identifiers` since the previous tag, the version commit, the tag and one atomic push of `main` and the tag, CI's draft (or `release:ci` here), `release:notarize`; a rerun continues ([releasing](releasing.md#publish-a-release)) |
 | `release:ci <version> [--no-release]` | What CI's release workflow runs, and what `release` runs here when no workflow run comes: validate, test, package, then the draft prerelease with the ad hoc archive; `--no-release` stops after packaging |
 | `release:notarize <version> [--local] [--no-publish]` | On this Mac only: sign the draft's binaries with the Developer ID, notarize them, replace the draft's assets and publish it ([notarization](releasing.md#notarization)); `--local --no-publish` signs and notarizes a locally packaged archive and changes no release |
 | `check:secrets [--all \| --since <rev>]` | Gitleaks 8.30.1 over the commits after `origin/main` (or `<rev>`; every commit with `--all`) and the tracked files ([public readiness](public-readiness.md#how-the-scan-is-run)) |

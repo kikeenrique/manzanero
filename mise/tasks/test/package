@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE extends = "swift"
-#MISE description = "Verify archived beta binaries after extraction into a Homebrew-style layout"
+#MISE description = "Verify archived release binaries after extraction into a Homebrew-style layout"
 set -euo pipefail
 version=$(sed -n 's/^let manzaneroVersion = "\(.*\)"$/\1/p' Sources/Manzanero/Version.swift)
 directory="$PWD/tmp/dist/$version"
@@ -23,7 +23,7 @@ test -f "$payload/ThirdParty/Package.resolved"
 test -f "$payload/ThirdParty/packages/swift-nio/CNIOLLHTTP/LICENSE"
 test -f "$payload/ThirdParty/packages/swift-argument-parser/LICENSE.txt"
 test -f "$payload/ThirdParty/swift-argument-parser-LICENSE.txt"
-test -f "$payload/beta-testing.md"
+test -f "$payload/installing.md"
 cmp skills/manzanero/SKILL.md "$payload/skills/manzanero/SKILL.md"
 cmp license "$payload/license"
 ln -s "../Cellar/manzanero/$version/libexec/manzanero" "$work/bin/manzanero"

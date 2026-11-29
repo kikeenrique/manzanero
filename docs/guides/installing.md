@@ -1,12 +1,12 @@
-# Beta testing
+# Installing
 
 `manzanero` is a macOS CLI with optional MCP over stdio. The verified physical-control paths do not install an app, profile or helper on the phone.
 
-The beta package contains the executable, any required Swift compatibility libraries under `lib/`, this guide and third-party notices. It does not contain Apple device frameworks, device helpers, signing credentials or device data. From the beta after v0.1.0-beta.1 the executable is Apple silicon (arm64) only; v0.1.0-beta.1 itself was a universal binary, whose Intel half cannot work.
+The release archive contains the executable, any required Swift compatibility libraries under `lib/`, this guide and third-party notices. It does not contain Apple device frameworks, device helpers, signing credentials or device data. Since v0.1.0-beta.2 the executable is Apple silicon (arm64) only; v0.1.0-beta.1 itself was a universal binary, whose Intel half cannot work.
 
 ## Installation
 
-Betas are published as prereleases on [GitHub](https://github.com/kikeenrique/manzanero/releases), and the tap's formula, kept in its own repository, follows the newest one. For source builds, follow the [readme](../../readme.md#build-and-start) and substitute `mise run cli` for the bare executable below.
+Releases are published on [GitHub](https://github.com/kikeenrique/manzanero/releases) (v0.1.0-beta.1 to v0.1.0-beta.4 as prereleases; a tag with a suffix, such as `-rc.1`, still is one), and the tap's formula, kept in its own repository, follows the newest one. For source builds, follow the [readme](../../readme.md#build-and-start) and substitute `mise run cli` for the bare executable below.
 
 ```sh
 brew install kikeenrique/tap/manzanero
@@ -14,11 +14,11 @@ manzanero --version
 manzanero doctor
 ```
 
-Updates use `brew update && brew upgrade manzanero`. The formula records the beta version explicitly so Homebrew can distinguish prereleases.
+Updates use `brew update && brew upgrade manzanero`. The formula records the version explicitly, so Homebrew follows prereleases as well as releases.
 
-For a manual release archive, download matching assets and `SHA256SUMS` from the same release. v0.1.0-beta.1's checksum file lists two archive names (the same file twice), so download both for `shasum -a 256 -c SHA256SUMS`; later betas have one archive, `manzanero-aarch64-apple-darwin.tar.gz`. Extract it, keep `lib/` beside the executable and add that directory to PATH.
+For a manual release archive, download matching assets and `SHA256SUMS` from the same release. v0.1.0-beta.1's checksum file lists two archive names (the same file twice), so download both for `shasum -a 256 -c SHA256SUMS`; later releases have one archive, `manzanero-aarch64-apple-darwin.tar.gz`. Extract it, keep `lib/` beside the executable and add that directory to PATH.
 
-Since v0.1.0-beta.3 the executable is signed with a Developer ID and notarized by Apple, and Gatekeeper's assessment of each release reports it as notarized (`spctl` finds the notarization online: a single executable cannot hold a stapled ticket). Install through the tap; an archive downloaded by hand in a browser has not been tried. Earlier betas were signed ad hoc. Every release is checked under the hardened runtime it is signed with before it is published ([releasing](../contributing/releasing.md#the-hardened-runtime)).
+Since v0.1.0-beta.3 the executable is signed with a Developer ID and notarized by Apple, and Gatekeeper's assessment of each release reports it as notarized (`spctl` finds the notarization online: a single executable cannot hold a stapled ticket). Install through the tap; an archive downloaded by hand in a browser has not been tried. Earlier releases were signed ad hoc. Every release is checked under the hardened runtime it is signed with before it is published ([releasing](../contributing/releasing.md#the-hardened-runtime)).
 
 ## Prepare the Mac and device
 

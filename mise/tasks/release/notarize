@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #MISE extends = "swift"
-#MISE description = "Sign a beta archive with the Developer ID, notarize it and publish its draft release, on this Mac; a rerun continues where a run stopped"
-#USAGE arg "<version>" help="Version tag matching Version.swift, e.g. v0.1.0-beta.3"
+#MISE description = "Sign a release archive with the Developer ID, notarize it and publish its draft release, on this Mac; a rerun continues where a run stopped"
+#USAGE arg "<version>" help="Version tag matching Version.swift, e.g. v0.2.0"
 #USAGE flag "--local" help="Sign the archive mise run package left under tmp/dist instead of the draft release's"
 #USAGE flag "--no-publish" help="Stop after signing and notarizing: change no release"
 #USAGE flag "--restart" help="Discard what an earlier run kept and start again from signing"
 # Signing and notarization are the only release steps on this Mac: CI builds,
-# tests, packages and leaves a draft prerelease; this task replaces the
+# tests, packages and leaves a draft release (a prerelease only for a tag with a suffix); this task replaces the
 # draft's assets with the signed ones and publishes it (docs/contributing/releasing.md).
 # Needs, from the human owner's own terminal:
 # - MANZANERO_SIGN_IDENTITY: the Developer ID Application certificate's SHA-1
@@ -24,7 +24,7 @@
 set -euo pipefail
 
 tag="$usage_version"
-[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]] || { echo "Provide a version tag such as v0.1.0-beta.3" >&2; exit 1; }
+[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]] || { echo "Provide a version tag such as v0.2.0" >&2; exit 1; }
 version=$(sed -n 's/^let manzaneroVersion = "\(.*\)"$/\1/p' Sources/Manzanero/Version.swift)
 [[ "$tag" = "v$version" ]] || { echo "Version mismatch: $tag does not match Version.swift ($version)." >&2; exit 1; }
 local_archive="${usage_local:-false}"
@@ -183,9 +183,10 @@ fi
 # broke off) and is published; a release already published counts as done
 # only if it carries this very archive.
 draft=$(retry gh release view "$tag" --repo "$repository" --json isDraft --jq .isDraft) || stopped "GitHub did not answer."
+prerelease=false; [[ "$tag" == *-* ]] && prerelease=true
 if [ "$draft" = "true" ]; then
   retry gh release upload "$tag" "$archive" "$directory/SHA256SUMS" --repo "$repository" --clobber || stopped "The upload to the draft release failed."
-  retry gh release edit "$tag" --repo "$repository" --draft=false --prerelease >/dev/null || stopped "The draft release could not be published."
+  retry gh release edit "$tag" --repo "$repository" --draft=false --prerelease="$prerelease" >/dev/null || stopped "The draft release could not be published."
 else
   rm -rf "$state/published" && mkdir -p "$state/published"
   retry gh release download "$tag" --repo "$repository" --dir "$state/published" --pattern SHA256SUMS || stopped "The published release's checksum could not be read."

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE extends = "swift"
-#MISE description = "Build, ad-hoc sign and smoke-test the Apple silicon macOS beta archive under tmp/dist"
+#MISE description = "Build, ad-hoc sign and smoke-test the Apple silicon macOS release archive under tmp/dist"
 set -euo pipefail
 
 version=$(sed -n 's/^let manzaneroVersion = "\(.*\)"$/\1/p' Sources/Manzanero/Version.swift)
@@ -73,7 +73,7 @@ done
 # llhttp's separate MIT notice belongs to the C module linked by SwiftNIO.
 mkdir -p "$work/payload/ThirdParty/packages/swift-nio/CNIOLLHTTP"
 cp tmp/release-build/checkouts/swift-nio/Sources/CNIOLLHTTP/LICENSE "$work/payload/ThirdParty/packages/swift-nio/CNIOLLHTTP/"
-cp docs/guides/beta-testing.md "$work/payload/beta-testing.md"
+cp docs/guides/installing.md "$work/payload/installing.md"
 # The skill that teaches an agent to use the tool, beside the binary it
 # describes: SKILL.md alone, since its evals run against this repository's
 # probe app.

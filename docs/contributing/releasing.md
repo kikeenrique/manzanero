@@ -1,4 +1,4 @@
-# Preparing a beta release
+# Preparing a release
 
 Distribution follows the prebuilt-archive model used by [cmagic](https://github.com/kikeenrique/cmagic/tree/d84805469c29a836f9328609a8cc6aef16c52cc2/mise/tasks) and its [Homebrew formula](https://github.com/kikeenrique/homebrew-tap/blob/main/Formula/cmagic.rb): GitHub release archives, SHA-256 checksums and a tap formula that installs without compiling on the tester's Mac.
 
@@ -24,7 +24,7 @@ The package task builds for arm64 with a C macro prefix map that keeps the check
 
 Swift 6.4+ is needed by the resolved graph. Apple’s `swift-stdlib-tool` bundles compatibility libraries when needed; the verified optimized beta needed none. Homebrew preserves payload layout in libexec and symlinks the executable into bin.
 
-Applicable package/transitive notices and Package.resolved are included, with the tester guide (`beta-testing.md`) and the agents' skill (`skills/manzanero/SKILL.md`, which `test:package` compares with the repository's). No Apple device framework or non-Apple device helper is bundled. The package task signs ad hoc; the Developer ID signature and notarization are added on the human owner's Mac before a release is published ([notarization](#notarization)).
+Applicable package/transitive notices and Package.resolved are included, with the installation guide (`installing.md`) and the agents' skill (`skills/manzanero/SKILL.md`, which `test:package` compares with the repository's). No Apple device framework or non-Apple device helper is bundled. The package task signs ad hoc; the Developer ID signature and notarization are added on the human owner's Mac before a release is published ([notarization](#notarization)).
 
 ## GitHub workflow
 
@@ -32,8 +32,8 @@ The workflow uses its repository name at runtime rather than assuming a remote U
 
 | Trigger | Result |
 | --- | --- |
-| Manual workflow dispatch | `mise run release:ci v<version> --no-release`: validate, test, package, upload `beta-dist`; no release |
-| Pushed matching `v<version>` tag | `mise run release:ci <tag>`: validate, test, package and create a draft prerelease with the ad hoc archive and `SHA256SUMS`; the draft is published from the human owner's Mac once its binaries are signed and notarized |
+| Manual workflow dispatch | `mise run release:ci v<version> --no-release`: validate, test, package, upload `release-dist`; no release |
+| Pushed matching `v<version>` tag | `mise run release:ci <tag>`: validate, test, package and create a draft release (a prerelease when the tag has a suffix, such as `-rc.1`) with the ad hoc archive and `SHA256SUMS`; the draft is published from the human owner's Mac once its binaries are signed and notarized |
 
 The job is one mise task, so it runs on the human owner's Mac just as well; `mise run release` runs it there when no workflow run comes. Source version and tag must agree, and an existing release is left as it is. The job has `contents: write` to create the draft.
 
@@ -55,7 +55,7 @@ Keys include the runner OS/architecture, a fingerprint of Xcode and Swift versio
 
 Caches contain disposable generated state. Moving a checkout can invalidate absolute paths inside compiler modules; delete the affected caches under `tmp/` and rebuild rather than changing source to work around stale output.
 
-## Publish a beta
+## Publish a release
 
 Optionally, build the archive in CI without creating any release, to look at it first:
 
@@ -66,14 +66,14 @@ gh workflow run release.yml --ref main
 The release is one command, from the human owner's own terminal, on `main` with a clean tree:
 
 ```sh
-mise run release v0.1.0-beta.3
+mise run release v0.2.0
 ```
 
 It runs, in order, and stops at the first failure; running it again continues from where it stopped. Each step is a mise task, and nothing is edited by hand before, between or after them, documentation included: what a release carries is in its notes on GitHub.
 
 1. `check:secrets` and `check:identifiers` on everything since the previous release tag; a finding stops the release, and nothing is written;
 2. sets `Sources/Manzanero/Version.swift` to the version and commits it ("Set the version to <version>") unless it is set already, creates the tag (or reuses it at HEAD; a tag is never moved), and pushes `main` and the tag together in one atomic push;
-3. waits for the release workflow the tag started (`release:ci` in CI) and its draft prerelease; when no run comes within three minutes, runs `release:ci` here; a release that exists already is not waited for;
+3. waits for the release workflow the tag started (`release:ci` in CI) and its draft release; when no run comes within three minutes, runs `release:ci` here; a release that exists already is not waited for;
 4. `release:notarize`: Developer ID signing, notarization, the hardened-runtime check of the signed binary, and publication ([notarization](#notarization), [the hardened runtime](#the-hardened-runtime)).
 
 The Homebrew tap, [kikeenrique/homebrew-tap](https://github.com/kikeenrique/homebrew-tap), is another repository and follows a published release by its own means; no tap code lives here.
@@ -104,7 +104,7 @@ One-time setup:
 - signs the bundled Swift runtimes and the executable with the Developer ID and a secure timestamp, the executable with the hardened runtime, and checks all three;
 - submits a zip of the same files to the notary service and waits, without a time limit, until it answers; it requires `Accepted` and keeps the service's log beside the archive. Apple says notarization ends for most software within 5 minutes, for 98 percent within 15, and typically within an hour;
 - waits until Gatekeeper's own assessment (`spctl --assess --type install`) reports the executable "Notarized Developer ID", at most 60 minutes (five minutes after acceptance in the trial, at once in a later run);
-- packs the archive again as the package task does, writes `SHA256SUMS`, runs `test:package`, replaces the draft's archive and checksum and publishes it as a prerelease.
+- packs the archive again as the package task does, writes `SHA256SUMS`, runs `test:package`, replaces the draft's archive and checksum and publishes it: as a release, or as a prerelease when the tag has a suffix.
 
 **A run that stops is continued by running it again.** Every call to Apple or GitHub is tried three times with a growing pause, and what each step achieved is kept in `tmp/dist/<version>/notarize/`: the signed files (reused while their signatures verify, never signed again), the submission's identifier (written before the wait, so a rerun asks the service about that submission and never uploads a second one; still in progress, it stops and says so), and markers for an accepted notarization and for Gatekeeper's assessment. Packing and checking the archive are repeated, and the upload replaces the draft's assets again; a release already published counts as done only if it carries the same archive. A notarization that ends `Invalid` or `Rejected` stops with its log, and `--restart` discards the kept state and starts again from signing. On 2026-11-23 a rerun after a finished run took 1 s and sent nothing, one with only the submission identifier kept asked the service about it and finished, and one after three failed uploads (a wrong profile name) reused the signed files and submitted once.
 
@@ -122,4 +122,4 @@ A release is signed with the Developer ID and the hardened runtime and asks for 
 
 What none of these covers is a device-side service that judged the Mac binary's signer; none has been seen, and the binary's entitlements are the same, none, in development and in a release. Device behaviour is checked by the runs recorded in [verification](../verification/readme.md), not by the release. The hardened-runtime check replaced, on 2026-11-25, a manual trial before a release (package, sign and notarize locally, then run the signed binary on devices), which tested another build than the published one and needed the version set by hand.
 
-The [public-readiness review](public-readiness.md) was completed before the first publication. See [tester setup](../guides/beta-testing.md) for the installation experience.
+The [public-readiness review](public-readiness.md) was completed before the first publication. See [installing](../guides/installing.md) for the installation experience.
