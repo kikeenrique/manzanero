@@ -38,15 +38,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let window = UIWindow(windowScene: windowScene)
         // `-ProbeList YES` shows the list probe in place of the touch surface,
         // `-ProbeWeb YES` the web probe, `-ProbeSwiftUI YES` the SwiftUI form,
-        // `-ProbeSheet YES` the sheet probe, `-ProbeMany <n>` n labels.
+        // `-ProbeSheet YES` the sheet probe, `-ProbeControls YES` the controls
+        // probe, `-ProbeMany <n>` n labels.
         let many = ProbeManyViewController.requestedCount
         let lists = ProbeListViewController.isRequested || ProbeWebViewController.isRequested || ProbeSwiftUIForm.isRequested
-            || ProbeSheet.isRequested || many != nil
+            || ProbeSheet.isRequested || ProbeControls.isRequested || many != nil
         window.rootViewController = many.map { ProbeManyViewController(count: $0) }
             ?? (ProbeListViewController.isRequested ? ProbeListViewController()
             : ProbeWebViewController.isRequested ? ProbeWebViewController()
             : ProbeSwiftUIForm.isRequested ? ProbeSwiftUIForm.controller()
-            : ProbeSheet.isRequested ? ProbeSheet.controller() : ProbeViewController(model: model))
+            : ProbeSheet.isRequested ? ProbeSheet.controller()
+            : ProbeControls.isRequested ? ProbeControls.controller() : ProbeViewController(model: model))
         window.makeKeyAndVisible()
         self.window = window
         (UIApplication.shared.delegate as? AppDelegate)?.toneProbe.attach(to: window)

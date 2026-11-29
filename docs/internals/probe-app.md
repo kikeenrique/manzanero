@@ -17,10 +17,10 @@ The app is a test fixture. It is not part of the `manzanero` product and has no 
 | `Fixtures/ProbeApp/Project.swift`, `Tuist.swift` | Tuist manifests (local generation only) |
 | `Fixtures/ProbeApp/Config/ProbeApp.xcconfig` | Neutral bundle identifier and signing defaults, with an optional untracked include |
 | `Fixtures/ProbeApp/ProbeCore/` | UIKit-independent Swift package: recorder, readout formats (summary, last gesture, recent gestures) and log format (encoding and decoding), log writer, the log probe's plan (`LogProbe`), Swift Testing tests; also the host-only [measurement runner](probe-touch-runner.md) targets, which the app does not link |
-| `Fixtures/ProbeApp/App/` | UIKit app: scene setup, touch surface, accessibility elements, drawing, log probe emitter, text probe, permission probe |
+| `Fixtures/ProbeApp/App/` | UIKit app: scene setup, touch surface, accessibility elements, drawing, log probe emitter, text probe, permission probe, the screens chosen by launch arguments |
 | `Fixtures/ProbeApp/UITests/` | XCUITest checks of the recording path in the simulator |
 
-Requirements: iOS 18.0 or later, iPhone or iPad (full screen through `UIRequiresFullScreen`; Xcode 27.2's test runs warn that the key "will soon be ignored", and iPadOS 27.2 already makes the probe a window when its corner is dragged, on a simulator and on an iPad mini, from the SwiftUI form: the default screen defers the edge gestures, so a drag from its corner goes to the probe). Portrait only, unless launched with the argument `-ProbeAllowRotation YES` (for example `xcrun simctl launch <UUID> <bundle-id> -ProbeAllowRotation YES`), which lets the interface follow the device into landscape for rotation measurements; positions stay normalized to the current interface. `-ProbeSystemEdges YES` gives the touch surface's screen edges back to the system: without it the probe keeps them (a system edge gesture then needs a second swipe), with it one swipe from the top-right corner opens Control Centre over the probe while a contact the probe records stays down; opening Control Centre cancels the probe's contacts (iPhone 13 mini, 2026-11-22, [record](../verification/iphone.md#phone-session-of-2026-11-22-afternoon-with-the-human-owner-at-the-phone)). The other launch options choose a screen or a probe: `-ProbeList YES` and `-ProbeListStagger YES` ([list](#list-probe)), `-ProbeMany <n>` ([many elements](#many-elements-probe)), `-ProbeSwiftUI YES` ([SwiftUI form](#swiftui-form-probe)), `-ProbeSheet YES` with `-ProbeSheetOverlay YES` and `-ProbeSheetMap YES` ([sheet](#sheet-probe)), `-ProbeWeb YES`, `-ProbeWebZoom YES` and `-ProbeWebFrame YES` ([web](#web-probe)), `-ProbeTone YES` ([tone](#tone-probe)), and `-probeLogToken`, `-probeCrash` and `-probeBulk` ([log](#log-probe)). Swift 6 language mode with complete strict concurrency. Built and tested with Xcode 27.2 and Tuist 4.214.0.
+Requirements: iOS 18.0 or later, iPhone or iPad (full screen through `UIRequiresFullScreen`; Xcode 27.2's test runs warn that the key "will soon be ignored", and iPadOS 27.2 already makes the probe a window when its corner is dragged, on a simulator and on an iPad mini, from the SwiftUI form: the default screen defers the edge gestures, so a drag from its corner goes to the probe). Portrait only, unless launched with the argument `-ProbeAllowRotation YES` (for example `xcrun simctl launch <UUID> <bundle-id> -ProbeAllowRotation YES`), which lets the interface follow the device into landscape for rotation measurements; positions stay normalized to the current interface. `-ProbeSystemEdges YES` gives the touch surface's screen edges back to the system: without it the probe keeps them (a system edge gesture then needs a second swipe), with it one swipe from the top-right corner opens Control Centre over the probe while a contact the probe records stays down; opening Control Centre cancels the probe's contacts (iPhone 13 mini, 2026-11-22, [record](../verification/iphone.md#phone-session-of-2026-11-22-afternoon-with-the-human-owner-at-the-phone)). The other launch options choose a screen or a probe: `-ProbeList YES` and `-ProbeListStagger YES` ([list](#list-probe)), `-ProbeMany <n>` ([many elements](#many-elements-probe)), `-ProbeSwiftUI YES` ([SwiftUI form](#swiftui-form-probe)), `-ProbeSheet YES` with `-ProbeSheetOverlay YES` and `-ProbeSheetMap YES` ([sheet](#sheet-probe)), `-ProbeControls YES` ([controls](#controls-probe)), `-ProbeWeb YES`, `-ProbeWebZoom YES` and `-ProbeWebFrame YES` ([web](#web-probe)), `-ProbeTone YES` ([tone](#tone-probe)), and `-probeLogToken`, `-probeCrash` and `-probeBulk` ([log](#log-probe)). Swift 6 language mode with complete strict concurrency. Built and tested with Xcode 27.2 and Tuist 4.214.0.
 
 ## Generate, test and build
 
@@ -447,6 +447,32 @@ manzanero tree --simulator <simulator-UUID>
 ```
 
 With the overlay and the map together, accessibility misreports the panel's list (rows not visible, hit tests answered by the map) and the covered button (visible); with either alone, or as a system sheet, it reads correctly ([accessibility guide](../guides/direct-accessibility.md#when-accessibility-says-not-visible), [record](../verification/simulators.md#a-swiftui-panel-over-a-map-2026-11-26)). The iPhone 13 mini reads it the same way ([record](../verification/iphone.md#the-probes-sheet-screen-on-the-phone-2026-11-27)).
+
+## Controls probe
+
+Launched with `-ProbeControls YES`, the iOS probe shows switches and secret fields in place of the touch surface (`App/ProbeControls.swift`): a UIKit table (inset grouped, section "UIKit") at the top and a SwiftUI `Form` (section "SwiftUI") below it, so that `press` on a switch and `fill`, `type` and `set-value` into a secure field can be checked from a tree alone. A readout shows each switch's state and each field's character count, never a field's text; the UIKit readouts follow their controls on each event and also twice a second, because a value set by accessibility may send no editing event.
+
+| Identifier | Element | Notes |
+| --- | --- | --- |
+| `probe.controls.switchRow` | The table row "Probe switch", whose accessory view is the switch | Selection style none |
+| `probe.controls.switch` | A `UISwitch` labelled "Probe switch", off at launch | |
+| `probe.controls.switchState` | `Switch: on` or `Switch: off` | Its value is `on` or `off` |
+| `probe.controls.secure` | A UIKit `UITextField` with `isSecureTextEntry`, labelled "Probe UIKit secure field", placeholder "UIKit secret" | Autocorrection, capitalisation and spell checking off |
+| `probe.controls.secureCount` | `UIKit secure: <n> characters` | Its value is the field's character count |
+| `probe.controls.plain` | A plain UIKit `UITextField` labelled "Probe plain field", placeholder "Plain text" | As the secure field, without secure entry |
+| `probe.controls.plainCount` | `Plain: <n> characters` | Its value is the count |
+| `probe.controls.toggle` | A SwiftUI `Toggle` "Probe toggle" in a `Form` row, off at launch | |
+| `probe.controls.toggleState` | `Toggle: on` or `Toggle: off` | Its value is `on` or `off` |
+| `probe.controls.swiftuiSecure` | A SwiftUI `SecureField` labelled "Probe SwiftUI secure field", prompt "SwiftUI secret" | |
+| `probe.controls.swiftuiSecureCount` | `SwiftUI secure: <n> characters` | Its value is the length of the text bound to the field, as the app holds it |
+
+```sh
+xcrun simctl launch <simulator-UUID> com.lemambo.manzanero.probeapp -ProbeControls YES
+manzanero press --id probe.controls.toggle --simulator <simulator-UUID>
+manzanero wait --id probe.controls.toggleState --until value --value on --simulator <simulator-UUID>
+```
+
+Built for and launched on an iPhone 17 simulator (iOS 27.2) on 2026-11-30: a tree lists every element above, with its readout.
 
 ## Web probe
 
