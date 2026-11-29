@@ -11,7 +11,7 @@ struct SimulatorInput: Sendable, Equatable {
     let operands: [String]
 
     static let selectorActions = DirectAccessibilityAction.operations
-    static let accessibilityOperations = ["tree"] + selectorActions + DirectAccessibilitySetValue.operations + AccessibilityWait.operations
+    static let accessibilityOperations = ["tree", HitTest.operation] + selectorActions + DirectAccessibilitySetValue.operations + AccessibilityWait.operations
     /// Indigo digitizer schedules: one contact, or two for pinch and a
     /// two-path multi-drag (pointOne and pointTwo), as on physical devices.
     static let touchOperations = ["tap", "long-press", "swipe", "drag", "pinch", "multi-drag"]
@@ -35,7 +35,7 @@ struct SimulatorInput: Sendable, Equatable {
 
     /// Same rule as physical: trees and waits only read, take no lease and are
     /// not paused by a pending handoff.
-    static let observations = ["tree"] + AccessibilityWait.operations + [SimulatorHinge.angleOperation]
+    static let observations = ["tree", HitTest.operation] + AccessibilityWait.operations + [SimulatorHinge.angleOperation]
 
     var isObservation: Bool { Self.observations.contains(operation) }
     var coreDeviceInput: CoreDeviceInput { CoreDeviceInput(device: device, operation: operation, operands: operands) }
@@ -63,6 +63,8 @@ struct SimulatorInput: Sendable, Equatable {
         case "tree":
             let tree = try TreeBound.parse(operands, subject: "Simulator")
             if try TreeBound.frontOf(operands) == nil { operands = TreeBound.operands(pid: tree.pid, maxNodes: tree.maxNodes) }
+        case HitTest.operation:
+            _ = try HitTest(operands)
         case let value where Self.selectorActions.contains(value):
             _ = try DirectAccessibilityAction(probe)
         case let value where DirectAccessibilitySetValue.operations.contains(value):
@@ -134,6 +136,9 @@ struct SimulatorInput: Sendable, Equatable {
             plan["deviceLease"] = "not taken (observation)"
             plan["execution"] = "\(route) Omitted PID selects and rechecks the foreground application: the frontmost application (request type 4), or the element under the screen centre (client type 2) when the simulator reports none; application, snapshot and application identity recheck as on physical devices. On an Apple TV simulator one more read-only request (attribute 19, the application's focused element) marks that node focused. No helper or fallback."
                 + (tree.pid == nil ? "" : " With a PID: no selection or recheck; the simulator's screen is read once and only reported as display (displayUnavailable says why when that read fails).")
+        } else if operation == HitTest.operation {
+            plan.merge(HitTest.plan(try HitTest(operands), backend: AccessibilityPlatform.simulator.backend)) { $1 }
+            plan["execution"] = "\(route) \(HitTest.execution) The foreground application is the frontmost one (request type 4), else the screen-centre process."
         } else if Self.selectorActions.contains(operation) {
             let action = try DirectAccessibilityAction(coreDeviceInput)
             plan["backend"] = AccessibilityPlatform.simulator.backend
@@ -303,6 +308,9 @@ enum DirectSimulatorAccessibility {
         let action = SimulatorInput.selectorActions.contains(input.operation) ? try DirectAccessibilityAction(input.coreDeviceInput) : nil
         let setValue = DirectAccessibilitySetValue.operations.contains(input.operation) ? try DirectAccessibilitySetValue(input.coreDeviceInput) : nil
         let wait = AccessibilityWait.operations.contains(input.operation) ? try AccessibilityWait(input.coreDeviceInput) : nil
+        let hit = input.operation == HitTest.operation ? try HitTest(input.operands) : nil
+        // An Apple TV has no pointer: refused before a session is opened.
+        if hit != nil, info.isAppleTV { throw CommandFailure.usage(HitTest.focusRefusal) }
         let session: any AccessibilityExchange
         // The same limits as the physical session: a wait's or a search's own
         // allowance. Without the search's, a simulator search stopped at the
@@ -320,7 +328,7 @@ enum DirectSimulatorAccessibility {
         (session as? SimulatorAccessibilitySession)?.readsDisplay = { _ = try display() }
         // A bounded tree may be a part and says so; a whole read (an internal
         // tree without a bound) and every lookup refuse a cut snapshot.
-        let bound = action == nil && setValue == nil && wait == nil ? try TreeBound.parse(input.operands, subject: "Simulator") : nil
+        let bound = action == nil && setValue == nil && wait == nil && hit == nil ? try TreeBound.parse(input.operands, subject: "Simulator") : nil
         (session as? SimulatorAccessibilitySession)?.returnsCutSnapshots = bound?.maxNodes != nil
         let bytes: Data
         if let setValue {
@@ -342,6 +350,8 @@ enum DirectSimulatorAccessibility {
             try Task.checkCancellation()
         } else if let wait {
             bytes = try await wait.execute(device: input.device, resolved: info.uuid, session: session, display: display, clock: ContinuousClock())
+        } else if let hit {
+            bytes = try hit.execute(device: input.device, resolved: info.uuid, session: session, display: display)
         } else {
             guard let tree = bound else { throw CommandFailure(.internal, "Simulator tree without a parsed bound.", inputSent: .none) }
             bytes = try DirectPhysicalAccessibility.capture(device: input.device, resolved: info.uuid, pid: tree.pid, maxNodes: tree.maxNodes,

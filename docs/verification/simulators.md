@@ -1119,3 +1119,31 @@ Then on the sheet screen over a map (`-ProbeSheet YES -ProbeSheetOverlay YES -Pr
 | `double-tap --id probe.sheet.covered` (the button under the panel, which accessibility reports visible with its centre answering itself) | `dispatched`: every press guard passed | `List taps: 2`, `Covered button (0)`: both taps went to the panel's list drawn over the button |
 
 So the gestures by element keep the press guards and their faults alike: an element a press refuses is refused, and the button accessibility wrongly reports visible is passed, as `press` passes it, and the touches land on what is drawn there.
+
+## hit on the probe's sheet screens, 2026-11-30
+
+**2026-11-30**, the same simulator, Xcode, macOS and build as [above](#gestures-by-element-on-the-touch-probe-2026-11-30), with the read-only `hit <x> <y>` ([guide](../guides/direct-accessibility.md#what-a-tap-would-reach-hit)). The points are the centres of elements read from a fresh `tree`, normalized to the 402 x 874 interface. Nothing was sent; the probe's counts were not read because nothing could change them.
+
+On the panel over a map (`-ProbeSheet YES -ProbeSheetOverlay YES -ProbeSheetMap YES`), where accessibility misreads the panel ([a SwiftUI panel over a map](#a-swiftui-panel-over-a-map-2026-11-26)):
+
+| Point | The element there | What `hit` answered |
+| --- | --- | --- |
+| 0.5, 0.699275 | `probe.sheet.button`, "Open details", on the screen above the panel (visible) | Itself: label "Open details", identifier `probe.sheet.button`, traitNames `button`, its frame 141,594 120x34.3; `inApplicationTree: true`, `treeMatch: same-object`, `answeredByApplicationProcess: true` |
+| 0.848259, 0.797292 | `probe.sheet.advance`, in the panel (reported not visible) | Another element: label "Map", no identifier, traitNames empty, frame 0,0 402x874, in the tree (`same-object`): the map that accessibility places over the panel |
+| 0.500415, 0.888825 | `probe.sheet.covered`, under the panel (reported visible) | The covered button itself, "Covered button (0)", `button`, `same-object`: accessibility's answer, while a real touch there reaches the panel drawn over it (two taps by element there counted as list taps, [above](#gestures-by-element-on-the-touch-probe-2026-11-30)) |
+| 0.5, 0.923341 | `probe.sheet.row.2`, in the panel (reported not visible) | "Map" |
+| 0.5, 0.3 | The map, above the panel | "Map" |
+
+With the panel as a system sheet over the map (`-ProbeSheet YES -ProbeSheetMap YES`), which accessibility reads correctly:
+
+| Point | The element there | What `hit` answered |
+| --- | --- | --- |
+| 0.500415, 0.888825 | `probe.sheet.covered`, under the sheet (reported not visible) | The sheet's `probe.sheet.row.2`, "Row 2", traitNames `staticText`, frame 8,744 386x49.9: the row drawn over the button |
+| 0.834398, 0.758854 | `probe.sheet.advance` (visible) | Itself, `button`, `same-object` |
+| 0.834398, 0.758854 with `--pid` SpringBoard's | The same | The same element, pid of the probe, compared with SpringBoard's tree: `application.selection: explicit-pid`, `inApplicationTree: false`, `treeMatch: none`, `answeredByApplicationProcess: false`, `traitNames` absent with the reason, and the note that another process answered |
+
+Also: `hit` as a `batch` step (`status: completed`, the step's `treeMatch: same-object`); `--dry-run` on the simulator and on the fixture device (`readOnly: true`, `deviceLease: not taken (observation)`); `hit 1.5 0.5` refused with exit 64 before anything was looked up; and `--pid 1` (launchd, which has no accessibility tree) failed at `stage=snapshot` after the simulator's 12-second snapshot budget, with nothing sent.
+
+So `hit` reports accessibility's own answer at a point, the same one the press guards rely on, including where it is wrong: on the overlay over the map it names the map over the panel and the button under it, which is what press's refusals and its passes rest on.
+
+Left on the simulator: the probe relaunched on its default touch screen; the simulator still running.

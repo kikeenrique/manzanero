@@ -71,7 +71,11 @@ enum DirectPhysicalAccessibility {
         let pid: Int32?
         var maxNodes: Int?
         var setValue: DirectAccessibilitySetValue?
-        if input.operation == "tree" {
+        var hit: HitTest?
+        if input.operation == HitTest.operation {
+            action = nil; wait = nil; pid = nil
+            hit = try HitTest(input.operands)
+        } else if input.operation == "tree" {
             action = nil; wait = nil
             (pid, maxNodes) = try TreeBound.parse(input.operands, subject: "Direct physical")
         } else if DirectAccessibilitySetValue.operations.contains(input.operation) {
@@ -218,6 +222,9 @@ enum DirectPhysicalAccessibility {
             else if let wait {
                 bytes = try await wait.execute(device: input.device, resolved: identity.uuid, session: session,
                                                display: display, clock: ContinuousClock())
+            }
+            else if let hit {
+                bytes = try hit.execute(device: input.device, resolved: identity.uuid, session: session, display: display)
             }
             else { bytes = try capture(device: input.device, resolved: identity.uuid, pid: pid, maxNodes: maxNodes, session: session, display: display,
                                        frontOf: TreeBound.frontOf(input.operands)) }

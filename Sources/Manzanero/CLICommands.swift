@@ -438,6 +438,29 @@ extension ManzaneroCLI {
         }
     }
 
+    struct Hit: TargetedCommand {
+        static let configuration = CommandConfiguration(commandName: "hit", abstract: "Say, read-only, what a tap at a point would reach.",
+            discussion: """
+            Makes the hit test press relies on at one point, in the current interface's normalized coordinates as tap \
+            takes them (the interface display and its orientation, as touch reads them), and reports the element that \
+            answers: label, identifier, value, frame, enabled, visible, handle and process (pid), with traits and \
+            traitNames when the element is in the application's tree. inApplicationTree says whether it is in the tree \
+            of the foreground application (or --pid's), and treeMatch how: same-object, or same-element (another object \
+            with its frame and identifier, as a table row answers); answeredByApplicationProcess whether it is that \
+            application's at all (a system overlay, the keyboard or a hosted web page is not). The hit test is the app's \
+            own accessibility answer and can be wrong, as for press: what is drawn there is what a touch reaches. \
+            Sends no input: no lease, no quarantine, no handoff pause. Refused on an Apple TV, which has no pointer. On a \
+            physical iPad, an application in a window whose place is not read is reported in applicationWindow, and no \
+            frame is compared.
+            """)
+        @OptionGroup var target: TargetOptions
+        @OptionGroup var common: CommonOptions
+        @Argument(help: "Normalized x, 0...1.") var x: String
+        @Argument(help: "Normalized y, 0...1.") var y: String
+        @Option(help: ArgumentHelp("Positive PID of the application whose tree the answer is compared with (default: the foreground application).", valueName: "pid")) var pid: String?
+        func request(_ target: Target) throws -> CommandRequest { try .input(target, HitTest.operation, [x, y] + (pid.map { [$0] } ?? [])) }
+    }
+
     struct Press: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "press", abstract: "Press one element by identifier, label or value.",
             discussion: """

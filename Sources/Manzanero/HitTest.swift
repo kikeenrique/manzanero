@@ -1,0 +1,168 @@
+import Foundation
+
+/// `hit <x> <y> [--pid <pid>]`: what a tap at a point would reach, by the
+/// hit test `press` relies on, read only (docs/guides/direct-accessibility.md#what-a-tap-would-reach-hit).
+///
+/// The point is normalized to the current interface, as `tap` takes it, and
+/// turned into interface points by the same display reading the press
+/// guards use (the interface display, its orientation). One hit test there,
+/// then the answering element's live attributes, and the application's tree
+/// to say whether that element is in it. Nothing is sent: an observation,
+/// with no lease, no quarantine and no handoff pause.
+///
+/// An Apple TV has no pointer and its hit test can answer the system
+/// process, so a press there makes none; `hit` is refused there as a usage
+/// error. On a physical iPad an application in a window whose place is not
+/// read is reported as such: the point is the screen's while the
+/// application's frames are its window's own, so no frame is compared.
+struct HitTest: Sendable, Equatable {
+    static let operation = "hit"
+    let x: Double
+    let y: Double
+    let pid: Int32?
+
+    /// Operands: `<x> <y> [pid]`.
+    init(_ operands: [String]) throws {
+        guard (2...3).contains(operands.count), let x = Double(operands[0]), let y = Double(operands[1]),
+              x.isFinite, y.isFinite, (0...1).contains(x), (0...1).contains(y) else {
+            throw CommandFailure.usage("hit takes normalized x and y in 0...1, and an optional positive --pid. Nothing was sent.")
+        }
+        if operands.count == 3 {
+            guard let pid = Int32(operands[2]), pid > 0 else { throw CommandFailure.usage("hit --pid must be a positive PID. Nothing was sent.") }
+            self.pid = pid
+        } else { pid = nil }
+        self.x = x
+        self.y = y
+    }
+
+    static let focusRefusal = "hit is refused on an Apple TV: it is driven by focus and has no pointer, and its hit test can answer the system process, so press makes none there; read the focus from a tree instead. Nothing was sent."
+
+    static let execution = "Read only. The display (the interface display and its orientation, as touch and the press guards read it), the foreground application (or --pid's), one hit test at the point in interface points, the answering element's live attributes (label, frame, identifier, enabled, visible, then value), and one snapshot of the application's tree to say whether that element is in it (the same object, or an element with its frame and identifier, or its label without one, in its process); then the application, foreground and display rechecked. No lease, no input, no action. Refused on an Apple TV."
+
+    static func plan(_ hit: HitTest, backend: String) -> [String: Any] {
+        ["backend": backend, "operation": operation, "readOnly": true, "x": hit.x, "y": hit.y,
+         "pid": hit.pid.map { Int($0) as Any } ?? NSNull(), "deviceLease": "not taken (observation)",
+         "coordinateSpace": "normalized-current-interface", "execution": execution]
+    }
+
+    func execute(device: String, resolved: String, session: any AccessibilityExchange, display: () throws -> AccessibilityDisplay) throws -> Data {
+        defer { session.close() }
+        let platform = session.platform
+        var stage = "display"
+        do {
+            let geometry = try display()
+            if geometry.focusDriven { throw CommandFailure.usage(Self.focusRefusal) }
+            stage = "start"
+            try session.start()
+            stage = "select-process"
+            let foreground = try session.foregroundProcess(geometry).pid
+            let selected = pid ?? foreground
+            stage = "application"
+            let root = try session.application(pid: selected)
+            let bounds = geometry.bounds
+            let point = (x: bounds.x + x * bounds.width, y: bounds.y + y * bounds.height)
+            stage = "hit"
+            let hit = try session.hit(x: point.x, y: point.y)
+            stage = "hit-attributes"
+            guard case .dictionary(let live) = try session.attributes([3, 21, 25, 27, 32], of: hit) else {
+                throw CommandFailure(.preconditionChanged, "the answering element's attributes are not a dictionary", inputSent: .none)
+            }
+            // The value is read on its own: an element without one may
+            // refuse the request, which must not lose the rest.
+            let valueFields: [String: AccessibilityArchiveValue]
+            if case .dictionary(let fields)? = try? session.attributes([AccessibilityRequest.valueAttribute], of: hit) { valueFields = fields } else { valueFields = [:] }
+            let liveFrame = try live["21"].flatMap { try AccessibilitySnapshot.rectangle($0) }
+            stage = "snapshot"
+            let bounded = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, maxNodes: TreeBound.maximumNodes, truncating: true)
+            let window = session.window(pid: root.pid) ?? ApplicationWindow.unnoticed(root: bounded.nodes.first, display: geometry)
+            var unplaced: String?
+            if case .unplaced(let reason)? = window { unplaced = reason }
+            // The same object, or, as the press guard accepts it, an element
+            // in the same process with the live frame and the identifier (or
+            // the label without one): a table row is answered by another
+            // object than the tree's. Not by frame in an unplaced window.
+            let identifier = live["25"].flatMap(AccessibilityArchiveValue.plainText)
+            let label = live["3"].flatMap(AccessibilityArchiveValue.plainText)
+            var match = "none"
+            var node = bounded.nodes.first { $0.token.pid == hit.pid && $0.token.objectID == hit.objectID }
+            if node != nil { match = "same-object" }
+            else if unplaced == nil, let liveFrame {
+                node = bounded.nodes.first { candidate in
+                    guard candidate.token.pid == hit.pid, candidate.frame == liveFrame else { return false }
+                    if case .string(let own)? = candidate.identifier, !own.isEmpty { return own == identifier }
+                    if case .string(let own)? = candidate.label, !own.isEmpty { return own == label }
+                    return false
+                }
+                if node != nil { match = "same-element" }
+            }
+            stage = "letterbox"
+            // Reported only: the point is the screen's either way.
+            let offset = (try? DirectAccessibilityAction(guardsFor: Self.operation, by: "identifier", text: "-", pid: nil)
+                .letterboxOffset(geometry: geometry, session: session, root: root)) ?? (dx: 0, dy: 0)
+            stage = "application/display-recheck"
+            let after = try session.application(pid: selected)
+            guard after.pid == root.pid, after.objectID == root.objectID else {
+                throw CommandFailure(.preconditionChanged, "application identity changed during the hit test", inputSent: .none)
+            }
+            guard try session.foregroundProcess(geometry).pid == foreground else {
+                throw CommandFailure(.preconditionChanged, "\(platform.selectionSubject) process changed during the hit test", inputSent: .none)
+            }
+            guard try display() == geometry else {
+                throw CommandFailure(.preconditionChanged, "display geometry changed during the hit test", inputSent: .none)
+            }
+            try Task.checkCancellation()
+            var element: [String: Any] = ["pid": Int(hit.pid), "handle": ElementHandle(pid: hit.pid, objectID: hit.objectID).description]
+            if let label { element["label"] = label }
+            if let identifier { element["identifier"] = identifier }
+            if let value = valueFields["53"].flatMap(AccessibilityArchiveValue.plainText) { element["value"] = value }
+            if let liveFrame { element["frame"] = ["x": liveFrame.x, "y": liveFrame.y, "width": liveFrame.width, "height": liveFrame.height] }
+            if let enabled = live["27"].flatMap(AccessibilityResponse.booleanResult) { element["enabled"] = enabled }
+            if let visible = live["32"].flatMap(AccessibilityResponse.booleanResult) { element["visible"] = visible }
+            if let node {
+                element["traits"] = node.traits ?? NSNull()
+                element["traitNames"] = node.traitNames ?? []
+                element["nodeId"] = node.id
+            } else {
+                element["traitNamesUnavailable"] = "Traits are read from a tree, and this element is not in the application's tree."
+            }
+            var result: [String: Any] = ["backend": platform.backend, "operation": Self.operation, "readOnly": true, "sent": false,
+                "device": device, platform.resolvedKey: resolved,
+                "application": ["pid": Int(selected), "selection": pid == nil ? platform.selection : "explicit-pid"],
+                "foregroundPid": Int(foreground), "point": ["x": point.x, "y": point.y], "normalized": ["x": x, "y": y],
+                "interface": ["x": bounds.x, "y": bounds.y, "width": bounds.width, "height": bounds.height, "orientation": geometry.orientation],
+                "coordinateSpace": "device-logical-points", "element": element,
+                "inApplicationTree": node != nil, "treeMatch": match, "answeredByApplicationProcess": hit.pid == selected,
+                "note": Self.note(inTree: node != nil, ownProcess: hit.pid == selected, unplaced: unplaced)]
+            if let truncation = bounded.truncation {
+                result["treeTruncated"] = true
+                result["treeNote"] = "The application's tree was larger than \(truncation.maxNodes) nodes and was read in part, so an element missing from it may be in the part left out."
+            }
+            if let unplaced { result["applicationWindow"] = ["placed": false, "reason": unplaced] }
+            if case .placed(let frame)? = window {
+                result["applicationWindow"] = ["placed": true, "frame": ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height]]
+            }
+            if offset.dx != 0 || offset.dy != 0 { result["letterboxOffset"] = ["dx": offset.dx, "dy": offset.dy] }
+            result["cleanup"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(DirectPhysicalAccessibility.Cleanup(session.close())))
+            return try ReceiptSeconds.data(result)
+        } catch {
+            let cleanup = DirectPhysicalAccessibility.Cleanup(session.close())
+            if error is CancellationError || Task.isCancelled { throw CancellationError() }
+            if let failure = error as? CommandFailure, failure.code == .usage { throw failure }
+            throw CommandFailure("\(platform.failurePrefix) hit failed: \(error). AX hit stage=\(stage). Nothing was sent. Subscription cleanup: \(cleanup.subscriptionStop); confirmed=\(cleanup.confirmed).", wrapping: error).noInputSent()
+        }
+    }
+
+    /// The answer in words: what a tap there would reach, as accessibility
+    /// models it.
+    static func note(inTree: Bool, ownProcess: Bool, unplaced: String?) -> String {
+        var note = inTree
+            ? "Accessibility's hit test at this point answers an element of the application's tree: a press of that element passes the hit guard here, and a tap here reaches what accessibility places at the point."
+            : ownProcess ? "Accessibility's hit test at this point answers an element of the application's process that its tree does not list."
+                : "Accessibility's hit test at this point answers an element of another process (a system overlay, the keyboard, a hosted page or another application), not of the application's tree."
+        note += " The hit test is the app's own accessibility answer and can be wrong: what is drawn there is what a real touch reaches, so compare with a screenshot when it matters."
+        if let unplaced {
+            note += " " + ApplicationWindow.unplacedText(unplaced) + ", so the point is a point of the screen while those frames are not, and no frame was compared."
+        }
+        return note
+    }
+}

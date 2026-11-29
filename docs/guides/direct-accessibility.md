@@ -181,6 +181,23 @@ Refused on an Apple TV, physical or simulated, which has no touch screen, and on
 
 The guards are the press's, faults included. On a simulator, over the probe's touch screen, each gesture arrived at the element's centre with its own shape; on the probe's panel over a map, an element accessibility misreads as hidden was refused, and the button under the panel that it misreads as visible passed, and the taps went to the panel drawn over it ([record](../verification/simulators.md#gestures-by-element-on-the-touch-probe-2026-11-30)). Look at a screenshot before acting by element in a screen built like that. Not yet run on a device.
 
+## What a tap would reach: `hit`
+
+```sh
+manzanero hit 0.5 0.8 --simulator <UUID>
+manzanero hit 0.5 0.8 --pid <pid> --device <UDID>
+```
+
+`hit <x> <y> [--pid <pid>]` (MCP `hit_test`) makes, read only, the hit test `press` relies on at one point and says what answers. The point is normalized to the current interface, as `tap` takes it, and turned into interface points by the display reading the press guards and touch use (the interface display, its orientation). The result gives:
+
+- `element`: the answering element's `label`, `identifier`, `value`, `frame`, `enabled`, `visible` (its live attributes), `handle` and `pid`, and `traits`, `traitNames` and the tree's `nodeId` when it is in the application's tree (traits are read from a tree; otherwise `traitNamesUnavailable` says so). A `handle` can be passed to `press --handle` or a gesture by element.
+- `inApplicationTree` and `treeMatch`: whether the element is in the tree of the foreground application, or of `--pid`'s, as the same object (`same-object`) or as another object with its frame and its identifier, or its label without one, in the same process (`same-element`: a plain table row is answered that way, as the press guard accepts it), or `none`. `answeredByApplicationProcess` says whether it is that application's process at all: a system overlay, the keyboard, a hosted web page or another application is not.
+- `application` (`pid`, `selection`), `foregroundPid`, `point` in interface points, `normalized`, `interface`, and a `note` in words. `treeTruncated` when the application's tree was larger than 2048 nodes and read in part.
+
+The hit test is the app's own accessibility answer, so `hit` is wrong where accessibility is: over the probe's panel over a map it names the map at the panel's rows and the covered button under the panel, where a real touch reaches the panel ([record](../verification/simulators.md#hit-on-the-probes-sheet-screens-2026-11-30)); [above](#when-accessibility-says-not-visible) says why. It tells where a press by element will be refused or pass, and which element a tap at a point would be taken to reach; what is drawn there is what a touch reaches, so compare with a screenshot when it matters.
+
+It sends no input: an observation, with no lease, no quarantine and no handoff pause, and a `batch` step; the application, the foreground process and the display are read again afterwards and a change fails the command. Refused as a usage error on an Apple TV, physical or simulated: it has no pointer, and its hit test can answer the system process, which is why a press there makes none. On a physical iPad an application in a window whose place is not read is reported in `applicationWindow` (`placed: false` and the reason) and no frame is compared, since the point is the screen's and the window's frames are not ([applications in windows](#applications-in-windows)); a letterboxed window's offset is reported as `letterboxOffset`. Run on an iPhone simulator; not yet on a device.
+
 ## Current native scroll-to-visible
 
 ```sh

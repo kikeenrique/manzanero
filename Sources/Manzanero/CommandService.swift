@@ -850,6 +850,12 @@ actor CommandService {
                     return try json(AccessibilityWait(native).plan(identityArguments: identity.arguments))
                 }
                 if native.operation == DirectPhysicalWake.operation { return try json(DirectPhysicalWake.plan(native)) }
+                if native.operation == HitTest.operation {
+                    var plan = HitTest.plan(try HitTest(native.operands), backend: "coredevice-direct")
+                    plan["identityArguments"] = identity.arguments
+                    plan["execution"] = HitTest.execution + " The foreground application is the display-centre process; the device's details are read first and an Apple TV is refused before any connection."
+                    return try json(plan)
+                }
                 if native.operation == "tree" {
                     let tree = try TreeBound.parse(native.operands, subject: "Direct physical")
                     return try json(["backend": "coredevice-direct", "operation": "tree", "pid": tree.pid.map { Int($0) as Any } ?? NSNull(),
@@ -971,6 +977,11 @@ actor CommandService {
                 // A wait suspends between polls, so other calls to this
                 // service can run then; each poll's requests still block it.
                 return try AccessibilityWait.output(await DirectPhysicalAccessibility.executeNativeRSD(native, query: query))
+            }
+            if native.operation == HitTest.operation {
+                // An Apple TV has no pointer: refused before any connection.
+                if AppleTVRemote.deviceType(try query(identity)) == "appleTV" { throw CommandFailure.usage(HitTest.focusRefusal) }
+                return try await CommandOutput(data: DirectPhysicalAccessibility.executeNativeRSD(native, query: query))
             }
             if (["tree"] + DirectAccessibilityAction.operations + DirectAccessibilitySetValue.operations).contains(native.operation) {
                 // A press on an Apple TV goes by the tool's own tunnel, then
@@ -1252,7 +1263,7 @@ actor CommandService {
     }
 
     /// Native AX reads: no device lease, and not paused by a pending handoff.
-    static let nativeObservations = ["tree"] + AccessibilityWait.operations
+    static let nativeObservations = ["tree", HitTest.operation] + AccessibilityWait.operations
 
     /// Device operations that only read: not paused by a pending handoff.
     static let observationOperations = ["readiness", BatteryCommand.operation, StorageCommand.operation, BatteryDiagnosticsCommand.operation, WebPagesCommand.operation, WebReadCommand.operation, "details", "apps", "processes", "screen", "screenshot", "files", "pull", "reports", "report", ProfileCommand.listOperation, "clipboard", DeviceSettings.readOperation, DeviceSettings.biometricsReadOperation]
