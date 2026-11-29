@@ -140,7 +140,8 @@ struct FillCommand: Sendable, Equatable {
             return ["valueMatches": false, "readBack": "masked", "maskedLengthMatches": false, "readBackCharacters": value.count, "handle": handle]
         }
         var result: [String: Any] = ["valueMatches": value == text, "handle": handle]
-        if value != text { result["readBackValue"] = value }
+        // Text from --text-file may be a password: its read-back is never echoed.
+        if value != text, !TextInput.concealing { result["readBackValue"] = value }
         return result
     }
 

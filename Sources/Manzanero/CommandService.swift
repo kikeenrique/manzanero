@@ -98,8 +98,10 @@ actor CommandService {
         // A dry run asked for by the caller is parsed as one, so a
         // simulator's name is not looked up.
         let invocation = try CLI.invocation(arguments, dryRun: dryRun)
-        return invocation.annotate(try await execute(invocation.request, dryRun: dryRun || invocation.dryRun, allowInteractive: allowInteractive,
-                                                     handoffConfirmation: handoffConfirmation))
+        return invocation.annotate(try await TextInput.$concealed.withValue(invocation.concealsText) {
+            try await execute(invocation.request, dryRun: dryRun || invocation.dryRun, allowInteractive: allowInteractive,
+                              handoffConfirmation: handoffConfirmation)
+        })
     }
 
     func execute(_ request: CommandRequest, dryRun: Bool = false, allowInteractive: Bool = false,

@@ -270,13 +270,14 @@ extension ManzaneroCLI {
                 help: ArgumentHelp("The device's keyboard type: ansi, iso or jis (default iso). It matters only in layouts whose tables differ by type.",
                                    valueName: "type"),
                 completion: .list(KeyboardLayout.KeyboardType.names)) var keyboardType: String?
-        @Argument(help: "The text; put -- before text that begins with '-'.") var text: String
+        @Argument(help: "The text; put -- before text that begins with '-'. Or --text-file.") var text: String?
+        @Option(name: .customLong("text-file"), help: ArgumentHelp("Read the text from this file instead of the argument; - reads standard input. One trailing line ending is dropped. Keeps a password off the command line, and the text out of messages and read-backs.", valueName: "path")) var textFile: String?
         /// The explicit option wins over the environment; MCP passes no environment.
         func request(environment: [String: String]) throws -> CommandRequest {
             let fallback = environment[KeyboardLayout.environmentVariable].flatMap { $0.isEmpty ? nil : $0 } ?? KeyboardLayout.defaultName
-            return try .input(target.resolve(environment), "type", [text, layout ?? fallback] + typeOperand)
+            return try .input(target.resolve(environment), "type", [TextInput.resolve(text, file: textFile), layout ?? fallback] + typeOperand)
         }
-        func request(_ target: Target) throws -> CommandRequest { try .input(target, "type", [text, layout ?? KeyboardLayout.defaultName] + typeOperand) }
+        func request(_ target: Target) throws -> CommandRequest { try .input(target, "type", [TextInput.resolve(text, file: textFile), layout ?? KeyboardLayout.defaultName] + typeOperand) }
         /// The keyboard type, only when one is given: without it the operands are as they always were.
         private var typeOperand: [String] { keyboardType.map { [$0] } ?? [] }
     }
@@ -431,9 +432,10 @@ extension ManzaneroCLI {
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @OptionGroup var selector: SelectorOptions
-        @Argument(help: "The new value, 1...65536 UTF-8 bytes without NUL.") var text: String
+        @Argument(help: "The new value, 1...65536 UTF-8 bytes without NUL. Or --text-file.") var text: String?
+        @Option(name: .customLong("text-file"), help: ArgumentHelp("Read the text from this file instead of the argument; - reads standard input. One trailing line ending is dropped. Keeps a password off the command line, and the text out of messages and read-backs.", valueName: "path")) var textFile: String?
         func request(_ target: Target) throws -> CommandRequest {
-            try .input(target, selector.operation("set-value"), selector.operands + [text] + selector.trailingOperands)
+            try .input(target, selector.operation("set-value"), selector.operands + [TextInput.resolve(text, file: textFile)] + selector.trailingOperands)
         }
     }
 
@@ -459,9 +461,10 @@ extension ManzaneroCLI {
         @Option(name: .customLong("keyboard-type"),
                 help: ArgumentHelp("With --keys: the device's keyboard type, ansi, iso or jis (default iso); see type.", valueName: "type"),
                 completion: .list(KeyboardLayout.KeyboardType.names)) var keyboardType: String?
-        @Argument(help: "The text, 1...65536 UTF-8 bytes without NUL (1...512 characters with --keys); put -- before text that begins with '-'.") var text: String
+        @Argument(help: "The text, 1...65536 UTF-8 bytes without NUL (1...512 characters with --keys); put -- before text that begins with '-'. Or --text-file.") var text: String?
+        @Option(name: .customLong("text-file"), help: ArgumentHelp("Read the text from this file instead of the argument; - reads standard input. One trailing line ending is dropped. Keeps a password off the command line, and the text out of messages and read-backs.", valueName: "path")) var textFile: String?
         func request(_ target: Target) throws -> CommandRequest {
-            .fill(try FillCommand(target, selector: selector, text: text, keys: keys, layout: layout, keyboardType: keyboardType))
+            .fill(try FillCommand(target, selector: selector, text: TextInput.resolve(text, file: textFile), keys: keys, layout: layout, keyboardType: keyboardType))
         }
     }
 

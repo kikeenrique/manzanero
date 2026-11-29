@@ -67,10 +67,13 @@ manzanero press --id login.button
 manzanero press --label "Continue"
 manzanero fill --id email.field "ana@example.com"     # press, empty, enter, read back
 manzanero set-value --id notes.field "any Unicode text"
+manzanero fill --id password.field --text-file secret.txt   # text from a file (- for stdin), never echoed
 manzanero scroll --id settings.privacy                 # bring into view; --search for long lists
 manzanero slider --id volume.slider 70                 # compares the slider's own, possibly rounded, value
 manzanero wait --label "Welcome" --timeout 15          # read-only; exits 124 on timeout
 ```
+
+For a password or other secret, give `type`, `set-value` and `fill` the text with `--text-file <path>` (or `-` to read standard input, for example piped from `security find-generic-password -w`) rather than as an argument, which the process list and the transcript show; over MCP use the `text_file` field. Text from a file is not echoed in refusals or read-backs.
 
 Select by `--id` (accessibility identifier, the most stable), `--label`, `--with-value`, or `--handle` (a node's `handle` from a tree, which names that exact element). Matching is exact; `--match contains` or `--match regex` loosens it, and `--index <n>` picks among several matches.
 

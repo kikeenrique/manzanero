@@ -344,8 +344,9 @@ struct KeyboardLayout: Sendable {
     private func refusal(_ character: Character, position: Int) -> CommandFailure {
         let scalars = character.unicodeScalars.map { String(format: "U+%04X", $0.value) }.joined(separator: " ")
         let shown = character.unicodeScalars.contains { $0.properties.generalCategory == .control || $0.properties.isWhitespace } ? "" : "'\(character)' "
+        let named = TextInput.concealing ? "a character" : "\(shown)(\(scalars))"
         let type = keyboardType == .default ? "" : " under the \(keyboardType.title) keyboard type"
-        return .usage("The \(source.name) keyboard layout\(type) cannot type \(shown)(\(scalars)), character \(position) of the text: only characters that layout produces with Shift, Option or one dead key can be typed. For other text use set-value with --id or --label, which replaces a named element's whole value without the keyboard. No input sent.")
+        return .usage("The \(source.name) keyboard layout\(type) cannot type \(named), character \(position) of the text: only characters that layout produces with Shift, Option or one dead key can be typed. For other text use set-value with --id or --label, which replaces a named element's whole value without the keyboard. No input sent.")
     }
 
     /// The timed HID schedule: Shift and Option bracket each key, every key is

@@ -36,7 +36,7 @@ enum WatchKeyboard {
             let plain = character.isASCII && (character.isLetter || character.isNumber)
             guard plain || character == " " || numbersPage.contains(character) || symbolsPage.contains(character) else {
                 let marks = String(numbersPage.union(symbolsPage).filter { !$0.isNumber }.sorted())
-                throw CommandFailure.unsupported("An Apple Watch is typed on through its on-screen keyboard, which this tool drives for ASCII letters, digits, space and \(marks); '\(character)' (character \(offset + 1)) is not one of them (accented letters and emoji are not typed). No input sent.")
+                throw CommandFailure.unsupported("An Apple Watch is typed on through its on-screen keyboard, which this tool drives for ASCII letters, digits, space and \(marks); \(TextInput.concealing ? "the character" : "'\(character)'") (character \(offset + 1)) is not one of them (accented letters and emoji are not typed). No input sent.")
             }
         }
     }
@@ -222,7 +222,7 @@ enum WatchKeyboard {
         if let key = keys[wanted] { return (key, true) }
         guard switches < 3, let name = switchKey(for: character, showing: Set(keys.keys)), let key = keys[name] else {
             throw CommandFailure(.targetUnresolved,
-                "The watch keyboard shows no key for '\(character)' (character \(offset + 1)). \(taps == 0 ? "No input sent." : "\(taps) key(s) were tapped before it: inspect the field before retrying.")",
+                "The watch keyboard shows no key for \(TextInput.concealing ? "the character" : "'\(character)'") (character \(offset + 1)). \(taps == 0 ? "No input sent." : "\(taps) key(s) were tapped before it: inspect the field before retrying.")",
                 inputSent: taps == 0 ? .none : .possible)
         }
         return (key, false)

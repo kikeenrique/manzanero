@@ -82,6 +82,20 @@ Tab may move focus; LF generates Return and can submit a form. Choose a non-sens
 
 The software keyboard does not need to be on screen for typing to arrive, and it can be kept away while text is entered: `settings --hardware-keyboard on` makes iOS count a hardware keyboard as attached, on a device only while a command or a `batch` holds it ([device settings](device-settings.md#a-hardware-keyboard-on-a-device)). An app then lays itself out as if no keyboard were on screen.
 
+## Passwords and other secret text
+
+`type`, `set-value` and `fill` take their text as an argument or from a file: `--text-file <path>`, or `--text-file -` for standard input (MCP: `text_file` on `type_text`, `set_element_value` and `fill_element`, a path on the server's Mac, relative to its working directory). The text is then not on the command line, where the process list, shell history and an agent's transcript show it:
+
+```sh
+security find-generic-password -w -s <service> | manzanero type --text-file - --device <UDID>
+manzanero fill --id password.field --text-file secret.txt --device <UDID>
+```
+
+- One trailing line ending (LF or CRLF) is dropped, since `echo` and `security … -w` add one and it would otherwise be typed as Return; a second one stays. The file must be UTF-8 and hold at most 1 MiB; each command's own limit still applies.
+- Standard input is read only by a command run on its own: a `batch` step and an MCP call (whose standard input is the protocol) are refused and must name a file.
+- Text from a file is concealed: a refusal names the character it cannot type by position only ("cannot type a character, character 3"), and `fill` does not echo what a mismatching field reads (`readBackValue`). A secure field reads back as one bullet per character and is compared by length, whatever the source. Plans and receipts give counts, never the text, for either source.
+- This keeps the text off the command line, not off the device: `tree` shows a field's value as the app reports it, which for a secure field is bullets.
+
 ## Scheduling and cleanup
 
 The complete string is validated before device access. Each character maps to one or two Keyboard/Keypad HID usages; Left Shift and Left Option bracket a key that needs them, and every key is released before the next. A dead-key character is two such strokes.

@@ -7,7 +7,7 @@ var errorFormat = ErrorFormat.text
 do {
     errorFormat = try ErrorFormat.scan(arguments, environment: environment)
     let invocation: CLIInvocation
-    switch try CLI.parse(arguments, environment: environment) {
+    switch try CLI.parse(arguments, environment: environment, standardInput: true) {
     case .output(let text):
         print(text)
         exit(0)
@@ -23,12 +23,14 @@ do {
     errorFormat = try ErrorFormat.select(invocation.errorFormat, environment: environment)
     let request = invocation.request
     var result: CommandOutput
-    if !invocation.dryRun, let context = request.signalContext {
-        result = try await CLIInputSignals.run(context: context) {
-            try await CommandService().execute(request, allowInteractive: true)
+    result = try await TextInput.$concealed.withValue(invocation.concealsText) {
+        if !invocation.dryRun, let context = request.signalContext {
+            try await CLIInputSignals.run(context: context) {
+                try await CommandService().execute(request, allowInteractive: true)
+            }
+        } else {
+            try await CommandService().execute(request, dryRun: invocation.dryRun, allowInteractive: true)
         }
-    } else {
-        result = try await CommandService().execute(request, dryRun: invocation.dryRun, allowInteractive: true)
     }
     result = invocation.annotate(result)
     if result.data.isEmpty, result.exitCode != 0 { exit(result.exitCode) }

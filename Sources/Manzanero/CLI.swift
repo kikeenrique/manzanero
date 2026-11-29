@@ -19,7 +19,9 @@ enum CLI {
     }
 
     /// `dryRun` adds to a parsed `--dry-run` (MCP callers that plan).
-    static func parse(_ arguments: [String], environment: [String: String], dryRun forced: Bool = false) throws -> Parsed {
+    /// `standardInput`: whether `--text-file -` may read this process's
+    /// standard input (`main.swift` only; never a batch step or an MCP call).
+    static func parse(_ arguments: [String], environment: [String: String], dryRun forced: Bool = false, standardInput: Bool = false) throws -> Parsed {
         var command: any ParsableCommand
         do {
             command = try ManzaneroCLI.parseAsRoot(arguments)
@@ -40,10 +42,16 @@ enum CLI {
         // is built (`SimulatorTarget`), except in a dry run, which looks
         // nothing up and plans with the name.
         let dryRun = operation.common.dryRun || forced
-        let request = try SimulatorTarget.$planning.withValue(dryRun) { try operation.request(environment: environment) }
+        // A batch's steps are parsed while it is built, into the same usage.
+        let usage = TextInput.usage ?? TextInput.Usage()
+        let request = try TextInput.$usage.withValue(usage) {
+            try TextInput.$standardInputAllowed.withValue(standardInput) {
+                try SimulatorTarget.$planning.withValue(dryRun) { try operation.request(environment: environment) }
+            }
+        }
         let given = (operation as? any TargetedCommand)?.target.simulatorValue(environment)
         return .run(CLIInvocation(request: request, dryRun: dryRun, errorFormat: operation.common.errorFormat,
-                                  simulatorName: given.flatMap { SimulatorTarget.isName($0) ? $0 : nil }))
+                                  simulatorName: given.flatMap { SimulatorTarget.isName($0) ? $0 : nil }, concealsText: usage.fromFile))
     }
 
     /// An MCP tool's argument array, parsed exactly as the CLI parses it.
@@ -82,6 +90,8 @@ struct CLIInvocation: Sendable, Equatable {
     /// The simulator's name when the target was given by name; the request
     /// carries its UUID (or, in a dry run, `SimulatorTarget.placeholder`).
     var simulatorName: String? = nil
+    /// Text came from `--text-file`: run it under `TextInput.concealed`.
+    var concealsText = false
 
     /// The output as the caller sees it: with a simulator given by name, a
     /// JSON object result says so in `simulatorName`, and a dry run's plan
