@@ -112,7 +112,7 @@ else
   # minutes late, codesign fails with "timestamps differ by N seconds" (seen
   # on 2026-11-29, 378 s) and retry signs again.
   echo "Signing with the Developer ID: the keychain may ask for the password now." >&2
-  { /usr/bin/afplay /System/Library/Sounds/Glass.aiff >/dev/null 2>&1 & } 2>/dev/null || printf '\a' >&2
+  { /usr/bin/afplay /System/Library/Sounds/Submarine.aiff >/dev/null 2>&1 & } 2>/dev/null || printf '\a' >&2
   for runtime in "$payload/lib/"*.dylib; do
     [ -f "$runtime" ] || continue
     retry codesign --force --timestamp --sign "$identity" "$runtime" || stopped "Signing failed (the timestamp needs Apple's server)."
