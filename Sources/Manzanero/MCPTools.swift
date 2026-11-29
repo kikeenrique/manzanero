@@ -330,7 +330,7 @@ enum MCPTools {
         .init(name: "read_clipboard", description: "Read the text on a device's or booted simulator's clipboard through devicectl; read-only. Returns text (the first item, at most 1 MiB), contentType and bytes, or empty true.", fields: [platform, device], readOnly: true) {
             $0.command(["clipboard"])
         },
-        .init(name: "app_data", description: "Physical app-container listing or raw pull/push. Remote paths are relative; '.' means root. Listing is nonrecursive. Copies may overwrite selected destinations; app access is permission-dependent. Not .xcappdata export/replacement.", fields: [device, .init(name: "operation", choices: ["files", "pull", "push"]), .init(name: "bundle_id"), .init(name: "remote_path"), .init(name: "local_path", required: false)]) {
+        .init(name: "app_data", description: "Physical app-container listing or raw pull/push. Remote paths are relative; '.' means root. Listing is nonrecursive. pull and push copy a file or a whole directory with everything under it; pull of '.' saves the whole container as a folder. Copies may overwrite selected destinations and nothing can be deleted; app access is permission-dependent.", fields: [device, .init(name: "operation", choices: ["files", "pull", "push"]), .init(name: "bundle_id"), .init(name: "remote_path"), .init(name: "local_path", required: false)]) {
             let op = $0.text("operation")
             let paths = op == "files" ? [$0.text("remote_path")] : (op == "pull" ? [$0.text("remote_path"), $0.text("local_path")] : [$0.text("local_path"), $0.text("remote_path")])
             return $0.command(["files", op == "files" ? "list" : op], platform: "physical", operands: [$0.text("bundle_id")] + paths)

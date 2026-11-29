@@ -823,7 +823,7 @@ extension ManzaneroCLI {
 
     struct Files: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "files", abstract: "List or copy files in an app's data container (physical devices).",
-            discussion: "Remote paths are relative to the container; '.' is its root. Copies may overwrite the destination.",
+            discussion: "Remote paths are relative to the container; '.' is its root. pull and push copy a file or a whole directory with everything under it: files pull <bundle-id> . <directory> saves the whole container (Documents, Library, SystemData, tmp) as a folder. Copies may overwrite the destination, and nothing in a container can be deleted from here.",
             subcommands: [List.self, Pull.self, Push.self])
 
         struct List: TargetedCommand {
@@ -836,7 +836,7 @@ extension ManzaneroCLI {
         }
 
         struct Pull: TargetedCommand {
-            static let configuration = CommandConfiguration(commandName: "pull", abstract: "Copy a file from the container to the Mac.")
+            static let configuration = CommandConfiguration(commandName: "pull", abstract: "Copy a file or a directory from the container to the Mac.")
             @OptionGroup var target: TargetOptions
             @OptionGroup var common: CommonOptions
             @Argument(help: "Bundle identifier.") var bundleID: String
@@ -848,7 +848,7 @@ extension ManzaneroCLI {
         }
 
         struct Push: TargetedCommand {
-            static let configuration = CommandConfiguration(commandName: "push", abstract: "Copy a file from the Mac into the container.")
+            static let configuration = CommandConfiguration(commandName: "push", abstract: "Copy a file or a directory from the Mac into the container.")
             @OptionGroup var target: TargetOptions
             @OptionGroup var common: CommonOptions
             @Argument(help: "Bundle identifier.") var bundleID: String
