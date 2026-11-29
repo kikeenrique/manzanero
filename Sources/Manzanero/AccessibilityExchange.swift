@@ -48,6 +48,28 @@ enum ApplicationWindow: Equatable, Sendable {
     case placed(AccessibilitySnapshot.Frame)
     case unplaced(String)
 
+    /// Why a physical iPad's window is unplaced.
+    static let deviceReason = "a device's window places are not read"
+
+    /// A physical iPad's application in a window, told from the
+    /// application's own tree and nothing outside it: its root is not the
+    /// display's size (either way round, since a root can report its sides
+    /// unrotated). On the iPad mini (2026-11-28) a windowed probe's root was
+    /// 486 x 395 on a 1133 x 744 display and its frames were the window's
+    /// own, while the window was at (369, 84): a hit test, a tap or a drag
+    /// at such a frame is at another point of the screen. Nil for a root
+    /// that fills the display, for a tree rooted at another process's
+    /// element (a hosted web page, whose root is the web view's frame), and
+    /// wherever `windowedApps` is not set.
+    static func unnoticed(root: AccessibilitySnapshot.Node?, display: AccessibilityDisplay) -> ApplicationWindow? {
+        guard display.windowedApps, let root, root.externalProcessReference != true,
+              let frame = root.frame, frame.width > 0, frame.height > 0 else { return nil }
+        let bounds = display.bounds
+        guard abs(min(frame.width, frame.height) - min(bounds.width, bounds.height)) > 0.5
+                || abs(max(frame.width, frame.height) - max(bounds.width, bounds.height)) > 0.5 else { return nil }
+        return .unplaced(deviceReason)
+    }
+
     /// The opening every refusal on an unplaced window shares: a refused
     /// hit test, `slider` and `press --tap-if-hidden` each add what follows
     /// from it for them.

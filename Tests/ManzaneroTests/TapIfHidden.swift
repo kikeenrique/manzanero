@@ -205,6 +205,67 @@ struct TapIfHiddenTests {
         #expect(letterboxed.hits.contains { $0.x == 356 && $0.y == 125 })
     }
 
+    /// A physical iPad's application in a window is told from its own root
+    /// and refused before any hit test, tap point or action; the same root
+    /// on a phone is the letterbox it was, and a root the display's size,
+    /// either way round, is no window.
+    @Test func aPhysicalIPadsWindowedApplicationIsRefusedBeforeAnyHitOrInput() throws {
+        func iPad(_ orientation: String = "rot90") throws -> AccessibilityDisplay {
+            var display = try AccessibilityDisplay(AccessibilityDisplayTests.data(orientation: orientation))
+            display.windowedApps = true
+            return display
+        }
+        func session(_ window: (Double, Double)?) -> Session {
+            let session = Session()
+            session.frame = (x: 100, y: 100, width: 100, height: 50)
+            session.window = window.map { (width: $0.0, height: $0.1) }
+            return session
+        }
+        // A window, with the root's sides the other way round from the
+        // window's as the iPad mini's were: the tap's locate step.
+        let windowed = session((400, 300))
+        let locate = #expect(throws: CommandFailure.self) { try Self.locate().execute(session: windowed, display: { try iPad() }) }
+        #expect(locate?.code == .targetUnresolved && locate?.description.contains("a device's window places are not read") == true)
+        #expect(locate?.description.contains("Nothing was sent") == true && windowed.hits.isEmpty && windowed.actions == 0)
+        // A plain press: refused before the hit it relies on, nothing pressed.
+        let pressed = session((400, 300))
+        pressed.visible = true
+        pressed.covered = false
+        let press = try DirectAccessibilityAction(CoreDeviceInput(device: "fixture", operation: "press-id", operands: ["fixture.control"]))
+        let refused = #expect(throws: CommandFailure.self) { try press.execute(session: pressed, display: { try iPad() }) }
+        #expect(refused?.code == .targetUnresolved && refused?.description.contains("Make the application full screen first") == true)
+        #expect(pressed.actions == 0 && !pressed.hits.contains { $0.x == 150 && $0.y == 125 } && !pressed.hits.contains { $0.x > 300 })
+        // Full screen, the root reported either way round: pressed as ever,
+        // at the frame's own centre, with no letterbox guessed.
+        for root in [(812.0, 375.0), (375.0, 812.0)] {
+            let full = session(root)
+            full.visible = true
+            full.covered = false
+            _ = try press.execute(session: full, display: { try iPad() })
+            #expect(full.actions == 1 && full.hits.contains { $0.x == 150 && $0.y == 125 })
+        }
+        // The same smaller root on a phone in landscape stays a letterbox.
+        let letterboxed = session((400, 375))
+        let moved = try Self.run(letterboxed, orientation: "rot90")
+        #expect((moved["letterboxOffset"] as? [String: Any])?["dx"] as? Double == 206)
+        // The rule itself: an application's root only, and only where set.
+        let display = try iPad()
+        var root = try #require(try AccessibilitySnapshot.normalize(windowed.snapshot(windowed.application(pid: 42)), root: windowed.application(pid: 42)).first)
+        #expect(ApplicationWindow.unnoticed(root: root, display: display) == .unplaced(ApplicationWindow.deviceReason))
+        #expect(ApplicationWindow.unnoticed(root: root, display: try AccessibilityDisplay(AccessibilityDisplayTests.data(orientation: "rot90"))) == nil)
+        root.externalProcessReference = true
+        #expect(ApplicationWindow.unnoticed(root: root, display: display) == nil)
+        // A tree says so, under the key a simulator's tree uses and that
+        // `slider` refuses by; a full-screen application's tree has none.
+        func tree(_ session: Session) throws -> [String: Any] {
+            let bytes = try DirectPhysicalAccessibility.capture(device: "fixture", resolved: UUID().uuidString, pid: 42, session: session, display: { try iPad() })
+            return try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        }
+        let marked = try #require((try tree(session((400, 300)))["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect(marked["placed"] as? Bool == false && marked["reason"] as? String == ApplicationWindow.deviceReason)
+        #expect(try tree(session((375, 812)))["applicationWindows"] == nil)
+    }
+
     // MARK: The command
 
     final class Script: @unchecked Sendable {

@@ -17,6 +17,12 @@ struct AccessibilityDisplay: Equatable, Encodable {
     /// "rot0", "rot90", "rot180" or "rot270": the interface's turn from the
     /// display's native portrait.
     let orientation: String
+    /// A physical iPad: an application may run there in a window smaller
+    /// than the display (Windowed Apps, Stage Manager), with frames in the
+    /// window's own coordinates, and the device route does not read where
+    /// the window is (`ApplicationWindow.unnoticed`). Not printed; an iPad
+    /// simulator's session places its windows itself and leaves this false.
+    var windowedApps = false
     /// The same turn in degrees. Not printed.
     var rotation = 0
     /// The display ID hit tests carry: 0 for the primary display, else the

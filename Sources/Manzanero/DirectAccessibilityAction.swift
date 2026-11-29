@@ -552,6 +552,14 @@ struct DirectAccessibilityAction {
         // An Apple TV has no pointer: activation goes to the element, not to
         // a point, and the hit test there can answer the system process.
         if geometry.focusDriven { return }
+        // A physical iPad's application in a window: the frame's centre is
+        // a point of the window, so a hit test there asks about another
+        // point of the screen and says nothing of the element. Refused
+        // before the hit, which on the iPad mini answered another element.
+        if case .unplaced(let reason)? = try deviceWindow(geometry: geometry, session: session, root: root) {
+            throw failure(ApplicationWindow.unplacedText(reason) + ", so a hit test at the centre of the element's frame asks about another point of the screen. "
+                + "Make the application full screen first", .targetUnresolved)
+        }
         let offset = try letterboxOffset(geometry: geometry, session: session, root: root)
         let hit = try session.hit(x: x + offset.dx, y: y + offset.dy)
         guard try sameIdentity(hit, target.token) || sameElement(hit, as: target, frame: frame, session: session) else {
@@ -568,6 +576,16 @@ struct DirectAccessibilityAction {
             throw failure("target centre is outside the primary display", .targetUnresolved)
         }
         return (x, y)
+    }
+
+    /// A physical iPad's application found in a window by its own root
+    /// (`ApplicationWindow.unnoticed`); nil on every other route, and for a
+    /// session that reads window places itself (an iPad simulator's).
+    func deviceWindow(geometry: AccessibilityDisplay, session: any AccessibilityExchange,
+                      root: AccessibilityRequest.Token?) throws -> ApplicationWindow? {
+        guard geometry.windowedApps, let root, session.window(pid: root.pid) == nil else { return nil }
+        return ApplicationWindow.unnoticed(root: try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, maxNodes: 1, truncating: true).nodes.first,
+                                           display: geometry)
     }
 
     /// How far a letterboxed application's window is moved inside the
@@ -591,8 +609,12 @@ struct DirectAccessibilityAction {
         // An application the session found in a window of an iPad's
         // (`window(pid:)`) is never taken as letterboxed: its frames are
         // already on the screen, or its place is unknown and not guessed.
+        // Nor is any application of a physical iPad's (`windowedApps`): a
+        // smaller root there is a window, which is not centred (the iPad
+        // mini's was at (369, 84) where this would have put it at
+        // (323.5, 174.5), 2026-11-28).
         var offset = (dx: 0.0, dy: 0.0)
-        if bounds.width > bounds.height, let root,
+        if bounds.width > bounds.height, !geometry.windowedApps, let root,
            let window = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root).first?.frame,
            session.window(pid: root.pid) == nil,
            window.x == 0, window.y == 0, window.width > 0, window.height > 0,
@@ -622,7 +644,7 @@ struct DirectAccessibilityAction {
         // window, not of the screen, and a tap there would land elsewhere.
         // A press refuses at its hit test; the tap, which makes none, is
         // refused here, before the hit that is read and not relied on.
-        if case .unplaced(let reason)? = session.window(pid: root.pid) {
+        if case .unplaced(let reason)? = try session.window(pid: root.pid) ?? deviceWindow(geometry: geometry, session: session, root: root) {
             throw failure(ApplicationWindow.unplacedText(reason) + ", so the centre of the element's frame is another point of the screen "
                 + "and a tap there would land elsewhere. Nothing was sent", .targetUnresolved)
         }

@@ -198,7 +198,11 @@ enum DirectPhysicalAccessibility {
             let session = AccessibilitySession(transport: transport, limits: wait?.sessionLimits ?? action?.sessionLimits ?? .standard)
             let display = {
                     try Task.checkCancellation()
-                    return try AccessibilityDisplay(query(AccessibilityDisplay.plan(device: identity.uuid)))
+                    var display = try AccessibilityDisplay(query(AccessibilityDisplay.plan(device: identity.uuid)))
+                    // An iPad's application may be in a window, which this
+                    // route does not place (`ApplicationWindow.unnoticed`).
+                    display.windowedApps = AppleTVRemote.deviceType(details) == "iPad"
+                    return display
                 }
             let bytes: Data
             if let action {
@@ -386,7 +390,9 @@ enum DirectPhysicalAccessibility {
             try Task.checkCancellation()
             return try JSONEncoder().encode(Observation(platform: platform, device: device, resolvedCoreDeviceUUID: resolved,
                 application: Application(pid: selectedPID, selection: selection),
-                display: reportedDisplay, displayUnavailable: displayUnavailable, nodes: nodes, maxNodes: maxNodes,
+                display: reportedDisplay, displayUnavailable: displayUnavailable,
+                window: reportedDisplay.flatMap { ApplicationWindow.unnoticed(root: nodes.first, display: $0) },
+                nodes: nodes, maxNodes: maxNodes,
                 truncation: bounded.truncation, cleanup: cleanup))
         } catch {
             let cleanup = Cleanup(session.close())
@@ -471,6 +477,11 @@ enum DirectPhysicalAccessibility {
         let display: AccessibilityDisplay?
         /// A `--pid` tree's display read that failed: why. Nil otherwise.
         let displayUnavailable: String?
+        /// A physical iPad's application found in a window, whose place the
+        /// device route does not read (`ApplicationWindow.unnoticed`); nil
+        /// otherwise. Written as `applicationWindows`, the key a simulator's
+        /// tree uses, so `slider`'s refusal reads both.
+        let window: ApplicationWindow?
         var deviceAPIVersion: Int? { platform.deviceAPIVersion }
         let snapshotId = UUID().uuidString
         let nodes: [AccessibilitySnapshot.Node]
@@ -511,6 +522,13 @@ enum DirectPhysicalAccessibility {
             try container.encode(application, forKey: Key("application"))
             try container.encodeIfPresent(display, forKey: Key("display"))
             try container.encodeIfPresent(displayUnavailable, forKey: Key("displayUnavailable"))
+            if case .unplaced(let reason)? = window {
+                var windows = container.nestedContainer(keyedBy: Key.self, forKey: Key("applicationWindows"))
+                var entry = windows.nestedContainer(keyedBy: Key.self, forKey: Key(String(application.pid)))
+                try entry.encode(false, forKey: Key("placed"))
+                try entry.encode(reason, forKey: Key("reason"))
+                try entry.encode("The application is in a window whose place on the screen was not read: its elements' frames are in the window's own coordinates, not on the screen. press, set-value, scroll, slider and press --tap-if-hidden are refused there before any input; make the application full screen first.", forKey: Key("note"))
+            }
             try container.encodeIfPresent(deviceAPIVersion, forKey: Key("deviceAPIVersion"))
             try container.encode(snapshotId, forKey: Key("snapshotId"))
             try container.encode(nodes, forKey: Key("nodes"))
