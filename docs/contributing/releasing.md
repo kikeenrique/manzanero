@@ -24,7 +24,7 @@ The package task builds for arm64 with a C macro prefix map that keeps the check
 
 Swift 6.4+ is needed by the resolved graph. Apple’s `swift-stdlib-tool` bundles compatibility libraries when needed; the verified optimized beta needed none. Homebrew preserves payload layout in libexec and symlinks the executable into bin.
 
-Applicable package/transitive notices and Package.resolved are included. No Apple device framework or non-Apple device helper is bundled. The package task signs ad hoc; the Developer ID signature and notarization are added on the human owner's Mac before a release is published ([notarization](#notarization)).
+Applicable package/transitive notices and Package.resolved are included, with the tester guide (`beta-testing.md`) and the agents' skill (`skills/manzanero/SKILL.md`, which `test:package` compares with the repository's). No Apple device framework or non-Apple device helper is bundled. The package task signs ad hoc; the Developer ID signature and notarization are added on the human owner's Mac before a release is published ([notarization](#notarization)).
 
 ## GitHub workflow
 

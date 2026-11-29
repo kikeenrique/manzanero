@@ -141,7 +141,7 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - When to push and release: the commits since v0.1.0-beta.4 are local, and they carry the tree's value budget, windowed apps on an iPad simulator, `battery`, `storage`, `diagnostics battery`, `web pages` and `web read`, the remote's gestures, a simulator by name, `launch --wait-front`, receipts' seconds as decimals, the refusal on a physical iPad's windowed app, `build-run`'s interrupt and the skill, which the archive now carries.
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
    - Reading where a physical iPad's window is, so that a windowed app can be acted on instead of refused: by SpringBoard's card, which means reading SpringBoard's tree on a device, or by hit tests along the screen that keep only which process answers, which is untried there. Not started; the refusal covers the case until someone needs it.
-2. **Small things seen and not fixed:**
+2. **Small things not yet run or measured:**
    - The new sentence in `battery`'s, `storage`'s and `diagnostics battery`'s refusal for a device the Mac holds no connection to (a `readiness` brings it up) is unit-tested; it has not been read off a device whose connection had lapsed. On 2026-11-29 the iPad's connection held for eight minutes and the refusal did not come.
    - An interrupt of `build-run` during its install or launch, as opposed to its build, has not been run.
    - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured.

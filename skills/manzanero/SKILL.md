@@ -76,7 +76,7 @@ Select by `--id` (accessibility identifier, the most stable), `--label`, `--with
 
 After an action, `wait` for the thing that should appear instead of guessing a delay: `wait --until gone`, `--until value --value <text>`, `--until enabled` and others are in its help.
 
-On a physical iPad, make an app full screen before acting on it: in a window smaller than the screen its frames are the window's own, and the tool does not know where the window is. `tree` says so (`applicationWindows` with `placed: false`), the selector commands and `slider` are refused, and a `tap` at a frame from that tree would land elsewhere. An iPad simulator places the window and is fine.
+On a physical iPad, make an app full screen before acting on it: in a window smaller than the screen its frames are the window's own, and the tool does not know where the window is. `tree` says so (`applicationWindows` with `placed: false`), the selector commands and `slider` are refused, and a `tap` at a frame from that tree would land elsewhere. An iPad simulator places the window and is fine. Also on an iPad, four contacts moving the same way are taken by the system and never reach the app; use three or five.
 
 When a selector is refused, read the message: it says why (not visible, another element answers at its centre, several matches, no match). Do not fall back to a tap at the element's frame without understanding the refusal, since the refusal often means the element is covered.
 

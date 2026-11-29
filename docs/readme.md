@@ -29,7 +29,7 @@ Start with [status](status.md): what works on which device, and the limits that 
 | [Web pages](guides/web-pages.md) | `web pages` and `web read`: a simulator's inspectable web pages and fixed reads of one, through its Web Inspector |
 | [Human handoff](guides/handoff.md) | `handoff` and its three ways to end |
 | [MCP](guides/mcp.md) | The MCP server, its tools and `batch` |
-| [The skill](../skills/manzanero/SKILL.md) | A skill that teaches an agent to use the tool; not a guide for people, and kept beside the code in `skills/manzanero/` |
+| [The skill](../skills/manzanero/SKILL.md) | A skill that teaches an agent to use the tool; not a guide for people, kept beside the code in `skills/manzanero/` and carried in each release archive |
 | [Errors](guides/errors.md) | Failure categories and exit codes |
 | [Simulators](guides/simulator-input.md) | Input and accessibility on a booted simulator |
 | [Apple TV](guides/apple-tv.md), [Apple Watch](guides/apple-watch.md), [iPhone Duo](guides/iphone-duo.md) | What each family adds, on simulators and on hardware |

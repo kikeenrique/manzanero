@@ -117,7 +117,7 @@ mise run cli reports list --device <device>
 mise run cli reports get 'My App.ips' 'tmp/My App.ips' --device <device>
 ```
 
-Container paths are relative; `.` means the selected domain's root. Listings are nonrecursive. Access depends on the app/device's authorization. Copies can overwrite destinations; these commands do not provide `.xcappdata` export, symbolication or whole-container replacement. `terminate` takes a bundle identifier on every platform, and a PID on a device; on a device the bundle must have exactly one running process. App arguments follow `--`, after every option of `manzanero`'s own.
+Container paths are relative; `.` means the selected domain's root. Listings are nonrecursive. Access depends on the app/device's authorization. `files pull` and `files push` copy a file or a whole directory: `files pull com.example.app . tmp/container --device <device>` saves the app's whole container as a folder, the one Xcode's Device Hub downloads. Copies can overwrite destinations, and nothing in a container can be deleted, so a container cannot be replaced. `terminate` takes a bundle identifier on every platform, and a PID on a device; on a device the bundle must have exactly one running process. App arguments follow `--`, after every option of `manzanero`'s own.
 
 Add `--dry-run` to a device command to print its plan as JSON without contacting the device; `devices`, `doctor`, `keyboard-layouts`, `ocr` and `mcp` refuse it as a usage error, although their help lists the option. Most physical wrappers preserve `devicectl` JSON; some simulator commands return plain text. A failure prints its message on stderr and exits 1, or 64 when the call itself is wrong; with `--error-format json` (or `MANZANERO_ERROR_FORMAT=json`) it prints one JSON object instead, with a category, whether input may have reached the device, and whether a retry is safe. See [errors](docs/guides/errors.md).
 
@@ -140,7 +140,7 @@ Host configuration formats vary. Set a suitable working directory: relative file
 
 ## A skill for agents
 
-[`skills/manzanero/`](skills/manzanero/SKILL.md) is a skill that teaches an AI agent to use the tool: how to find a target, the look, act, look again loop, selecting elements before tapping points, and how to read a failure. Copy the folder into the agent's skills directory (for Claude Code, `~/.claude/skills/`). Its `evals/` folder holds the tasks it is checked with.
+[`skills/manzanero/`](skills/manzanero/SKILL.md) is a skill that teaches an AI agent to use the tool: how to find a target, the look, act, look again loop, selecting elements before tapping points, and how to read a failure. Each release archive carries its `SKILL.md` beside the binary, so it matches the version installed. Copy the folder into the agent's skills directory (for Claude Code, `~/.claude/skills/`). Its `evals/` folder holds the tasks it is checked with.
 
 ## Limits that matter
 

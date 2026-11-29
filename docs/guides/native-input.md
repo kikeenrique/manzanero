@@ -139,7 +139,7 @@ Nothing is sent to the device to release anything. On one simulator a long press
 
 ## CLI signals
 
-During direct physical HID commands, SIGINT/SIGTERM cancel owned work, attempt cleanup and exit 130/143 without a success receipt. A second signal or the 30-second grace deadline forces exit. Force exit, SIGKILL, crashes and disconnects cannot guarantee device-side release; the next input to that device is then refused until [`clear-quarantine`](#quarantine-after-an-uncertain-release).
+During direct physical HID commands, and the other commands that own something until they end (a recording or frame capture, `logs` and `console`, a held hardware keyboard, `web read`, and `build-run`, whose `xcodebuild` is stopped with it), SIGINT/SIGTERM cancel owned work, attempt cleanup and exit 130/143 without a success receipt. A second signal or the 30-second grace deadline forces exit. Force exit, SIGKILL, crashes and disconnects cannot guarantee device-side release; the next input to that device is then refused until [`clear-quarantine`](#quarantine-after-an-uncertain-release).
 
 MCP also cancels/drains owned operations on EOF and signals; see [MCP shutdown](mcp.md#shutdown-and-operation-ownership).
 
@@ -148,6 +148,8 @@ MCP also cancels/drains owned operations on EOF and signals; see [MCP shutdown](
 Scoped iPhone 13 mini checks cover Home, Settings tap/drag, long press, two-contact Maps zoom, selected timed gestures, ASCII typing, Unicode paste and Backspace. Delivery has since been measured with the [probe app](../internals/probe-app.md): after one fix, 150 of 150 actions over fifteen rounds arrived, from single taps to five simultaneous contacts, with start positions within 0.0005 of the screen and holds within 12 ms.
 
 The fix explains the earlier taps and Home presses that had no visible effect. The connection used to be cancelled as soon as the completion barrier was acknowledged, and a gesture shorter than about 0.2 s could be discarded whole by the device while its receipt still said `dispatched`. The connection now stays open for 200 ms after the barrier, so every input call takes at least that long. The value was measured on that phone: 50 ms lost about a third of short gestures, and 100, 200 and 400 ms lost none. A receipt is still not an effect: inspect after every action.
+
+On an iPad, four contacts that all move the same way by more than a few points are cancelled by iPadOS before the app has them, with its Four & Five Finger Gestures and Productivity Gestures switched off too: the app sees four touches begin and four cancelled. Four of which only one or two move, four that spread apart, four that stay put, and three or five contacts arrive whole, and an iPhone takes the same four paths whole. So a four-contact `multi-drag` or `gesture` in one direction cannot be delivered to an iPad app; that is the system's, not the schedule's ([record](../verification/iphone.md#the-ipad-mini-third-run-the-refusals-on-a-windowed-probe-a-floating-keyboard-four-contacts-and-a-window-beside-settings-2026-11-29)).
 
 Local tests cover encoding, scheduling, rotation, invalid input and attempted cleanup. They do not prove hardware delivery, exact timing or release after failure. Input has since run in landscape and on the other families' hardware ([status](../status.md)); device-side release after an uncertain one and reliable unattended recovery remain incomplete. [Verification](../verification/readme.md) records positive and negative results.
 
