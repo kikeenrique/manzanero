@@ -99,6 +99,25 @@ What the run met on the way, for the next one on a watch:
 - The watch returns to the clock two minutes after an app was launched (Settings › General › Return to Clock, read there in Settings by the human owner's word and left as it was), so a tree taken later than that shows another screen and a press finds nothing.
 - Three longer captures failed that way before the 60-second one ran; an empty result on a watch is only a fact when the presses beside it took effect.
 
+## Battery, storage and the keyboard the watch offers (2026-11-30)
+
+**2026-11-30, evening**, the same Apple Watch (`Watch8,1`, watchOS 27.2.1, build 24S132) over the local network, on the human owner's word, inside the watchOS probe only; host macOS 27.2.1, Xcode 27.2 (27B52), manzanero 0.2.0 built from `main`. Every step ran in a `batch` that launched the probe first (`launch --wait-front`, `inFront: true` each time), as the watch's sleeping link needs.
+
+| Step | Observed |
+| --- | --- |
+| `launch` of the probe, then `readiness` | The launch was refused as `not installed` while `readiness` read `connection: disconnected` and developer image services unavailable; whether the probe was still on the watch from an earlier run is not known |
+| `build-run … ProbeWatch`, first try | `xcodebuild` timed out waiting for the destination: Xcode showed the watch as "Preparing", and nothing was installed |
+| `readiness` polled every 30 s | `connected` with developer image services `available` about a minute later; a launch sent right after was refused because the Mac could not connect ("launching an app brings the link back"), so the link dropped again within seconds |
+| `build-run … ProbeWatch`, second try | Built, installed and launched (`status: launched`) with what the Mac already had for signing |
+| `battery` | `status: read`, `route: mobiledevice-lockdown`: `present: true` (`HasBattery`), `level: 63`, `charging: false`, `externalPower: false`, `fullyCharged: false`, `externalChargeCapable: true`, `gasGauge: true`, nothing in `notReturned`. The watch answered the domain; no refusal |
+| `storage` | `status: read`, same route: `totalBytes` 64,000,000,000, `dataCapacityBytes` 54,880,002,048, `availableBytes` (`TotalDataAvailable`) 50,119,036,928, `amountDataAvailableBytes` 40,653,668,352, `reservedBytes` 209,715,200, `restoreAvailableBytes` 49,502,040,064, `systemCapacityBytes` 8,638,656,512, `systemAvailableBytes` 0; nothing in `notReturned` |
+| `diagnostics battery` | `status: read`, `route: mobiledevice-diagnostics-relay`: `present: true` (`BatteryInstalled`), `cycleCount` 26, `designCapacityMAh` 631, `fullChargeCapacityMAh` 645 (`fullChargeOfDesignPercent` 102.2), `currentCapacityMAh` 389, `voltageMV` 3992, `currentMA` −72 (discharging, off its charger), `charging: false`, `externalPower: false`; the temperature not returned (`notReturned`: `temperatureRaw`, `temperatureCelsius`), as on the phone |
+| `scroll --id probe.watch.text.field --search 6`, then a tree | `postcondition-verified`; the field visible at (2, 109), 207 × 55.5 points |
+| `press --id probe.watch.text.field`, then a tree and a screenshot (deleted after reading) | `accepted`; the frontmost process became `QuickboardViewService` with a full QWERTY keyboard: 30 keys of class `UIAccessibilityElementKBKey` (A to Z in capitals, `shift`, `delete`, `numbers` with identifier `more`, `space`), Cancel and Done, Emoji Picker, a typing predictions bar and a "Change input method" button. The keyboard is English now (`SPACE`, Cancel, Done), where it was Spanish on 2026-11-24. No handwriting area was shown; the other input methods behind "Change input method" were not opened |
+| `wait --label Cancel`, `press --label Cancel`, a tree | `condition-met`, `accepted`; the probe was back in front |
+
+So `battery`, `storage` and `diagnostics battery` answer on a watch over the network, read in a batch right after a launch; no read was refused and none failed for a dropped link once the probe was in front. The watch's own figures: a 631 mAh design capacity, 26 cycles. This watch offers keys when a field is pressed, which `type` already taps ([above](#first-run-on-a-physical-apple-watch)); `type` on a watch that offers handwriting instead was not run, because this one does not. The probe stays installed; the watch returns to the clock by itself.
+
 ## Digital Crown and side button
 
 **2026-11-16**, `manzanero-research-watch`. Apps: Watch Settings and a throwaway SwiftUI probe (built for the watchOS 27.2 simulator SDK with `swiftc`, installed with `simctl install`; a `digitalCrownRotation` binding at low sensitivity and a change counter, read through the tree). Raw events were first sent with a copy of the research probe, then through `crown`.

@@ -92,9 +92,9 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | An app's container, saved reports and installed profiles (`files`, `reports`, `profile`); a whole container saved as a folder (`files pull <bundle-id> . <directory>`) and a folder pushed into one | iPhone, Apple TV, Apple Watch; the whole container on the iPhone, the same as Device Hub's download of it |
 | Unified logs for one process, a group or all, debug lines included on a device (`logs`) ([guide](guides/app-logs.md#physical-devices)) | iPhone, Apple TV, Apple Watch with Apple's logging profile; simulators |
 | An app's output and its newest crash, symbolicated (`console`, `last-crash`) ([guide](guides/app-logs.md)) | iPhone, Apple TV, Apple Watch; simulators |
-| A device's battery level and charging state, read-only, from its battery lockdown domain over the Mac's own `remoted` (`battery`; MCP `read_battery`) ([guide](guides/battery.md)) | iPhone, on its cable; iPad, over the network; Apple TV 4K, which answers that it has no battery |
-| A device's storage capacity and free space, read-only, from its disk-usage lockdown domain over the same route (`storage`; MCP `read_storage`) ([guide](guides/storage.md)) | iPhone, its free space compared with Settings; iPad; Apple TV 4K |
-| A device's battery cycle count, capacities, voltage and current, read-only, from the one fixed request its diagnostics relay is sent over the same route (`diagnostics battery`; MCP `read_battery_diagnostics`) ([guide](guides/diagnostics.md)) | iPhone, its capacity ratio found to differ from Settings' maximum capacity; iPad; Apple TV 4K, no battery |
+| A device's battery level and charging state, read-only, from its battery lockdown domain over the Mac's own `remoted` (`battery`; MCP `read_battery`) ([guide](guides/battery.md)) | iPhone, on its cable; iPad, over the network; Apple TV 4K, which answers that it has no battery; Apple Watch, over the network after a launch of the probe |
+| A device's storage capacity and free space, read-only, from its disk-usage lockdown domain over the same route (`storage`; MCP `read_storage`) ([guide](guides/storage.md)) | iPhone, its free space compared with Settings; iPad; Apple TV 4K; Apple Watch |
+| A device's battery cycle count, capacities, voltage and current, read-only, from the one fixed request its diagnostics relay is sent over the same route (`diagnostics battery`; MCP `read_battery_diagnostics`) ([guide](guides/diagnostics.md)) | iPhone, its capacity ratio found to differ from Settings' maximum capacity; iPad; Apple TV 4K, no battery; Apple Watch |
 | Orientation, appearance and text size, VoiceOver, biometric enrolment, location, status bar, clipboard (`rotate`, `settings`, `location`, `status-bar`, `clipboard`) ([guide](guides/device-settings.md)) | iPhone, simulators |
 | Text put on the clipboard, never echoed (`clipboard --set`, `--text-file`) ([guide](guides/device-settings.md)) | Simulators; the iPhone 13 mini, pasted into the probe by Command-V |
 
@@ -164,8 +164,7 @@ Results go in [verification](verification/readme.md); a run leaves this list onc
 On other devices, each only when the human owner names it:
 
 - An iPad whose keyboard offers Split: `settings --hardware-keyboard` with the split keyboard. The iPad mini's keyboard key opened no menu when held, so it was not reached there.
-- An Apple Watch that offers handwriting instead of keys: `type`.
-- `battery`, `storage` and `diagnostics battery` on an Apple Watch (with the probe launched first, as its sleeping link needs).
+- An Apple Watch that offers handwriting instead of keys: `type`. The Apple Watch paired with this Mac offers a QWERTY keyboard when a field is pressed (2026-11-30, [record](verification/apple-watch.md#battery-storage-and-the-keyboard-the-watch-offers-2026-11-30)), so the run needs another watch, or a keyboard language that offers handwriting, which is the human owner's to arrange.
 - `launch --wait-front`'s `front-unknown` on an Apple TV the tool is not paired with.
 - Gestures by element: their refusal on a physical iPad's windowed app, which is unit-tested only.
 - `hit` on an iPad with an app in a window (its `applicationWindow` report, unit-tested only).
