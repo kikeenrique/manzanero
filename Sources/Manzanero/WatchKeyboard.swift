@@ -146,6 +146,20 @@ enum WatchKeyboard {
         entries.contains { $0.className == keyClass && $0.visible == true }
     }
 
+    /// The process watchOS shows text input in, as its tree's root is
+    /// labelled (not localised): its sheet is open whether it offers keys,
+    /// handwriting (Scribble) or dictation.
+    static let inputSheetLabel = "QuickboardViewService"
+
+    /// A text-input sheet is open but shows no keys: handwriting or another
+    /// input method is chosen in it (seen on 2026-11-30, a physical watch
+    /// whose sheet offered Scribble, with "Change input method" to switch).
+    static func showsInputSheetWithoutKeys(_ entries: [Entry]) -> Bool {
+        entries.contains { $0.label == inputSheetLabel } && !showsKeyboard(entries)
+    }
+
+    static let noKeysText = "The watch's text-input sheet is open but shows no keys: another input method, such as handwriting, is chosen in it. Press its input-method button (press --label 'Change input method' --pid <the sheet's pid>, from a tree), choose the keyboard, then type. No input sent."
+
     static func keys(_ entries: [Entry], bounds: AccessibilityDisplay.Bounds) -> [String: Key] {
         func centre(_ frame: AccessibilitySnapshot.Frame, _ name: String) -> Key {
             Key(label: name, x: (frame.x + frame.width / 2 - bounds.x) / bounds.width, y: (frame.y + frame.height / 2 - bounds.y) / bounds.height)

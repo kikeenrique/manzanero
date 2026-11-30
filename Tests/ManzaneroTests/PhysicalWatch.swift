@@ -83,5 +83,28 @@ struct PhysicalWatchTests {
         }
         #expect(failure?.code == .targetUnresolved && failure?.inputSent == CommandFailure.InputSent.none)
         #expect(taps == 0 && reads == WatchKeyboard.openingReads + 1)
+        #expect(failure?.description.contains("No watch keyboard is open") == true)
+    }
+
+    /// The text-input sheet with handwriting chosen, as a physical watch showed
+    /// it on 2026-11-30: its root labelled QuickboardViewService, a Scribble
+    /// view, Delete, SPACE and the input-method button, and no keys of the
+    /// keyboard's class. type refuses, saying so, and taps nothing.
+    @Test func aSheetShowingHandwritingIsRefusedWithItsOwnReason() async throws {
+        let sheet = try Self.tree([
+            ["label": WatchKeyboard.inputSheetLabel, "visible": true, "frame": ["x": 0, "y": 0, "width": 211, "height": 257]],
+            ["label": "Scribble view", "visible": true, "frame": ["x": 0, "y": 25, "width": 211, "height": 207]],
+            Self.key("Delete", x: 174, identifier: "Delete", className: "UIAccessibilityElement"),
+            ["label": "Change input method", "visible": true, "frame": ["x": 157, "y": 219, "width": 26, "height": 26]],
+            ["label": "SPACE", "visible": true, "frame": ["x": 62, "y": 209, "width": 86, "height": 33]],
+        ])
+        var taps = 0
+        let input = CoreDeviceInput(device: Self.uuid, operation: "type", operands: ["hi", "us"])
+        let failure = await #expect(throws: CommandFailure.self) {
+            _ = try await PhysicalWatchTyping.execute(input, query: { _ in Data() }, readTree: { _ in sheet },
+                tap: { _ in taps += 1; return Data() }, pause: { _ in })
+        }
+        #expect(failure?.code == .targetUnresolved && failure?.inputSent == CommandFailure.InputSent.none && taps == 0)
+        #expect(failure?.description.contains("shows no keys") == true && failure?.description.contains("Change input method") == true)
     }
 }

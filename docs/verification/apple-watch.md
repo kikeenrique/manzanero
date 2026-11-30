@@ -151,3 +151,20 @@ So `battery`, `storage` and `diagnostics battery` answer on a watch over the net
 | After the change: `key return`, `type ab` on the Series 12 | Refused, `unsupported-operation`, `inputSent: none` |
 
 Not checked: a physical watch, what the Action button does once an action is chosen, and `set-value` in a UIKit or WatchKit field.
+
+## `type` with the handwriting sheet open, 2026-11-30 (evening)
+
+The Apple Watch (Watch8,1, watchOS 27.2.1) on the local network, run by laia-LLM from the main session with the human owner at the watch (who opened Apple's Home app twice to bring the watch's link back, as before); the probe installed. Xcode 27.2's `devicectl` 651.32.
+
+| Step | Observed |
+| --- | --- |
+| `readiness` | `connected`, developer-image services available, `displayPower: unknown` |
+| `batch` of `launch --wait-front` and `tree` | the probe was launched; `front-unknown`: the tree was refused at `stage=display` ("Primary display is off or its awake state is unknown") while the human owner saw the screen on |
+| `tree --pid <probe>` (the PID parsed from `processes`) | the first read answered no snapshot (the watch had gone to another app); after a `launch`, the probe's tree (`probe.watch.button.a`, `…b`, `…count`, `…crown`, `…last`) |
+| `scroll --id probe.watch.text.field --search 8 --pid <probe>`, then `press --id probe.watch.text.field --pid <probe>` | `postcondition-verified`, then `accepted` |
+| `tree --pid <the AXRemoteElement's process>` | the text-input sheet, root labelled `QuickboardViewService`, with handwriting chosen: `Scribble view`, Delete (the only `keyboardKey`), SPACE, Cancel, Done, Emoji Picker, `Change input method` (its image `hand.draw.badge.ellipsis.fill`) and `Keyboard Language`; no keys of the keyboard's class. The watch offered handwriting without any change of input method |
+| `type hi` (three tries) | not run through: a `devicectl` query timed out at `stage=display-recheck`; then `precondition-changed` (the device's address had changed, `inputSent: none`); then `device-not-ready` (link down); in a `batch` after a launch and a press, `transport-failed` at `stage=select-process` (device error 17); later `display-off` at `stage=display`. Every failure said `inputSent: none` |
+
+**Change made from it.** With that sheet in front, `type` would have read it, found no keys and refused with "No watch keyboard is open: press the text field first", which names the wrong cause. It now refuses with its own reason when the sheet (`QuickboardViewService`) is open without keys: another input method such as handwriting is chosen, and its input-method button chooses the keyboard (`WatchKeyboard.showsInputSheetWithoutKeys`, unit test `aSheetShowingHandwritingIsRefusedWithItsOwnReason` with this sheet's shape). That refusal has not yet been seen on the watch, since every `type` failed earlier on the link or the display read.
+
+**Limit seen.** On this watch the display's state read `unknown` throughout, even with the screen on, so every command that reads the foreground without `--pid` (`tree`, `launch --wait-front`, and `type`, which has no `--pid`) was refused at `stage=display`; commands given the probe's PID ran. The sheet was left open on the watch.

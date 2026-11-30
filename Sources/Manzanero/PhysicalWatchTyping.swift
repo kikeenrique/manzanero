@@ -33,6 +33,9 @@ enum PhysicalWatchTyping {
             first = try await snapshot()
         }
         guard WatchKeyboard.showsKeyboard(first.entries) else {
+            if WatchKeyboard.showsInputSheetWithoutKeys(first.entries) {
+                throw CommandFailure(.targetUnresolved, WatchKeyboard.noKeysText, inputSent: .none)
+            }
             throw CommandFailure(.targetUnresolved, "No watch keyboard is open: press the text field first, so watchOS shows its keyboard, then type. No input sent.", inputSent: .none)
         }
         var pending: [String: WatchKeyboard.Key]? = WatchKeyboard.keys(first.entries, bounds: first.bounds)
