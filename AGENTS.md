@@ -126,6 +126,7 @@ What the binary says about itself (help, MCP tool descriptions, result fields an
 ### Delegated agents and git history
 
 - Agents that change the repository work one at a time, directly in the main checkout on `main`. Do not give an agent its own git worktree or side branch, and do not run two writing agents at once; run them one after the other. A read-only research agent that writes only under `tmp/` may run beside one writer.
+- Do not delegate a run on a physical device to a subagent (the human owner, 2026-11-30): a device often needs a person (unlock, wake, a PIN, a prompt, a watch on the wrist), and a subagent cannot ask, so it stops or gives up. That day an iPad mini run stopped at a locked screen and an Apple Watch run spent twelve minutes on a sleeping link, both in subagents. The main session runs device sessions itself and asks the human owner when the device needs a hand; subagents may build, test and run simulators.
 - Keep `main` a single line: no merge commits.
 - Do not rewrite history (rebase, cherry-pick onto a new line, moving a branch) without asking the owner first, even for commits that were never pushed.
 - If a stray worktree or branch exists, remove it once its work is on `main`, and say what a git viewer will show until then.
