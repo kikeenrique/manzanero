@@ -87,7 +87,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Capability | Checked on |
 | --- | --- |
 | Apps: `apps`, `launch` with arguments, environment and language, `terminate`, `install`, `uninstall`, `open-url` | Every device family; simulators |
-| A launch that waits, read-only, until the app is in front (`launch --wait-front`; MCP `app_action` `wait_front`), and a note on a launch without it ([guide](guides/direct-accessibility.md#waiting-for-a-launched-app-launch---wait-front)) | iPhone, from its Home Screen, and with a web page the app hosts at the display centre; iPad; a simulator |
+| A launch that waits, read-only, until the app is in front (`launch --wait-front`; MCP `app_action` `wait_front`), and a note on a launch without it ([guide](guides/direct-accessibility.md#waiting-for-a-launched-app-launch---wait-front)) | iPhone, from its Home Screen, and with a web page the app hosts at the display centre; iPad; a simulator; the Apple TV 4K, paired (`in-front`) and with the tool's pairing set aside (`front-unknown`) |
 | Build, install and launch from an Xcode project (`build-run`) ([guide](guides/build-run.md)) | iPhone, iPad, Apple TV, Apple Watch, iPhone Duo; simulators; interrupted during its build (which stops `xcodebuild` too), its install and its launch (each of which finishes, and nothing after it is sent), for an iPhone |
 | An app's container, saved reports and installed profiles (`files`, `reports`, `profile`); a whole container saved as a folder (`files pull <bundle-id> . <directory>`) and a folder pushed into one | iPhone, Apple TV, Apple Watch; the whole container on the iPhone, the same as Device Hub's download of it |
 | Unified logs for one process, a group or all, debug lines included on a device (`logs`) ([guide](guides/app-logs.md#physical-devices)) | iPhone, Apple TV, Apple Watch with Apple's logging profile; simulators |
@@ -165,7 +165,6 @@ On other devices, each only when the human owner names it:
 
 - An iPad whose keyboard offers Split: `settings --hardware-keyboard` with the split keyboard. The iPad mini's keyboard key opened no menu when held, so it was not reached there.
 - An Apple Watch that offers handwriting instead of keys: `type`. The Apple Watch paired with this Mac offers a QWERTY keyboard when a field is pressed (2026-11-30, [record](verification/apple-watch.md#battery-storage-and-the-keyboard-the-watch-offers-2026-11-30)), so the run needs another watch, or a keyboard language that offers handwriting, which is the human owner's to arrange.
-- `launch --wait-front`'s `front-unknown` on an Apple TV the tool is not paired with.
 - Gestures by element: their refusal on a physical iPad's windowed app, which is unit-tested only.
 - `hit` on an iPad with an app in a window (its `applicationWindow` report, unit-tested only).
 - Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration and CoreDevice UUID resolution; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).

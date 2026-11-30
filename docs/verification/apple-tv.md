@@ -704,3 +704,14 @@ Afterwards the probe was ended with `terminate` and `remote sleep` answered `sta
 After the three runs above, on the human owner's decision of the same day, `--at` was taken out of `remote select` and `remote tap` (and `at_x` and `at_y` out of MCP `press_remote`): on a simulator and on the Apple TV 4K the point never reached the app, so the option changed nothing an app can read. With it went the located click's sequence and the two bridge functions that fed its held contact to the remote's touch-pad service. Nothing was run on a device or a simulator for the removal; a caller who passes `--at` now gets the parser's unknown-option error.
 
 What remains: `remote tap` touches the surface's centre and lifts (`--hold` for a resting finger), `remote select` is the plain select it always was, and `remote gesture` and the four swipes, whose movement does reach the app, are unchanged. The tvOS probe keeps its surface readouts (`probe.tv.surface`, `.touch`, `.select`, `.events`), which are how a gesture's movement is read.
+
+## `launch --wait-front` on the Apple TV 4K with and without the tool's pairing, 2026-11-30
+
+The Apple TV 4K (tvOS 27.2.1), by the human owner's word, with the tvOS probe (`com.lemambo.manzanero.probetv`) installed; the room kept quiet, only the silent probe launched. To make the tool unpaired without unpairing (which needs the television's PIN to undo and adds a host to the device's list), the tool's pairing identity for the device, a file under `~/Library/Application Support/manzanero/pairings/`, was renamed for the run and renamed back after it; nothing was sent to the device about it.
+
+| Step | Observed |
+| --- | --- |
+| `launch com.lemambo.manzanero.probetv --wait-front` unpaired, the Apple TV asleep | `devicectl` refused the launch (CoreDevice error 10002; PineBoard's `PBProcessManager` denied the request), so no look was made; the launch fails before `--wait-front` applies |
+| `wake` | `status: awake` (one Home press) |
+| The same launch unpaired, awake | exit 1, `status: front-unknown`, `inFront: false`, one poll in 0.473 s; the probe was launched ("Launched application with com.lemambo.manzanero.probetv bundle identifier."); `reason`: the foreground application could not be read, an Apple TV's accessibility runs only on the tool's own tunnel, which was not available ("Apple's MobileDevice framework does not list the device; nothing was contacted"), Apple's tunnel is not used for an Apple TV, and pairing (`manzanero pair`, with the television's PIN) gives the route |
+| The pairing file restored, the same launch | exit 0, `status: in-front`, `inFront: true` in 2.232 s |
