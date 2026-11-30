@@ -1299,3 +1299,34 @@ Then with the software keyboard up (`settings --hardware-keyboard off`, then `pr
 | 0.5, 0.96 (under the keys) | `element: null`, error 8; `container` in the probe's process, frame 0,590 402x284: the keyboard's area |
 
 Left on the simulator: the simulated hardware keyboard off, the software keyboard up over the form.
+
+## Gestures by element and hit in landscape on the touch probe, 2026-11-30
+
+**2026-11-30, evening**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2, macOS 27.2.1, manzanero built from `main` with `hit`'s answer where no element is ([above](#hit-where-no-element-answers-2026-11-30)). The probe relaunched on its default touch screen (`launch --relaunch --wait-front`, `in-front`), which turns with the device; the interface turned with `rotate landscape-left`, then `landscape-right`, then `portrait`. Before acting, a `tree` read the display as 874 × 402 points, `rot270`, and a screenshot showed the probe upright in landscape; the probe's summary read `size: [874, 402]`. Its readouts record points normalized to its own (landscape) view. `probe.touch.recent-gestures` was at 16,292 842x92, centre (437, 338), normalized (0.5, 0.84080); `probe.touch.summary` at 16,64 842x92, centre (0.5, 0.27363). Each effect below is the probe's `probe.touch.last-gesture` or `probe.touch.recent-gestures`, read from a fresh `tree` after the command.
+
+Landscape-left (`rot270`):
+
+| Command | Receipt | What the probe recorded |
+| --- | --- | --- |
+| `long-press --id probe.touch.recent-gestures 1.2` | `dispatched`, `element.point` (437, 338), `normalized` (0.5, 0.84080), `interface` 874 x 402 `rot270` | One contact at [0.5, 0.8408], 0 moves, 1.2005 s |
+| `double-tap --id probe.touch.recent-gestures` | `operation: gesture`, `dispatched` | Two gestures, one contact each at [0.5, 0.8408], 0.062 s and 0.060 s |
+| `multi-tap --id probe.touch.recent-gestures --contacts 3` | `dispatched`, contacts at x 0.45423, 0.5, 0.54577 | Three contacts at once (`maxActive: 3`) at those x, y 0.8408: 40 points apart |
+| `swipe --id probe.touch.recent-gestures --toward up --travel 0.2` | `dispatched`, end (0.5, 0.64080), `travelClamped: false` | From [0.5, 0.8408] to [0.5, 0.64096], 23 moves, 0.504 s: up on the landscape screen |
+| `drag --label 'Probe recent gestures' --toward right --travel 0.4 1` | `dispatched`, end (0.9, 0.84080) | From [0.5, 0.8408] to [0.90008, 0.8408], 30 moves, 1.002 s |
+| `swipe --id probe.touch.summary --toward left --travel 1 0.3` | `dispatched`, end (0, 0.27363), `travelClamped: true` | From [0.5, 0.27363] to [0, 0.27363], 15 moves, 0.302 s |
+
+`hit` in the same orientation:
+
+| Point | What `hit` answered |
+| --- | --- |
+| 0.5, 0.2736 (summary's centre) | `probe.touch.summary`, `same-object`; `point` (437, 109.99) |
+| 0.5, 0.8408 (recent's centre) | `probe.touch.recent-gestures`, `same-object` |
+| 0.86728, 0.08955 (the field's centre, 658,16 200x40) | `probe.text.field`, `same-object` |
+| 0.5, 0.02 (top edge; no status bar is drawn in landscape) | `element: null`, error 8, `container` the probe's, 0,0 874x402 |
+| 0.5, 0.99 | The same |
+
+Landscape-right (`rot90`, read from a `tree`): `long-press --id probe.touch.recent-gestures 0.8` landed at [0.5, 0.8408], 0.801 s; `swipe … --toward up --travel 0.3` went from [0.5, 0.8408] to [0.5, 0.54063], up on the screen; `hit 0.5 0.8408` answered `probe.touch.recent-gestures`, `same-object`, `orientation: rot90`.
+
+So in both landscapes every gesture by element landed at the element's centre in the probe's own coordinates, with its shape and spacing as in portrait, `--toward up` moved up the screen as seen, and `hit` at each element's centre answered that element. No fault found. After `rotate portrait`, a `tree` read 402 × 874, `rot0`.
+
+Left on the simulator: portrait, the probe in front on its default touch screen, the simulated hardware keyboard off.
