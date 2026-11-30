@@ -90,6 +90,55 @@ struct AccessibilitySessionTests {
         #expect(failure.description.contains("(error 8)") && wire.closed && session.cleanup == .stopAcknowledged)
     }
 
+    private func display(iPad: Bool) -> AccessibilityDisplay {
+        var display = AccessibilityDisplay(bounds: .init(x: 0, y: 0, width: 744, height: 1133), displayId: 1, pointScale: 2, orientation: "rot0")
+        display.windowedApps = iPad
+        return display
+    }
+
+    /// An iPad asks for the frontmost application first, so a windowed app
+    /// that does not cover the display centre is still the foreground one.
+    @Test func anIPadSelectsTheFrontmostApplication() throws {
+        let wire = Transport([try reply(1, value: NSNumber(value: 26)), try reply(2),
+                              try callback(kind: 4, pid: 77, rootID: 5), try reply(3), try reply(4)])
+        let session = AccessibilitySession(transport: wire)
+        try session.start()
+        let token = try session.foregroundProcess(display(iPad: true))
+        #expect(token.pid == 77 && token.objectID == 5)
+        #expect(session.lastForegroundSelection == "frontmost" && session.selectionPlatform.selection == "frontmost")
+        #expect(session.close() == .stopAcknowledged)
+        #expect(try wire.outgoing.compactMap(selector).filter { $0 == "processDataFromHost:" }.count == 1)
+    }
+
+    /// When the iPad names no frontmost application, with no result or with
+    /// a refusal, the same session falls back to the centre hit.
+    @Test func anIPadWithNoFrontmostApplicationFallsBackToTheCentreHit() throws {
+        for answer in [try callback(kind: 4, rootID: 0), try callback(kind: 4, error: 25)] {
+            let wire = Transport([try reply(1, value: NSNumber(value: 26)), try reply(2),
+                                  answer, try reply(3), try callback(kind: 6, pid: 88, rootID: 9), try reply(4), try reply(5)])
+            let session = AccessibilitySession(transport: wire)
+            try session.start()
+            let token = try session.foregroundProcess(display(iPad: true))
+            #expect(token.pid == 88 && token.objectID == 9 && !wire.closed)
+            #expect(session.lastForegroundSelection == "centre-hit-test")
+            #expect(session.close() == .stopAcknowledged)
+            #expect(try wire.outgoing.compactMap(selector).filter { $0 == "processDataFromHost:" }.count == 2)
+        }
+    }
+
+    /// A phone keeps the centre hit alone, and an empty frontmost reply
+    /// outside an iPad's selection is still a failure.
+    @Test func aPhoneSelectsByTheCentreHitAlone() throws {
+        let wire = Transport([try reply(1, value: NSNumber(value: 26)), try reply(2),
+                              try callback(kind: 6, pid: 88, rootID: 9), try reply(3), try reply(4)])
+        let session = AccessibilitySession(transport: wire)
+        try session.start()
+        #expect(try session.foregroundProcess(display(iPad: false)).pid == 88)
+        #expect(session.lastForegroundSelection == "centre-hit-test" && session.selectionPlatform.selection == "centre-hit-test")
+        #expect(session.close() == .stopAcknowledged)
+        #expect(try wire.outgoing.compactMap(selector).filter { $0 == "processDataFromHost:" }.count == 1)
+    }
+
     @Test func anEmptyCarrierAcknowledgementIsNotAResultAndFailureClosesSession() throws {
         let wire = Transport([try reply(1, value: NSNumber(value: 26)), try reply(2), try reply(3), try reply(4)])
         let session = AccessibilitySession(transport: wire)
@@ -272,7 +321,9 @@ struct AccessibilitySessionTests {
             if error != 0 { result = nil }
             else if kind == 3 { result = NSNumber(value: rootID == 0 ? 0 : 1) }
             else if kind == 8 { result = nil }
-            else if kind == 1 || kind == 6 { result = TokenFixture(pid: pid, objectID: rootID) }
+            // A frontmost reply (4) with root 0 names no application.
+            else if kind == 4 && rootID == 0 { result = nil }
+            else if kind == 1 || kind == 4 || kind == 6 { result = TokenFixture(pid: pid, objectID: rootID) }
             else if nativeSnapshot {
                 result = ["UIAccessibilitySnapshotKeyElement": TokenFixture(pid: pid, objectID: rootID),
                     "UIAccessibilitySnapshotKeyAttributes": [NSNumber(value: 2001): "Fixture"],

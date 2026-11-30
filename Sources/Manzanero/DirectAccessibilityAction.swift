@@ -412,7 +412,7 @@ struct DirectAccessibilityAction {
             let native = try session.performAction(target.token, action: action, onSubmission: { state = "submitted" })
             var result: [String: Any] = ["backend": platform.backend, "operation": operation,
                 "verified": false, "atomic": false,
-                "application": applicationJSON(root.pid, centre: selected.pid, platform: platform, shown: shown),
+                "application": applicationJSON(root.pid, centre: selected.pid, platform: session.selectionPlatform, shown: shown),
                 "selector": selector.json, "coordinateSpace": "device-logical-points",
                 "limitations": ["Sequential guards are not atomic or a complete hittability check.",
                     "Unit attribute/action replies can lack target/sequence identity; one request is outstanding.",
@@ -714,7 +714,7 @@ struct DirectAccessibilityAction {
         var accessibility: [String: Any] = ["visible": visible, "hitAtCentre": answersTarget ? "the-element" : "another-element"]
         if !answersTarget { accessibility["hitElement"] = other ?? "attributes unavailable" }
         var result: [String: Any] = ["backend": session.platform.backend, "operation": operation, "step": "locate-for-tap", "sent": false,
-            "application": applicationJSON(root.pid, centre: centre, platform: session.platform, shown: shown),
+            "application": applicationJSON(root.pid, centre: centre, platform: session.selectionPlatform, shown: shown),
             "selector": selector.json, "target": live.json, "accessibility": accessibility,
             "point": ["x": point.x, "y": point.y], "normalized": ["x": normal(point.x, bounds.x, bounds.width), "y": normal(point.y, bounds.y, bounds.height)],
             "interface": ["width": bounds.width, "height": bounds.height, "orientation": geometry.orientation],
@@ -750,7 +750,7 @@ struct DirectAccessibilityAction {
         let bounds = geometry.bounds
         func normal(_ value: Double, _ origin: Double, _ length: Double) -> Double { min(max((value - origin) / length, 0), 1) }
         var result: [String: Any] = ["backend": session.platform.backend, "operation": operation, "step": "locate-for-gesture", "sent": false,
-            "application": applicationJSON(root.pid, centre: centre, platform: session.platform, shown: shown),
+            "application": applicationJSON(root.pid, centre: centre, platform: session.selectionPlatform, shown: shown),
             "selector": selector.json, "target": live.json,
             "point": ["x": point.x, "y": point.y], "normalized": ["x": normal(point.x, bounds.x, bounds.width), "y": normal(point.y, bounds.y, bounds.height)],
             "frame": ["x": live.frame.x + offset.dx, "y": live.frame.y + offset.dy, "width": live.frame.width, "height": live.frame.height],

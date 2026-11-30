@@ -125,7 +125,7 @@ struct HitTest: Sendable, Equatable {
             }
             var result: [String: Any] = ["backend": platform.backend, "operation": Self.operation, "readOnly": true, "sent": false,
                 "device": device, platform.resolvedKey: resolved,
-                "application": ["pid": Int(selected), "selection": pid == nil ? platform.selection : "explicit-pid"],
+                "application": ["pid": Int(selected), "selection": pid == nil ? session.selectionPlatform.selection : "explicit-pid"],
                 "foregroundPid": Int(foreground), "point": ["x": point.x, "y": point.y], "normalized": ["x": x, "y": y],
                 "interface": ["x": bounds.x, "y": bounds.y, "width": bounds.width, "height": bounds.height, "orientation": geometry.orientation],
                 "coordinateSpace": "device-logical-points", "element": element,
@@ -189,7 +189,7 @@ struct HitTest: Sendable, Equatable {
         let bounds = geometry.bounds
         var result: [String: Any] = ["backend": platform.backend, "operation": Self.operation, "readOnly": true, "sent": false,
             "device": device, platform.resolvedKey: resolved,
-            "application": ["pid": Int(selected), "selection": pid == nil ? platform.selection : "explicit-pid"],
+            "application": ["pid": Int(selected), "selection": pid == nil ? session.selectionPlatform.selection : "explicit-pid"],
             "foregroundPid": Int(foreground), "point": ["x": point.x, "y": point.y], "normalized": ["x": x, "y": y],
             "interface": ["x": bounds.x, "y": bounds.y, "width": bounds.width, "height": bounds.height, "orientation": geometry.orientation],
             "coordinateSpace": "device-logical-points", "element": NSNull(),

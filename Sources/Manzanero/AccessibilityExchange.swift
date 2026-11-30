@@ -18,7 +18,8 @@ protocol AccessibilityExchange: AnyObject {
     func attributes(_ attributes: [Int], of token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue
     func performAction(_ token: AccessibilityRequest.Token, action: AccessibilityRequest.Action, onSubmission: () -> Void) throws -> Bool
     /// The process the platform treats as the foreground app of `display`.
-    /// Physical devices hit-test the display centre.
+    /// Physical devices hit-test the display centre, except an Apple TV and
+    /// an iPad, which ask for the frontmost application first.
     func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token
     @discardableResult func close() -> AccessibilitySession.Cleanup
     /// Whether the application `pid` runs in a window smaller than the
@@ -30,6 +31,10 @@ protocol AccessibilityExchange: AnyObject {
     /// is returned, not thrown, and leaves the session open for more
     /// requests; `container` asks with client type 2. Only `hit` uses it.
     func pointHit(x: Double, y: Double, container: Bool) throws -> PointHit
+    /// How the latest `foregroundProcess` chose its process, when the route
+    /// chooses in more than one way (a physical iPad: `frontmost`, else
+    /// `centre-hit-test`); nil where `platform.selection` says it.
+    var lastForegroundSelection: String? { get }
 }
 
 /// What a hit test answered: an element, or the device's refusal of the
@@ -52,6 +57,16 @@ extension AccessibilityExchange {
     }
 
     func window(pid: Int32) -> ApplicationWindow? { nil }
+
+    var lastForegroundSelection: String? { nil }
+
+    /// `platform` with its selection name set to how the latest foreground
+    /// selection was made, for `application.selection` in a result.
+    var selectionPlatform: AccessibilityPlatform {
+        var platform = platform
+        if let selection = lastForegroundSelection { platform.selection = selection }
+        return platform
+    }
 }
 
 /// An application in a window smaller than the screen (an iPad's Windowed
@@ -120,7 +135,7 @@ struct AccessibilityPlatform: Sendable {
     /// How the foreground process is chosen, lowercase, for error messages.
     let selectionSubject: String
     /// `application.selection` without a PID.
-    let selection: String
+    var selection: String
     /// Prefix of a wrapped tree or wait failure.
     let failurePrefix: String
     let treeSelectionLimitation: String

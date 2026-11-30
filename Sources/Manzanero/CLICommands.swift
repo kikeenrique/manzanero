@@ -424,7 +424,9 @@ extension ManzaneroCLI {
     struct Tree: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "tree", abstract: "Read the accessibility tree of one application.",
             discussion: """
-            Without --pid: on a device the application at the primary display's centre, on a simulator the frontmost application.
+            Without --pid: on an iPhone the application at the primary display's centre; on an iPad and an Apple TV the \
+            frontmost application the device names (on an iPad the one at the display's centre when it names none); on a \
+            simulator the frontmost application. application.selection says which.
 
             With --pid: that process, with no foreground selection or recheck. The display is read once and reported as \
             display, as without --pid. A physical display known to be off refuses the tree as without --pid (code \

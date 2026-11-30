@@ -121,6 +121,14 @@ struct AccessibilityResponse: Sendable {
         return error
     }
 
+    /// A frontmost reply that names no application: no result, or a
+    /// refusal (an error with no notification). A simulator answers the
+    /// first for minutes after a boot; what an iPad answers is unmeasured.
+    func namesNoFrontmost(for expected: Expected) -> Bool {
+        guard case .frontmost = expected, requestType == expected.requestType, notification == 0 else { return false }
+        return error != 0 || (attribute == 0 && result == .null)
+    }
+
     /// The text a refused request has always failed with, for a caller that
     /// received the refusal as a value and still fails on it.
     static func refusalFailure(_ error: Int64) -> CommandFailure {
