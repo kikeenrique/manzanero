@@ -895,11 +895,16 @@ actor CommandService {
                         "execution": "Apple devicectl clipboard write followed by in-process Indigo Command+V; no helper executable."])
                 }
                 if native.operation == "type" {
-                    let (text, layout) = try DirectPhysicalTyping.request(native.operands, subject: "Physical")
+                    let (typeOperands, typePid) = try WatchTypingTarget.split(native.operands)
+                    let (text, layout) = try DirectPhysicalTyping.request(typeOperands, subject: "Physical")
                     var plan = DirectPhysicalTyping.fields(text, layout: layout, samples: try layout.samples(text))
                     plan.merge(["backend": "coredevice-direct", "operation": "type", "identityArguments": identity.arguments,
                                 "deviceLayoutCheck": DeviceKeyboardLayout.physical(layout),
                                 "execution": "In-process Apple Indigo keyboard at current focus; no clipboard operation or helper executable."]) { _, new in new }
+                    if let typePid {
+                        plan["pid"] = NSNumber(value: typePid)
+                        plan["execution"] = "On a physical Apple Watch only: the text-input sheet of process \(typePid) (or the process its remote element names) is read by PID and its on-screen keys tapped; refused on any other device before input."
+                    }
                     return try json(plan)
                 }
                 if native.operation == "remote" { return try json(AppleTVRemote.plan(native)) }
@@ -1034,6 +1039,7 @@ actor CommandService {
                 return sent(try await PhysicalWatchTyping.execute(native, query: query))
             }
             if native.operation == "type" {
+                if try WatchTypingTarget.split(native.operands).pid != nil { throw CommandFailure.usage(WatchTypingTarget.notAWatch) }
                 return sent(try DirectPhysicalTyping.execute(native, query: query))
             }
             if native.operation == "paste" {

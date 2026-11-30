@@ -41,7 +41,8 @@ struct CoreDeviceInput: Sendable, Equatable {
             let tree = try TreeBound.parse(operands, subject: "Direct physical")
             if try TreeBound.frontOf(operands) == nil { operands = TreeBound.operands(pid: tree.pid, maxNodes: tree.maxNodes) }
         } else if operation == "type" {
-            operands = try DirectPhysicalTyping.operands(operands, subject: "Physical")
+            let (rest, pid) = try WatchTypingTarget.split(operands)
+            operands = try DirectPhysicalTyping.operands(rest, subject: "Physical") + (pid.map { [WatchTypingTarget.option, String($0)] } ?? [])
         } else if operation == "paste" {
             guard operands.count == 1, (1...65536).contains(operands[0].utf8.count), !operands[0].contains("\0") else {
                 throw CommandFailure.usage("Native paste requires 1...65536 UTF-8 bytes without NUL. It replaces the device clipboard and pastes at the focused caret/selection.")

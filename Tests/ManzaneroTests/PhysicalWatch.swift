@@ -86,6 +86,41 @@ struct PhysicalWatchTests {
         #expect(failure?.description.contains("No watch keyboard is open") == true)
     }
 
+    /// `type --pid`: the app's PID leads to the sheet its remote element
+    /// names, and every read after that is of the sheet's own process.
+    @Test func typeWithAPidReadsTheSheetTheAppNames() async throws {
+        let app = try Self.tree([["label": "Probe Watch", "visible": true, "frame": ["x": 0, "y": 0, "width": 211, "height": 257]],
+                                 ["externalProcessReference": true, "processIdentifier": 325, "visible": true]])
+        let keyboard = try Self.tree([["label": WatchKeyboard.inputSheetLabel, "visible": true],
+                                      Self.key("h", x: 10), Self.key("i", x: 30), Self.key("OK", x: 180, className: WatchKeyboard.barButtonClass)])
+        var reads: [[String]] = [], taps = 0
+        let input = try CoreDeviceInput.validated(device: Self.uuid, operation: "type", operands: ["hi", "us", "--pid", "1936"])
+        let data = try await PhysicalWatchTyping.execute(input, query: { _ in Data() },
+            readTree: { reads.append($0.operands); return $0.operands.contains("1936") ? app : keyboard },
+            tap: { _ in taps += 1; return Data() }, pause: { _ in })
+        #expect(reads.first == TreeBound.operands(pid: 1936, maxNodes: nil))
+        #expect(reads.dropFirst().allSatisfy { $0 == TreeBound.operands(pid: 325, maxNodes: nil) } && reads.count >= 2)
+        let result = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(taps == 3 && result["pid"] as? Int == 1936)
+    }
+
+    @Test func typeWithAPidIsRefusedWhereNoSheetIsOpenOrOffAWatch() throws {
+        let app = try Self.tree([["label": "Probe Watch", "visible": true]])
+        let failure = #expect(throws: CommandFailure.self) { _ = try WatchTypingTarget.sheetPID(tree: app, pid: 1936) }
+        #expect(failure?.description.contains("press its text field first") == true && failure?.inputSent == CommandFailure.InputSent.none)
+        let sheet = try Self.tree([["label": WatchKeyboard.inputSheetLabel, "visible": true]])
+        #expect(try WatchTypingTarget.sheetPID(tree: sheet, pid: 325) == 325)
+        #expect(throws: CommandFailure.self) { _ = try WatchTypingTarget.split(["hi", "us", "--pid", "0"]) }
+        #expect(try WatchTypingTarget.split(["hi", "us"]).pid == nil)
+        // A simulator is refused in the parser; the operands keep the pair on a device.
+        #expect(throws: CommandFailure.self) {
+            _ = try CLI.invocation(["type", "hi", "--pid", "5", "--simulator", "11111111-2222-3333-4444-555555555555"], dryRun: true)
+        }
+        let request = try CLI.invocation(["type", "hi", "--pid", "5", "--device", Self.uuid]).request
+        guard case .physicalInput(let native) = request else { Issue.record("not physical"); return }
+        #expect(native.operands.suffix(2) == ["--pid", "5"])
+    }
+
     /// The text-input sheet with handwriting chosen, as a physical watch showed
     /// it on 2026-11-30: its root labelled QuickboardViewService, a Scribble
     /// view, Delete, SPACE and the input-method button, and no keys of the

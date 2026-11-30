@@ -168,3 +168,16 @@ The Apple Watch (Watch8,1, watchOS 27.2.1) on the local network, run by laia-LLM
 **Change made from it.** With that sheet in front, `type` would have read it, found no keys and refused with "No watch keyboard is open: press the text field first", which names the wrong cause. It now refuses with its own reason when the sheet (`QuickboardViewService`) is open without keys: another input method such as handwriting is chosen, and its input-method button chooses the keyboard (`WatchKeyboard.showsInputSheetWithoutKeys`, unit test `aSheetShowingHandwritingIsRefusedWithItsOwnReason` with this sheet's shape). That refusal has not yet been seen on the watch, since every `type` failed earlier on the link or the display read.
 
 **Limit seen.** On this watch the display's state read `unknown` throughout, even with the screen on, so every command that reads the foreground without `--pid` (`tree`, `launch --wait-front`, and `type`, which has no `--pid`) was refused at `stage=display`; commands given the probe's PID ran. The sheet was left open on the watch.
+
+## `type --pid` on the Apple Watch, handwriting and then the keyboard, 2026-11-30 (late evening)
+
+The same watch and session, after `type --pid` was built that evening: the human owner set the watch's Wake Duration to 70 seconds (Settings › Display & Brightness), because the display dimmed, and read `unknown`, within seconds of each wake, which refused every step that reads the display. Each run below was one `batch` sent right after the human owner woke the watch with an app open.
+
+| Batch | Observed |
+| --- | --- |
+| `launch` the probe, `press --id probe.watch.text.field --pid <probe>`, `type hi --pid <probe>` | launch and press `accepted`; `type` read the probe by PID, found the text-input sheet its remote element names, and refused before any tap: "The watch's text-input sheet is open but shows no keys: another input method, such as handwriting, is chosen in it…", `inputSent: none` |
+| (a run before the Wake Duration change) the same plus `press --label "Change input method" --pid <sheet>` | refused at the press of the field: `display-off`, the display already dimmed |
+| `launch`, the field's press, `press --label "Change input method" --pid <sheet>`, `tree --compact --pid <sheet>` | all `accepted`; the sheet's tree offered `Keyboard` and `Scribble`, with Cancel and Done |
+| `press --label Keyboard --pid <sheet>`, `type hi --pid <probe>`, `tree --compact --pid <probe>` | `accepted`; `type` `dispatched`, `route: watch-on-screen-keyboard`, `keyTaps: 4`, `doneTapped: true`, `pid` the probe's; the probe's field then read `hi` and its readout "Text: hi" |
+
+The watch's text input was left on the keyboard. The Wake Duration setting stays as the human owner set it.

@@ -343,13 +343,22 @@ extension ManzaneroCLI {
                                    valueName: "type"),
                 completion: .list(KeyboardLayout.KeyboardType.names)) var keyboardType: String?
         @Argument(help: "The text; put -- before text that begins with '-'. Or --text-file.") var text: String?
+        @Option(help: ArgumentHelp("Physical Apple Watch only: the app whose text-input sheet to type into, or the sheet's own process, when the watch's foreground cannot be read.", valueName: "pid")) var pid: Int32?
         @Option(name: .customLong("text-file"), help: ArgumentHelp("Read the text from this file instead of the argument; - reads standard input. One trailing line ending is dropped. Keeps a password off the command line, and the text out of messages and read-backs.", valueName: "path")) var textFile: String?
         /// The explicit option wins over the environment; MCP passes no environment.
         func request(environment: [String: String]) throws -> CommandRequest {
             let fallback = environment[KeyboardLayout.environmentVariable].flatMap { $0.isEmpty ? nil : $0 } ?? KeyboardLayout.defaultName
-            return try .input(target.resolve(environment), "type", [TextInput.resolve(text, file: textFile), layout ?? fallback] + typeOperand)
+            let resolved = try target.resolve(environment)
+            return try .input(resolved, "type", [TextInput.resolve(text, file: textFile), layout ?? fallback] + typeOperand + pidOperand(resolved))
         }
-        func request(_ target: Target) throws -> CommandRequest { try .input(target, "type", [TextInput.resolve(text, file: textFile), layout ?? KeyboardLayout.defaultName] + typeOperand) }
+        func request(_ target: Target) throws -> CommandRequest { try .input(target, "type", [TextInput.resolve(text, file: textFile), layout ?? KeyboardLayout.defaultName] + typeOperand + pidOperand(target)) }
+        /// `--pid` goes to a physical Apple Watch only; a simulator is refused here.
+        private func pidOperand(_ target: Target) throws -> [String] {
+            guard let pid else { return [] }
+            guard target.platform == .physical else { throw CommandFailure.usage(WatchTypingTarget.notAWatch) }
+            guard pid > 0 else { throw CommandFailure.usage("type --pid takes one PID in 1...2147483647. No input sent.") }
+            return [WatchTypingTarget.option, String(pid)]
+        }
         /// The keyboard type, only when one is given: without it the operands are as they always were.
         private var typeOperand: [String] { keyboardType.map { [$0] } ?? [] }
     }
