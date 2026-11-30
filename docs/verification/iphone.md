@@ -1486,3 +1486,15 @@ Landscape-right (`rot90`, read from a `tree`, and a screenshot showing the probe
 So on the phone, in both landscapes, every gesture by element landed at the element's centre with its shape and spacing as in portrait and as on the simulator, `--toward up` moved up the screen as seen, and `hit` at each element's centre answered that element. No fault found. After `rotate portrait`, a `tree` read 375 × 812, `rot0`.
 
 Left on the phone: portrait, the probe installed and in front on its default touch screen.
+
+## The lockdown reads over the network after the connection lapsed, 2026-11-30
+
+The iPhone 13 mini (iOS 27.2.1) taken off its cable by the human owner, listed by `devices` with `transportType: localNetwork`; Xcode 27.2's `devicectl` 651.32, macOS 27.2.1. The question was whether `battery`, `storage` and `diagnostics battery` show the refusal written for a device the Mac holds no connection to (it names `readiness` as the remedy), seen on the iPad mini on 2026-11-28.
+
+| Step | Observed |
+| --- | --- |
+| 150 s with no command to the phone, then `devices`, then the three reads | Each answered (`status: read`, exit 0) |
+| 300 s more with no command, then `battery` alone | The phone was no longer in the list of ready devices at the top of `devices`' result (it was still listed, further down, on the local network) |
+| `battery`, `storage`, `diagnostics battery` in that state, by UDID | Each answered (`status: read`); the phone stayed out of the ready list afterwards |
+
+So on this phone the lockdown reads open their own connection through the Mac's `remoted` and do not depend on the one `devicectl` keeps, even when `devices` no longer lists it as ready. The refusal was not seen, and its sentence remains read on no device; the iPad mini's refusal of 2026-11-28 is the only one observed.
