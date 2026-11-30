@@ -103,6 +103,81 @@ struct RecordingCommandTests {
         }
     }
 
+    /// Without seconds: open-ended, at most the limit, on a simulator or the
+    /// in-process route; a codec alone is taken as the codec.
+    @Test func withoutSecondsTheRecordingIsOpenEnded() throws {
+        let open = try RecordingCommand(physical: false, device: simulator, output: "tmp/v.mp4", seconds: nil, codec: nil, backend: nil)
+        #expect(open.openEnded && open.seconds == RecordingCommand.openLimitSeconds && open.codec == "h264")
+        let hevc = try RecordingCommand(physical: false, device: simulator, output: "tmp/v.mp4", seconds: "hevc", codec: nil, backend: nil)
+        #expect(hevc.openEnded && hevc.codec == "hevc")
+        let fixed = try RecordingCommand(physical: false, device: simulator, output: "tmp/v.mp4", seconds: "12", codec: nil, backend: nil)
+        #expect(!fixed.openEnded && fixed.seconds == 12)
+        let native = try RecordingCommand(physical: true, device: "phone", output: "tmp/v.mp4", seconds: nil, codec: nil, backend: "coredevice")
+        #expect(native.openEnded && native.native)
+        // devicectl's recorder takes a fixed duration.
+        #expect(throws: CommandFailure.self) {
+            try RecordingCommand(physical: true, device: "phone", output: "tmp/v.mp4", seconds: nil, codec: nil, backend: nil)
+        }
+        #expect(throws: CommandFailure.self) {
+            try RecordingCommand(physical: true, device: "phone", output: "tmp/v.mp4", seconds: nil, codec: nil, backend: "devicectl")
+        }
+        // A codec in both places is not a duration.
+        #expect(throws: CommandFailure.self) {
+            try RecordingCommand(physical: false, device: simulator, output: "tmp/v.mp4", seconds: "hevc", codec: "h264", backend: nil)
+        }
+    }
+
+    @Test func anOpenRecordingsDryRunNamesItsLimitAndStop() async throws {
+        let service = CommandService(readinessQuery: { _ in Issue.record("Dry run queried a device"); return Data() })
+        let plan = try await service.run(["record", "tmp/v.mp4", "--simulator", simulator], dryRun: true)
+        let object = try #require(JSONSerialization.jsonObject(with: plan.data) as? [String: Any])
+        #expect(object["openEnded"] as? Bool == true && object["limitSeconds"] as? Double == RecordingCommand.openLimitSeconds)
+        #expect(object["durationSeconds"] == nil && (object["stop"] as? String)?.contains("SIGINT or SIGTERM") == true)
+        let fixed = try #require(JSONSerialization.jsonObject(with: try await service.run(
+            ["record", "tmp/v.mp4", "3", "--simulator", simulator], dryRun: true).data) as? [String: Any])
+        #expect(fixed["durationSeconds"] as? Double == 3 && fixed["openEnded"] == nil)
+    }
+
+    /// Its only stop is a signal, which ends the whole batch.
+    @Test func aBatchRefusesAnOpenRecording() throws {
+        do {
+            _ = try request(["batch", #"[["record","tmp/v.mp4"]]"#, "--simulator", simulator])
+            Issue.record("An open recording was accepted as a batch step")
+        } catch let failure as CommandFailure {
+            #expect(failure.description.contains("record without seconds"))
+        }
+        _ = try request(["batch", #"[["record","tmp/v.mp4","2"]]"#, "--simulator", simulator])
+    }
+
+    /// A cancellation after the first frame stops the recorder as the
+    /// deadline does, waits for it to finish and says it was interrupted.
+    @Test(.timeLimit(.minutes(1))) func cancellationAfterTheFirstFrameFinishesTheMovie() async throws {
+        let started = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("tmp/record-started-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: started) }
+        // The fixture says on stderr that it records, as simctl does, and
+        // then leaves a file for the test; it finishes only on SIGINT.
+        let script = """
+        import signal,sys,time
+        def stop(*args):
+            sys.stderr.write('finalized\\n'); sys.stderr.flush(); sys.exit(0)
+        signal.signal(signal.SIGINT, stop)
+        sys.stderr.write('Recording started\\n'); sys.stderr.flush()
+        time.sleep(0.2)
+        open(sys.argv[1], 'w').close()
+        while True: time.sleep(0.01)
+        """
+        // The recorder blocks its thread until the child exits: not a pool thread.
+        let executor = DedicatedThreadExecutor()
+        defer { executor.stop() }
+        let task = Task(executorPreference: executor) {
+            try ToolRunner().recordSimulator(["-c", script, started.path], timing: .init(seconds: 120), executable: "/usr/bin/python3")
+        }
+        while !FileManager.default.fileExists(atPath: started.path) { try await Task.sleep(for: .milliseconds(50)) }
+        task.cancel()
+        #expect(try await task.value == .interrupted)
+    }
+
     @Test func earlyRecorderFailurePreservesDiagnostics() {
         do {
             try ToolRunner().recordSimulator(["-c", "import sys; sys.stderr.write('fixture recorder failure'); sys.exit(7)"], timing: .init(seconds: 1), executable: "/usr/bin/python3")

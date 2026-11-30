@@ -25,7 +25,7 @@ do {
     var result: CommandOutput
     result = try await TextInput.$concealed.withValue(invocation.concealsText) {
         if !invocation.dryRun, let context = request.signalContext {
-            try await CLIInputSignals.run(context: context) {
+            try await CLIInputSignals.run(context: context, signalStops: request.signalStopsCommand) {
                 try await CommandService().execute(request, allowInteractive: true)
             }
         } else {

@@ -1,16 +1,17 @@
 # Screen recording
 
-Recording writes a finite MP4 to a new host path. Simulator capture uses `simctl`. Physical capture defaults to `devicectl`, but that capability is rejected by the tested iPhone 13 mini; select the in-process CoreDevice route explicitly there.
+Recording writes an MP4 to a new host path, for a given number of seconds or, without them, until a signal stops it ([open-ended](#open-ended-recording)). Simulator capture uses `simctl`. Physical capture defaults to `devicectl`, but that capability is rejected by the tested iPhone 13 mini; select the in-process CoreDevice route explicitly there.
 
 ```sh
 manzanero record tmp/demo.mp4 5 h264 --simulator <UUID>
+manzanero record tmp/demo.mp4 --simulator <UUID>      # until SIGINT or SIGTERM, at most 300 s
 manzanero record tmp/phone.mp4 5 hevc --backend coredevice --device <hardware-UDID>
 manzanero media-status --device <device>
 ```
 
 ## Requirements and destination rules
 
-- Duration: finite `1...300` seconds.
+- Duration: finite `1...300` seconds, or none for an [open-ended](#open-ended-recording) recording.
 - Output codec: `h264` (default) or `hevc`.
 - Destination: new `.mp4`; its parent directory must already exist.
 - Simulator: explicit UUID.
@@ -20,7 +21,18 @@ manzanero media-status --device <device>
 
 Existing destinations are refused, including a path created while capture runs. Display preflight distinguishes off, unknown power and invalid geometry. Wake/unlock guidance is not proof that the host can detect current UI unlock.
 
-MCP `record_screen` uses `platform`, `device`, `path`, `seconds`, optional `codec`, `recording_backend: coredevice` on a physical device, and optional `display` on a simulator ([iPhone Duo](iphone-duo.md#displays-iphone-duo)). It returns saved-path metadata, not inline video; `audio: true` takes the device's [sound](#sound). There is no automatic fallback and no live-mirroring session.
+MCP `record_screen` uses `platform`, `device`, `path`, `seconds` (always given: a tool call cannot send the signal that ends an open-ended recording), optional `codec`, `recording_backend: coredevice` on a physical device, and optional `display` on a simulator ([iPhone Duo](iphone-duo.md#displays-iphone-duo)). It returns saved-path metadata, not inline video; `audio: true` takes the device's [sound](#sound). There is no automatic fallback and no live-mirroring session.
+
+## Open-ended recording
+
+`record <output.mp4>` without `<seconds>` (since 2026-11-30) records until the process receives SIGINT or SIGTERM: Ctrl-C at a terminal, or `kill -INT <pid>` / `kill -TERM <pid>` for a recording started in the background. The signal is the command's normal stop: the recorder is stopped as at the end of a fixed duration, the movie is finished and checked, and the receipt is printed on stdout with exit status 0, `openEnded: true`, `limitSeconds` and `stopCause: interrupted`. A recording nobody stops ends by itself after **300 seconds** (the fixed form's maximum, which the in-process encoder also takes), with `stopCause: limit`. A codec may stand alone in the duration's place (`record out.mp4 hevc`). A second signal forces exit and loses the movie; SIGKILL cannot be handled.
+
+- **Where**: a simulator, and a device with `--backend coredevice`, whose in-process loop already kept the movie on an interrupt. The `devicectl` backend is refused without seconds, because Apple's recorder takes a fixed `--duration`. The device form is unit-tested only; its run is owed (see the roadmap).
+- **Not in a batch**: a batch step without seconds is refused when the batch is built, because the signal that would stop it ends the whole batch.
+- **Not over MCP**: `record_screen` keeps `seconds` required.
+- **`--dry-run`** plans it with `openEnded`, `limitSeconds` and the `stop` it waits for, and no `durationSeconds`.
+
+A simulator recording with seconds runs under the same signal scope since 2026-11-30: an interrupt stops `simctl io recordVideo`, which finishes its movie, and the movie captured so far is kept at the destination with `Recording interrupted: <seconds> s movie kept at <path> (partial)` on stderr and exit status 130 or 143, as the in-process route does. An interrupt before the recorder's first frame leaves no movie.
 
 ## The macOS firewall can drop the video
 
@@ -68,7 +80,7 @@ Receipts report:
 
 `deviceStopConfirmed` means owned stop acknowledgement plus fresh server absence; it does not prove destruction of every native resource. Cancellation/failure publishes no successful movie receipt; a movie kept after either is partial. Failed/staged artifacts may remain privately for investigation.
 
-**Interruption.** Since 2026-11-21 an in-process recording runs under the CLI's signal scope, as `frames` does: SIGINT or SIGTERM (exit 130/143) and MCP cancellation stop its own stream on the device, check the stream is gone and release the tunnel. Since 2026-11-22, by the human owner's decision, what was captured up to the interrupt is kept at the destination, as `frames` keeps its frames: the movie ends just after its last picture, stderr says `Recording interrupted: <seconds> s movie of <n> source pictures kept at <path> (partial)`, and the exit status stays 130/143, with no JSON result, as for any interrupt. An interrupt before the first picture leaves no movie. Until 2026-11-21 `record` was outside the scope, so an interrupt ended the process at once and the device went on streaming: seen on the Apple TV 4K that night, when its five-minute recording was stopped from the outside. The tool has no stop-all, so the stream had no identifier left to stop it by; a one-frame `frames` run then started a new session (the device gives its screen to the newest client) and stopped it cleanly. SIGKILL cannot be handled: stop a recording with SIGINT or SIGTERM, never SIGKILL. The `devicectl` and simulator backends, which run Apple's tools, are unchanged.
+**Interruption.** Since 2026-11-21 an in-process recording runs under the CLI's signal scope, as `frames` does: SIGINT or SIGTERM (exit 130/143) and MCP cancellation stop its own stream on the device, check the stream is gone and release the tunnel. Since 2026-11-22, by the human owner's decision, what was captured up to the interrupt is kept at the destination, as `frames` keeps its frames: the movie ends just after its last picture, stderr says `Recording interrupted: <seconds> s movie of <n> source pictures kept at <path> (partial)`, and the exit status stays 130/143, with no JSON result, as for any interrupt. An interrupt before the first picture leaves no movie. Until 2026-11-21 `record` was outside the scope, so an interrupt ended the process at once and the device went on streaming: seen on the Apple TV 4K that night, when its five-minute recording was stopped from the outside. The tool has no stop-all, so the stream had no identifier left to stop it by; a one-frame `frames` run then started a new session (the device gives its screen to the newest client) and stopped it cleanly. SIGKILL cannot be handled: stop a recording with SIGINT or SIGTERM, never SIGKILL. The `devicectl` backend, which runs Apple's tool, is unchanged; the simulator's is described under [open-ended recording](#open-ended-recording). Without seconds the interrupt is the recording's own stop: exit 0 and a receipt ([open-ended](#open-ended-recording)).
 
 A native recording holds the per-device lease, so another `manzanero` process's input or native capture is refused while it runs ([ownership](native-input.md#ownership-across-processes)); within one process input is allowed alongside it. Xcode and other tools are not coordinated. Synchronous Apple calls have no independently enforced hard deadline.
 
@@ -149,7 +161,7 @@ The bridge used to have a mode in which Apple's own decoder handed over frames, 
 
 ## Other capture paths and probes
 
-Simulator capture waits up to 30 seconds for the first-frame stderr marker, starts its duration there, sends SIGINT to its owned recorder and waits up to 30 seconds for finalization. An unresponsive child is killed/reaped. Parent termination can bypass cleanup.
+Simulator capture waits up to 30 seconds for the first-frame stderr marker, starts its duration there, sends SIGINT to its owned recorder and waits up to 30 seconds for finalization. An unresponsive child is killed/reaped. SIGINT or SIGTERM to the tool stops the recorder the same way ([open-ended](#open-ended-recording)); SIGKILL bypasses cleanup and leaves the recorder running.
 
 The default physical `devicectl` path advertises finite capture in Xcode help but returned capability error 1001 on the tested phone.
 

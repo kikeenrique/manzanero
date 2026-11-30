@@ -1193,3 +1193,16 @@ What was seen in the compact output:
 - `tree --compact --dry-run` planned the tree with `view: compact`; a `batch` step `["tree","--compact"]` completed and carried the compact tree in the batch's receipt; a `press --label Save --trait button` right after read its own tree and was `accepted`. MCP `get_ui_tree`'s and `get_screen`'s `compact` were checked by unit tests only, not through a live MCP host.
 
 Left on the simulator: the probe on its SwiftUI form; the simulator still running.
+
+## Open-ended recording on the probe, 2026-11-30
+
+**2026-11-30**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2, macOS 27.2.1, manzanero built from `main` with `record` without seconds ([guide](../guides/recording.md#open-ended-recording)). The probe was in front on its SwiftUI form. Each recording was started in the background from an agent's shell, the probe was acted on meanwhile (taps, a swipe, a tap into the name field, which raised the software keyboard, and `type abc`), and the tool's own process was then sent the signal with `kill`. Movies were read with `avmediainfo` and with an AVFoundation script that decoded every sample and saved the first and last pictures.
+
+| Command | Stopped by | Exit | Receipt | Movie |
+| --- | --- | --- | --- | --- |
+| `record <path>.mp4 --simulator <UUID>` | SIGINT after about 8 s | 0 | `status: recorded`, `openEnded: true`, `limitSeconds: 300`, `stopCause: interrupted`, `backend: simctl` | 8.517 s, H.264 1206 × 2622; one decoded sample, because the screen did not change (the taps landed on empty parts of the form) |
+| The same, the field tapped during it | SIGTERM after about 5 s | 0 | as above | 5.165 s, 70 decoded samples from 0 to 5.155 s; the first picture without the keyboard, the last with it up and the caret in the field |
+| `record <path>.mp4 30 --simulator <UUID>` | SIGINT after about 5 s | 130 | none on stdout; stderr `Recording interrupted: 5.4 s movie kept at <path> (partial).` | 5.365 s, kept at the destination |
+| `record <path>.mp4 --simulator <UUID>`, left alone | the 300 s limit | 0 | as above with `stopCause: limit` | 300.013 s, 3011 decoded samples from 0 to 299.87 s |
+
+stderr began with the tool's own line (`SIGINT received; stopping the recording and finishing its movie. …`, or `SIGTERM …`) and then `simctl`'s `Recording completed. Writing to disk.`, so the recorder finished its movie in each case. After the interrupted fixed recording stderr also carried the older `Recording cancelled. Investigation artifacts: <path>` line, with the movie already kept at the destination. Not run: an open-ended recording on a device with `--backend coredevice` (owed, see the roadmap) and SIGKILL, which no handler sees.

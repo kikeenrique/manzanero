@@ -181,6 +181,13 @@ extension CommandRequest {
         return (CommandService.observationOperations + ["media-status", DeviceQuarantine.operation]).contains(addressed.operation)
     }
 
+    /// True for a command a signal ends normally (`record` without seconds):
+    /// its receipt is printed and its exit status kept, not 130/143.
+    var signalStopsCommand: Bool {
+        if case .record(let recording) = self { return recording.openEnded }
+        return false
+    }
+
     /// Operations that own a child process, send input or (`frames`) save
     /// work as they go run under the CLI's signal scope (`CLIInputSignals`):
     /// SIGINT/SIGTERM cancel them and wait for cleanup. The value names what
@@ -196,7 +203,11 @@ extension CommandRequest {
         // scope an interrupt ended the process at once and left the stream
         // running (the Apple TV 4K, 2026-11-21); inside it the loop stops
         // its own stream and releases the tunnel, as `frames` does.
-        case .record(let recording) where recording.physical && recording.native: "native recording"
+        case .record(let recording) where recording.physical && recording.native && !recording.openEnded: "native recording"
+        // An open-ended recording ends by the signal; a simulator's recorder
+        // is a child process that an interrupt stops so that it finishes the
+        // movie, which is then kept.
+        case .record(let recording) where recording.openEnded || !recording.physical: CLIInputSignals.recordingContext
         case .detectLayout: "layout detection"
         case .batch(let batch): batch.requests.contains { $0.signalContext != nil } ? "batch" : nil
         case .reportingFocus(let press, _): press.signalContext

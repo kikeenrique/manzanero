@@ -9,13 +9,26 @@ struct ToolRunner: Sendable {
         var finalizationSeconds: Double = 30
     }
 
-    func recordSimulator(_ arguments: [String], timing: RecordingTiming, executable: String = "/usr/bin/xcrun") throws {
-        let result = try capture(arguments, executable: executable, recording: timing)
+    /// What stopped a simulator recording that finished its movie.
+    enum RecordingStop: Sendable, Equatable {
+        /// `timing.seconds` passed after the first frame.
+        case elapsed
+        /// The task was cancelled (SIGINT or SIGTERM under the CLI's signal
+        /// scope) after the first frame: the recorder was stopped as at the
+        /// deadline and its movie finalized.
+        case interrupted
+    }
+
+    @discardableResult
+    func recordSimulator(_ arguments: [String], timing: RecordingTiming, executable: String = "/usr/bin/xcrun") throws -> RecordingStop {
+        var stop = RecordingStop.elapsed
+        let result = try capture(arguments, executable: executable, recording: timing, recordingStop: &stop)
         FileHandle.standardError.write(result.output)
         FileHandle.standardError.write(result.errors)
         guard result.status == 0 else {
             throw CommandFailure(.toolFailed, "Simulator recorder failed (\(result.status)): \(String(decoding: result.errors, as: UTF8.self))", inputSent: .none)
         }
+        return stop
     }
     /// `environment` overlays the inherited environment, for example the
     /// `SIMCTL_CHILD_`/`DEVICECTL_CHILD_` variables Apple's tools pass to an app.
@@ -70,6 +83,17 @@ struct ToolRunner: Sendable {
                          environment: [String: String] = [:],
                          watch: (interval: Double, report: (URL, Double) -> Void)? = nil,
                          keepOutput: URL? = nil) throws -> (status: Int32, output: Data, errors: Data) {
+        var stop = RecordingStop.elapsed
+        return try capture(arguments, executable: executable, merged: merged, input: input, inputData: inputData, recording: recording,
+                           timeout: timeout, environment: environment, watch: watch, keepOutput: keepOutput, recordingStop: &stop)
+    }
+
+    private func capture(_ arguments: [String], executable: String,
+                         merged: Bool = false, input: URL? = nil, inputData: Data? = nil,
+                         recording: RecordingTiming? = nil, timeout: Double? = nil,
+                         environment: [String: String] = [:],
+                         watch: (interval: Double, report: (URL, Double) -> Void)? = nil,
+                         keepOutput: URL? = nil, recordingStop: inout RecordingStop) throws -> (status: Int32, output: Data, errors: Data) {
         try DeviceExecutablePolicy.validate(executable, arguments: arguments)
         let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent("tmp/process-\(UUID().uuidString)")
@@ -105,7 +129,7 @@ struct ToolRunner: Sendable {
         try process.run()
         if let recording {
             do {
-                try superviseRecording(process, stderr: stderr, timing: recording)
+                recordingStop = try superviseRecording(process, stderr: stderr, timing: recording)
             } catch {
                 // Stop only this owned child; allow the encoder to finalize first.
                 if process.isRunning { process.interrupt() }
@@ -143,7 +167,7 @@ struct ToolRunner: Sendable {
         return (process.terminationStatus, try Data(contentsOf: stdout), try Data(contentsOf: stderr))
     }
 
-    private func superviseRecording(_ process: Process, stderr: URL, timing: RecordingTiming) throws {
+    private func superviseRecording(_ process: Process, stderr: URL, timing: RecordingTiming) throws -> RecordingStop {
         let input = try FileHandle(forReadingFrom: stderr)
         defer { try? input.close() }
         let marker = Data("Recording started".utf8)
@@ -151,9 +175,11 @@ struct ToolRunner: Sendable {
         let startupDeadline = ContinuousClock.now + .seconds(timing.startupSeconds)
         var recordingDeadline: ContinuousClock.Instant?
         while process.isRunning {
-            if Task.isCancelled { throw CancellationError() }
+            // Cancelled before the first frame there is no movie to keep.
+            if Task.isCancelled, recordingDeadline == nil { throw CancellationError() }
             if let recordingDeadline {
-                if ContinuousClock.now >= recordingDeadline {
+                let cancelled = Task.isCancelled
+                if cancelled || ContinuousClock.now >= recordingDeadline {
                     process.interrupt()
                     let deadline = ContinuousClock.now + .seconds(timing.finalizationSeconds)
                     while process.isRunning, ContinuousClock.now < deadline { usleep(10_000) }
@@ -161,7 +187,7 @@ struct ToolRunner: Sendable {
                         _ = Darwin.kill(process.processIdentifier, SIGKILL)
                         throw CommandFailure(.timeout, "Simulator recording did not finalize before its deadline.", inputSent: .none)
                     }
-                    return
+                    return cancelled ? .interrupted : .elapsed
                 }
             } else {
                 pending.append(try input.readToEnd() ?? Data())

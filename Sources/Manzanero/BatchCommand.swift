@@ -58,6 +58,11 @@ struct BatchCommand: Sendable, Equatable {
             if case .frames(let frames) = request, frames.standardOutput {
                 throw CommandFailure.usage("batch step \(number): frames --stdout writes pictures to standard output, which carries the batch's receipt; save them to a directory instead. Nothing was run.")
             }
+            // Its only stop is a signal, which ends the whole batch, so the
+            // steps after it would never run.
+            if case .record(let recording) = request, recording.openEnded {
+                throw CommandFailure.usage("batch step \(number): record without seconds runs until a signal, which would end the batch; give it seconds. Nothing was run.")
+            }
             if case .handoff = request { throw CommandFailure.usage("batch step \(number): handoff waits for a person and runs on its own, not inside a batch. Nothing was run.") }
             if case .hardwareKeyboard(let keyboard) = request, keyboard.seconds != nil {
                 throw CommandFailure.usage("batch step \(number): \(HardwareKeyboardCommand.notInBatch) Nothing was run.")

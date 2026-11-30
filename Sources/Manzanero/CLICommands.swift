@@ -670,11 +670,18 @@ extension ManzaneroCLI {
 
     struct Record: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "record", abstract: "Record the screen to a new MP4 file.",
-            discussion: "The destination must not exist and its parent directory must. --backend coredevice records a physical device in process.")
+            discussion: """
+            The destination must not exist and its parent directory must. --backend coredevice records a physical device in process. \
+            Without seconds the recording is open-ended: it runs until SIGINT or SIGTERM, which stop it and keep the movie (exit 0, \
+            stopCause interrupted), or ends by itself after \(Int(RecordingCommand.openLimitSeconds)) s (stopCause limit). The open \
+            form is a simulator's and --backend coredevice's (devicectl's recorder takes a fixed duration), and is not a batch step. \
+            On a simulator or with --backend coredevice, a recording with seconds that is interrupted keeps the movie \
+            captured so far and exits 130 or 143.
+            """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Argument(help: "New output path ending in .mp4.", completion: .file(extensions: ["mp4"])) var output: String
-        @Argument(help: "Duration, 1...300 seconds.") var seconds: String
+        @Argument(help: "Duration, 1...300 seconds; leave it out to record until SIGINT or SIGTERM (at most \(Int(RecordingCommand.openLimitSeconds)) s).") var seconds: String?
         @Argument(help: "h264 (default) or hevc.", completion: .list(["h264", "hevc"])) var codec: String?
         @Option(help: ArgumentHelp("Physical recording backend: devicectl (default) or coredevice.", valueName: "backend"),
                 completion: .list(["devicectl", "coredevice"])) var backend: String?

@@ -27,29 +27,63 @@ struct RecordingCommand: Sendable, Equatable {
         return copy
     }
 
+    /// Recorded without `<seconds>`: it runs until SIGINT or SIGTERM, which
+    /// end it as its normal stop, or until `openLimitSeconds`. `seconds` is
+    /// then that limit.
+    let openEnded: Bool
+
+    /// Where an open-ended recording ends by itself when nobody stops it: the
+    /// fixed form's maximum, which the in-process encoder also takes.
+    static let openLimitSeconds: Double = 300
+
+    /// Why an open-ended recording stopped, in its receipt.
+    enum StopCause: String, Sendable {
+        case interrupted, limit
+    }
+
+    static let usageText = "Usage: record <output.mp4> [<seconds: 1...300>] [h264|hevc] [--backend devicectl|coredevice] (--device <UDID> | --simulator <UUID>). Without seconds it records until SIGINT or SIGTERM, or for at most \(Int(openLimitSeconds)) s."
+
     /// `backend` is devicectl (the default) or coredevice, physical only.
-    init(physical: Bool, device: String, output: String, seconds: String, codec: String?, backend: String?) throws {
+    /// Without `seconds` the recording is open-ended; a codec given in its
+    /// place (`record out.mp4 hevc`) is taken as the codec.
+    init(physical: Bool, device: String, output: String, seconds: String?, codec: String?, backend: String?) throws {
         if let backend {
             guard ["devicectl", "coredevice"].contains(backend), physical else {
                 throw CommandFailure.usage("--backend <devicectl|coredevice> requires a physical recording command.")
             }
         }
+        var seconds = seconds
+        var codec = codec
+        if codec == nil, let word = seconds, ["h264", "hevc"].contains(word) { codec = word; seconds = nil }
+        let duration: Double
+        if let seconds {
+            guard let value = Double(seconds), value.isFinite, (1...300).contains(value) else {
+                throw CommandFailure.usage(Self.usageText)
+            }
+            duration = value
+        } else {
+            duration = Self.openLimitSeconds
+        }
         guard !device.isEmpty, !device.hasPrefix("-"),
               !output.hasPrefix("-"), output.lowercased().hasSuffix(".mp4"),
-              let duration = Double(seconds), duration.isFinite, (1...300).contains(duration),
               ["h264", "hevc"].contains(codec ?? "h264") else {
-            throw CommandFailure.usage("Usage: record <output.mp4> <seconds: 1...300> [h264|hevc] [--backend devicectl|coredevice] (--device <UDID> | --simulator <UUID>)")
+            throw CommandFailure.usage(Self.usageText)
         }
         guard physical || UUID(uuidString: device) != nil else {
             throw CommandFailure.usage("Simulator recording requires an explicit simulator UUID.")
         }
+        // devicectl's recorder takes a fixed --duration and has no stop of
+        // its own, so the open form is the simulator's and the in-process route's.
+        guard seconds != nil || !physical || backend == "coredevice" else {
+            throw CommandFailure.usage("record without seconds needs a simulator or --backend coredevice on a device: devicectl's recorder takes a fixed duration.")
+        }
         self.init(physical: physical, device: device, destination: URL(fileURLWithPath: output), seconds: duration,
-                  codec: codec ?? "h264", native: backend == "coredevice")
+                  codec: codec ?? "h264", native: backend == "coredevice", openEnded: seconds == nil)
     }
 
-    init(physical: Bool, device: String, destination: URL, seconds: Double, codec: String, native: Bool) {
+    init(physical: Bool, device: String, destination: URL, seconds: Double, codec: String, native: Bool, openEnded: Bool = false) {
         self.physical = physical; self.device = device; self.destination = destination
-        self.seconds = seconds; self.codec = codec; self.native = native
+        self.seconds = seconds; self.codec = codec; self.native = native; self.openEnded = openEnded
     }
 
     func command(staging: URL) throws -> DeviceCommand {
@@ -76,9 +110,20 @@ struct RecordingCommand: Sendable, Equatable {
         let staging = directory.appendingPathComponent("capture.mp4")
         do {
             var nativeReceipt: NativeRecordingReceipt?
+            /// Set for an open-ended recording: what ended it.
+            var stopCause: StopCause?
             if native {
                 nativeReceipt = try await NativeRecording.execute(self, staging: staging, runner: runner)
-                if let kept = nativeReceipt, kept.interrupted {
+                if openEnded {
+                    // The interrupt is the open form's own stop: the movie is
+                    // the recording, not a partial one. A failure stays partial.
+                    if nativeReceipt?.interrupted == true {
+                        stopCause = .interrupted
+                        nativeReceipt?.partial = nil
+                    } else if nativeReceipt?.partial == nil {
+                        stopCause = .limit
+                    }
+                } else if let kept = nativeReceipt, kept.interrupted {
                     // An interrupted recording keeps its movie, as `frames`
                     // keeps its frames; the command still ends as interrupted
                     // (exit 130/143) and says where the movie is on stderr.
@@ -96,15 +141,35 @@ struct RecordingCommand: Sendable, Equatable {
                 _ = try JSONSerialization.jsonObject(with: response)
             } else {
                 let plan = try command(staging: staging)
-                try runner.recordSimulator(plan.arguments, timing: .init(seconds: seconds))
+                let stop = try runner.recordSimulator(plan.arguments, timing: .init(seconds: seconds))
+                if stop == .interrupted, !openEnded {
+                    // A fixed recording stopped early keeps its movie, as the
+                    // in-process route does, and still ends as interrupted.
+                    let destination = destination
+                    let video = try await Task { try await VideoArtifact.inspect(staging) }.value
+                    try FileManager.default.moveItem(at: staging, to: destination)
+                    FileHandle.standardError.write(Data(
+                        "Recording interrupted: \(String(format: "%.1f", video.duration)) s movie kept at \(destination.path) (partial).\n".utf8))
+                    throw CancellationError()
+                }
+                if openEnded { stopCause = stop == .interrupted ? .interrupted : .limit }
             }
-            let video = try await VideoArtifact.inspect(staging)
-            try Task.checkCancellation()
+            // After the interrupt that ends an open recording this task is
+            // cancelled; the checks run in a task of their own.
+            let video = try await Task { try await VideoArtifact.inspect(staging) }.value
+            if stopCause != .interrupted { try Task.checkCancellation() }
             // moveItem refuses an existing destination, including one created while recording.
             try FileManager.default.moveItem(at: staging, to: destination)
             var result: [String: Any] = ["status": "recorded", "backend": native ? "coredevice-videotoolbox" : (physical ? "devicectl" : "simctl"),
-                "path": destination.path, "requestedSeconds": seconds, "requestedCodec": codec,
+                "path": destination.path, "requestedCodec": codec,
                 "artifact": ["durationSeconds": video.duration, "width": video.width, "height": video.height, "codec": video.codec, "frameDecoded": true]]
+            if openEnded {
+                result["openEnded"] = true
+                result["limitSeconds"] = seconds
+                if let stopCause { result["stopCause"] = stopCause.rawValue }
+            } else {
+                result["requestedSeconds"] = seconds
+            }
             if let selection, selection.argument != nil {
                 result["display"] = ["id": selection.display.id, "name": selection.display.name, "primary": selection.display.primary]
             }

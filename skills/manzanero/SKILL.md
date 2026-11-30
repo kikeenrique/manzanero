@@ -127,6 +127,7 @@ manzanero logs ...            # an app's unified log
 manzanero console ...         # relaunch an app and return its stdout and stderr
 manzanero last-crash ...      # the newest crash report, symbolicated
 manzanero record <path>.mp4 <seconds>   # on hardware use --backend coredevice
+manzanero record <path>.mp4             # no seconds: until SIGINT/SIGTERM (kill -INT <pid>), at most 300 s; not in a batch
 ```
 
 Their operands differ between hardware and simulators; read `--help`.

@@ -1088,16 +1088,23 @@ actor CommandService {
             let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
                 .appendingPathComponent("tmp/recording-\(UUID().uuidString)")
             if dryRun {
+                // An open-ended recording has no duration: a limit and the signals that stop it.
+                let timing: [String: Any] = recording.openEnded
+                    ? ["openEnded": true, "limitSeconds": recording.seconds,
+                       "stop": "SIGINT or SIGTERM to this process, or the limit; the movie is kept and the receipt says which (stopCause interrupted or limit)."]
+                    : ["durationSeconds": recording.seconds]
                 if recording.native {
-                    return try json(["execution": "in-process", "backend": "coredevice-videotoolbox",
+                    return try json(timing.merging(["execution": "in-process", "backend": "coredevice-videotoolbox",
                         "frameworks": ["AVConference", "VideoToolbox", "AVFoundation"], "destination": recording.destination.path,
-                        "durationSeconds": recording.seconds, "codec": recording.codec, "audio": recording.audio,
-                        "stopPolicy": "Owned stream stop and fresh absence check, VideoToolbox invalidation, tunnel assertion release; publish only after artifact validation."] as [String: Any])
+                        "codec": recording.codec, "audio": recording.audio,
+                        "stopPolicy": "Owned stream stop and fresh absence check, VideoToolbox invalidation, tunnel assertion release; publish only after artifact validation."] as [String: Any]) { $1 })
                 }
                 let plan = try recording.command(staging: directory.appendingPathComponent("capture.mp4"))
-                var output: [String: Any] = ["executable": plan.executable, "arguments": plan.arguments,
-                    "destination": recording.destination.path, "durationSeconds": recording.seconds,
-                    "stopPolicy": recording.native ? "Timestamped live frames; AVFoundation MP4 encoding; no automatic backend fallback." : (recording.physical ? "devicectl --duration" : "Wait for first frame, then SIGINT after duration; wait for finalization.")]
+                var output: [String: Any] = timing.merging(["executable": plan.executable, "arguments": plan.arguments,
+                    "destination": recording.destination.path,
+                    "stopPolicy": recording.physical ? "devicectl --duration"
+                        : (recording.openEnded ? "Wait for first frame, then SIGINT at the signal or the limit; wait for finalization."
+                            : "Wait for first frame, then SIGINT after duration; wait for finalization.")] as [String: Any]) { $1 }
                 if !recording.physical {
                     output["display"] = ["requested": recording.display.map { $0 as Any } ?? NSNull(), "resolution": SimulatorDisplays.resolution]
                 }

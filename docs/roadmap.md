@@ -77,6 +77,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | --- | --- |
 | Screenshots that say why a picture is black, `screen` by tree or OCR, `ocr` of a file ([guide](guides/screen-understanding.md)) | Every device family; simulators |
 | Recording in process, pictures upright, restarted after a lost stream (`record --backend coredevice`) ([guide](guides/recording.md), [recovery](internals/recording-recovery.md)) | iPhone, iPad, Apple TV, Apple Watch (H.264), iPhone Duo; simulators by `simctl` |
+| An open-ended recording, ended by SIGINT or SIGTERM or a 300-second limit, its movie kept (`record` without seconds) ([guide](guides/recording.md#open-ended-recording)) | Simulators |
 | The device's sound in a recording, in step to the end (`record --audio`) ([guide](guides/recording.md#sound)) | iPhone (four minutes measured), Apple TV |
 | Many pictures from one stream, to files or to a pipe (`frames`, `frames --stdout`) ([guide](guides/recording.md#frames-repeated-screenshots-from-one-stream)) | iPhone, iPad, Apple TV, Apple Watch, iPhone Duo; `--stdout` on the iPhone |
 
@@ -167,6 +168,7 @@ On other devices, each only when the human owner names it:
 - Gestures by element (`long-press`, `double-tap`, `multi-tap`, `swipe`, `drag` with a selector) on an iPhone, in portrait and landscape, against the probe's touch screen; and their refusal on a physical iPad's windowed app, which is unit-tested only.
 - `--trait` on an iPhone against the probe's same-label pair (`-ProbeSwiftUI YES -ProbeSameLabel YES`): `press`, `wait` and a gesture by element; the device reads traits through its own snapshot route, which the simulator run did not exercise.
 - `hit` on an iPhone, in portrait and landscape, and on an iPad with an app in a window (its `applicationWindow` report, unit-tested only).
+- `record` without seconds on an iPhone with `--backend coredevice`: stopped by SIGINT and by SIGTERM (exit 0, `stopCause: interrupted`, the movie kept and playable), and once left to its 300-second limit; unit-tested only.
 - `--text-file` on a device: `fill`, `set-value` and `type --text-file -` into a secure field, and `press` on a switch, with the probe's controls screen (`-ProbeControls YES`); both were run on a simulator only.
 - Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration and CoreDevice UUID resolution; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
 

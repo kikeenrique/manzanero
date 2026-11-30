@@ -69,11 +69,20 @@ enum CLIInputSignals {
     /// does to it instead of the input commands' wording.
     static let buildRunContext = "build and run"
 
+    /// The context of a simulator or in-process recording. For `record`
+    /// without seconds the signal is the command's own stop
+    /// (`CommandRequest.signalStopsCommand`): its movie is finished and its
+    /// receipt printed.
+    static let recordingContext = "recording"
+
     static func interruptedText(signal: Int32, context: String) -> String {
         let name = signal == SIGINT ? "SIGINT" : "SIGTERM"
         if context == buildRunContext {
             return "Interrupted by \(name); stopping build and run. A build under way is stopped; a device step under way "
                 + "(install or launch) finishes, and nothing after it is sent. A second signal forces exit.\n"
+        }
+        if context == recordingContext {
+            return "\(name) received; stopping the recording and finishing its movie. A second signal forces exit and loses the movie.\n"
         }
         return "Interrupted by \(name); stopping \(context) and attempting release. UI effect and release remain unverified. A second signal forces exit.\n"
     }
@@ -82,10 +91,17 @@ enum CLIInputSignals {
         if context == buildRunContext {
             return "build and run did not stop within its 30-second grace period; forcing exit. Whether the device step under way finished is unknown.\n"
         }
+        if context == recordingContext {
+            return "The recording did not finish its movie within its 30-second grace period; forcing exit. The movie may be missing.\n"
+        }
         return "\(context) cleanup exceeded its 30-second grace period; forcing exit. Device-side release is unknown.\n"
     }
 
-    static func run(context: String = "physical input", _ operation: @escaping @Sendable () async throws -> CommandOutput) async throws -> CommandOutput {
+    /// `signalStops`: the signal is the command's normal end (an open-ended
+    /// recording), so a result it returns after the signal is printed with
+    /// its own exit status instead of 130/143.
+    static func run(context: String = "physical input", signalStops: Bool = false,
+                    _ operation: @escaping @Sendable () async throws -> CommandOutput) async throws -> CommandOutput {
         let queue = DispatchQueue(label: "manzanero.cli.input-signals")
         let controller = Controller(queue: queue, context: context)
         let oldInterrupt = Darwin.signal(SIGINT, SIG_IGN)
@@ -108,6 +124,7 @@ enum CLIInputSignals {
         controller.bind(task)
         let result = await task.result
         if let code = controller.finish() {
+            if signalStops, case .success(let output) = result { return output }
             return CommandOutput(data: Data(), exitCode: code)
         }
         return try result.get()

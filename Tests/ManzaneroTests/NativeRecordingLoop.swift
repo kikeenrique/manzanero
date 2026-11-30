@@ -322,13 +322,18 @@ import Testing
     }
 
     /// An interrupt reaches an in-process recording as cancellation, so the
-    /// loop stops its own stream; the backends that run Apple's tools are
-    /// unchanged.
+    /// loop stops its own stream; a simulator's recorder is stopped so that
+    /// it finishes its movie; devicectl's is unchanged.
     @Test func anInProcessRecordingRunsUnderTheSignalScope() throws {
         let device = ["--device", "00008110-000A11112222801E"]
         #expect(try request(["record", "tmp/a.mp4", "60", "--backend", "coredevice"] + device).signalContext == "native recording")
         #expect(try request(["record", "tmp/a.mp4", "60"] + device).signalContext == nil)
-        #expect(try request(["record", "tmp/a.mp4", "60", "--simulator", "11111111-2222-3333-4444-555555555555"]).signalContext == nil)
+        #expect(try request(["record", "tmp/a.mp4", "60", "--simulator", "11111111-2222-3333-4444-555555555555"]).signalContext
+            == CLIInputSignals.recordingContext)
+        // Without seconds the signal is the recording's own stop.
+        let open = try request(["record", "tmp/a.mp4", "--backend", "coredevice"] + device)
+        #expect(open.signalContext == CLIInputSignals.recordingContext && open.signalStopsCommand)
+        #expect(try !request(["record", "tmp/a.mp4", "60", "--backend", "coredevice"] + device).signalStopsCommand)
     }
 
     @Test func aStreamThatEndsAndComesBackLeavesOneGapInOneMovie() async throws {
