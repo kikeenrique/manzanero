@@ -171,6 +171,25 @@ struct DirectAccessibilityActionTests {
         if case .failure(let error) = plain { #expect(String(describing: error).contains("with --index")) } else { Issue.record("Ambiguity resolved itself") }
     }
 
+    /// A press on a text that is no control is accepted by accessibility and
+    /// does nothing (`press --label Save --index 1` chose the probe's text
+    /// "Save" over its button, 2026-11-30): the receipt says so, and stays
+    /// silent for a control, an element without traits and unknown traits.
+    @Test func pressReceiptNotesATargetThatIsOnlyText() throws {
+        let text = try #require(DirectAccessibilityAction.inertTargetNote(traitNames: ["staticText"]))
+        #expect(text.contains("marked staticText") && text.contains("--trait"))
+        #expect(DirectAccessibilityAction.inertTargetNote(traitNames: ["image", "header"])?.contains("marked image header") == true)
+        for acting in [["button"], ["staticText", "button"], ["image", "link"], ["staticText", "toggleButton"], ["header", "tabBar"], [], ["selected"]] {
+            #expect(DirectAccessibilityAction.inertTargetNote(traitNames: acting) == nil)
+        }
+        #expect(DirectAccessibilityAction.inertTargetNote(traitNames: nil) == nil)
+        // The fixture's control carries no traits: no note.
+        let press = try DirectAccessibilityAction(.init(device: "fixture", operation: "press-id", operands: ["42", "fixture.control"]))
+        let data = try press.execute(session: AccessibilitySession(transport: Wire("none")), display: { try AccessibilityDisplay(AccessibilityDisplayTests.data(scale: 3)) })
+        let receipt = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(receipt["status"] as? String == "accepted" && receipt["targetNote"] == nil)
+    }
+
     /// `--match contains` and `regex` reach the same matches as an exact
     /// selector, and every guard after selection is unchanged.
     @Test func matchModesSelectTheSameElementsAsAnExactSelector() throws {

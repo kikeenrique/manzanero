@@ -424,6 +424,7 @@ struct DirectAccessibilityAction {
                 result["nativeAccepted"] = true
                 result["effectVerified"] = false
                 result["target"] = before.json
+                if let note = Self.inertTargetNote(traitNames: before.json["traitNames"] as? [String]) { result["targetNote"] = note }
             } else {
                 state = native ? "native-true" : "native-false"
                 result["nativeResult"] = native
@@ -501,6 +502,23 @@ struct DirectAccessibilityAction {
         json["enabled"] = true
         json["visible"] = visible
         return (frame, json)
+    }
+
+    /// The traits that say a press on an element does something.
+    static let actingTraits: Set<String> = ["button", "link", "toggleButton", "adjustable", "keyboardKey", "searchField", "tabBar"]
+
+    /// A note for a press receipt when the target is a text, an image or a
+    /// header that carries none of `actingTraits`: accessibility accepts the
+    /// activation of such an element and nothing need happen (a SwiftUI
+    /// `Text` on an iPhone simulator, 2026-11-30). Not a refusal: an element
+    /// with a tap handler can lack the button trait and still act.
+    static func inertTargetNote(traitNames: [String]?) -> String? {
+        guard let traitNames else { return nil }
+        let names = Set(traitNames)
+        let inert = names.intersection(["staticText", "image", "header"])
+        guard !inert.isEmpty, names.isDisjoint(with: actingTraits) else { return nil }
+        let carried = traitNames.filter { inert.contains($0) }.joined(separator: " ")
+        return "The pressed element is marked \(carried) and carries no trait that says a press acts (button, link, toggleButton, adjustable): accessibility accepted the activation, which on such an element often does nothing. If a control shares its label, select it with --trait or --index; read the screen to see whether anything changed."
     }
 
     /// Why live state refuses a target, or nil when it is suitable: enabled,

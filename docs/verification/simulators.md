@@ -1229,3 +1229,22 @@ Left on the simulator: the probe on its SwiftUI form with the pasted text in its
 ## slider's refusal names the traits, 2026-11-30
 
 **2026-11-30**, the same simulator and probe screen as [above](#writing-the-clipboard-on-the-probe-2026-11-30). After `slider`'s refusal of a selector that matches nothing was made to name the traits asked for, as the other selector commands' refusals do, `slider --label "Probe level" --trait button 60` exited 1 with `slider: the selector matches no element that carries every trait asked for (button) in a fresh tree. Nothing was sent.` (on [the trait run](#a-selector-narrowed-by-trait-on-the-probes-form-2026-11-30) it had said only that the selector matches 0 elements).
+
+## `press --label Save --index 1` accepted with nothing done, 2026-11-30
+
+**2026-11-30, afternoon**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2 (27B52), macOS 27.2.1, manzanero built from `main`, the probe relaunched with `-ProbeSwiftUI YES -ProbeSameLabel YES` ([probe](../internals/probe-app.md#swiftui-form-probe)). Earlier that day `press --label Save --index 1`, reported as run with and without `--trait button`, had twice answered `accepted` while `probe.swiftui.saves` stayed at 1. Each count below is the `Saves:` readout from a fresh `tree` after the command.
+
+| Command, situation | Receipt | `Saves` |
+| --- | --- | --- |
+| `press --label Save --index 1`, twice more later | `accepted`, `nativeAccepted: true`; `target.traitNames: ["staticText"]`, frame 24,328 37x20 | Unchanged each time |
+| `press --label Save --trait button --index 1` | `accepted`, the target the button (24,365 61x34, `button`) | Up by one |
+| The same after `press --id probe.swiftui.field` and `type abc`, twice | `accepted` | Up by one each time |
+| The same with the software keyboard up and an "AutoFill" callout over the form (after `settings --hardware-keyboard off` and a press on the field), twice | `accepted` | Up by one each time |
+| `batch` of two such presses | `completed`, both `accepted` | Up by two |
+| The same press sent at once after `simctl launch --terminate-running-process` | `accepted` | 1 |
+
+**Cause.** Without `--trait`, `--index` counts every element labelled "Save" in node order, and the first is the probe's static text, not the button. Accessibility accepts the activation of a SwiftUI `Text` and nothing happens, so `press` reports `accepted` for an element whose action did nothing. The receipt could tell: its `target.traitNames` was `staticText`. With `--trait button` the press reached the button in every situation tried (keyboard up, a callout over the form, a field focused, a batch, a press right after launch), so no failure of the trait form was reproduced; the earlier report of it failing could not be matched to any state of the probe, and the press guards were not wrong in any run here: the text is visible and its centre answers itself, so a press on it passes them.
+
+**Change.** A press receipt now carries `targetNote` when the target is marked `staticText`, `image` or `header` and carries none of the traits that say a press acts (`button`, `link`, `toggleButton`, `adjustable`, `keyboardKey`, `searchField`, `tabBar`): `press --label Save --index 1` then answered `accepted` with "The pressed element is marked staticText and carries no trait that says a press acts …", and `press --label Save --trait button` answered without it and counted. It is not a refusal, because an element with a tap handler can lack the button trait and still act ([guide](../guides/direct-accessibility.md#current-guarded-native-press)).
+
+Left on the simulator: the probe on its SwiftUI form; the hardware keyboard setting off; the simulator still running.
