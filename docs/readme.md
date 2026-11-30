@@ -16,11 +16,11 @@ Start with [status](status.md): what works on which device, and the limits that 
 | [Readiness](guides/readiness.md) | Preparing a device, `readiness` and `doctor` |
 | [Physical input](guides/native-input.md) | Touch, buttons, keys, receipts, ownership and quarantine |
 | [Multitouch](guides/multitouch.md), [gesture sequences](guides/gesture-sequences.md) | Several contacts, timed sequences, presets, a contact held across `batch` steps |
-| [Typing](guides/physical-typing.md) | `type` in a named keyboard layout, `detect-layout`, `set-value`, `paste` |
+| [Typing](guides/physical-typing.md) | `type` in a named keyboard layout, `detect-layout`, `set-value`, `paste`, secret text from a file or standard input (`--text-file`) |
 | [Screen inspection](guides/screen-understanding.md) | `screenshot`, `screen`, `ocr`, black pictures |
-| [Accessibility](guides/direct-accessibility.md) | `tree`, `press`, `scroll`, `set-value`, `wait`, selectors, web content |
-| [Device settings](guides/device-settings.md) | `rotate`, `settings`, `location`, `status-bar`, `clipboard` |
-| [Recording](guides/recording.md) | `record`, `frames`, sound |
+| [Accessibility](guides/direct-accessibility.md) | `tree` (and `--compact`), `press`, `scroll`, `set-value`, `wait`, `fill`, `slider`, selectors (`--trait` among them), [gestures by element](guides/direct-accessibility.md#gestures-by-element), [`hit`](guides/direct-accessibility.md#what-a-tap-would-reach-hit), `launch --wait-front`, web content |
+| [Device settings](guides/device-settings.md) | `rotate`, `settings`, `location`, `status-bar`, `clipboard` (read, and write with `--set` or `--text-file`) |
+| [Recording](guides/recording.md) | `record` (for a set time or until a signal), `frames`, sound |
 | [Build & Run](guides/build-run.md) | `build-run` |
 | [App logs](guides/app-logs.md) | `logs`, `console`, `last-crash` |
 | [Battery](guides/battery.md) | `battery`: level and charging state from a device's battery lockdown domain, or that it has no battery |
@@ -28,7 +28,7 @@ Start with [status](status.md): what works on which device, and the limits that 
 | [Storage](guides/storage.md) | `storage`: capacity and free space from a device's disk-usage lockdown domain |
 | [Web pages](guides/web-pages.md) | `web pages` and `web read`: a simulator's inspectable web pages and fixed reads of one, through its Web Inspector |
 | [Human handoff](guides/handoff.md) | `handoff` and its three ways to end |
-| [MCP](guides/mcp.md) | The MCP server, its tools and `batch` |
+| [MCP](guides/mcp.md) | The MCP server, its instructions to agents, its tools and `batch` |
 | [The skill](../skills/manzanero/SKILL.md) | A skill that teaches an agent to use the tool; not a guide for people, kept beside the code in `skills/manzanero/` and carried in each release archive |
 | [Errors](guides/errors.md) | Failure categories and exit codes |
 | [Simulators](guides/simulator-input.md) | Input and accessibility on a booted simulator |

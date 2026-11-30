@@ -14,6 +14,8 @@ manzanero key backspace --device <UDID>
 
 `drag` and `swipe` use the same point-to-point movement. Coordinates are normalized `0...1` in the current interface, origin at the top left. Movement duration, the last operand (`drag <x1> <y1> <x2> <y2> [<seconds>]`), is `0.03...10` seconds and 0.5 when left out (MCP `drag`'s `seconds` likewise); a short one flicks and a long one drags. A stationary long press accepts `0.1...10` seconds. Put `--` before operands that begin with `-` (`tap --device <UDID> -- -0.1 0.5` reaches the coordinate check instead of being read as an option).
 
+`long-press`, `double-tap`, `multi-tap`, `swipe` and `drag` also take an element selector instead of coordinates, with `press`'s guards, and send the gesture at the element's centre ([gestures by element](direct-accessibility.md#gestures-by-element)); `hit <x> <y>` says, read only, what a tap at a point would reach ([`hit`](direct-accessibility.md#what-a-tap-would-reach-hit)).
+
 The direct backend is the only physical backend; there is no backend option. Pairing files are not accepted. A failed action is not replayed through another backend.
 
 ## Direct buttons

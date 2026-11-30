@@ -6,7 +6,7 @@ The release archive contains the executable, any required Swift compatibility li
 
 ## Installation
 
-Releases are published on [GitHub](https://github.com/kikeenrique/manzanero/releases) (v0.1.0-beta.1 to v0.1.0-beta.4 as prereleases; a tag with a suffix, such as `-rc.1`, still is one), and the tap's formula, kept in its own repository, follows the newest one. For source builds, follow the [readme](../../readme.md#build-and-start) and substitute `mise run cli` for the bare executable below.
+Releases are published on [GitHub](https://github.com/kikeenrique/manzanero/releases) (v0.1.0-beta.1 to v0.1.0-beta.4 as prereleases, and from v0.2.0 as releases; a tag with a suffix, such as `-rc.1`, is still a prerelease), and the tap's formula, kept in its own repository, follows the newest one. For source builds, follow the [readme](../../readme.md#build-and-start) and substitute `mise run cli` for the bare executable below.
 
 ```sh
 brew install kikeenrique/tap/manzanero
@@ -70,6 +70,9 @@ Lasting limits worth knowing before reading a failure:
 - An Apple Watch's `logs` receives nothing unless Apple's watchOS logging profile is installed, for three days at a time ([app logs](app-logs.md#an-apple-watch)).
 - `fold`, `unfold` and `hinge` are for an iPhone Duo simulator; a physical Duo is folded by hand, and every command follows the display in use.
 - A simulator refuses `wake` and `paste`.
+- A physical Apple Watch dims within seconds and its link drops between commands: open an app on it, set a long Wake Duration, and send the launch and the steps after it in one `batch` ([Apple Watch](apple-watch.md#digital-crown-and-side-button-apple-watch)).
+- A password given as an argument shows in the process list and in an agent's transcript: give `type`, `set-value` and `fill` the text with `--text-file <path>` or `--text-file -` instead ([typing](physical-typing.md#passwords-and-other-secret-text)).
+- On a physical iPad an app in a window smaller than the screen is refused by the commands that act at an element's frame: make it full screen first ([applications in windows](direct-accessibility.md#applications-in-windows)).
 - `web pages` and `web read` take a booted simulator only, and `web read` reads fixed facts of a page (title, address, ready state, visible text); no script of the caller's is evaluated ([web pages](web-pages.md)).
 
 What is open now, and what has run where, is in the [status page](../status.md); the evidence is in [verification](../verification/readme.md).

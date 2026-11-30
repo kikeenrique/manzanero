@@ -17,7 +17,7 @@ After attempting `clientNeedsAccessibility: true`, requests are keyed archives p
 | Settable query | Type 3, attribute 53 | Whether an element's value can be set (`set-value`) |
 | Frontmost application | Type 4 | Foreground selection on a simulator only |
 | Live attributes | Type 5, IDs 21/25/27/32, plus 28 for `wait --until focused` | Frame, identifier, enabled, visible and focused state |
-| Point selection | Type 6 | Select a native identity/process at a logical point; client type 2 (container) for the display-centre process hit, 0 for element hits |
+| Point selection | Type 6 | Select a native identity/process at a logical point; client type 2 (container) for the display-centre process hit, 0 for element hits. With client type 0 the device answers error 8 at a point where no element is; `hit` reads that as no element and asks once more with client type 2 for the enclosing container ([`hit`](../guides/direct-accessibility.md#what-a-tap-would-reach-hit)) |
 | Press | Type 7, action 5 | One native press |
 | Scroll-to-visible | Type 7, action 11 | One native scroll request |
 | Set value | Type 8, attribute 53, parameter `value` | Replace an element's whole value |
