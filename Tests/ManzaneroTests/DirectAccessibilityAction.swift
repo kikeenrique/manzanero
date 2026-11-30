@@ -67,6 +67,10 @@ struct DirectAccessibilityActionTests {
                     25: failure == "identifier" ? "other" : "fixture.control",
                     27: failure == "unknown-state" ? NSNumber(value: 2) : NSNumber(value: failure != "disabled" && !(submitted && failure == "post-disabled")),
                     32: scroll ? targetVisible : failure != "hidden"] as NSDictionary)
+            case 4:
+                // The device names no frontmost application, so every
+                // selection here is the centre hit these scenarios script.
+                response = Response(kind: kind, result: nil)
             case 6:
                 hits += 1
                 response = Response(kind: kind, result: Token((hits == 2 && failure == "hit") || (hits == 3 && failure == "post-hit") ? 3 : 2,
@@ -309,8 +313,8 @@ struct DirectAccessibilityActionTests {
         static var supportsSecureCoding: Bool { true }
         let kind: UInt64
         let translation: Token?
-        let result: NSObject
-        init(kind: UInt64, translation: Token? = nil, result: NSObject) { self.kind = kind; self.translation = translation; self.result = result }
+        let result: NSObject?
+        init(kind: UInt64, translation: Token? = nil, result: NSObject?) { self.kind = kind; self.translation = translation; self.result = result }
         required init?(coder: NSCoder) { return nil }
         func encode(with coder: NSCoder) {
             coder.encode(Int(kind), forKey: "associatedRequestType"); coder.encode(kind == 2 ? 52 : 0, forKey: "attribute")

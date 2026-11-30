@@ -117,20 +117,40 @@ final class AccessibilitySession {
         return .element(try AccessibilityResponse.token(result))
     }
 
-    /// The process that owns the display centre. Asked as a container hit, so
-    /// an app whose centre has no accessibility element (a canvas, a game, an
-    /// empty area) is still selected instead of refused.
+    /// The foreground process of `display`, chosen the same way on every
+    /// physical device that has a touch point (the human owner's decision of
+    /// 2026-11-30):
+    ///
+    /// 1. the frontmost application the device names, and the process at the
+    ///    display centre, asked as a container hit (so an app whose centre
+    ///    has no element, a canvas or an empty area, still answers);
+    /// 2. when they are one process, or the centre hit is refused, the
+    ///    frontmost application;
+    /// 3. when another process answers the centre over a frontmost
+    ///    application that fills the display (its root is the display's
+    ///    size), that process, as the centre hit alone chose it: Control
+    ///    Centre (SpringBoard, pressed by identifier on the iPhone 13 mini,
+    ///    2026-11-22), an alert, a web page;
+    /// 4. when the frontmost application does not fill the display (an
+    ///    iPad's window, an app on the iPhone Duo's inner display), the
+    ///    centre process only if the frontmost application shows it in a
+    ///    remote element (a web page inside the app's web view, told by the
+    ///    page's snapshot root, as the tree's hosted-process rule tells it),
+    ///    else the frontmost application, beside whatever is at the centre;
+    /// 5. the centre process when the device names no frontmost application
+    ///    (no result, or a refusal).
+    ///
+    /// So a device whose frontmost application fills the screen selects what
+    /// it selected before. Before it a device took the centre process alone,
+    /// so an application that did not cover the centre was not the
+    /// foreground one: on the iPad mini `launch --wait-front` timed out with
+    /// the app on the screen (2026-11-29). `lastForegroundSelection` says
+    /// `frontmost` when the frontmost application is chosen and
+    /// `centre-hit-test` when the centre process is.
     ///
     /// On an external display (an Apple TV) the frontmost application is
-    /// asked for instead, as on a simulator: tvOS has no touch point to test.
-    ///
-    /// On an iPad (`windowedApps`) the frontmost application is asked for
-    /// first, as on a simulator, and the centre hit is the fallback when the
-    /// device names none: an application in a window that does not cover the
-    /// display centre is still the foreground one there (the human owner's
-    /// decision of 2026-11-30), where the centre hit answered the process
-    /// beside it and `launch --wait-front` timed out with the app on the
-    /// screen (the iPad mini, 2026-11-29).
+    /// the whole answer: tvOS has no touch point to test, and the centre hit
+    /// was refused there (error 8).
     func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token {
         hitDisplay = display
         lastForegroundSelection = nil
@@ -139,25 +159,67 @@ final class AccessibilitySession {
             lastForegroundSelection = "frontmost"
             return token
         }
-        if display.windowedApps {
-            keepsFrontmostAbsence = true
-            let result: AccessibilityArchiveValue
-            do {
-                defer { keepsFrontmostAbsence = false }
-                result = try exchange(AccessibilityRequest.frontmost(displayId: display.hitDisplayId), expected: .frontmost)
+        keepsFrontmostAbsence = true
+        let named: AccessibilityArchiveValue
+        do {
+            defer { keepsFrontmostAbsence = false }
+            named = try exchange(AccessibilityRequest.frontmost(displayId: display.hitDisplayId), expected: .frontmost)
+        }
+        let frontmost = named == .null ? nil : try AccessibilityResponse.token(named)
+        let centre: AccessibilityRequest.Token
+        switch try pointHit(x: display.center.x, y: display.center.y, container: true) {
+        case .element(let token): centre = token
+        case .refused(let code):
+            guard let frontmost else { throw AccessibilityResponse.refusalFailure(code) }
+            lastForegroundSelection = "frontmost"
+            return frontmost
+        }
+        guard let frontmost else {
+            lastForegroundSelection = "centre-hit-test"
+            return centre
+        }
+        if centre.pid != frontmost.pid {
+            // A frontmost root that cannot be read counts as filling the
+            // display: the centre process is then chosen, as it always was.
+            let frontRoot = try top(of: frontmost.pid)
+            let fills = frontRoot.map { Self.fills($0, display: display) } ?? true
+            if fills {
+                lastForegroundSelection = "centre-hit-test"
+                return centre
             }
-            if result != .null {
-                let token = try AccessibilityResponse.token(result)
-                lastForegroundSelection = "frontmost"
-                return token
+            if let page = try top(of: centre.pid), page.externalProcessReference == true, page.processIdentifier == frontmost.pid {
+                lastForegroundSelection = "centre-hit-test"
+                return centre
             }
         }
-        let centre = display.native(display.center.x, display.center.y)
-        let result = try exchange(AccessibilityRequest.hit(x: centre.x, y: centre.y, container: true, displayId: display.hitDisplayId), expected: .hit)
-        let token = try AccessibilityResponse.token(result)
-        lastForegroundSelection = "centre-hit-test"
-        return token
+        lastForegroundSelection = "frontmost"
+        return frontmost
     }
+
+    /// The root of `pid`'s application snapshot, read one level deep (the
+    /// root is all these checks need, and one level keeps the read short
+    /// when the process is a large one such as SpringBoard); nil when the
+    /// snapshot is not in a shape the tree reads, which decides nothing and
+    /// fails nothing here.
+    private func top(of pid: Int32) throws -> AccessibilitySnapshot.Node? {
+        let root = try application(pid: pid)
+        let snapshot = try exchange(AccessibilityRequest.snapshot(root, maxDepth: Self.rootCheckDepth), expected: .snapshot(root),
+                                    answerWithin: Self.snapshotAnswer)
+        return (try? AccessibilitySnapshot.normalize(snapshot, root: root, maxNodes: 1, truncating: true))?.nodes.first
+    }
+
+    /// Whether an application's root is the display's size, either way round
+    /// (a root can report its sides unrotated), as `ApplicationWindow`
+    /// tells a window. A root with no frame counts as filling it.
+    static func fills(_ root: AccessibilitySnapshot.Node, display: AccessibilityDisplay) -> Bool {
+        guard root.externalProcessReference != true, let frame = root.frame, frame.width > 0, frame.height > 0 else { return true }
+        let bounds = display.bounds
+        return abs(min(frame.width, frame.height) - min(bounds.width, bounds.height)) <= 0.5
+            && abs(max(frame.width, frame.height) - max(bounds.width, bounds.height)) <= 0.5
+    }
+
+    /// The snapshot depth of the selection's root checks.
+    static let rootCheckDepth = 1
 
     func snapshot(_ token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
         try exchange(AccessibilityRequest.snapshot(token), expected: .snapshot(token), answerWithin: Self.snapshotAnswer)

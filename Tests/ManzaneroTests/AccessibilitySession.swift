@@ -31,12 +31,16 @@ struct AccessibilitySessionTests {
             kind: kind ?? (bytes.isEmpty ? .acknowledgement : .object), auxiliary: Data(), object: bytes)
     }
 
+    /// `rootPID` makes a native snapshot's root another process's remote
+    /// element: the shape a hosted web page answers.
     func callback(kind: Int, attribute: Int = 0, id: UInt32 = 90, pid: Int32 = 42,
-                  rootID: UInt64 = .max, nativeSnapshot: Bool = false, error: Int = 0) throws -> AccessibilityDTX {
+                  rootID: UInt64 = .max, nativeSnapshot: Bool = false, error: Int = 0, rootPID: Int32? = nil,
+                  rootFrame: NSRect? = nil) throws -> AccessibilityDTX {
         let coder = NSKeyedArchiver(requiringSecureCoding: true)
         coder.setClassName("AXPTranslatorResponse", for: ResponseFixture.self)
         coder.setClassName("AXPTranslationObject", for: TokenFixture.self)
-        coder.encode(ResponseFixture(kind: kind, attribute: attribute, pid: pid, rootID: rootID, nativeSnapshot: nativeSnapshot, error: error),
+        coder.encode(ResponseFixture(kind: kind, attribute: attribute, pid: pid, rootID: rootID, nativeSnapshot: nativeSnapshot, error: error,
+                                     rootPID: rootPID, rootFrame: rootFrame),
                      forKey: NSKeyedArchiveRootObjectKey)
         coder.finishEncoding()
         if let error = coder.error { throw error }
@@ -96,47 +100,131 @@ struct AccessibilitySessionTests {
         return display
     }
 
-    /// An iPad asks for the frontmost application first, so a windowed app
-    /// that does not cover the display centre is still the foreground one.
-    @Test func anIPadSelectsTheFrontmostApplication() throws {
+    private func requestTypes(_ wire: Transport) throws -> [UInt64] {
+        try wire.outgoing.compactMap { message -> UInt64? in
+            guard try selector(message) == "processDataFromHost:",
+                  case .object(_, let fields) = try KeyedArchiveInspector.decodeProtocol(message.archiveArgument()) else { return nil }
+            return fields["requestType"]?.unsignedInteger
+        }
+    }
+
+    /// Every device with a touch point, phone or iPad, chooses the same way:
+    /// the frontmost application, here also at the centre.
+    @Test(arguments: [false, true])
+    func theFrontmostApplicationAtTheCentreIsSelected(iPad: Bool) throws {
         let wire = Transport([try reply(1, value: NSNumber(value: 26)), try reply(2),
-                              try callback(kind: 4, pid: 77, rootID: 5), try reply(3), try reply(4)])
+                              try callback(kind: 4, pid: 77, rootID: 5), try reply(3),
+                              try callback(kind: 6, pid: 77, rootID: 9), try reply(4), try reply(5)])
         let session = AccessibilitySession(transport: wire)
         try session.start()
-        let token = try session.foregroundProcess(display(iPad: true))
+        let token = try session.foregroundProcess(display(iPad: iPad))
         #expect(token.pid == 77 && token.objectID == 5)
         #expect(session.lastForegroundSelection == "frontmost" && session.selectionPlatform.selection == "frontmost")
         #expect(session.close() == .stopAcknowledged)
-        #expect(try wire.outgoing.compactMap(selector).filter { $0 == "processDataFromHost:" }.count == 1)
+        #expect(try requestTypes(wire) == [4, 6])
     }
 
-    /// When the iPad names no frontmost application, with no result or with
-    /// a refusal, the same session falls back to the centre hit.
-    @Test func anIPadWithNoFrontmostApplicationFallsBackToTheCentreHit() throws {
+    /// The display of these tests is 744 x 1133; a window is smaller.
+    static let window = NSRect(x: 0, y: 0, width: 486, height: 395)
+
+    /// The frontmost application's root, then the centre process's, each one
+    /// level deep, for a selection where another process answers the centre.
+    private func selection(frontRoot: NSRect?, centreRootPID: Int32? = nil, checksCentre: Bool) throws -> [AccessibilityDTX] {
+        var messages = [try reply(1, value: NSNumber(value: 26)), try reply(2),
+                        try callback(kind: 4, pid: 77, rootID: 5), try reply(3),
+                        try callback(kind: 6, pid: 88, rootID: 9), try reply(4),
+                        try callback(kind: 1, pid: 77, rootID: 1), try reply(5),
+                        try callback(kind: 2, attribute: 52, pid: 77, rootID: 1, nativeSnapshot: true, rootFrame: frontRoot), try reply(6)]
+        if checksCentre {
+            messages += [try callback(kind: 1, pid: 88, rootID: 1), try reply(7),
+                         try callback(kind: 2, attribute: 52, pid: 88, rootID: 1, nativeSnapshot: true, rootPID: centreRootPID), try reply(8)]
+        }
+        return messages + [try reply(checksCentre ? 9 : 7)]
+    }
+
+    /// An application that does not fill the display (an iPad's window, an
+    /// app on the iPhone Duo's inner display) is still selected when another
+    /// process, one it does not show, answers the centre: SpringBoard's
+    /// one-level snapshot is rooted at its own element.
+    @Test func theFrontmostApplicationBesideTheCentreIsSelected() throws {
+        let wire = Transport(try selection(frontRoot: Self.window, checksCentre: true))
+        let session = AccessibilitySession(transport: wire)
+        try session.start()
+        let token = try session.foregroundProcess(display(iPad: true))
+        #expect(token.pid == 77 && session.lastForegroundSelection == "frontmost")
+        #expect(session.close() == .stopAcknowledged)
+        #expect(try requestTypes(wire) == [4, 6, 1, 2, 1, 2])
+        // The checks read one level, not the whole tree.
+        let depths = try wire.outgoing.compactMap { message -> UInt64? in
+            guard try selector(message) == "processDataFromHost:",
+                  case .object(_, let fields) = try KeyedArchiveInspector.decodeProtocol(message.archiveArgument()),
+                  fields["requestType"]?.unsignedInteger == 2,
+                  case .dictionary(let parameters) = fields["parameters"] ?? .null,
+                  case .dictionary(let options) = parameters["parameter"] ?? .null else { return nil }
+            return options["maxDepth"]?.unsignedInteger
+        }
+        #expect(depths == [1, 1])
+    }
+
+    /// A web page at the centre, shown by a windowed frontmost app in a
+    /// remote element, is the selection.
+    @Test func aPageAWindowedApplicationShowsIsSelected() throws {
+        let wire = Transport(try selection(frontRoot: Self.window, centreRootPID: 77, checksCentre: true))
+        let session = AccessibilitySession(transport: wire)
+        try session.start()
+        let token = try session.foregroundProcess(display(iPad: true))
+        #expect(token.pid == 88 && token.objectID == 9 && session.lastForegroundSelection == "centre-hit-test")
+        #expect(session.close() == .stopAcknowledged)
+    }
+
+    /// Over a frontmost application that fills the display (either way
+    /// round), or whose root has no frame, the process at the centre is the
+    /// selection, as the centre hit alone made it: Control Centre, an alert
+    /// or a page. Its snapshot is not read.
+    @Test(arguments: [NSRect(x: 0, y: 0, width: 744, height: 1133), NSRect(x: 0, y: 0, width: 1133, height: 744), nil])
+    func whatAnswersTheCentreOverAFullScreenApplicationIsSelected(frontRoot: NSRect?) throws {
+        let wire = Transport(try selection(frontRoot: frontRoot, checksCentre: false))
+        let session = AccessibilitySession(transport: wire)
+        try session.start()
+        let token = try session.foregroundProcess(display(iPad: false))
+        #expect(token.pid == 88 && session.lastForegroundSelection == "centre-hit-test")
+        #expect(session.close() == .stopAcknowledged)
+        #expect(try requestTypes(wire) == [4, 6, 1, 2])
+    }
+
+    /// When the device names no frontmost application, with no result or
+    /// with a refusal, the same session takes the centre hit.
+    @Test func noFrontmostApplicationFallsBackToTheCentreHit() throws {
         for answer in [try callback(kind: 4, rootID: 0), try callback(kind: 4, error: 25)] {
             let wire = Transport([try reply(1, value: NSNumber(value: 26)), try reply(2),
                                   answer, try reply(3), try callback(kind: 6, pid: 88, rootID: 9), try reply(4), try reply(5)])
             let session = AccessibilitySession(transport: wire)
             try session.start()
-            let token = try session.foregroundProcess(display(iPad: true))
+            let token = try session.foregroundProcess(display(iPad: false))
             #expect(token.pid == 88 && token.objectID == 9 && !wire.closed)
             #expect(session.lastForegroundSelection == "centre-hit-test")
             #expect(session.close() == .stopAcknowledged)
-            #expect(try wire.outgoing.compactMap(selector).filter { $0 == "processDataFromHost:" }.count == 2)
+            #expect(try requestTypes(wire) == [4, 6])
         }
     }
 
-    /// A phone keeps the centre hit alone, and an empty frontmost reply
-    /// outside an iPad's selection is still a failure.
-    @Test func aPhoneSelectsByTheCentreHitAlone() throws {
+    /// A refused centre hit leaves the frontmost application; with neither,
+    /// the selection fails as a refused centre hit always has.
+    @Test func aRefusedCentreHitLeavesTheFrontmostApplication() throws {
         let wire = Transport([try reply(1, value: NSNumber(value: 26)), try reply(2),
-                              try callback(kind: 6, pid: 88, rootID: 9), try reply(3), try reply(4)])
+                              try callback(kind: 4, pid: 77, rootID: 5), try reply(3),
+                              try callback(kind: 6, error: 8), try reply(4), try reply(5)])
         let session = AccessibilitySession(transport: wire)
         try session.start()
-        #expect(try session.foregroundProcess(display(iPad: false)).pid == 88)
-        #expect(session.lastForegroundSelection == "centre-hit-test" && session.selectionPlatform.selection == "centre-hit-test")
+        #expect(try session.foregroundProcess(display(iPad: false)).pid == 77 && session.lastForegroundSelection == "frontmost")
         #expect(session.close() == .stopAcknowledged)
-        #expect(try wire.outgoing.compactMap(selector).filter { $0 == "processDataFromHost:" }.count == 1)
+        let neither = Transport([try reply(1, value: NSNumber(value: 26)), try reply(2),
+                                 try callback(kind: 4, rootID: 0), try reply(3),
+                                 try callback(kind: 6, error: 8), try reply(4), try reply(5)])
+        let other = AccessibilitySession(transport: neither)
+        try other.start()
+        let failure = try #require(throws: CommandFailure.self) { try other.foregroundProcess(display(iPad: false)) }
+        #expect(failure.description.contains("(error 8)"))
     }
 
     @Test func anEmptyCarrierAcknowledgementIsNotAResultAndFailureClosesSession() throws {
@@ -281,14 +369,15 @@ struct AccessibilitySessionTests {
         static var supportsSecureCoding: Bool { true }
         let pid: Int32
         let objectID: UInt64
-        init(pid: Int32, objectID: UInt64 = .max) { self.pid = pid; self.objectID = objectID }
+        let application: Bool
+        init(pid: Int32, objectID: UInt64 = .max, application: Bool = true) { self.pid = pid; self.objectID = objectID; self.application = application }
         required init?(coder: NSCoder) { return nil }
         func encode(with coder: NSCoder) {
             coder.encode(pid, forKey: "pid")
             coder.encode(NSNumber(value: objectID), forKey: "objectID")
             coder.encode(nil as NSObject?, forKey: "rawElementData")
             coder.encode(nil as NSObject?, forKey: "bridgeDelegateToken")
-            coder.encode(true, forKey: "isApplicationElement")
+            coder.encode(application, forKey: "isApplicationElement")
             coder.encode(true, forKey: "didPopuldateAppInfo")
         }
     }
@@ -304,9 +393,11 @@ struct AccessibilitySessionTests {
         /// The reply's error, with no result: 8 is a hit test's refusal of a
         /// point where no element is.
         let error: Int
-        init(kind: Int, attribute: Int, pid: Int32, rootID: UInt64, nativeSnapshot: Bool, error: Int) {
+        let rootPID: Int32?
+        let rootFrame: NSRect?
+        init(kind: Int, attribute: Int, pid: Int32, rootID: UInt64, nativeSnapshot: Bool, error: Int, rootPID: Int32?, rootFrame: NSRect?) {
             self.kind = kind; self.attribute = attribute; self.pid = pid; self.rootID = rootID; self.nativeSnapshot = nativeSnapshot
-            self.error = error
+            self.error = error; self.rootPID = rootPID; self.rootFrame = rootFrame
         }
         required init?(coder: NSCoder) { return nil }
         func encode(with coder: NSCoder) {
@@ -325,8 +416,12 @@ struct AccessibilitySessionTests {
             else if kind == 4 && rootID == 0 { result = nil }
             else if kind == 1 || kind == 4 || kind == 6 { result = TokenFixture(pid: pid, objectID: rootID) }
             else if nativeSnapshot {
-                result = ["UIAccessibilitySnapshotKeyElement": TokenFixture(pid: pid, objectID: rootID),
-                    "UIAccessibilitySnapshotKeyAttributes": [NSNumber(value: 2001): "Fixture"],
+                let hosted = rootPID.map { TokenFixture(pid: $0, objectID: 3, application: false) }
+                var attributes: [NSNumber: NSObject] = [NSNumber(value: 2001): "Fixture" as NSString]
+                if hosted != nil { attributes[NSNumber(value: 5003)] = "AXRemoteElement" as NSString }
+                if let rootFrame { attributes[NSNumber(value: 2003)] = NSValue(rect: rootFrame) }
+                result = ["UIAccessibilitySnapshotKeyElement": hosted ?? TokenFixture(pid: pid, objectID: rootID),
+                    "UIAccessibilitySnapshotKeyAttributes": attributes as NSDictionary,
                     "UIAccessibilitySnapshotKeyChildren": [], "UIAccessibilitySnapshotKeyChildrenCount": 0] as NSDictionary
             } else { result = ["fixture": "result"] as NSDictionary }
             coder.encode(result, forKey: "resultData")

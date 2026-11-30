@@ -7,13 +7,16 @@ struct DirectPhysicalAccessibilityTests {
     @Test func foregroundCaptureBracketsTreeWithProcessAndDisplayChecks() throws {
         let fixture = AccessibilitySessionTests()
         for failure in ["none", "pid-changed", "display-changed"] {
+            let after: Int32 = failure == "pid-changed" ? 43 : 42
             let wire = AccessibilitySessionTests.Transport([try fixture.reply(1, value: NSNumber(value: 26)), try fixture.reply(2),
-                try fixture.reply(3), try fixture.callback(kind: 6, rootID: 5),
-                try fixture.reply(4), try fixture.callback(kind: 1, rootID: 1),
-                try fixture.reply(5), try fixture.callback(kind: 2, attribute: 52, rootID: 1, nativeSnapshot: true),
-                try fixture.reply(6), try fixture.callback(kind: 1, rootID: 1),
-                try fixture.reply(7), try fixture.callback(kind: 6, pid: failure == "pid-changed" ? 43 : 42, rootID: 7),
-                try fixture.reply(8)])
+                try fixture.reply(3), try fixture.callback(kind: 4, rootID: 1),
+                try fixture.reply(4), try fixture.callback(kind: 6, rootID: 5),
+                try fixture.reply(5), try fixture.callback(kind: 1, rootID: 1),
+                try fixture.reply(6), try fixture.callback(kind: 2, attribute: 52, rootID: 1, nativeSnapshot: true),
+                try fixture.reply(7), try fixture.callback(kind: 1, rootID: 1),
+                try fixture.reply(8), try fixture.callback(kind: 4, pid: after, rootID: 1),
+                try fixture.reply(9), try fixture.callback(kind: 6, pid: after, rootID: 7),
+                try fixture.reply(10)])
             var queries = 0
             let capture = {
                 try DirectPhysicalAccessibility.capture(device: "fixture", resolved: UUID().uuidString, pid: nil,
@@ -24,7 +27,7 @@ struct DirectPhysicalAccessibilityTests {
             }
             if failure == "none" {
                 let tree = try #require(JSONSerialization.jsonObject(with: capture()) as? [String: Any])
-                #expect((tree["application"] as? [String: Any])?["selection"] as? String == "centre-hit-test")
+                #expect((tree["application"] as? [String: Any])?["selection"] as? String == "frontmost")
                 #expect((tree["application"] as? [String: Any])?["pid"] as? Int == 42)
                 #expect((tree["display"] as? [String: Any])?["pointScale"] as? Int == 3)
                 #expect(tree["nodeCount"] as? Int == 1)
@@ -35,30 +38,32 @@ struct DirectPhysicalAccessibilityTests {
             }
             #expect(queries == (failure == "pid-changed" ? 1 : 2))
             #expect(wire.closed && wire.incoming.isEmpty)
-            // Only read request types 6/1/2/1/6; never type 7 actions.
+            // Only read request types 4/6/1/2/1/4/6; never type 7 actions.
             let requests = try wire.outgoing.filter { $0.kind == .invocation }.compactMap { message -> AccessibilityArchiveValue? in
                 guard try KeyedArchiveInspector.decodeProtocol(message.object) == .string("processDataFromHost:") else { return nil }
                 return try KeyedArchiveInspector.decodeProtocol(message.archiveArgument())
             }
-            #expect(requests.count == 5)
+            #expect(requests.count == 7)
             for request in requests {
                 guard case .object(_, let fields) = request else { Issue.record("Missing request"); continue }
-                #expect([1, 2, 6].contains(fields["requestType"]?.unsignedInteger ?? 0))
+                #expect([1, 2, 4, 6].contains(fields["requestType"]?.unsignedInteger ?? 0))
             }
         }
     }
     /// A failed tree names the step it failed in: the wire of the foreground
     /// capture above, cut after `answers` messages, fails at each step in turn.
-    @Test(arguments: [(-1, "display"), (1, "start"), (2, "select-process"), (4, "application"), (6, "snapshot"),
-                      (8, "application-recheck"), (10, "selection-recheck")])
+    @Test(arguments: [(-1, "display"), (1, "start"), (2, "select-process"), (4, "select-process"), (6, "application"),
+                      (8, "snapshot"), (10, "application-recheck"), (12, "selection-recheck"), (14, "selection-recheck")])
     func aFailedTreeNamesItsStage(answers: Int, stage: String) throws {
         let fixture = AccessibilitySessionTests()
         let all = [try fixture.reply(1, value: NSNumber(value: 26)), try fixture.reply(2),
-            try fixture.reply(3), try fixture.callback(kind: 6, rootID: 5),
-            try fixture.reply(4), try fixture.callback(kind: 1, rootID: 1),
-            try fixture.reply(5), try fixture.callback(kind: 2, attribute: 52, rootID: 1, nativeSnapshot: true),
-            try fixture.reply(6), try fixture.callback(kind: 1, rootID: 1),
-            try fixture.reply(7), try fixture.callback(kind: 6, rootID: 7)]
+            try fixture.reply(3), try fixture.callback(kind: 4, rootID: 1),
+            try fixture.reply(4), try fixture.callback(kind: 6, rootID: 5),
+            try fixture.reply(5), try fixture.callback(kind: 1, rootID: 1),
+            try fixture.reply(6), try fixture.callback(kind: 2, attribute: 52, rootID: 1, nativeSnapshot: true),
+            try fixture.reply(7), try fixture.callback(kind: 1, rootID: 1),
+            try fixture.reply(8), try fixture.callback(kind: 4, rootID: 1),
+            try fixture.reply(9), try fixture.callback(kind: 6, rootID: 7)]
         let wire = AccessibilitySessionTests.Transport(Array(all.prefix(max(answers, 0))))
         let failure = try #require(#expect(throws: CommandFailure.self) {
             try DirectPhysicalAccessibility.capture(device: "fixture", resolved: UUID().uuidString, pid: nil,

@@ -171,7 +171,7 @@ struct AccessibilityWait {
          "timeoutSeconds": ReceiptSeconds.milliseconds(timeoutMilliseconds), "intervalSeconds": ReceiptSeconds.milliseconds(intervalMilliseconds),
          "maximumPolls": maximumPolls, "timeoutExitCode": Int(Self.timeoutExitCode),
          "identityArguments": identityArguments, "liveVerified": false,
-         "execution": "Native Apple tunnel assertion, exact-address RSD discovery and one raw AX DTX session for the whole wait. Omitted PID requires an awake portrait primary display and re-selects its centre process on every poll; an explicit PID is observed even in the background, and on a physical device is refused before any request when the display is known to be off. Each poll reads application identity and one bounded snapshot, evaluates the exact selector, and rechecks the selection before reporting a met condition. No input, fallback or reconnection."]
+         "execution": "Native Apple tunnel assertion, exact-address RSD discovery and one raw AX DTX session for the whole wait. Omitted PID requires an awake portrait primary display and re-selects the foreground process on every poll (the display-centre process, or a frontmost application that does not fill the display and does not show the centre process); an explicit PID is observed even in the background, and on a physical device is refused before any request when the display is known to be off. Each poll reads application identity and one bounded snapshot, evaluates the exact selector, and rechecks the selection before reporting a met condition. No input, fallback or reconnection."]
     }
 
     // MARK: - Execution

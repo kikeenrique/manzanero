@@ -271,7 +271,13 @@ Also on 2026-11-29:
 | The times of seven local commits | Rewritten to after 17:00, on the human owner's word | Done on commits that had not been pushed; contents unchanged |
 | The skill's trigger tuning | Run it | Run with the skill-creator's optimizer; it measured nothing on this Mac (every request loaded the skill 0 times in 3, with and without the MCP server), and the description was left as it was. A useful run needs a clean machine or account ([roadmap](roadmap.md#next-in-the-order-suggested)) |
 | What an agent with the MCP tools is told | The server's instructions carry the skill's working rules | `MCPServerInstructions`: the loop, elements before points, refusals, no repeated input, the watch's sleep, `text_file` for secrets, only the devices and apps named ([MCP](guides/mcp.md#the-servers-instructions)) |
-| Reading the frontmost application on a physical iPad | "Do it" | A physical iPad asks for the frontmost application first and falls back to the centre hit when the device names none; an iPhone is unchanged. Unit-tested; the iPad run owes it ([guide](guides/direct-accessibility.md#applications-in-windows)) |
+| Reading the frontmost application on a physical iPad | "Do it" | Built for the iPad alone that day, then replaced by the rule of 2026-12-01 |
+
+## Owner decisions, 2026-12-01
+
+| Question | The human owner's answer | What followed |
+| --- | --- | --- |
+| Why the foreground selection differs by platform; the claim that an app always covers an iPhone's centre | Not true with the iPhone Duo; one rule for every physical device ("go ahead") | One rule for phones and iPads, the Duo included: the display-centre process, or a frontmost application that does not fill the display over another process at the centre that it does not show. Where the frontmost application fills the screen the selection is what it was, so Control Centre, alerts and web pages keep being selected as before; the iPad-only version of the day before would have skipped them. An Apple TV and a simulator unchanged. Unit-tested only ([guide](guides/direct-accessibility.md#foreground-selection-on-a-device), [runs owed](roadmap.md#hardware-runs-owed)) |
 
 ## Waiting for the human owner
 

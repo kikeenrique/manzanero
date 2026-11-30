@@ -18,8 +18,8 @@ protocol AccessibilityExchange: AnyObject {
     func attributes(_ attributes: [Int], of token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue
     func performAction(_ token: AccessibilityRequest.Token, action: AccessibilityRequest.Action, onSubmission: () -> Void) throws -> Bool
     /// The process the platform treats as the foreground app of `display`.
-    /// Physical devices hit-test the display centre, except an Apple TV and
-    /// an iPad, which ask for the frontmost application first.
+    /// Physical devices take the display-centre process, or a frontmost
+    /// application that does not fill the display (`AccessibilitySession`).
     func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token
     @discardableResult func close() -> AccessibilitySession.Cleanup
     /// Whether the application `pid` runs in a window smaller than the
@@ -154,9 +154,9 @@ struct AccessibilityPlatform: Sendable {
 
     static let physical = AccessibilityPlatform(
         backend: "coredevice-direct", resolvedKey: "resolvedCoreDeviceUUID", deviceAPIVersion: 26,
-        selectionSubject: "display-centre", selection: "centre-hit-test", failurePrefix: "Direct physical",
-        treeSelectionLimitation: "Primary display-centre selection may identify an overlay or embedded process; this is not a combined display tree.",
-        waitSelectionLimitation: "Every poll re-selects the primary display-centre process; an overlay or embedded process can be selected. The condition is evaluated in that poll's process.",
+        selectionSubject: "foreground", selection: "centre-hit-test", failurePrefix: "Direct physical",
+        treeSelectionLimitation: "The foreground process is the one at the display centre, which may be an overlay (an alert, Control Centre) or a web page, except that a frontmost application that does not fill the display (an iPad's window) is chosen over another process at the centre that it does not show. This is not a combined display tree.",
+        waitSelectionLimitation: "Every poll re-selects the foreground process: the one at the display centre, or a frontmost application that does not fill the display (an iPad's window) over another process at the centre that it does not show. The condition is evaluated in that poll's process.",
         cleanupLimitation: "A disable acknowledgement is not independent verification of phone-side subscription teardown.",
         acceptsShownProcess: true)
 }

@@ -190,7 +190,7 @@ struct HostedProcessActionTests {
         for (session, pid) in [(plain, plain.host), (other, Int32(77))] {
             let failure = try #require(throws: CommandFailure.self) { try action(pid: pid).actionProcess(selected: session.page, session: session) }
             #expect(failure.code == .targetUnresolved && failure.inputSent == .none)
-            #expect(failure.description.contains("requested PID differs from display-centre process and does not host it"))
+            #expect(failure.description.contains("requested PID differs from foreground process and does not host it"))
         }
     }
 }
