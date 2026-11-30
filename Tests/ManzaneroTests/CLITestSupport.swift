@@ -110,6 +110,9 @@ func summary(_ request: CommandRequest) -> [String] {
             + option("--since", query.since.map { DiagnosticTime.iso8601($0) }) + option("--download", query.download)
     case .tool(let tool):
         return [tool.platform.rawValue, tool.device, tool.operation]
+    case .clipboardWrite(let write):
+        // The text stays out of summaries, as out of receipts.
+        return [write.target.platform.rawValue, write.device, ClipboardWriteCommand.operation, "\(write.text.utf8.count) bytes"]
     case .simulatorDisplay(let display):
         return ["simulator", display.device, display.operation]
     case .decodeArchive(let path):

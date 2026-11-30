@@ -37,6 +37,8 @@ enum CommandRequest: Sendable, Equatable {
     case diagnostics(AppDiagnosticsCommand)
     /// A `devicectl` or `simctl` wrapper.
     case tool(DeviceOperation)
+    /// `clipboard --set` or `--text-file`: text put on the clipboard (`ClipboardWriteCommand`).
+    case clipboardWrite(ClipboardWriteCommand)
     /// Simulator `displays` and `screenshot` with a display choice.
     case simulatorDisplay(SimulatorDisplayRequest)
     case decodeArchive(path: String)
@@ -155,6 +157,7 @@ extension CommandRequest {
         case .buildRun(let build): (build.physical ? "physical" : "simulator", build.device, "build-run")
         case .diagnostics(let diagnostics): (diagnostics.physical ? "physical" : "simulator", diagnostics.device, diagnostics.operation)
         case .tool(let tool): (tool.platform.rawValue, tool.device, tool.operation)
+        case .clipboardWrite(let write): (write.target.platform.rawValue, write.device, ClipboardWriteCommand.operation)
         case .simulatorDisplay(let display): ("simulator", display.device, display.operation)
         case .batch(let batch): (batch.target.platform.rawValue, batch.target.identifier, "batch")
         case .hold(let hold): (hold.simulator ? "simulator" : "physical", hold.device, HoldStep.operation)

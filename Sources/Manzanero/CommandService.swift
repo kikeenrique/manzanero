@@ -355,6 +355,13 @@ actor CommandService {
         case .diagnostics(let diagnostics):
             if !dryRun { try checkHandoffPause(request) }
             return try await executeDiagnostics(diagnostics, dryRun: dryRun)
+        case .clipboardWrite(let write):
+            // A change of the target's state, as a setting is: no input
+            // lease, and the handoff pause holds it.
+            if dryRun { return try json(write.plan()) }
+            try checkHandoffPause(request)
+            let runner = runner
+            return try write.execute { command, text in try runner.run(command.arguments, executable: command.executable, inputData: text) }
         case .tool(let tool):
             if !dryRun { try checkHandoffPause(request) }
             let command = tool.command

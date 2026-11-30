@@ -95,6 +95,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | A device's storage capacity and free space, read-only, from its disk-usage lockdown domain over the same route (`storage`; MCP `read_storage`) ([guide](guides/storage.md)) | iPhone, its free space compared with Settings; iPad; Apple TV 4K |
 | A device's battery cycle count, capacities, voltage and current, read-only, from the one fixed request its diagnostics relay is sent over the same route (`diagnostics battery`; MCP `read_battery_diagnostics`) ([guide](guides/diagnostics.md)) | iPhone, its capacity ratio found to differ from Settings' maximum capacity; iPad; Apple TV 4K, no battery |
 | Orientation, appearance and text size, VoiceOver, biometric enrolment, location, status bar, clipboard (`rotate`, `settings`, `location`, `status-bar`, `clipboard`) ([guide](guides/device-settings.md)) | iPhone, simulators |
+| Text put on the clipboard, never echoed (`clipboard --set`, `--text-file`) ([guide](guides/device-settings.md)) | Simulators |
 
 ### Other families
 
@@ -169,6 +170,7 @@ On other devices, each only when the human owner names it:
 - `--trait` on an iPhone against the probe's same-label pair (`-ProbeSwiftUI YES -ProbeSameLabel YES`): `press`, `wait` and a gesture by element; the device reads traits through its own snapshot route, which the simulator run did not exercise.
 - `hit` on an iPhone, in portrait and landscape, and on an iPad with an app in a window (its `applicationWindow` report, unit-tested only).
 - `record` without seconds on an iPhone with `--backend coredevice`: stopped by SIGINT and by SIGTERM (exit 0, `stopCause: interrupted`, the movie kept and playable), and once left to its 300-second limit; unit-tested only.
+- `clipboard --set` and `clipboard --text-file` on an iPhone: the write read back by `clipboard` and pasted into the probe's field; unit-tested only there.
 - `--text-file` on a device: `fill`, `set-value` and `type --text-file -` into a secure field, and `press` on a switch, with the probe's controls screen (`-ProbeControls YES`); both were run on a simulator only.
 - Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration and CoreDevice UUID resolution; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
 

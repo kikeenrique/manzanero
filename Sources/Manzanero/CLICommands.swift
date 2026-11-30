@@ -933,11 +933,23 @@ extension ManzaneroCLI {
     }
 
     struct Clipboard: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "clipboard", abstract: "Read the text on the clipboard.",
-            discussion: "Through devicectl, on a device or a booted simulator; read-only. Returns the first item's text (at most \(DeviceSettings.clipboardLimit) bytes), its type and size, or empty: true.")
+        static let configuration = CommandConfiguration(commandName: "clipboard", abstract: "Read the text on the clipboard, or put text on it.",
+            discussion: """
+            Through devicectl, on a device or a booted simulator. Without options it reads, read-only: the first item's \
+            text (at most \(DeviceSettings.clipboardLimit) bytes), its type and size, or empty: true. With --set <text> or \
+            --text-file <path> it writes: the text (1...\(ClipboardWriteCommand.maximumBytes) UTF-8 bytes without NUL) \
+            replaces the clipboard's items as plain text, through devicectl device pasteboard copy, which reads it from \
+            standard input. The receipt gives the text's bytes and characters, never the text; read it back with clipboard. \
+            Nothing is pasted: on a simulator a paste is then the app's own (its edit menu, or Command+V where it reaches the app).
+            """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
-        func request(_ target: Target) throws -> CommandRequest { .tool(try DeviceOperation(target, "clipboard")) }
+        @Option(name: .customLong("set"), help: ArgumentHelp("Put this text on the clipboard; write --set=<text> for text that begins with '-'. Or --text-file.", valueName: "text")) var set: String?
+        @Option(name: .customLong("text-file"), help: ArgumentHelp("Put the text of this file on the clipboard instead; - reads standard input. One trailing line ending is dropped. Keeps the text off the command line.", valueName: "path")) var textFile: String?
+        func request(_ target: Target) throws -> CommandRequest {
+            if set == nil, textFile == nil { return .tool(try DeviceOperation(target, "clipboard")) }
+            return .clipboardWrite(try ClipboardWriteCommand(target, text: TextInput.resolve(set, file: textFile)))
+        }
     }
 
     struct Files: ParsableCommand {

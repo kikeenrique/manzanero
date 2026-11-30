@@ -1206,3 +1206,22 @@ Left on the simulator: the probe on its SwiftUI form; the simulator still runnin
 | `record <path>.mp4 --simulator <UUID>`, left alone | the 300 s limit | 0 | as above with `stopCause: limit` | 300.013 s, 3011 decoded samples from 0 to 299.87 s |
 
 stderr began with the tool's own line (`SIGINT received; stopping the recording and finishing its movie. …`, or `SIGTERM …`) and then `simctl`'s `Recording completed. Writing to disk.`, so the recorder finished its movie in each case. After the interrupted fixed recording stderr also carried the older `Recording cancelled. Investigation artifacts: <path>` line, with the movie already kept at the destination. Not run: an open-ended recording on a device with `--backend coredevice` (owed, see the roadmap) and SIGKILL, which no handler sees.
+
+## Writing the clipboard on the probe, 2026-11-30
+
+**2026-11-30**, the same simulator, Xcode and macOS as [above](#open-ended-recording-on-the-probe-2026-11-30), manzanero built from `main` with `clipboard --set` and `--text-file` ([guide](../guides/device-settings.md)). The probe was in front on its SwiftUI form.
+
+| Command | Result |
+| --- | --- |
+| `clipboard --set "Clipboard ñ ✓ 42"` | `status: written`, `text: {bytes: 19, characters: 16}`; the text itself appeared nowhere in the receipt |
+| `clipboard` | `text: "Clipboard ñ ✓ 42"`, `bytes: 19`, `contentType: public.utf8-plain-text` |
+| `press --id probe.swiftui.field`, `key a --modifier command`, `key backspace` | the field emptied (`value` back to its placeholder, `Bound: ""`) |
+| `key v --modifier command` | `dispatched`; the field stayed empty and `Changes` did not move. A screenshot showed the software keyboard's suggestion bar offering the text, with "Paste from dtpasteboardd" under it |
+| `tap 0.5 0.652` on that suggestion, placed from the screenshot (the bar is not in the tree) | the field's `value` and `Bound:` read `Clipboard ñ ✓ 42`, `Changes` up by one |
+| `printf 'from stdin €\n' \| clipboard --text-file -`, then `clipboard` | `bytes: 14, characters: 12`; read back as `from stdin €`, the line ending dropped |
+| `batch '[["clipboard","--text-file","<file>"],["clipboard"]]'` | `completed`; the first step `written` with `bytes: 9`, the second read the file's text back |
+| `clipboard --set x --dry-run` | the `devicectl device pasteboard copy … --json-output -` invocation and `standardInput` naming only the size |
+
+So the write reaches the simulator's pasteboard, which its keyboard offers to paste, while Command+V sent through the simulator's keyboard service still pastes nothing there, as on 2026-11-21. MCP `write_clipboard` was checked by unit tests only, not through a live MCP host; a device run is owed (see the roadmap).
+
+Left on the simulator: the probe on its SwiftUI form with the pasted text in its field; the clipboard holding `file text`; the simulator still running.

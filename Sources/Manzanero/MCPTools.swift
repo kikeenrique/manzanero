@@ -372,6 +372,12 @@ enum MCPTools {
         .init(name: "read_clipboard", description: "Read the text on a device's or booted simulator's clipboard through devicectl; read-only. Returns text (the first item, at most 1 MiB), contentType and bytes, or empty true.", fields: [platform, device], readOnly: true) {
             $0.command(["clipboard"])
         },
+        .init(name: "write_clipboard", description: "Put text on a device's or booted simulator's clipboard through devicectl device pasteboard copy (the text on its standard input), replacing what the clipboard held; nothing is pasted. Give text, or text_file. The result gives the text's bytes and characters, never the text; read it back with read_clipboard.", fields: [platform, device,
+            .init(name: "text", description: "The text, 1...1048576 UTF-8 bytes without NUL. Or text_file.", required: false),
+            .init(name: "text_file", description: "Instead of the text: a file on the server's Mac (relative to its working directory) holding it, so the text is not in the call; one trailing line ending is dropped.", required: false)]) {
+            // With neither field the empty --set= is refused as no text, so the call never becomes a read.
+            $0.command(["clipboard"], options: ($0["text"] == nil && $0["text_file"] != nil ? [] : ["\(ClipboardWriteCommand.option)=\($0.text("text"))"]) + $0.textFile)
+        },
         .init(name: "app_data", description: "Physical app-container listing or raw pull/push. Remote paths are relative; '.' means root. Listing is nonrecursive. pull and push copy a file or a whole directory with everything under it; pull of '.' saves the whole container as a folder. Copies may overwrite selected destinations and nothing can be deleted; app access is permission-dependent.", fields: [device, .init(name: "operation", choices: ["files", "pull", "push"]), .init(name: "bundle_id"), .init(name: "remote_path"), .init(name: "local_path", required: false)]) {
             let op = $0.text("operation")
             let paths = op == "files" ? [$0.text("remote_path")] : (op == "pull" ? [$0.text("remote_path"), $0.text("local_path")] : [$0.text("local_path"), $0.text("remote_path")])
