@@ -360,7 +360,7 @@ enum DirectPhysicalAccessibility {
             else if let selectedDisplay {
                 selectedPID = try session.foregroundProcess(selectedDisplay).pid
             } else { throw CommandFailure(.internal, "Missing AX selection.", inputSent: .none) }
-            let selection = pid != nil ? "explicit-pid" : selectedDisplay?.external == true ? "frontmost" : platform.selection
+            let selection = pid != nil ? "explicit-pid" : session.selectionPlatform.selection
             if let launched = frontOf {
                 return try front(launched: launched, selected: selectedPID, selection: selection, session: session, stage: &stage)
             }

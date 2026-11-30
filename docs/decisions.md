@@ -271,6 +271,7 @@ Also on 2026-11-29:
 | The times of seven local commits | Rewritten to after 17:00, on the human owner's word | Done on commits that had not been pushed; contents unchanged |
 | The skill's trigger tuning | Run it | Run with the skill-creator's optimizer; it measured nothing on this Mac (every request loaded the skill 0 times in 3, with and without the MCP server), and the description was left as it was. A useful run needs a clean machine or account ([roadmap](roadmap.md#next-in-the-order-suggested)) |
 | What an agent with the MCP tools is told | The server's instructions carry the skill's working rules | `MCPServerInstructions`: the loop, elements before points, refusals, no repeated input, the watch's sleep, `text_file` for secrets, only the devices and apps named ([MCP](guides/mcp.md#the-servers-instructions)) |
+| Reading the frontmost application on a physical iPad | "Do it" | A physical iPad asks for the frontmost application first and falls back to the centre hit when the device names none; an iPhone is unchanged. Unit-tested; the iPad run owes it ([guide](guides/direct-accessibility.md#applications-in-windows)) |
 
 ## Waiting for the human owner
 
@@ -278,6 +279,6 @@ Which hardware comes next and when to release are the human owner's to name, as 
 
 - The release of the commits since v0.2.0, which are local (laia-LLM suggests v0.3.0).
 - The iPad mini session for the new commands, the gestures and `hit` on a windowed app, and the lockdown reads' refusal sentence; it needs the iPad unlocked.
-- Whether the device route asks for the frontmost application on a physical iPad, and whether a physical iPad's window is to be placed rather than refused.
+- Whether a physical iPad's window is to be placed rather than refused.
 - `mirror`: whether and when.
 - The skill's trigger tuning, on a clean machine or account.

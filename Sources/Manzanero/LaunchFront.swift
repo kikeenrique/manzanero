@@ -9,8 +9,8 @@ import Foundation
 /// refused because the foreground process changed while it was read (a
 /// simulator, 2026-11-28). Each look is a tree request that stops after the
 /// foreground selection a tree without `--pid` makes (`TreeBound.frontOption`):
-/// the frontmost application on a simulator, the display-centre process on a
-/// device, with the tree's hosted-process rule. It takes no lease and sends
+/// the frontmost application on a simulator, an iPad and an Apple TV, the
+/// display-centre process on an iPhone, with the tree's hosted-process rule. It takes no lease and sends
 /// no input. Where no look can be made (an Apple TV the tool is not paired
 /// with has no accessibility route, an Apple Watch's link may sleep) the
 /// receipt says so; the app was launched either way.
@@ -145,7 +145,7 @@ struct LaunchFront: Sendable, Equatable {
     var plan: [String: Any] {
         ["timeoutSeconds": seconds, "intervalSeconds": Self.seconds(Self.interval), "deviceLease": "not taken (observation)",
          "timeoutExitCode": Int(Self.timeoutExitCode),
-         "execution": "After the launch, read the launched process's ID from Apple's tool's output, then look every \(Self.format(Self.seconds(Self.interval))) s, read-only, at the foreground application, selected as a tree without --pid selects it (the frontmost application on a simulator, the display-centre process on a device, or a process the launched one hosts), until it is the launched process or \(Self.format(seconds)) s pass (exit \(Self.timeoutExitCode)). A look that cannot be made ends the wait with status front-unknown (exit 1); the app is launched either way. No input. Nothing is queried by this dry run."]
+         "execution": "After the launch, read the launched process's ID from Apple's tool's output, then look every \(Self.format(Self.seconds(Self.interval))) s, read-only, at the foreground application, selected as a tree without --pid selects it (the frontmost application on a simulator, an iPad and an Apple TV, the display-centre process on an iPhone, or a process the launched one hosts), until it is the launched process or \(Self.format(seconds)) s pass (exit \(Self.timeoutExitCode)). A look that cannot be made ends the wait with status front-unknown (exit 1); the app is launched either way. No input. Nothing is queried by this dry run."]
     }
 
     static func seconds(_ duration: Duration) -> Double {

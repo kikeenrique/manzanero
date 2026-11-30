@@ -97,7 +97,7 @@ struct DirectAccessibilitySetValue {
             state = "acknowledged"
             var result: [String: Any] = ["backend": platform.backend, "operation": operation,
                 "status": "acknowledged", "verified": false, "atomic": false,
-                "application": guards.applicationJSON(root.pid, centre: selected.pid, platform: platform, shown: shown),
+                "application": guards.applicationJSON(root.pid, centre: selected.pid, platform: session.selectionPlatform, shown: shown),
                 "selector": guards.selector.json, "coordinateSpace": "device-logical-points",
                 "target": before.json, "requestedUTF8Bytes": value.utf8.count,
                 "limitations": ["Sequential guards are not atomic or a complete hittability check.",

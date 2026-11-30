@@ -53,6 +53,13 @@ final class AccessibilitySession {
     /// Set by `pointHit` only: a refused hit is kept as a value.
     private var keepsHitRefusal = false
     private var keptHitRefusal: Int64?
+    /// Set by an iPad's foreground selection only: a frontmost request that
+    /// names no application (no result, or a refusal) is kept as a value, so
+    /// the selection can fall back to the centre hit on the same session.
+    private var keepsFrontmostAbsence = false
+    /// How the latest foreground selection was made: `frontmost` or
+    /// `centre-hit-test`.
+    private(set) var lastForegroundSelection: String?
 
     init(transport: any AccessibilitySessionTransport, limits: Limits = .standard,
          now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
@@ -116,14 +123,40 @@ final class AccessibilitySession {
     ///
     /// On an external display (an Apple TV) the frontmost application is
     /// asked for instead, as on a simulator: tvOS has no touch point to test.
+    ///
+    /// On an iPad (`windowedApps`) the frontmost application is asked for
+    /// first, as on a simulator, and the centre hit is the fallback when the
+    /// device names none: an application in a window that does not cover the
+    /// display centre is still the foreground one there (the human owner's
+    /// decision of 2026-11-30), where the centre hit answered the process
+    /// beside it and `launch --wait-front` timed out with the app on the
+    /// screen (the iPad mini, 2026-11-29).
     func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token {
         hitDisplay = display
+        lastForegroundSelection = nil
         if display.external {
-            return try AccessibilityResponse.token(try exchange(AccessibilityRequest.frontmost(), expected: .frontmost))
+            let token = try AccessibilityResponse.token(try exchange(AccessibilityRequest.frontmost(), expected: .frontmost))
+            lastForegroundSelection = "frontmost"
+            return token
+        }
+        if display.windowedApps {
+            keepsFrontmostAbsence = true
+            let result: AccessibilityArchiveValue
+            do {
+                defer { keepsFrontmostAbsence = false }
+                result = try exchange(AccessibilityRequest.frontmost(displayId: display.hitDisplayId), expected: .frontmost)
+            }
+            if result != .null {
+                let token = try AccessibilityResponse.token(result)
+                lastForegroundSelection = "frontmost"
+                return token
+            }
         }
         let centre = display.native(display.center.x, display.center.y)
         let result = try exchange(AccessibilityRequest.hit(x: centre.x, y: centre.y, container: true, displayId: display.hitDisplayId), expected: .hit)
-        return try AccessibilityResponse.token(result)
+        let token = try AccessibilityResponse.token(result)
+        lastForegroundSelection = "centre-hit-test"
+        return token
     }
 
     func snapshot(_ token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
@@ -278,6 +311,10 @@ final class AccessibilitySession {
                             // A whole, matching reply: the session stays usable.
                             guard results.count < 8 else { throw invalid("callback queue budget exceeded") }
                             keptHitRefusal = code
+                            results.append(.null)
+                        } else if keepsFrontmostAbsence, response.namesNoFrontmost(for: expected) {
+                            // A whole, matching reply naming no application.
+                            guard results.count < 8 else { throw invalid("callback queue budget exceeded") }
                             results.append(.null)
                         } else if let result = try response.matchingResult(for: expected) {
                             guard results.count < 8 else { throw invalid("callback queue budget exceeded") }
