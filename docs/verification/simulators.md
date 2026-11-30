@@ -1333,7 +1333,7 @@ Left on the simulator: portrait, the probe in front on its default touch screen,
 
 ## The remaining new MCP forms through a live host, 2026-11-30
 
-The MCP server reconnected after the `hit` change (`8e69909`), called by laia-LLM against `manzanero-research-phone` with the probe on its touch screen.
+The MCP server reconnected after the `hit` change ("Answer hit where no accessibility element is, instead of failing"), called by laia-LLM against `manzanero-research-phone` with the probe on its touch screen.
 
 | Call | Observed |
 | --- | --- |
