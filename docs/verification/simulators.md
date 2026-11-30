@@ -1225,3 +1225,7 @@ stderr began with the tool's own line (`SIGINT received; stopping the recording 
 So the write reaches the simulator's pasteboard, which its keyboard offers to paste, while Command+V sent through the simulator's keyboard service still pastes nothing there, as on 2026-11-21. MCP `write_clipboard` was checked by unit tests only, not through a live MCP host; a device run is owed (see the roadmap).
 
 Left on the simulator: the probe on its SwiftUI form with the pasted text in its field; the clipboard holding `file text`; the simulator still running.
+
+## slider's refusal names the traits, 2026-11-30
+
+**2026-11-30**, the same simulator and probe screen as [above](#writing-the-clipboard-on-the-probe-2026-11-30). After `slider`'s refusal of a selector that matches nothing was made to name the traits asked for, as the other selector commands' refusals do, `slider --label "Probe level" --trait button 60` exited 1 with `slider: the selector matches no element that carries every trait asked for (button) in a fresh tree. Nothing was sent.` (on [the trait run](#a-selector-narrowed-by-trait-on-the-probes-form-2026-11-30) it had said only that the selector matches 0 elements).

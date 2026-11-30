@@ -122,7 +122,10 @@ struct SliderCommand: Sendable, Equatable {
         } else {
             guard matches.count == 1, let only = matches.first else {
                 throw CommandFailure(.targetUnresolved, handle == nil
-                    ? "slider: the selector matches \(matches.count) elements in a fresh tree; it needs one (use --index or --handle). Nothing was sent."
+                    ? (matches.isEmpty
+                        // As the other selector commands do, a refusal names the traits asked for.
+                        ? "slider: the selector matches no element\(DirectAccessibilityAction.traitClause(selector.traits)) in a fresh tree. Nothing was sent."
+                        : "slider: the selector matches \(matches.count) elements in a fresh tree; it needs one (use --index or --handle). Nothing was sent.")
                     : "slider: the slider (\(handle ?? "")) is no longer in a fresh tree.", inputSent: .none)
             }
             chosen = only

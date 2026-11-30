@@ -64,6 +64,20 @@ struct SliderCommandTests {
         }
     }
 
+    /// A selector that matches nothing names the traits it asked for, as
+    /// the other selector commands' refusals do; without traits it adds nothing.
+    @Test func aRefusalForNoMatchNamesTheTraitsAskedFor() throws {
+        var node = Self.node("25%")
+        node["traitNames"] = ["adjustable"]
+        let withTraits = try Self.slider(["--id", "level", "--trait", "button", "--trait", "adjustable", "50", "--simulator", Self.simulator])
+        let failure = try #require(throws: CommandFailure.self) { try withTraits.read(Self.tree([node]), handle: nil) }
+        #expect(failure.description.contains("matches no element that carries every trait asked for (button, adjustable)"))
+        #expect(failure.inputSent == .none && failure.code == .targetUnresolved)
+        let plain = try Self.slider(["--id", "missing", "50", "--simulator", Self.simulator])
+        let none = try #require(throws: CommandFailure.self) { try plain.read(Self.tree([node]), handle: nil) }
+        #expect(none.description.contains("matches no element in a fresh tree") && !none.description.contains("trait"))
+    }
+
     @Test func pathGrabsTheThumbLeadsInAwayAndIsAValidSequence() throws {
         let from = SliderCommand.thumbX(25, frame: .init(x: 24, y: 260, width: 354, height: 31))
         #expect(abs(from - (24 + 15.5 + 0.25 * 323)) < 0.001)
