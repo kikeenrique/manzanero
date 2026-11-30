@@ -331,7 +331,15 @@ extension ManzaneroCLI {
             An Apple Watch, simulated or physical, takes no keyboard events, so there type taps the keys of the keyboard watchOS shows \
             for a text field (press the field first): ASCII letters, digits, space and the numbers and symbols pages' \
             characters, switching case and page as needed, then Done, which hands the text to the app. Accented letters \
-            and emoji are refused. --layout and --keyboard-type do not apply. \
+            and emoji are refused. --layout and --keyboard-type do not apply. If the sheet shows handwriting instead \
+            of keys, type refuses: choose Keyboard with the sheet's Change input method button.
+
+            A physical Apple Watch sleeps: its display dims within seconds of a wake and then reads as unknown, and \
+            its link to the Mac drops between commands, so commands are refused or fail until it is woken. Before a \
+            run, open an app on the watch (Apple's Home app brings the link back), set a long Wake Duration on it \
+            (Settings › Display & Brightness, Wake for 70 seconds), launch the app under test and send the steps after \
+            it in one batch. --pid (a physical Apple Watch only) names the app whose text-input sheet to type into, or \
+            the sheet's own process, when the watch's foreground cannot be read. \
             \(receiptCaveat)
             """)
         @OptionGroup var target: TargetOptions

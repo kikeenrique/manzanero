@@ -201,6 +201,7 @@ enum MCPServerInstructions {
     Prefer acting on an element (press_element, fill_element, set_element_value, scroll_to_element, wait_for_element, and long_press, double_tap, multi_tap or drag by element) over coordinates: they check the element is visible and really under its own centre. Narrow ties with traits (["button"]) or index. hit_test shows, without input, what a tap at a point would reach.
     A refusal says why (not visible, another element at its centre, several matches): read it, and do not fall back to a tap at the element's frame without understanding it.
     Never repeat an input automatically after a failure: if the error's inputSent is not none, look first. display-off means wake_device; device-quarantined means inspect, then clear_quarantine.
+    A physical Apple Watch sleeps: its display dims within seconds and its link drops between calls. Ask the user to open an app on it (Apple's Home app brings the link back) and to set a long Wake Duration (Settings › Display & Brightness, 70 seconds), then send the launch and the steps after it in one run_batch; type_text takes pid when the watch's foreground cannot be read.
     For a password or other secret, pass text_file (a file on the server's Mac) instead of the text itself.
     Act only on the devices and apps the user named, and change no setting unasked: a device shows a person's own apps and data.
     Paths are relative to the server's working directory. There is no built-in approval policy: the MCP host controls approvals.
