@@ -104,6 +104,8 @@ struct AccessibilityWaitTests {
                 if let enabled = element.enabled { live[27] = NSNumber(value: enabled) }
                 if let visible = element.liveVisible ?? element.visible { live[32] = NSNumber(value: visible) }
                 response = Response(kind: kind, result: live as NSDictionary)
+            case 4:
+                response = Response(kind: kind, result: Token(1, pid: state.pid, application: true))
             case 6:
                 response = Response(kind: kind, result: Token(7, pid: state.pid))
             default:
@@ -233,8 +235,8 @@ struct AccessibilityWaitTests {
         let run = try await run(["fixture.target"]) { _ in Screen(elements: [Element()]) }
         let json = try #require(run.json)
         #expect(json["polls"] as? Int == 1 && json["elapsedSeconds"] as? Double == 0)
-        // hit, application, snapshot, live attributes, application + hit recheck.
-        #expect(run.wire.kinds == [6, 1, 2, 5, 1, 6])
+        // frontmost + hit, application, snapshot, live attributes, application + frontmost + hit recheck.
+        #expect(run.wire.kinds == [4, 6, 1, 2, 5, 1, 4, 6])
     }
 
     @Test func neverAppearingTimesOutAsAnAnswerWithTheLastObservation() async throws {

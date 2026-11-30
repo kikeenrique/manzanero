@@ -860,7 +860,7 @@ actor CommandService {
                     return try json(["backend": "coredevice-direct", "operation": action.operation,
                         "selector": action.guards.selector.json, "pid": action.guards.pid.map { $0 as Any } ?? NSNull(),
                         "requestedUTF8Bytes": action.value.utf8.count, "identityArguments": identity.arguments, "liveVerified": false,
-                        "execution": "Native AX: primary display-centre selection, two unique snapshots, live state/frame guards and an exact centre hit as for press; then a settable query (request type 3, attribute 53) that must answer true, one set-value request (type 8, attribute 53) replacing the element's whole value, and one read-back of the value. No keyboard, clipboard, fallback or replay."])
+                        "execution": "Native AX: foreground selection (the display-centre process, or a frontmost application that does not fill the display), two unique snapshots, live state/frame guards and an exact centre hit as for press; then a settable query (request type 3, attribute 53) that must answer true, one set-value request (type 8, attribute 53) replacing the element's whole value, and one read-back of the value. No keyboard, clipboard, fallback or replay."])
                 }
                 if AccessibilityWait.operations.contains(native.operation) {
                     return try json(AccessibilityWait(native).plan(identityArguments: identity.arguments))
@@ -869,7 +869,7 @@ actor CommandService {
                 if native.operation == HitTest.operation {
                     var plan = HitTest.plan(try HitTest(native.operands), backend: "coredevice-direct")
                     plan["identityArguments"] = identity.arguments
-                    plan["execution"] = HitTest.execution + " The foreground application is the display-centre process; the device's details are read first and an Apple TV is refused before any connection."
+                    plan["execution"] = HitTest.execution + " The foreground application is the display-centre process, or a frontmost application that does not fill the display; the device's details are read first and an Apple TV is refused before any connection."
                     return try json(plan)
                 }
                 if native.operation == "tree" {
@@ -877,7 +877,7 @@ actor CommandService {
                     return try json(["backend": "coredevice-direct", "operation": "tree", "pid": tree.pid.map { Int($0) as Any } ?? NSNull(),
                         "maxNodes": tree.maxNodes.map { $0 as Any } ?? NSNull(),
                         "identityArguments": identity.arguments, "liveVerified": false,
-                        "execution": "Native Apple tunnel assertion, exact-address RSD discovery, Apple Network/RemoteXPC directory, raw AX DTX reads and application identity recheck. Omitted PID selects/rechecks primary portrait display-centre process and Apple display geometry; no helper or fallback."
+                        "execution": "Native Apple tunnel assertion, exact-address RSD discovery, Apple Network/RemoteXPC directory, raw AX DTX reads and application identity recheck. Omitted PID selects/rechecks the foreground process (the display-centre process, or a frontmost application that does not fill the display and does not show the centre process) and Apple display geometry; no helper or fallback."
                             + (tree.pid == nil ? "" : " With a PID: no selection or recheck; Apple display geometry is read once and only reported; a display known to be off refuses the tree before any AX request, and a read that fails or cannot tell leaves display out (displayUnavailable says why).")])
                 }
                 if DirectPhysicalGesture.handles(native) {
@@ -1063,7 +1063,7 @@ actor CommandService {
             if dryRun {
                 let plan = try screen.capturePlan(image: directory.appendingPathComponent("screen.png"))
                 var output: [String: Any] = ["executable": plan.executable, "arguments": plan.arguments, "analysisMode": screen.mode.rawValue,
-                    "analysis": "Prefer accessibility in auto mode (physical selects the app at primary display centre; simulators the frontmost application, else the one at screen centre); fall back to Vision OCR, then explicitly report image-only if analysis fails."]
+                    "analysis": "Prefer accessibility in auto mode (physical selects the app at the display centre, or a frontmost app that does not fill the display; simulators the frontmost application, else the one at screen centre); fall back to Vision OCR, then explicitly report image-only if analysis fails."]
                 if screen.compact { output["hierarchyView"] = CompactTree.view }
                 if screen.platform == "simulator" {
                     output["display"] = ["requested": screen.display.map { $0 as Any } ?? NSNull(),

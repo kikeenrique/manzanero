@@ -53,8 +53,8 @@ enum AccessibilityRequest {
     /// Read-only query for the frontmost application of a display (0, the
     /// primary one, unless the interface is on another display), used by the
     /// simulator route. It carries the same synthetic PID-zero translation as
-    /// a hit test. The physical route sends it only for an Apple TV, whose
-    /// display is external (docs/guides/apple-tv.md).
+    /// a hit test. The physical route sends it first in every foreground
+    /// selection since 2026-11-30 (`AccessibilitySession.foregroundProcess`).
     static func frontmost(displayId: Int = 0) throws -> Data {
         try archive(kind: 4, parameters: ["displayId": displayId], token: nil, pointQuery: true)
     }
@@ -63,7 +63,9 @@ enum AccessibilityRequest {
     static let snapshotDepth = 48
 
     /// `maxDepth` other than 48 is used only by the simulator route's
-    /// shallower retry (see `SimulatorAccessibilitySession.snapshot`).
+    /// shallower retry (see `SimulatorAccessibilitySession.snapshot`) and by
+    /// the foreground selection's one-level root checks
+    /// (`AccessibilitySession.rootCheckDepth`).
     static func snapshot(_ token: Token, maxDepth: Int = snapshotDepth) throws -> Data {
         try archive(kind: 2, parameters: ["parameter": [
             "attributes": [2001, 2002, 2003, 2004, 5019, 2006, 2025, 5003, 5004, 3003],
