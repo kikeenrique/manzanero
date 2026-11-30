@@ -56,6 +56,8 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | A tree of more values than the decoder takes listed in part instead of refused whole, and refused by every lookup ([guide](guides/direct-accessibility.md#how-large-a-tree-can-be)) | iPhone, 1,730 of 2,573 nodes; a simulator, 1,728 of 1,961, with `press`, `scroll`, `set-value` and `wait` refused |
 | A simulator's tree read only to depth 10 refused by every lookup, after one more full-depth read ([guide](guides/simulator-input.md#how-it-works)) | A simulator's Home Screen, right after a change of page: refused four times of eight, answered whole twice |
 | A switch flipped by `press`: a SwiftUI `Toggle` by its own identifier, a UIKit table row's `UISwitch` by the row's ([guide](guides/direct-accessibility.md#pressing-a-switch)) | An iPhone simulator and the iPhone 13 mini |
+| The probe's screens for these checks: switches and secure fields with readouts (`-ProbeControls YES`), and a button beside a text with the same label on its form (`-ProbeSameLabel YES`) ([controls](internals/probe-app.md#controls-probe), [form](internals/probe-app.md#swiftui-form-probe)) | An iPhone simulator and the iPhone 13 mini |
+| A note on a press receipt whose target is marked as text and as no control (`targetNote`), the press itself unchanged ([guide](guides/direct-accessibility.md#current-guarded-native-press)) | An iPhone simulator and the iPhone 13 mini, `press --label Save --index 1` on the text |
 | Selectors by identifier, label, current value or handle, exact or loose (`--match`), with `--index` for ties ([guide](guides/direct-accessibility.md#current-guarded-native-press)) | iPhone, Apple TV; simulators |
 | What an element is, by name: a node's `traitNames`, the publicly documented trait bits set in its `traits` ([guide](guides/direct-accessibility.md#tree-output-and-consistency)) | A simulator |
 | A compact view of a tree, the useful node fields one node per line with the tree's facts and bound kept (`tree --compact`, `screen --compact`; MCP `compact`), the default output unchanged ([guide](guides/direct-accessibility.md#tree-output-and-consistency)) | An iPhone simulator, five probe screens, and the iPhone 13 mini, four; about a quarter to a third of the full size |
@@ -88,11 +90,11 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | --- | --- |
 | Apps: `apps`, `launch` with arguments, environment and language, `terminate`, `install`, `uninstall`, `open-url` | Every device family; simulators |
 | A launch that waits, read-only, until the app is in front (`launch --wait-front`; MCP `app_action` `wait_front`), and a note on a launch without it ([guide](guides/direct-accessibility.md#waiting-for-a-launched-app-launch---wait-front)) | iPhone, from its Home Screen, and with a web page the app hosts at the display centre; iPad; a simulator; the Apple TV 4K, paired (`in-front`) and with the tool's pairing set aside (`front-unknown`) |
-| Build, install and launch from an Xcode project (`build-run`) ([guide](guides/build-run.md)) | iPhone, iPad, Apple TV, Apple Watch, iPhone Duo; simulators; interrupted during its build (which stops `xcodebuild` too), its install and its launch (each of which finishes, and nothing after it is sent), for an iPhone |
+| Build, install and launch from an Xcode project (`build-run`) ([guide](guides/build-run.md)) | iPhone, iPad, Apple TV, Apple Watch, iPhone Duo; simulators; interrupted during its build (which stops `xcodebuild` too), its install and its launch (each of which finishes, and nothing after it is sent), for an iPhone; the interrupt's own stderr line by unit tests |
 | An app's container, saved reports and installed profiles (`files`, `reports`, `profile`); a whole container saved as a folder (`files pull <bundle-id> . <directory>`) and a folder pushed into one | iPhone, Apple TV, Apple Watch; the whole container on the iPhone, the same as Device Hub's download of it |
 | Unified logs for one process, a group or all, debug lines included on a device (`logs`) ([guide](guides/app-logs.md#physical-devices)) | iPhone, Apple TV, Apple Watch with Apple's logging profile; simulators |
 | An app's output and its newest crash, symbolicated (`console`, `last-crash`) ([guide](guides/app-logs.md)) | iPhone, Apple TV, Apple Watch; simulators |
-| A device's battery level and charging state, read-only, from its battery lockdown domain over the Mac's own `remoted` (`battery`; MCP `read_battery`) ([guide](guides/battery.md)) | iPhone, on its cable; iPad, over the network; Apple TV 4K, which answers that it has no battery; Apple Watch, over the network after a launch of the probe |
+| A device's battery level and charging state, read-only, from its battery lockdown domain over the Mac's own `remoted` (`battery`; MCP `read_battery`) ([guide](guides/battery.md)) | iPhone, on its cable, and over the network after `devices` no longer listed it as ready; iPad, over the network; Apple TV 4K, which answers that it has no battery; Apple Watch, over the network after a launch of the probe |
 | A device's storage capacity and free space, read-only, from its disk-usage lockdown domain over the same route (`storage`; MCP `read_storage`) ([guide](guides/storage.md)) | iPhone, its free space compared with Settings; iPad; Apple TV 4K; Apple Watch |
 | A device's battery cycle count, capacities, voltage and current, read-only, from the one fixed request its diagnostics relay is sent over the same route (`diagnostics battery`; MCP `read_battery_diagnostics`) ([guide](guides/diagnostics.md)) | iPhone, its capacity ratio found to differ from Settings' maximum capacity; iPad; Apple TV 4K, no battery; Apple Watch |
 | Orientation, appearance and text size, VoiceOver, biometric enrolment, location, status bar, clipboard (`rotate`, `settings`, `location`, `status-bar`, `clipboard`) ([guide](guides/device-settings.md)) | iPhone, simulators |
@@ -125,6 +127,8 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Capability | Checked on |
 | --- | --- |
 | An MCP server over stdio sharing the CLI's parser and operations, calls ordered per device, cancellation and shutdown that clean up ([guide](guides/mcp.md)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
+| The server's instructions to every connected agent: the skill's working rules in short, the Apple Watch's sleep among them (`MCPServerInstructions`) ([guide](guides/mcp.md#the-servers-instructions)) | Unit tests: every tool they name is offered |
+| The new commands' MCP forms: `hit_test`, `write_clipboard`, `compact`, `traits`, `text_file` and the gestures by element ([guide](guides/mcp.md#tool-catalog)) | An iPhone simulator through a live host, refusals included |
 | Several commands in one call, checked before any runs (`batch`, MCP `run_batch`) ([guide](guides/mcp.md#several-steps-in-one-call-run_batch)) | Every device family; simulators |
 | Failures as categories that say whether input was sent and whether a retry is safe (`--error-format json`), an accessibility failure naming the stage it stopped at, `tree` included ([guide](guides/errors.md)) | Unit tests; seen on the iPhone, a tree's stage too (`start` with a very large screen in front, `display` with the display off) |
 | A display that is off answered with an error and its reason by every command that needs it, `tree --pid` and `wait --pid` included ([guide](guides/direct-accessibility.md#current-native-tree-route)) | iPhone for `tree`, with and without `--pid`; `wait --pid` by unit tests |
@@ -137,7 +141,8 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Capability | Checked on |
 | --- | --- |
 | Releases on GitHub and a Homebrew tap, Apple silicon only ([installing](guides/installing.md)) | Installs from the tap |
-| One-command release with the identifier and secrets scans, Developer ID signing and notarization on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-release)) | Every beta since v0.1.0-beta.3 |
+| A plain version tag published as a release and a suffixed one as a prerelease, with the installing guide and the skill in the archive ([releasing](contributing/releasing.md#publish-a-release)) | v0.2.0, published as a release |
+| One-command release with the identifier and secrets scans, Developer ID signing and notarization on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-release)) | Every release since v0.1.0-beta.3, v0.2.0 included |
 | The build checked under the hardened runtime on every commit and before publishing ([releasing](contributing/releasing.md#the-hardened-runtime)) | CI and the release |
 
 ## Pending
@@ -146,15 +151,19 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither a decision of the human owner's, nor a device the human owner names, nor an event.
 
-1. **Decisions of the human owner's:**
-   - When to release: the commits since v0.1.0-beta.4 are pushed, and they carry the tree's value budget, windowed apps on an iPad simulator, `battery`, `storage`, `diagnostics battery`, `web pages` and `web read`, the remote's gestures, a simulator by name, `launch --wait-front`, receipts' seconds as decimals, the refusal on a physical iPad's windowed app, `build-run`'s interrupt and the skill, which the archive now carries.
-   - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
+1. **The release of the commits since v0.2.0**, the human owner's to run (`mise run release 0.3.0` is laia-LLM's suggestion for the version). They are local, not pushed, and carry secret text from a file or standard input (`--text-file`, MCP `text_file`), the gestures by element, `hit` and its answer where no element is, `--trait`, `tree --compact` and `screen --compact`, an open-ended `record`, `clipboard --set` and `--text-file` (MCP `write_clipboard`), the probe's controls screen and same-label pair, `press`'s `targetNote`, `slider`'s refusal naming the traits, a movie's duration as a decimal, `build-run`'s own interrupt line, the MCP server's instructions, and on a physical Apple Watch `type --pid`, the handwriting refusal and the notes on its sleep.
+2. **The iPad mini session**, on the human owner's word and with the iPad unlocked, inside the probe; a run on a device is made by the main session, where the human owner can be asked, not by a delegated agent (`AGENTS.md`):
+   - the new commands inside the probe full screen: gestures by element, `hit`, `--trait`, `tree --compact`, `--text-file` into the controls screen's fields, `clipboard --set`, an open-ended `record`;
+   - gestures by element and `hit` on the probe in a window: the gestures' refusal and `hit`'s `applicationWindow` report, both unit-tested only;
+   - the sentence in `battery`'s, `storage`'s and `diagnostics battery`'s refusal for a device the Mac holds no connection to (a `readiness` brings it up), unit-tested only. Only the iPad mini has refused that way (2026-11-28); its connection held for eight minutes on 2026-11-29, and the iPhone 13 mini, out of `devices`' ready list on the network, answered all three on 2026-11-30 ([record](verification/iphone.md#the-lockdown-reads-over-the-network-after-the-connection-lapsed-2026-11-30)).
+3. **Decisions of the human owner's:**
+   - Reading the frontmost application on a physical iPad: today the device route asks for it on an Apple TV only and takes the display-centre process elsewhere, so a windowed app that does not cover the display centre is not the foreground application for `tree`, the selector commands and `launch --wait-front`, which then times out with the app on the screen ([record](verification/iphone.md#the-ipad-mini-third-run-the-refusals-on-a-windowed-probe-a-floating-keyboard-four-contacts-and-a-window-beside-settings-2026-11-29)). Asking for it on an iPad too is a small code change.
    - Reading where a physical iPad's window is, so that a windowed app can be acted on instead of refused: by SpringBoard's card, which means reading SpringBoard's tree on a device, or by hit tests along the screen that keep only which process answers, which is untried there. Not started; the refusal covers the case until someone needs it.
-2. **Small things not yet run or measured:**
-   - The new sentence in `battery`'s, `storage`'s and `diagnostics battery`'s refusal for a device the Mac holds no connection to (a `readiness` brings it up) is unit-tested and has not been read off a device: the iPad's connection held for eight minutes on 2026-11-29, and on 2026-11-30 the iPhone 13 mini, on the network and out of `devices`' ready list after five idle minutes, answered all three reads ([record](verification/iphone.md#the-lockdown-reads-over-the-network-after-the-connection-lapsed-2026-11-30)). Only the iPad mini has refused (2026-11-28); read it there when the iPad is next used.
+   - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
+4. **Small things not yet run or measured:**
    - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured. The requests are written and reviewed by the human owner (`skills/manzanero/evals/trigger-queries.json`: ten the skill should catch, ten near-misses); the tuning run was made on 2026-11-30 with the skill-creator's optimizer and measured nothing: every request, in every round and for every rewrite, loaded the skill 0 times in 3, on this Mac with the MCP server configured (the sessions went straight to its tools) and again with no MCP server (they went to Bash). The description was left as it was. A useful run needs a clean machine or account: no global skills (about 100 compete here, one of which names manzanero), no global instructions, no manzanero MCP server, and the optimizer's parallel workers each seeing only their own copy.
    - `PhysicalLogCaptureTests` failed once in a full run on 2026-11-28 ("Log relay closed the socket") and passed in every run after, alone and under the strict three-thread pool; if it fails in CI, start from the failing test's name.
-3. **Waiting for something outside this repository.**
+5. **Waiting for something outside this repository.**
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).
 
 ### Hardware runs owed
@@ -163,10 +172,10 @@ Results go in [verification](verification/readme.md); a run leaves this list onc
 
 On other devices, each only when the human owner names it:
 
+- The iPad mini session, [above](#next-in-the-order-suggested).
 - An iPad whose keyboard offers Split: `settings --hardware-keyboard` with the split keyboard. The iPad mini's keyboard key opened no menu when held, so it was not reached there.
-- Gestures by element: their refusal on a physical iPad's windowed app, which is unit-tested only.
-- `hit` on an iPad with an app in a window (its `applicationWindow` report, unit-tested only).
-- Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; `build-run`'s device registration and CoreDevice UUID resolution; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
+- `build-run`'s registration of a new device (`--allow-device-registration`) and CoreDevice UUID resolution, which need a device the developer account has not registered.
+- Any device the human owner names: `logs` beyond the iPhone 13 mini, the Apple TV 4K and the Apple Watch; and anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`).
 
 #### Before and during a run
 
@@ -179,7 +188,6 @@ If every query to a connected device times out, read the state of Apple's device
 ### Questions still open
 
 - Which component of iPadOS cancels four contacts that all move the same way, with both multitasking gesture switches off? What it takes is measured, on a simulator and on the iPad mini: all four moving the same way by more than a few points; one or two of the four moving, the four spreading apart, and three or five contacts all reach the app ([record](verification/iphone.md#the-ipad-mini-third-run-the-refusals-on-a-windowed-probe-a-floating-keyboard-four-contacts-and-a-window-beside-settings-2026-11-29)). Naming the owner would take the multitasking mode changed (Full Screen Apps against Windowed Apps), which rearranges the owner's windows and was not done.
-- On a device a windowed app that does not cover the display centre is not the foreground application for `tree`, the selector commands and `launch --wait-front`, which then times out with the app on the screen. Whether the device route should ask for the frontmost application, as a simulator's does, instead of the display-centre process is not decided.
 
 ### Not built
 
