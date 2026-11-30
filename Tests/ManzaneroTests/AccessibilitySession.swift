@@ -32,11 +32,12 @@ struct AccessibilitySessionTests {
     }
 
     func callback(kind: Int, attribute: Int = 0, id: UInt32 = 90, pid: Int32 = 42,
-                  rootID: UInt64 = .max, nativeSnapshot: Bool = false) throws -> AccessibilityDTX {
+                  rootID: UInt64 = .max, nativeSnapshot: Bool = false, error: Int = 0) throws -> AccessibilityDTX {
         let coder = NSKeyedArchiver(requiringSecureCoding: true)
         coder.setClassName("AXPTranslatorResponse", for: ResponseFixture.self)
         coder.setClassName("AXPTranslationObject", for: TokenFixture.self)
-        coder.encode(ResponseFixture(kind: kind, attribute: attribute, pid: pid, rootID: rootID, nativeSnapshot: nativeSnapshot), forKey: NSKeyedArchiveRootObjectKey)
+        coder.encode(ResponseFixture(kind: kind, attribute: attribute, pid: pid, rootID: rootID, nativeSnapshot: nativeSnapshot, error: error),
+                     forKey: NSKeyedArchiveRootObjectKey)
         coder.finishEncoding()
         if let error = coder.error { throw error }
         return try AccessibilityDTX.invocation("processDataFromRemoteDevice:", argument: coder.encodedData as NSData, identifier: id)
@@ -69,6 +70,24 @@ struct AccessibilitySessionTests {
         let count = wire.outgoing.count
         #expect(session.close() == .stopAcknowledged && wire.outgoing.count == count)
         #expect(throws: CommandFailure.self) { try session.application(pid: 42) }
+    }
+
+    /// `hit` keeps a refused point (error 8) as a value and asks again with
+    /// the container client type on the same session; every other hit test
+    /// still fails on it and closes the session.
+    @Test func aPointHitsRefusalLeavesTheSessionOpenAndAPlainHitsClosesIt() throws {
+        let wire = Transport([try reply(1, value: NSNumber(value: 26)), try reply(2),
+                              try callback(kind: 6, error: 8), try reply(3),
+                              try callback(kind: 6, rootID: 7), try reply(4),
+                              try callback(kind: 6, error: 8), try reply(5), try reply(6)])
+        let session = AccessibilitySession(transport: wire)
+        try session.start()
+        guard case .refused(let code) = try session.pointHit(x: 10, y: 10, container: false) else { Issue.record("not refused"); return }
+        #expect(code == 8 && !wire.closed)
+        guard case .element(let token) = try session.pointHit(x: 10, y: 10, container: true) else { Issue.record("not answered"); return }
+        #expect(token.objectID == 7 && token.pid == 42)
+        let failure = try #require(throws: CommandFailure.self) { try session.hit(x: 10, y: 10) }
+        #expect(failure.description.contains("(error 8)") && wire.closed && session.cleanup == .stopAcknowledged)
     }
 
     @Test func anEmptyCarrierAcknowledgementIsNotAResultAndFailureClosesSession() throws {
@@ -233,20 +252,25 @@ struct AccessibilitySessionTests {
         let pid: Int32
         let rootID: UInt64
         let nativeSnapshot: Bool
-        init(kind: Int, attribute: Int, pid: Int32, rootID: UInt64, nativeSnapshot: Bool) {
+        /// The reply's error, with no result: 8 is a hit test's refusal of a
+        /// point where no element is.
+        let error: Int
+        init(kind: Int, attribute: Int, pid: Int32, rootID: UInt64, nativeSnapshot: Bool, error: Int) {
             self.kind = kind; self.attribute = attribute; self.pid = pid; self.rootID = rootID; self.nativeSnapshot = nativeSnapshot
+            self.error = error
         }
         required init?(coder: NSCoder) { return nil }
         func encode(with coder: NSCoder) {
             coder.encode(kind, forKey: "associatedRequestType")
             coder.encode(attribute, forKey: "attribute")
-            coder.encode(0, forKey: "error")
+            coder.encode(error, forKey: "error")
             coder.encode(0, forKey: "notification")
             coder.encode([1, 3, 8].contains(kind) ? nil : TokenFixture(pid: pid, objectID: rootID), forKey: "associatedTranslationObject")
             // As observed on a phone: the settable reply (3) is a number and
             // the set-value reply (8) carries no result.
             let result: NSObject?
-            if kind == 3 { result = NSNumber(value: rootID == 0 ? 0 : 1) }
+            if error != 0 { result = nil }
+            else if kind == 3 { result = NSNumber(value: rootID == 0 ? 0 : 1) }
             else if kind == 8 { result = nil }
             else if kind == 1 || kind == 6 { result = TokenFixture(pid: pid, objectID: rootID) }
             else if nativeSnapshot {

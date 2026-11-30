@@ -459,6 +459,10 @@ extension ManzaneroCLI {
             with its frame and identifier, as a table row answers); answeredByApplicationProcess whether it is that \
             application's at all (a system overlay, the keyboard or a hosted web page is not). The hit test is the app's \
             own accessibility answer and can be wrong, as for press: what is drawn there is what a touch reaches. \
+            Where no accessibility element is (an empty area, and on a phone the status bar or the home indicator's \
+            strip) the device refuses the hit test with error 8: the result then has element null, hitRefused, and \
+            container, the enclosing element a container hit test answers there and its process (null when that is \
+            refused too), with exit 0. Any other refusal fails the command. \
             Sends no input: no lease, no quarantine, no handoff pause. Refused on an Apple TV, which has no pointer. On a \
             physical iPad, an application in a window whose place is not read is reported in applicationWindow, and no \
             frame is compared.

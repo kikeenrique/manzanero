@@ -1424,3 +1424,34 @@ A `tap` from another process during the second recording was refused before any 
 So on the phone, unlike the simulator, Command-V pastes what `clipboard --set` wrote, once the system's question to the app is answered (whether it comes again on a later paste was not tried). `paste` was not needed and was not run.
 
 Not run on the phone: landscape for the gestures by element and `hit`, and `paste`. The connection was the cable throughout, so the lockdown reads' refusal for a lapsed network connection was not looked for. Left on the phone: the probe installed and in front on its default touch screen; the switch and the toggle off; no keyboard service held (each `on` step was released by its `off` step); the clipboard holding the last made-up text written to it.
+
+## hit where no element answers, 2026-11-30
+
+**2026-11-30, evening**, the iPhone 13 mini (iOS 27.2.1, on its cable), Xcode 27.2, macOS 27.2.1, manzanero built from `main`. `readiness` first: display on, no passcode required. Every command ran on the tool's own tunnel (`serviceDirectory: own-tunnel`, `ownTunnelLink: cable`). The probe in front, 375 × 812 points, portrait (`rot0`). Nothing was sent by `hit`.
+
+Before the change, on the probe's default touch screen, with `main` as it was:
+
+| Point | `hit` |
+| --- | --- |
+| 0.5, 0.02; 0.1, 0.02; 0.85, 0.02 (the status bar) | Exit 1: "Direct physical hit failed: Invalid accessibility response: semantic refusal or notification in request response (error 8).. AX hit stage=hit. Nothing was sent." The message says the command was run a second time on a new connection, which failed the same way |
+| 0.5, 0.99 (the home indicator's strip) | The same |
+| 0.03, 0.75 (the probe's touch area, beside the readouts) | The same |
+
+With `hit` reading error 8 as no element and asking once more with the container client type (2) on the same session ([guide](../guides/direct-accessibility.md#what-a-tap-would-reach-hit)), the same four points:
+
+| Point | `hit` |
+| --- | --- |
+| 0.5, 0.02; 0.1, 0.02 | Exit 0, `element: null`, `hitRefused.deviceError: 8`, `container`: the probe's process, frame 0,0 375x812, no label; `answeredByApplicationProcess: true`; one attempt |
+| 0.5, 0.99 | The same |
+| 0.03, 0.75 | The same |
+
+So on the phone the status bar and the home indicator's strip name no system process to accessibility: the container there is the probe's own, where the simulator names SpringBoard's Dynamic Island and clock as elements ([simulator](simulators.md#hit-where-no-element-answers-2026-11-30)).
+
+Then on the SwiftUI form (`launch --relaunch --wait-front … -- -ProbeSwiftUI YES`, `in-front`), after `press --id probe.swiftui.field` (`accepted`); a `tree` showed the software keyboard's keys visible in the probe's process, `q` at 4.67,526 36.7x56.3 and `space` at 96.7,694.7 184x56.3:
+
+| Point | `hit` |
+| --- | --- |
+| 0.0613, 0.6825 (`q`'s centre) | `q`, `same-object`, the probe's process |
+| 0.5031, 0.8902 (`space`'s centre) | `space`, `same-object` |
+| 0.003, 0.6825 (left of `q`) | `q` |
+| 0.5, 0.96 (under the keys) | `element: null`, error 8; `container` in the probe's process, frame 0,519 375x293: the keyboard's area |

@@ -1267,3 +1267,35 @@ The MCP server (`manzanero mcp`, built from `main` that day) reconnected in Clau
 | `type_text` with `text_file: "-"` | refused: "--text-file - reads standard input, which only a command run on its own has: in a batch step or an MCP call, name a file." |
 
 Not run through the host: `get_screen` with `compact`, the `record_screen` refusal of an open-ended form, and a refusal by `traits` with no match.
+
+## hit where no element answers, 2026-11-30
+
+**2026-11-30, evening**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2, macOS 27.2.1, manzanero built from `main`. The probe in front on its SwiftUI form (`-ProbeSwiftUI YES`), 402 × 874 points, portrait (`rot0`). Nothing was sent by `hit`.
+
+Before the change, with `main` as it was:
+
+| Point | `hit` |
+| --- | --- |
+| 0.5, 0.02 (the Dynamic Island) | An element of SpringBoard's process: label "Dynamic Island, Empty", frame 138.3,14 125.3x36.7, `visible: false`, `answeredByApplicationProcess: false`, `treeMatch: none` |
+| 0.1, 0.02 (the clock) | SpringBoard's element labelled with the time |
+| 0.5, 0.99 (the home indicator's strip) | Exit 1: "Simulator hit failed: Invalid accessibility response: semantic refusal or notification in request response (error 8).. AX hit stage=hit. Nothing was sent." |
+| 0.5, 0.6 (empty space of the form) | The same failure |
+
+With `hit` reading error 8 as no element and asking once more with the container client type (2) on the same session ([guide](../guides/direct-accessibility.md#what-a-tap-would-reach-hit)):
+
+| Point | `hit` |
+| --- | --- |
+| 0.5, 0.99 | Exit 0, `element: null`, `hitRefused.deviceError: 8`, `container`: the probe's process, frame 0,0 402x874, no label; `answeredByApplicationProcess: true` |
+| 0.5, 0.6 | The same container |
+| 0.5, 0.02 | Unchanged: SpringBoard's "Dynamic Island, Empty" |
+
+Then with the software keyboard up (`settings --hardware-keyboard off`, then `press --id probe.swiftui.field`; a `tree` showed the keys visible, `q` at 4.67,597 39.3x54 and `space` at 103.3,759 197.3x54, in the probe's process):
+
+| Point | `hit` |
+| --- | --- |
+| 0.0605, 0.714 (`q`'s centre) | `q`, `same-object`, in the probe's process |
+| 0.5025, 0.8993 (`space`'s centre) | `space`, `same-object` |
+| 0.003, 0.714 (left of `q`) | `q` |
+| 0.5, 0.96 (under the keys) | `element: null`, error 8; `container` in the probe's process, frame 0,590 402x284: the keyboard's area |
+
+Left on the simulator: the simulated hardware keyboard off, the software keyboard up over the form.

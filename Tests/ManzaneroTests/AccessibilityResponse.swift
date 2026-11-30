@@ -29,6 +29,17 @@ struct AccessibilityResponseTests {
         }
         #expect(try AccessibilityResponse(value: response()).matchingResult(for: .hit) == nil)
     }
+    @Test func aRefusedHitIsReadAsItsCodeOnlyForAHitWithoutANotification() throws {
+        let refused = try AccessibilityResponse(value: response(kind: .signed(6), attribute: .signed(0), result: .null, error: .signed(8)))
+        #expect(refused.hitRefusal(for: .hit) == 8)
+        #expect(throws: CommandFailure.self) { try refused.matchingResult(for: .hit) }
+        #expect(try AccessibilityResponse(value: response(kind: .signed(6), attribute: .signed(0), result: token(application: false))).hitRefusal(for: .hit) == nil)
+        #expect(try AccessibilityResponse(value: response(kind: .signed(6), attribute: .signed(0), result: .null, error: .signed(8),
+                                                          notification: .signed(1))).hitRefusal(for: .hit) == nil)
+        #expect(try AccessibilityResponse(value: response(error: .signed(8))).hitRefusal(for: .hit) == nil)
+        #expect(refused.hitRefusal(for: .action) == nil)
+        #expect(AccessibilityResponse.refusalFailure(8).description.contains("semantic refusal or notification in request response (error 8)."))
+    }
     typealias Value = AccessibilityArchiveValue
 
     private func token(pid: Value = .signed(42), identity: Value = .unsigned(.max), application: Bool = true) -> Value {

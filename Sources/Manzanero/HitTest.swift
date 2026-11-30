@@ -62,7 +62,16 @@ struct HitTest: Sendable, Equatable {
             let bounds = geometry.bounds
             let point = (x: bounds.x + x * bounds.width, y: bounds.y + y * bounds.height)
             stage = "hit"
-            let hit = try session.hit(x: point.x, y: point.y)
+            let hit: AccessibilityRequest.Token
+            switch try session.pointHit(x: point.x, y: point.y, container: false) {
+            case .element(let token): hit = token
+            case .refused(let code):
+                // Error 8 is the one refusal read for what it means: no
+                // accessibility element at the point. Any other still fails.
+                guard code == Self.noElementCode else { throw AccessibilityResponse.refusalFailure(code) }
+                return try noElement(device: device, resolved: resolved, session: session, display: display, geometry: geometry,
+                                     foreground: foreground, selected: selected, root: root, point: point, stage: &stage)
+            }
             stage = "hit-attributes"
             guard case .dictionary(let live) = try session.attributes([3, 21, 25, 27, 32], of: hit) else {
                 throw CommandFailure(.preconditionChanged, "the answering element's attributes are not a dictionary", inputSent: .none)
@@ -99,18 +108,7 @@ struct HitTest: Sendable, Equatable {
             // Reported only: the point is the screen's either way.
             let offset = (try? DirectAccessibilityAction(guardsFor: Self.operation, by: "identifier", text: "-", pid: nil)
                 .letterboxOffset(geometry: geometry, session: session, root: root)) ?? (dx: 0, dy: 0)
-            stage = "application/display-recheck"
-            let after = try session.application(pid: selected)
-            guard after.pid == root.pid, after.objectID == root.objectID else {
-                throw CommandFailure(.preconditionChanged, "application identity changed during the hit test", inputSent: .none)
-            }
-            guard try session.foregroundProcess(geometry).pid == foreground else {
-                throw CommandFailure(.preconditionChanged, "\(platform.selectionSubject) process changed during the hit test", inputSent: .none)
-            }
-            guard try display() == geometry else {
-                throw CommandFailure(.preconditionChanged, "display geometry changed during the hit test", inputSent: .none)
-            }
-            try Task.checkCancellation()
+            try recheck(session: session, display: display, geometry: geometry, foreground: foreground, selected: selected, root: root, stage: &stage)
             var element: [String: Any] = ["pid": Int(hit.pid), "handle": ElementHandle(pid: hit.pid, objectID: hit.objectID).description]
             if let label { element["label"] = label }
             if let identifier { element["identifier"] = identifier }
@@ -148,8 +146,88 @@ struct HitTest: Sendable, Equatable {
             let cleanup = DirectPhysicalAccessibility.Cleanup(session.close())
             if error is CancellationError || Task.isCancelled { throw CancellationError() }
             if let failure = error as? CommandFailure, failure.code == .usage { throw failure }
-            throw CommandFailure("\(platform.failurePrefix) hit failed: \(error). AX hit stage=\(stage). Nothing was sent. Subscription cleanup: \(cleanup.subscriptionStop); confirmed=\(cleanup.confirmed).", wrapping: error).noInputSent()
+            let reason = "\(error)".hasSuffix(".") ? "\(error)" : "\(error)."
+            throw CommandFailure("\(platform.failurePrefix) hit failed: \(reason) AX hit stage=\(stage). Nothing was sent. Subscription cleanup: \(cleanup.subscriptionStop); confirmed=\(cleanup.confirmed).", wrapping: error).noInputSent()
         }
+    }
+
+    /// The refusal a hit test with the default client type gives at a point
+    /// where no accessibility element is: an empty area of an app, and on a
+    /// phone the status bar and the home indicator's strip, where the
+    /// container hit names the application's own process (2026-11-30,
+    /// docs/guides/direct-accessibility.md#what-a-tap-would-reach-hit).
+    static let noElementCode: Int64 = 8
+
+    /// No element at the point: the device refused the hit with error 8.
+    /// One container hit test (client type 2, which answers the enclosing
+    /// container where the default type is refused) names the process that
+    /// owns the point, and the application, foreground and display are
+    /// rechecked as for an element. A refused container hit is reported as
+    /// `container: null`.
+    private func noElement(device: String, resolved: String, session: any AccessibilityExchange,
+                           display: () throws -> AccessibilityDisplay, geometry: AccessibilityDisplay,
+                           foreground: Int32, selected: Int32, root: AccessibilityRequest.Token,
+                           point: (x: Double, y: Double), stage: inout String) throws -> Data {
+        let platform = session.platform
+        stage = "container-hit"
+        var container: [String: Any]?
+        var containerPid: Int32?
+        if case .element(let token) = try session.pointHit(x: point.x, y: point.y, container: true) {
+            containerPid = token.pid
+            var fields: [String: Any] = ["pid": Int(token.pid), "handle": ElementHandle(pid: token.pid, objectID: token.objectID).description]
+            stage = "container-attributes"
+            if case .dictionary(let live) = try session.attributes([3, 21, 25], of: token) {
+                if let label = live["3"].flatMap(AccessibilityArchiveValue.plainText) { fields["label"] = label }
+                if let identifier = live["25"].flatMap(AccessibilityArchiveValue.plainText) { fields["identifier"] = identifier }
+                if let frame = try live["21"].flatMap({ try AccessibilitySnapshot.rectangle($0) }) {
+                    fields["frame"] = ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height]
+                }
+            }
+            container = fields
+        }
+        try recheck(session: session, display: display, geometry: geometry, foreground: foreground, selected: selected, root: root, stage: &stage)
+        let bounds = geometry.bounds
+        var result: [String: Any] = ["backend": platform.backend, "operation": Self.operation, "readOnly": true, "sent": false,
+            "device": device, platform.resolvedKey: resolved,
+            "application": ["pid": Int(selected), "selection": pid == nil ? platform.selection : "explicit-pid"],
+            "foregroundPid": Int(foreground), "point": ["x": point.x, "y": point.y], "normalized": ["x": x, "y": y],
+            "interface": ["x": bounds.x, "y": bounds.y, "width": bounds.width, "height": bounds.height, "orientation": geometry.orientation],
+            "coordinateSpace": "device-logical-points", "element": NSNull(),
+            "hitRefused": ["deviceError": Int(Self.noElementCode), "meaning": "no accessibility element at this point"],
+            "container": container ?? NSNull(),
+            "inApplicationTree": false, "treeMatch": "none",
+            "answeredByApplicationProcess": containerPid.map { $0 == selected } as Any? ?? NSNull(),
+            "note": Self.noElementNote(containerPid: containerPid, selected: selected)]
+        result["cleanup"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(DirectPhysicalAccessibility.Cleanup(session.close())))
+        return try ReceiptSeconds.data(result)
+    }
+
+    /// The application, the foreground process and the display, read again:
+    /// a change fails the command.
+    private func recheck(session: any AccessibilityExchange, display: () throws -> AccessibilityDisplay, geometry: AccessibilityDisplay,
+                         foreground: Int32, selected: Int32, root: AccessibilityRequest.Token, stage: inout String) throws {
+        stage = "application/display-recheck"
+        let after = try session.application(pid: selected)
+        guard after.pid == root.pid, after.objectID == root.objectID else {
+            throw CommandFailure(.preconditionChanged, "application identity changed during the hit test", inputSent: .none)
+        }
+        guard try session.foregroundProcess(geometry).pid == foreground else {
+            throw CommandFailure(.preconditionChanged, "\(session.platform.selectionSubject) process changed during the hit test", inputSent: .none)
+        }
+        guard try display() == geometry else {
+            throw CommandFailure(.preconditionChanged, "display geometry changed during the hit test", inputSent: .none)
+        }
+        try Task.checkCancellation()
+    }
+
+    static func noElementNote(containerPid: Int32?, selected: Int32) -> String {
+        var note = "Accessibility's hit test answered no element at this point: the device refused it with error 8, its answer where no accessibility element is. A press or a gesture by element has nothing to resolve here, and a tap here reaches whatever is drawn, which accessibility does not describe."
+        switch containerPid {
+        case nil: note += " A container hit test at the point was refused too, so no process is named."
+        case selected?: note += " A container hit test names an enclosing element of the application's own process: no element covers the point, which can be a part of the screen the system draws over the application, such as the status bar."
+        case let other?: note += " A container hit test names an enclosing element of another process (pid \(other)), not the application's."
+        }
+        return note
     }
 
     /// The answer in words: what a tap there would reach, as accessibility

@@ -112,6 +112,21 @@ struct AccessibilityResponse: Sendable {
         return result
     }
 
+    /// The device's error code when this is the reply to a hit test that
+    /// refused the point (an error and no notification); nil otherwise.
+    /// With the default client type a point where no accessibility element
+    /// is answers error 8 (docs/guides/direct-accessibility.md#what-a-tap-would-reach-hit).
+    func hitRefusal(for expected: Expected) -> Int64? {
+        guard case .hit = expected, requestType == expected.requestType, notification == 0, error != 0 else { return nil }
+        return error
+    }
+
+    /// The text a refused request has always failed with, for a caller that
+    /// received the refusal as a value and still fails on it.
+    static func refusalFailure(_ error: Int64) -> CommandFailure {
+        invalid("semantic refusal or notification in request response (error \(error))")
+    }
+
     static func booleanResult(_ value: AccessibilityArchiveValue) -> Bool? {
         if case .boolean(let value) = value { return value }
         if let integer = value.unsignedInteger, integer <= 1 { return integer == 1 }

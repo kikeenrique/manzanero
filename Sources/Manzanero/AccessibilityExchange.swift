@@ -26,11 +26,29 @@ protocol AccessibilityExchange: AnyObject {
     /// window is; nil for a full-screen application and on every route that
     /// does not read window places (all but an iPad simulator's).
     func window(pid: Int32) -> ApplicationWindow?
+    /// A hit test at a point in interface points whose refusal by the device
+    /// is returned, not thrown, and leaves the session open for more
+    /// requests; `container` asks with client type 2. Only `hit` uses it.
+    func pointHit(x: Double, y: Double, container: Bool) throws -> PointHit
+}
+
+/// What a hit test answered: an element, or the device's refusal of the
+/// point with its error code (8: no accessibility element there, with the
+/// default client type).
+enum PointHit {
+    case element(AccessibilityRequest.Token)
+    case refused(code: Int64)
 }
 
 extension AccessibilityExchange {
     func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token {
         try hit(x: display.center.x, y: display.center.y)
+    }
+
+    /// For routes that cannot keep a refusal (test fakes): an element, or
+    /// the failure itself.
+    func pointHit(x: Double, y: Double, container: Bool) throws -> PointHit {
+        .element(try hit(x: x, y: y))
     }
 
     func window(pid: Int32) -> ApplicationWindow? { nil }

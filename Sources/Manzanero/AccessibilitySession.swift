@@ -50,6 +50,9 @@ final class AccessibilitySession {
     private var expected: AccessibilityResponse.Expected?
     private var results: [AccessibilityArchiveValue] = []
     private(set) var cleanup: Cleanup?
+    /// Set by `pointHit` only: a refused hit is kept as a value.
+    private var keepsHitRefusal = false
+    private var keptHitRefusal: Int64?
 
     init(transport: any AccessibilitySessionTransport, limits: Limits = .standard,
          now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
@@ -94,6 +97,17 @@ final class AccessibilitySession {
         let point = hitDisplay?.native(x, y) ?? (x: x, y: y)
         let result = try exchange(AccessibilityRequest.hit(x: point.x, y: point.y, displayId: hitDisplay?.hitDisplayId ?? 0), expected: .hit)
         return try AccessibilityResponse.token(result)
+    }
+
+    func pointHit(x: Double, y: Double, container: Bool) throws -> PointHit {
+        let point = hitDisplay?.native(x, y) ?? (x: x, y: y)
+        keepsHitRefusal = true
+        keptHitRefusal = nil
+        defer { keepsHitRefusal = false; keptHitRefusal = nil }
+        let result = try exchange(AccessibilityRequest.hit(x: point.x, y: point.y, container: container,
+                                                           displayId: hitDisplay?.hitDisplayId ?? 0), expected: .hit)
+        if let code = keptHitRefusal { return .refused(code: code) }
+        return .element(try AccessibilityResponse.token(result))
     }
 
     /// The process that owns the display centre. Asked as a container hit, so
@@ -260,7 +274,12 @@ final class AccessibilitySession {
                 if let expected {
                     if try KeyedArchiveInspector.protocolResponseType(bytes) == expected.requestType {
                         let response = try AccessibilityResponse(archive: bytes)
-                        if let result = try response.matchingResult(for: expected) {
+                        if keepsHitRefusal, let code = response.hitRefusal(for: expected) {
+                            // A whole, matching reply: the session stays usable.
+                            guard results.count < 8 else { throw invalid("callback queue budget exceeded") }
+                            keptHitRefusal = code
+                            results.append(.null)
+                        } else if let result = try response.matchingResult(for: expected) {
                             guard results.count < 8 else { throw invalid("callback queue budget exceeded") }
                             results.append(result)
                         }

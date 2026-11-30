@@ -88,6 +88,17 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         }
     }
 
+    func pointHit(x: Double, y: Double, container: Bool) throws -> PointHit {
+        let point = hitMapping?.native(x, y) ?? (x, y)
+        do {
+            let result = try exchange(AccessibilityRequest.hit(x: point.0, y: point.1, container: container,
+                                                              displayId: hitMapping?.displayId ?? 0), expected: .hit, keepRefusedHit: true)
+            return .element(try AccessibilityResponse.token(result))
+        } catch RefusedHit.code(let code) {
+            return .refused(code: code)
+        }
+    }
+
     /// Hit points arrive in interface points (the tree's frames); the
     /// simulator answers hit tests in native portrait points (measured in
     /// landscape). Set from the latest display read; nil sends them unchanged.
@@ -387,6 +398,7 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     }
 
     private enum SnapshotEmpty: Error { case empty }
+    private enum RefusedHit: Error { case code(Int64) }
 
     /// Whether a snapshot cut at the shallow depth is returned. Only a
     /// bounded `tree` sets it, and says so in `shallowSnapshot`; every read
@@ -459,7 +471,8 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     }
 
     private func exchange(_ archive: Data, expected: AccessibilityResponse.Expected, allowEmpty: Bool = false,
-                          keepOpenOnEmptySnapshot: Bool = false, onSubmission: () -> Void = {}) throws -> AccessibilityArchiveValue {
+                          keepOpenOnEmptySnapshot: Bool = false, keepRefusedHit: Bool = false,
+                          onSubmission: () -> Void = {}) throws -> AccessibilityArchiveValue {
         guard state == .active, !busy else { throw invalid("session unavailable or request already active") }
         busy = true
         defer { busy = false }
@@ -485,6 +498,7 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
                 if keepOpenOnEmptySnapshot { throw SnapshotEmpty.empty }
                 throw invalid("the simulator returned no snapshot data for this application; a large hierarchy such as the Home Screen's can exceed the simulator's snapshot time budget")
             }
+            if keepRefusedHit, let code = response.hitRefusal(for: expected) { throw RefusedHit.code(code) }
             guard let result = try response.matchingResult(for: expected) else {
                 throw invalid("response does not match the request")
             }
@@ -492,6 +506,9 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         } catch SnapshotEmpty.empty {
             // The caller retries shallower; the session stays usable.
             throw SnapshotEmpty.empty
+        } catch RefusedHit.code(let code) {
+            // A whole reply refusing the point; the session stays usable.
+            throw RefusedHit.code(code)
         } catch {
             _ = close()
             throw error

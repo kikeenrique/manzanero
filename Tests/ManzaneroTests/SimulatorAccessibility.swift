@@ -23,11 +23,15 @@ final class SimulatorAXFixture: @unchecked Sendable {
         let kind: UInt64
         let translation: Token?
         let result: NSObject?
-        init(kind: UInt64, translation: Token? = nil, result: NSObject?) { self.kind = kind; self.translation = translation; self.result = result }
+        /// The reply's error: 8 is the simulator's refusal of a point over no element.
+        let error: Int
+        init(kind: UInt64, translation: Token? = nil, result: NSObject?, error: Int = 0) {
+            self.kind = kind; self.translation = translation; self.result = result; self.error = error
+        }
         required init?(coder: NSCoder) { return nil }
         func encode(with coder: NSCoder) {
             coder.encode(Int(kind), forKey: "associatedRequestType"); coder.encode(kind == 2 ? 52 : 0, forKey: "attribute")
-            coder.encode(0, forKey: "error"); coder.encode(0, forKey: "notification")
+            coder.encode(error, forKey: "error"); coder.encode(0, forKey: "notification")
             coder.encode(translation, forKey: "associatedTranslationObject"); coder.encode(result, forKey: "resultData")
         }
     }
@@ -115,8 +119,8 @@ final class SimulatorAXFixture: @unchecked Sendable {
     var cards: [(identifier: String, frame: NSRect)] = []
     /// Cards that read not visible, as the front window's does under Stage Manager.
     var hiddenCards: Set<String> = []
-    /// Element hits that answer no element are refused (thrown), as the
-    /// simulator refuses a point over no element (error 8).
+    /// Element hits that answer no element are refused with a reply whose
+    /// error is 8, as the simulator refuses a point over no element.
     var refuseMissedElementHits = false
     /// Hit points as sent (after the interface-to-native mapping).
     private(set) var hitPoints: [NSPoint] = []
@@ -253,7 +257,8 @@ final class SimulatorAXFixture: @unchecked Sendable {
                 break
             }
             if hit == nil, !container, refuseMissedElementHits {
-                throw CommandFailure(.transportFailed, "Invalid accessibility response: semantic refusal or notification in request response (error 8).", inputSent: .unknown)
+                response = Response(kind: 6, result: nil, error: 8)
+                break
             }
             response = Response(kind: 6, result: Token(hit.map { hitHandle ?? $0.id } ?? 1, pid: pid, application: hit == nil))
         case 7:

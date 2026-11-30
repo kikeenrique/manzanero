@@ -5,6 +5,7 @@ import Testing
 
 /// `hit <x> <y>`: parsing, the answer and how it is compared with the tree,
 /// the refusals, the plan, and that it is an observation everywhere.
+@Suite(.cleansLeaseDirectories)
 struct HitTestTests {
     typealias Value = AccessibilityArchiveValue
     typealias Fixture = TapIfHiddenTests.Session
@@ -31,6 +32,22 @@ struct HitTestTests {
         func hit(x: Double, y: Double) throws -> AccessibilityRequest.Token {
             hits.append((x, y))
             return try AccessibilityResponse.token(Fixture.token(answer.id, pid: answer.pid))
+        }
+        /// The device's refusal of the element hit (8: no element there);
+        /// nil answers `answer`.
+        var refusal: Int64?
+        /// What the container hit (client type 2) answers; nil refuses it.
+        var container: (id: UInt64, pid: Int32)? = (1, 42)
+        var containerHits = 0
+        func pointHit(x: Double, y: Double, container wanted: Bool) throws -> PointHit {
+            if wanted {
+                containerHits += 1
+                guard let container else { return .refused(code: 8) }
+                return .element(try AccessibilityResponse.token(Fixture.token(container.id, pid: container.pid)))
+            }
+            guard let refusal else { return .element(try hit(x: x, y: y)) }
+            hits.append((x, y))
+            return .refused(code: refusal)
         }
         func snapshot(_ token: AccessibilityRequest.Token) throws -> Value {
             let row = Fixture.record(2, pid: token.pid, attributes: ["2001": .string("Row"), "5019": .string("fixture.row"),
@@ -144,6 +161,65 @@ struct HitTestTests {
         letterboxed.window = (400, 375)
         let phone = try Self.run(letterboxed, display: { try AccessibilityDisplay(AccessibilityDisplayTests.data(orientation: "rot90")) })
         #expect((phone["letterboxOffset"] as? [String: Any])?["dx"] as? Double == 206 && phone["applicationWindow"] == nil)
+    }
+
+    @Test func noElementAtThePointIsAResultNamingTheContainersProcess() throws {
+        // The application's own container, as the status bar, the home
+        // indicator's strip and an empty area of the probe answered on a phone.
+        let own = Session()
+        own.refusal = 8
+        own.live = ["21": Fixture.rect(0, 0, 375, 812)]
+        let result = try Self.run(own, ["0.5", "0.02"])
+        #expect(result["element"] is NSNull && result["sent"] as? Bool == false && own.actions == 0)
+        #expect(own.hits.count == 1 && own.containerHits == 1)
+        #expect((result["hitRefused"] as? [String: Any])?["deviceError"] as? Int == 8)
+        let container = try #require(result["container"] as? [String: Any])
+        #expect(container["pid"] as? Int == 42 && container["handle"] as? String == "ax:42:1")
+        #expect((container["frame"] as? [String: Any])?["height"] as? Double == 812 && container["label"] == nil)
+        #expect(result["answeredByApplicationProcess"] as? Bool == true && result["inApplicationTree"] as? Bool == false)
+        #expect(result["treeMatch"] as? String == "none")
+        let note = try #require(result["note"] as? String)
+        #expect(note.contains("answered no element at this point") && note.contains("error 8") && note.contains("application's own process"))
+        // Another process's container is named by its pid, and nothing is guessed about it.
+        let other = Session()
+        other.refusal = 8
+        other.container = (3, 77)
+        let overlay = try Self.run(other)
+        #expect(overlay["answeredByApplicationProcess"] as? Bool == false && (overlay["note"] as? String)?.contains("another process (pid 77)") == true)
+        // A refused container hit names no process.
+        let none = Session()
+        none.refusal = 8
+        none.container = nil
+        let unnamed = try Self.run(none)
+        #expect(unnamed["container"] is NSNull && unnamed["answeredByApplicationProcess"] is NSNull)
+        #expect((unnamed["note"] as? String)?.contains("refused too") == true)
+    }
+
+    @Test func anotherRefusalOfTheHitStillFailsWithNothingSent() throws {
+        let session = Session()
+        session.refusal = 17
+        let failure = try #require(throws: CommandFailure.self) { try Self.run(session) }
+        #expect(failure.inputSent == .none && session.containerHits == 0)
+        #expect(failure.description.contains("semantic refusal or notification in request response (error 17). AX hit stage=hit. Nothing was sent."))
+    }
+
+    @Test func aSimulatorsRefusedPointKeepsTheSessionForTheContainerHit() async throws {
+        let fixture = SimulatorAXFixture()
+        fixture.elements = [.init()]
+        fixture.refuseMissedElementHits = true
+        let service = try SimulatorAccessibilityTests.service(fixture)
+        let result = try SimulatorAccessibilityTests.json(await service.run(["hit", "0.01", "0.99", "--simulator", Self.simulator]))
+        #expect(result["element"] is NSNull && (result["hitRefused"] as? [String: Any])?["deviceError"] as? Int == 8)
+        #expect((result["container"] as? [String: Any])?["pid"] as? Int == 42 && result["answeredByApplicationProcess"] as? Bool == true)
+        // The refused element hit (client type 0), then the container hit
+        // (2) on the same session, and nothing pressed.
+        let types = fixture.hitClientTypes
+        let refused = try #require(types.indices.last { types[$0] == 0 })
+        #expect(refused + 1 < types.count && types[refused + 1] == 2)
+        #expect(fixture.kinds.filter { $0 == 7 }.isEmpty)
+        // A point on an element is answered as before.
+        let element = try SimulatorAccessibilityTests.json(await service.run(["hit", "\(140.0 / 390)", "\(220.0 / 844)", "--simulator", Self.simulator]))
+        #expect((element["element"] as? [String: Any])?["identifier"] as? String == "fixture.target")
     }
 
     @Test func dryRunPlansWithoutContactingTheDeviceAndBatchAndMCPCarryIt() async throws {
