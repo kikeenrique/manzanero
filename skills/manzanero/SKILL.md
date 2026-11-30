@@ -162,4 +162,4 @@ Do not repeat an input automatically after a failure. The tool never does, becau
 
 ## As an MCP server
 
-`manzanero mcp` serves the same operations as tools over stdio (for example `get_ui_tree`, `press_element`, `wait_for_element`, `run_batch`, `screenshot`). If the session already has those tools and the user has not asked for the command line, prefer them: the rules above apply unchanged.
+`manzanero mcp` serves the same operations as tools over stdio (for example `get_ui_tree`, `press_element`, `wait_for_element`, `run_batch`, `screenshot`). If the session already has those tools and the user has not asked for the command line, prefer them: the rules above apply unchanged. The server gives every connected agent a short form of these rules in its own instructions.

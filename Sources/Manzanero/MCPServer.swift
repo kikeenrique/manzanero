@@ -17,7 +17,7 @@ enum AppleMCPServer {
         let operations = MCPToolOperations()
         let ordering = MCPCallOrdering()
         let server = Server(name: "manzanero", version: manzaneroVersion,
-            instructions: "Apple device CLI operations. Physical input/accessibility are experimental. Inspect fresh state after input. Paths are relative to the server working directory. No built-in approval policy: the MCP host controls approvals.",
+            instructions: MCPServerInstructions.text,
             capabilities: .init(tools: .init(listChanged: false)), configuration: .strict)
         await server.withMethodHandler(ListTools.self) { _ in
             .init(tools: MCPTools.definitions.map(\.tool))
@@ -189,4 +189,20 @@ actor MCPHandoffChannel {
         case .accept: return (response.content ?? [:]).isEmpty ? .acknowledged : .notCompleted
         }
     }
+}
+
+/// What every connected agent is told: the skill's working rules in short,
+/// because an agent with these tools uses them directly and never reads the
+/// skill (`skills/manzanero/SKILL.md`). Keep the two in step.
+enum MCPServerInstructions {
+    static let text = """
+    Inspect and drive Apple devices and booted simulators. Every tool names its target: platform physical (a UDID from list_devices) or simulator (a booted simulator's UUID or exact name).
+    Work in a loop: look (get_ui_tree with compact true, or get_screen), act once, look again. A result says what was sent, not what the app did; never report a screen without reading it in this turn, and never reuse a coordinate from an earlier look.
+    Prefer acting on an element (press_element, fill_element, set_element_value, scroll_to_element, wait_for_element, and long_press, double_tap, multi_tap or drag by element) over coordinates: they check the element is visible and really under its own centre. Narrow ties with traits (["button"]) or index. hit_test shows, without input, what a tap at a point would reach.
+    A refusal says why (not visible, another element at its centre, several matches): read it, and do not fall back to a tap at the element's frame without understanding it.
+    Never repeat an input automatically after a failure: if the error's inputSent is not none, look first. display-off means wake_device; device-quarantined means inspect, then clear_quarantine.
+    For a password or other secret, pass text_file (a file on the server's Mac) instead of the text itself.
+    Act only on the devices and apps the user named, and change no setting unasked: a device shows a person's own apps and data.
+    Paths are relative to the server's working directory. There is no built-in approval policy: the MCP host controls approvals.
+    """
 }
