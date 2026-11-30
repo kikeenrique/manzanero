@@ -127,6 +127,16 @@ struct RecordingCommandTests {
         }
     }
 
+    /// A movie's duration prints as milliseconds, not as a binary fraction's
+    /// seventeen digits (`6.2450000000000001` on a device, 2026-11-30).
+    @Test func theMoviesDurationPrintsAsADecimal() throws {
+        let artifact = VideoArtifact(duration: 6.245, width: 1136, height: 2464, codec: "avc1").json
+        let text = String(decoding: try JSONSerialization.data(withJSONObject: ["artifact": artifact], options: [.sortedKeys]), as: UTF8.self)
+        #expect(text.contains("\"durationSeconds\":6.245,") && text.contains("\"frameDecoded\":true"))
+        let parsed = try #require((JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])?["artifact"] as? [String: Any])
+        #expect(parsed["durationSeconds"] as? Double == 6.245 && parsed["width"] as? Int == 1136 && parsed["codec"] as? String == "avc1")
+    }
+
     @Test func anOpenRecordingsDryRunNamesItsLimitAndStop() async throws {
         let service = CommandService(readinessQuery: { _ in Issue.record("Dry run queried a device"); return Data() })
         let plan = try await service.run(["record", "tmp/v.mp4", "--simulator", simulator], dryRun: true)

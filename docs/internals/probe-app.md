@@ -432,7 +432,7 @@ manzanero set-value --id probe.swiftui.field 'Año café' --simulator <simulator
 manzanero wait --id probe.swiftui.bound --until value --value 'Año café' --simulator <simulator-UUID>
 ```
 
-Run on `manzanero-research-phone` and on the iPhone 13 mini on 2026-11-22: `set-value` by identifier and by label changed the bound value, one change each ([simulator](../verification/simulators.md#simulator-closing-runs-of-2026-11-22), [phone](../verification/iphone.md#phone-session-of-2026-11-22-morning-the-owed-runs-that-need-no-person)). The same-label pair was added on 2026-11-30 and run on that simulator only ([record](../verification/simulators.md#a-selector-narrowed-by-trait-on-the-probes-form-2026-11-30)):
+Run on `manzanero-research-phone` and on the iPhone 13 mini on 2026-11-22: `set-value` by identifier and by label changed the bound value, one change each ([simulator](../verification/simulators.md#simulator-closing-runs-of-2026-11-22), [phone](../verification/iphone.md#phone-session-of-2026-11-22-morning-the-owed-runs-that-need-no-person)). The same-label pair was added on 2026-11-30 and run on that simulator ([record](../verification/simulators.md#a-selector-narrowed-by-trait-on-the-probes-form-2026-11-30)) and on the iPhone 13 mini ([record](../verification/iphone.md#the-days-new-commands-on-the-iphone-13-mini-2026-11-30)). The text comes before the button in node order, so `press --label Save --index 1` presses the text, which is accepted and does nothing ([record](../verification/simulators.md#press---label-save---index-1-accepted-with-nothing-done-2026-11-30)):
 
 ```sh
 xcrun simctl launch <simulator-UUID> com.lemambo.manzanero.probeapp -ProbeSwiftUI YES -ProbeSameLabel YES
@@ -485,7 +485,7 @@ manzanero press --id probe.controls.toggle --simulator <simulator-UUID>
 manzanero wait --id probe.controls.toggleState --until value --value on --simulator <simulator-UUID>
 ```
 
-Built for and launched on an iPhone 17 simulator (iOS 27.2) on 2026-11-30: a tree lists every element above, with its readout, and the runs of `press`, `fill`, `type` and `set-value` on it are in [verification](../verification/simulators.md#switches-and-secret-fields-on-the-controls-probe-2026-11-30). On that phone the SwiftUI section lies under the software keyboard, so a selector command there needs the keyboard hidden first (`settings --hardware-keyboard on`, and `off` afterwards).
+Built for and launched on an iPhone 17 simulator (iOS 27.2) on 2026-11-30: a tree lists every element above, with its readout, and the runs of `press`, `fill`, `type` and `set-value` on it are in [verification](../verification/simulators.md#switches-and-secret-fields-on-the-controls-probe-2026-11-30). On that phone the SwiftUI section lies under the software keyboard, so a selector command there needs the keyboard hidden first (`settings --hardware-keyboard on`, and `off` afterwards). The same holds on the iPhone 13 mini, where the screen ran on 2026-11-30 with the keyboard held away in a `batch` ([record](../verification/iphone.md#the-days-new-commands-on-the-iphone-13-mini-2026-11-30)).
 
 ## Web probe
 

@@ -162,7 +162,7 @@ struct RecordingCommand: Sendable, Equatable {
             try FileManager.default.moveItem(at: staging, to: destination)
             var result: [String: Any] = ["status": "recorded", "backend": native ? "coredevice-videotoolbox" : (physical ? "devicectl" : "simctl"),
                 "path": destination.path, "requestedCodec": codec,
-                "artifact": ["durationSeconds": video.duration, "width": video.width, "height": video.height, "codec": video.codec, "frameDecoded": true]]
+                "artifact": video.json]
             if openEnded {
                 result["openEnded"] = true
                 result["limitSeconds"] = seconds
@@ -218,6 +218,13 @@ struct VideoArtifact: Sendable {
     let width: Int
     let height: Int
     let codec: String
+
+    /// The receipt's `artifact`: the movie's duration as a decimal of whole
+    /// milliseconds (`ReceiptSeconds`), since a movie's `Double` duration
+    /// printed as `6.2450000000000001` on the iPhone 13 mini (2026-11-30).
+    var json: [String: Any] {
+        ["durationSeconds": ReceiptSeconds.value(duration), "width": width, "height": height, "codec": codec, "frameDecoded": true]
+    }
 
     static func inspect(_ url: URL) async throws -> Self {
         let asset = AVURLAsset(url: url)

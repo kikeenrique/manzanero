@@ -1327,3 +1327,100 @@ The iPhone 13 mini (iOS 27.2.1, on external power), Xcode 27's `devicectl` 651.3
 | SIGTERM while `devicectl device process launch --terminate-existing` ran | Exit 143, nothing on stdout. The launch ran to its end ("Launched application with com.lemambo.manzanero.probeapp bundle identifier.") and the probe was running afterwards. No `devicectl` process was left. The tool's stderr line reads "Interrupted by SIGTERM; stopping build and run and attempting release. UI effect and release remain unverified.", the input commands' wording, although `build-run` holds nothing to release |
 | `battery`, `storage` and `diagnostics battery` 150 s after the last command | Each answered (`status: read`). The phone was on external power and its connection did not lapse, so the refusal that names a lapsed connection was again not seen; it needs a device reached over the network only |
 | `last-crash --bundle com.lemambo.manzanero.probeapp` | Exit 0, `found: false`, `candidatesListed: 0`, and stderr empty (0 bytes), while `reports list .` gave 38 entries on the same phone: the listing was read and none of it was printed, which before the 2026-11-25 fix `devicectl` wrote to stderr as a table |
+
+## The day's new commands on the iPhone 13 mini, 2026-11-30
+
+**2026-11-30, afternoon**, the iPhone 13 mini (iOS 27.2.1, build 24B156, on its cable: `devicectl` reports the transport `wired`), Xcode 27.2 (27B52), macOS 27.2.1, manzanero 0.2.0 built from `main`. The probe was installed and launched by `build-run tmp/probe-app/generated/ProbeApp.xcworkspace ProbeApp` with the hardware UDID, and relaunched for each screen with `launch --relaunch --wait-front` (every one `in-front`). `readiness` before the run: display on, no passcode required. Every accessibility command ran on the tool's own tunnel (`serviceDirectory: own-tunnel`, `ownTunnelLink: cable`; no `ownTunnelUnavailable`). The interface is 375 × 812 points, portrait. Each state below was read from a fresh `tree` after the command; the text was made up for the run (a 10-character string in a file with a trailing newline, a 4-character one piped by `printf`, a 6-character one in a file).
+
+**Secret text from a file or standard input**, the controls screen (`-ProbeControls YES`, [probe](../internals/probe-app.md#controls-probe)):
+
+| Command | Receipt | Readout afterwards |
+| --- | --- | --- |
+| `fill --id probe.controls.secure --text-file <file>` | `filled`, `route: set-value`, `requestedCharacters: 10`, `readBack: masked`, `maskedLengthMatches: true`, `valueMatches: null`; the step's `readBackUTF8Bytes: 30` | `UIKit secure: 10 characters`; the software keyboard came up (`q` visible) |
+| `fill --id probe.controls.plain --text-file <file>` | `filled`, `valueMatches: true` | `Plain: 10 characters` |
+| `fill --id probe.controls.swiftuiSecure --text-file <file>`, keyboard up | Exit 1, nothing sent: not visible, its centre's hit test answers the key `t` | Unchanged |
+| `batch`: `settings --hardware-keyboard on`, `tree --compact`, that `fill`, `settings --hardware-keyboard off` | `completed`; the fill `filled`, `maskedLengthMatches: true`; the off step `released`, `releasedBy: off-step`, `connection-closed` | `SwiftUI secure: 10 characters` |
+| `press --id probe.controls.plain`, then `printf '<10 characters>\n' \| type --text-file -` | `dispatched`, `characterCount: 10` | `Plain: 20 characters`: appended, the trailing newline not typed |
+| `press --id probe.controls.secure`, then `printf '<4 characters>' \| type --text-file -` | `dispatched`, `characterCount: 4` | `UIKit secure: 4 characters`: the secure field replaced its text, as on the simulator |
+| `set-value --id probe.controls.secure --text-file <6-character file>` | `acknowledged`, `requestedUTF8Bytes: 6`, `readBack: masked`, `readBackUTF8Bytes: 18`, `maskedLengthMatches: true` | `UIKit secure: 6 characters`; its tree value six bullets |
+| `batch`: `settings --hardware-keyboard on`, `set-value --id probe.controls.swiftuiSecure --text-file <6-character file>`, `off` | `completed`, the set-value `acknowledged`, `maskedLengthMatches: true` | `SwiftUI secure: 6 characters` |
+
+None of the three strings was in a receipt or on stderr: a `grep` for each over the kept stdout and stderr of every command above found only the plain field's own value in the batch's `tree` step, and stderr was empty for every command but the refused fill, whose message names no text.
+
+**Switches**, the same screen:
+
+| Command | Observed |
+| --- | --- |
+| `press --id probe.controls.toggle`, twice | `accepted` each; `Toggle: on`, then `Toggle: off` |
+| `press --id probe.controls.switch` | Exit 1, nothing sent, `stage=live-attributes`: the hit test at its centre answers the row (`probe.controls.switchRow`, label "Probe switch"); `Switch: off` |
+| `press --id probe.controls.switchRow`, twice | `accepted` each; `Switch: on`, then `Switch: off` |
+| `press --id probe.controls.switch --tap-if-hidden`, then the row once more | `route: tap-at-frame-centre`, `tapped`: `Switch: on`; the row's press: `Switch: off` |
+
+As on the simulator: the row carries the switch's traits and value (`button`, `toggleButton`, `0`), and the switch's own element reads not visible.
+
+**Gestures by element**, the default touch screen. `probe.touch.recent-gestures` is 16,292 343x92, centre (0.5, 0.41626); the probe's readout records points in its view's own normalized space.
+
+| Command | Receipt | What the probe recorded |
+| --- | --- | --- |
+| `long-press --id probe.touch.recent-gestures 1.2` | `dispatched`, `holdSeconds: 1.2`, `element.route: gesture-at-frame-centre`, `normalized` (0.5, 0.41626) | One contact at [0.50044, 0.41626], 0 moves, 1.204 s |
+| `double-tap --id probe.touch.recent-gestures` | `operation: gesture`, `dispatched` | Two gestures, one contact each at the same point, 0.060 s and 0.062 s |
+| `multi-tap --id probe.touch.recent-gestures --contacts 3` | `dispatched` | Three contacts at once (`maxActive: 3`) at x 0.39289, 0.50044 and 0.60711, y 0.41626, 0.082 s |
+| `swipe --id probe.touch.recent-gestures --toward up --travel 0.2` | `dispatched`, `travelClamped: false` | From [0.50044, 0.41626] to [0.50044, 0.21634], 21 moves, 0.510 s |
+| `drag --label 'Probe recent gestures' --toward right --travel 0.4 1` | `dispatched`, `travelClamped: false` | From [0.50044, 0.41626] to [0.90044, 0.41626], 30 moves, 1.004 s |
+
+**`hit`**, the same screen:
+
+| Point | What `hit` answered |
+| --- | --- |
+| 0.5, 0.86946 (the reset button's centre) | `probe.touch.reset`, "Reset probe", `inApplicationTree: true`, `treeMatch: same-object`, `answeredByApplicationProcess: true` |
+| 0.5, 0.13547 | `probe.touch.summary`, `same-object` |
+| 0.5, 0.41626 | `probe.touch.recent-gestures`, `same-object` |
+| 0.5, 0.6 (empty space under the readouts) | `probe.url`, "Opened URL", `same-object` |
+| 0.5, 0.02 (the status bar) | Exit 1: "Direct physical hit failed: Invalid accessibility response: semantic refusal or notification in request response (error 8).. AX hit stage=hit. Nothing was sent." |
+
+**`--trait`**, the SwiftUI form with the same-label pair (`-ProbeSwiftUI YES -ProbeSameLabel YES`): the text "Save" at 24,303 31x17 (`staticText`) and the button at 24,336 55x31 (`button`), read through the device's own snapshot route.
+
+| Command | Result | `Saves` afterwards |
+| --- | --- | --- |
+| `press --label Save` | Exit 1, nothing sent: two matches listed with their traits | 0 |
+| `press --label Save --trait link` | Exit 1, nothing sent: "no match … that carries every trait asked for (link)" | 0 |
+| `press --label Save --trait button` | `accepted`, the receipt's selector with `traits: ["button"]` | 1 |
+| `press --label Save --index 1` | `accepted`, with the new `targetNote` naming `staticText` ([the simulator's record](simulators.md#press---label-save---index-1-accepted-with-nothing-done-2026-11-30)) | 1 |
+| `wait --label Save --trait staticText --timeout 2` | `condition-met`, `matchCount: 1` | 1 |
+| `double-tap --label Save --trait button` | `dispatched` | 3 |
+| `press --label Save --trait button --index 1` | `accepted` | 4 |
+
+**`tree --compact`**, sizes of stdout for `tree` and `tree --compact` read one after the other; both parsed as JSON.
+
+| Probe screen | Nodes | `tree` | `tree --compact` | Share |
+| --- | --- | --- | --- | --- |
+| SwiftUI form with the same-label pair | 15 | 11,065 | 3,345 (38 lines) | 30 % |
+| Default touch screen | 15 | 12,213 | 4,222 | 35 % |
+| Sixty-row list (`-ProbeList YES`) | 97 | 60,402 | 14,181 | 23 % |
+| Many elements (`-ProbeMany 600`), default bound | 512, `truncated: true` | 345,070 | 101,644 | 29 % |
+| The same, `--max-nodes 2048` | 635, `truncated: false` | 427,542 | 125,937 | 29 % |
+
+**Open-ended recording**, `record <path>.mp4 --backend coredevice` with no seconds, started in the background from an agent's shell on the default touch screen and signalled with `kill`. Each movie was read with `avmediainfo` and decoded whole with an AVFoundation reader.
+
+| Stopped by | Exit | Receipt | Movie |
+| --- | --- | --- | --- |
+| SIGINT after about 8 s | 0 | `recorded`, `openEnded: true`, `limitSeconds: 300`, `stopCause: interrupted`, `backend: coredevice-videotoolbox`, `sourceFrames: 119`, `cleanup.deviceStopConfirmed: true`; stderr "Recording started (native video first frame)." and "SIGINT received; stopping the recording and finishing its movie. …" | H.264 1136 × 2464, 6.245 s, 120 pictures decoded from 0 to 6.243 s |
+| SIGTERM after about 7 s | 0 | the same with `sourceFrames: 92` and the SIGTERM line | 5.012 s, 92 pictures decoded from 0 to 4.912 s |
+| Nothing, left to its limit (started 15:24:24, ended 15:29:26 by the Mac's clock), the probe's still touch screen in front | 0 | `stopCause: limit`, `durationSeconds: 300`, `sourceFrames: 232`, `restarts: 0` | 233 pictures decoded from 0 to 299.998 s: a still screen sends few pictures, and none was lost to a restart |
+
+A `tap` from another process during the second recording was refused before any input: "Device is controlled by another manzanero process (pid …, record). … no input sent." The first receipt printed `durationSeconds` as `6.2450000000000001`: the movie's duration went into the receipt as a `Double`. It is now written as a decimal of whole milliseconds (`ReceiptSeconds`), which the second recording, made with the fixed build, printed as `5.012`.
+
+**Writing the clipboard**, the SwiftUI form (`-ProbeSwiftUI YES`). The human owner accepted that this run replaces the phone's clipboard; it was not read before the first write.
+
+| Command | Result |
+| --- | --- |
+| `clipboard --set "<16 characters, ñ and ✓ among them>"` | `status: written`, `text: {bytes: 19, characters: 16}`, a note that the text is not shown; the text was nowhere in the receipt |
+| `clipboard` | the same text, `bytes: 19`, `contentType: public.utf8-plain-text` |
+| `press --id probe.swiftui.field`, `key v --modifier command` | `accepted`, `dispatched`. A `tree` then showed iOS's paste prompt over the probe ("Probe wants to paste from dtpasteboardd", with allow and deny buttons, in the phone's language), and the form's labels were not in it |
+| `press --label <the prompt's allow button>` | `accepted`; the field's `value` and `Bound:` read the written text, `Changes: 1` |
+| `printf '<12 characters, € last>\n' \| clipboard --text-file -`, then `clipboard` | `written`, `bytes: 14, characters: 12`; read back without the line ending |
+| `batch` of `clipboard --text-file <file>` and `clipboard` | `completed`, `written` with `bytes: 11`, and the file's text read back |
+
+So on the phone, unlike the simulator, Command-V pastes what `clipboard --set` wrote, once the system's question to the app is answered (whether it comes again on a later paste was not tried). `paste` was not needed and was not run.
+
+Not run on the phone: landscape for the gestures by element and `hit`, and `paste`. The connection was the cable throughout, so the lockdown reads' refusal for a lapsed network connection was not looked for. Left on the phone: the probe installed and in front on its default touch screen; the switch and the toggle off; no keyboard service held (each `on` step was released by its `off` step); the clipboard holding the last made-up text written to it.
