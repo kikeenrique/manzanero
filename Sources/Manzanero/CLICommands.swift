@@ -10,7 +10,7 @@ private let coordinateNote = "Coordinates are normalized 0...1 from the top left
 /// `swipe` and `drag`'s duration when none is given: a deliberate drag,
 /// slow enough for a list or a slider to follow it. MCP `drag` uses it too.
 let defaultPathSeconds = "0.5"
-private let elementNote = "By element, instead of coordinates: the element is chosen and checked exactly as press chooses and checks it (one match, --index, --match, --handle and --pid as for press; enabled, visible, live identifier and frame, its centre on the display and a hit test there that answers it; the application and display rechecked), then the gesture is sent at its frame's centre through the coordinate form's route, whose receipt gains an element object. An element a press refuses is refused, with nothing sent; refused on an Apple TV and an Apple Watch, and as a batch step while a hold is down. Give coordinates or a selector, not both."
+private let elementNote = "By element, instead of coordinates: the element is chosen and checked exactly as press chooses and checks it (one match, --index, --match, --trait, --handle and --pid as for press; enabled, visible, live identifier and frame, its centre on the display and a hit test there that answers it; the application and display rechecked), then the gesture is sent at its frame's centre through the coordinate form's route, whose receipt gains an element object. An element a press refuses is refused, with nothing sent; refused on an Apple TV and an Apple Watch, and as a batch step while a hold is down. Give coordinates or a selector, not both."
 private let pathElementNote = "By element the contact starts at the element's frame centre and moves --toward up, down, left or right by --travel, a share of the interface's height or width (default \(ElementGestureCommand.defaultTravel)), stopping at the interface's edge; the only operand is the optional duration."
 
 /// The usage error of a point gesture given both forms, or neither.
@@ -370,7 +370,7 @@ extension ManzaneroCLI {
             typeOptions is what to pass to type: --layout, and --keyboard-type when it matters. Autocorrection, auto-capitalisation, smart punctuation and input methods change what \
             arrives: use a plain field with them off, such as the probe app's probe.text.field. A simulator's own \
             layout setting is reported alongside. The field is named by --id or --label, exactly, with --index among \
-            several and --pid for another process: --with-value, --handle and --match are refused. Sends input; \
+            several and --pid for another process: --with-value, --handle, --match and --trait are refused. Sends input; \
             changes no setting.
             """)
         @OptionGroup var target: TargetOptions
@@ -464,7 +464,9 @@ extension ManzaneroCLI {
     struct Press: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "press", abstract: "Press one element by identifier, label or value.",
             discussion: """
-            Two fresh unique snapshots and live state, frame and hit checks precede one accessibility press. On a physical Apple TV a press goes first by the tool's own tunnel (once `manzanero pair` has paired the tool with it), then, for --id or --label, by Apple's Accessibility Inspector cursor (result route: inspector), which makes none of those checks; when neither can take it the press is refused, with both reasons, because Apple's tunnel is not used for an Apple TV's accessibility (it left the Mac's connection stale). A press by a later route says why an earlier one was passed over in ownTunnelUnavailable and inspectorUnavailable. \
+            Two fresh unique snapshots and live state, frame and hit checks precede one accessibility press. \
+            --trait <name> (repeatable, all required) keeps only elements whose traitNames carry it, before --index \
+            chooses among what is left: a button and a static text with the same label are told apart by --trait button. On a physical Apple TV a press goes first by the tool's own tunnel (once `manzanero pair` has paired the tool with it), then, for --id or --label, by Apple's Accessibility Inspector cursor (result route: inspector), which makes none of those checks; when neither can take it the press is refused, with both reasons, because Apple's tunnel is not used for an Apple TV's accessibility (it left the Mac's connection stale). A press by a later route says why an earlier one was passed over in ownTunnelUnavailable and inspectorUnavailable. \
             --tap-if-hidden sends a real tap at the centre of the element's frame instead of a press, for an element that \
             accessibility reports not visible, or whose centre its hit test answers with another element, while a fresh \
             screenshot shows it in front. Selection, enabled, frame and the centre on the display are checked as for press; \
@@ -1403,10 +1405,12 @@ extension ManzaneroCLI {
         @Option(parsing: .unconditional, help: ArgumentHelp("Element to watch, by exact accessibility label.", valueName: "label")) var label: String?
         @Option(parsing: .unconditional, help: ArgumentHelp("Element to watch, by its exact current value.", valueName: "value")) var withValue: String?
         @Option(help: ArgumentHelp("Position among several matching elements, counted from 1.", valueName: "position")) var index: String?
+        @Option(name: .customLong("trait"), help: ArgumentHelp("Element to watch carries this public trait (button, staticText, …); repeat it for several, all required. Applied before --index.", valueName: "name"),
+                completion: .list(AccessibilitySelector.traitNames)) var traits: [String] = []
         @Option(parsing: .unconditional, help: ArgumentHelp("Exact expected value, for --until value.", valueName: "text")) var value: String?
         func request(_ target: Target) throws -> CommandRequest {
             .handoff(try HandoffCommand(platform: target.platform.rawValue, device: target.identifier, message: message, timeout: timeout,
-                                        until: until, id: id, label: label, withValue: withValue, index: index, value: value))
+                                        until: until, id: id, label: label, withValue: withValue, index: index, value: value, traits: traits))
         }
     }
 

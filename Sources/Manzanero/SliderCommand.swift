@@ -54,7 +54,9 @@ struct SliderCommand: Sendable, Equatable {
             pid = number
         } else { pid = nil }
         self.target = target
-        selector = AccessibilitySelector(by: options.by, text: options.text, index: try options.index.map(AccessibilitySelector.parseIndex), match: match)
+        selector = AccessibilitySelector(by: options.by, text: options.text, index: try options.index.map(AccessibilitySelector.parseIndex), match: match,
+                                         traits: try AccessibilitySelector.parseTraits(options.traits))
+        try selector.validateTraits()
         self.percent = value
         self.tolerance = limit
     }
@@ -104,7 +106,8 @@ struct SliderCommand: Sendable, Equatable {
         }
         var matches: [[String: Any]] = []
         for node in nodes {
-            let hit = handle.map { node["handle"] as? String == $0 } ?? selector.accepts(node[selector.by] as? String)
+            let hit = handle.map { node["handle"] as? String == $0 }
+                ?? (selector.accepts(node[selector.by] as? String) && selector.acceptsTraits(node["traitNames"] as? [String]))
             // A node listed twice (a cell and its copy) is one element.
             if hit, !matches.contains(where: { $0["handle"] as? String != nil && $0["handle"] as? String == node["handle"] as? String }) {
                 matches.append(node)

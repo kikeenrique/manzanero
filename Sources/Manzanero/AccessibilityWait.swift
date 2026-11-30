@@ -35,7 +35,8 @@ struct AccessibilityWait {
     }
 
     static let operations = AccessibilitySelector.operations("wait")
-    static let optionNames: Set<String> = ["--until", "--value", "--timeout", "--interval", AccessibilitySelector.indexOption, AccessibilitySelector.matchOption]
+    static let optionNames: Set<String> = ["--until", "--value", "--timeout", "--interval", AccessibilitySelector.indexOption, AccessibilitySelector.matchOption,
+                                                  AccessibilitySelector.traitOption]
     static let conditionNames = ["visible", "gone", "enabled", "disabled", "value", "focused", "present"]
     /// Ten minutes. Nothing below the wait sets a shorter bound: the
     /// session's lifetime, frame and byte budgets scale with the poll bound
@@ -69,7 +70,7 @@ struct AccessibilityWait {
               callbackBytes: max(40 * 1024 * 1024, 4 * 1024 * 1024 * maximumPolls))
     }
 
-    private static let usage = "Native AX wait usage: wait (--id <identifier> | --label <label> | --with-value <value>) [--pid <positive-pid>] [--match exact|contains|regex] [--index <position 1...512>] [--until visible|gone|enabled|disabled|value|focused|present] [--value <exact-text>] [--timeout <seconds 0...600, default 10>] [--interval <seconds 0.25...5, default 0.5>]."
+    private static let usage = "Native AX wait usage: wait (--id <identifier> | --label <label> | --with-value <value>) [--pid <positive-pid>] [--trait <name>[,<name>…]] [--match exact|contains|regex] [--index <position 1...512>] [--until visible|gone|enabled|disabled|value|focused|present] [--value <exact-text>] [--timeout <seconds 0...600, default 10>] [--interval <seconds 0.25...5, default 0.5>]."
 
     init(_ input: CoreDeviceInput) throws {
         guard Self.operations.contains(input.operation), !input.operands.isEmpty else { throw Self.invalid("") }
@@ -88,6 +89,7 @@ struct AccessibilityWait {
             throw Self.invalid("Selector must be 1...4096 UTF-8 bytes without NUL.")
         }
         var until: String?, value: String?, timeout: Double?, interval: Double?, position: Int?, match: AccessibilitySelector.MatchMode?
+        var traits: [String]?
         var index = end
         while index < operands.count {
             let name = operands[index]
@@ -118,6 +120,9 @@ struct AccessibilityWait {
             case AccessibilitySelector.matchOption:
                 guard match == nil else { throw Self.invalid("--match must appear once.") }
                 match = try AccessibilitySelector.parseMatch(argument)
+            case AccessibilitySelector.traitOption:
+                guard traits == nil else { throw Self.invalid("\(name) must appear once, its names separated by commas.") }
+                traits = try AccessibilitySelector.parseTraits(argument.split(separator: ",", omittingEmptySubsequences: false).map(String.init))
             default:
                 guard interval == nil else { throw Self.invalid("--interval must appear once.") }
                 interval = try seconds(Self.intervalRange)
@@ -125,7 +130,9 @@ struct AccessibilityWait {
             index += 2
         }
         try (match ?? .exact).validate(text)
-        selector = AccessibilitySelector(by: AccessibilitySelector.by(operation: input.operation), text: text, index: position, match: match ?? .exact)
+        selector = AccessibilitySelector(by: AccessibilitySelector.by(operation: input.operation), text: text, index: position, match: match ?? .exact,
+                                         traits: traits ?? [])
+        try selector.validateTraits()
         switch (until, value) {
         case (nil, nil), ("visible", nil): condition = .visible
         case (nil, let value?), ("value", let value?): condition = .value(value)

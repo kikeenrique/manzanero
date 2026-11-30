@@ -12,6 +12,8 @@ struct DirectAccessibilityAction {
     let index: Int?
     /// `--match`: how the selector's text is compared; exact unless given.
     var match: AccessibilitySelector.MatchMode = .exact
+    /// `--trait`: public trait names every match must carry.
+    var traits: [String] = []
     /// `--search`, scroll only: how many steps to look forward for a target
     /// that is not in the tree yet (a list that loads its rows as it moves).
     let search: Int?
@@ -80,7 +82,8 @@ struct DirectAccessibilityAction {
 
     /// The selector and guards for an operation other than press or scroll
     /// (`DirectAccessibilitySetValue`); `execute` is not used with it.
-    init(guardsFor operation: String, by: String, text: String, pid: Int32?, index: Int? = nil, match: AccessibilitySelector.MatchMode = .exact) {
+    init(guardsFor operation: String, by: String, text: String, pid: Int32?, index: Int? = nil, match: AccessibilitySelector.MatchMode = .exact,
+         traits: [String] = []) {
         action = .press
         operationName = operation
         self.by = by
@@ -88,11 +91,12 @@ struct DirectAccessibilityAction {
         self.pid = pid
         self.index = index
         self.match = match
+        self.traits = traits
         search = nil
         toward = .down
     }
 
-    /// Operands: `[pid] <selector> [--match <mode>] [--index <n>] [--search <steps> [--toward <direction>]]`.
+    /// Operands: `[pid] <selector> [--trait <names>] [--match <mode>] [--index <n>] [--search <steps> [--toward <direction>]]`.
     init(_ input: CoreDeviceInput) throws {
         var operands = input.operands
         if operands.count >= 3, Array(operands.suffix(2)) == Self.tapLocateOperands {
@@ -124,6 +128,7 @@ struct DirectAccessibilityAction {
         } else { search = nil }
         index = try AccessibilitySelector.takeIndex(&operands, minimumCount: 3)
         let match = try AccessibilitySelector.takeMatch(&operands, minimumCount: 3)
+        traits = try AccessibilitySelector.takeTraits(&operands, minimumCount: 3)
         guard Self.operations.contains(input.operation), (1...2).contains(operands.count),
               let text = operands.last, (1...4096).contains(text.utf8.count), !text.contains("\0") else {
             throw CommandFailure.usage("Native AX selector action requires an optional positive PID and 1...4096 UTF-8 bytes of exact selector without NUL.")
@@ -137,12 +142,13 @@ struct DirectAccessibilityAction {
         action = input.operation.hasPrefix("scroll-") ? .scrollToVisible : .press
         by = AccessibilitySelector.by(operation: input.operation)
         self.text = text
+        try selector.validateTraits()
     }
 
     /// `press-…` and `scroll-…` for every selector kind.
     static let operations = AccessibilitySelector.operations("press") + AccessibilitySelector.operations("scroll")
 
-    var selector: AccessibilitySelector { AccessibilitySelector(by: by, text: text, index: index, match: match) }
+    var selector: AccessibilitySelector { AccessibilitySelector(by: by, text: text, index: index, match: match, traits: traits) }
 
     func resolve(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token) throws -> AccessibilitySnapshot.Node {
         try resolveCounting(snapshot, root: root).node
@@ -164,7 +170,7 @@ struct DirectAccessibilityAction {
         guard let first = distinct.first else {
             throw failure(selector.by == "handle"
                 ? "the handle's element is not in the fresh bounded snapshot: it is gone, was replaced, or belongs to another process than the one acted in (read a fresh tree for current handles)"
-                : "selector has no match in the fresh bounded snapshot", .targetUnresolved)
+                : "selector has no match in the fresh bounded snapshot" + Self.traitClause(selector.traits), .targetUnresolved)
         }
         // The caller chose by position: the nth distinct element in node
         // order, whatever its visibility. The guards that follow (a second
@@ -347,10 +353,11 @@ struct DirectAccessibilityAction {
             if let frame = node.frame {
                 parts.append("frame \(Int(frame.x.rounded())),\(Int(frame.y.rounded())) \(Int(frame.width.rounded()))x\(Int(frame.height.rounded()))")
             }
+            if let names = node.traitNames, !names.isEmpty { parts.append("traits \(names.joined(separator: " "))") }
             return parts.joined(separator: ", ")
         }
         let more = nodes.count > listed.count ? "; and \(nodes.count - listed.count) more" : ""
-        return "\(nodes.count) elements (\(listed.joined(separator: "; "))\(more)). Select one by a unique identifier, or by its position in this list with --index"
+        return "\(nodes.count) elements (\(listed.joined(separator: "; "))\(more)). Select one by a unique identifier, by a trait only it carries with --trait, or by its position in this list with --index"
     }
 
     func execute(session: any AccessibilityExchange, display: () throws -> AccessibilityDisplay) throws -> Data {
@@ -809,6 +816,11 @@ struct DirectAccessibilityAction {
         return false
     }
 
+    /// Names the traits in a refusal of a selector that asked for some.
+    static func traitClause(_ traits: [String]) -> String {
+        traits.isEmpty ? "" : " that carries every trait asked for (\(traits.joined(separator: ", ")))"
+    }
+
     func sameIdentity(_ a: AccessibilityRequest.Token, _ b: AccessibilityRequest.Token) -> Bool {
         a.pid == b.pid && a.objectID == b.objectID
     }
@@ -835,10 +847,58 @@ struct AccessibilitySelector: Sendable, Equatable {
     var index: Int? = nil
     /// How `text` is compared with the node's field.
     var match: MatchMode = .exact
+    /// `--trait`: public trait names (`AccessibilitySnapshot.Node.documentedTraits`)
+    /// that a matching node's `traitNames` must all carry. They narrow the
+    /// candidates before ambiguity and `--index` are considered; empty
+    /// filters nothing. Never with a handle, which names one element.
+    var traits: [String] = []
 
     static let indexOption = "--index"
     static let indexRange = 1...512
     static let matchOption = "--match"
+    static let traitOption = "--trait"
+    /// The names `--trait` accepts: the public ones `traitNames` gives, and
+    /// no private bit (`AccessibilitySnapshot.Node.documentedTraits`).
+    static let traitNames = AccessibilitySnapshot.Node.documentedTraits.map(\.name)
+
+    /// Checks trait names, in the order given, without repeats; refuses an
+    /// unknown name with the list of the ones accepted.
+    static func parseTraits(_ names: [String]) throws -> [String] {
+        var result: [String] = []
+        for name in names {
+            guard traitNames.contains(name) else {
+                throw CommandFailure.usage("\(traitOption) '\(name)' is not a public accessibility trait name; one of: \(traitNames.joined(separator: ", ")).")
+            }
+            if !result.contains(name) { result.append(name) }
+        }
+        return result
+    }
+
+    /// Removes a trailing `--trait <name,name…>` from positional selector
+    /// operands, after any `--index` and `--match` have been taken;
+    /// `minimumCount` as for `takeIndex`.
+    static func takeTraits(_ operands: inout [String], minimumCount: Int) throws -> [String] {
+        guard operands.count >= minimumCount, operands[operands.count - 2] == traitOption else { return [] }
+        let names = try parseTraits(operands[operands.count - 1].split(separator: ",", omittingEmptySubsequences: false).map(String.init))
+        operands.removeLast(2)
+        return names
+    }
+
+    /// `--trait <name,name…>` as the selector operations carry it, or nothing.
+    static func traitOperands(_ traits: [String]) -> [String] {
+        traits.isEmpty ? [] : [traitOption, traits.joined(separator: ",")]
+    }
+
+    /// Refuses traits with a handle, which names one element exactly.
+    func validateTraits() throws {
+        guard by == "handle", !traits.isEmpty else { return }
+        throw CommandFailure.usage("--handle names one element exactly: it takes no \(Self.traitOption).")
+    }
+
+    /// Whether a node's `traitNames` carries every trait the selector asks for.
+    func acceptsTraits(_ names: [String]?) -> Bool {
+        traits.isEmpty || traits.allSatisfy { (names ?? []).contains($0) }
+    }
 
     /// `exact` (the default) is the whole field, case-sensitive. `contains`
     /// finds the text anywhere in it, ignoring case and diacritics. `regex`
@@ -909,6 +969,7 @@ struct AccessibilitySelector: Sendable, Equatable {
         var json: [String: Any] = ["by": by, "text": text]
         if let index { json["index"] = index }
         if match != .exact { json["match"] = match.rawValue }
+        if !traits.isEmpty { json["traits"] = traits }
         return json
     }
 
@@ -952,7 +1013,7 @@ struct AccessibilitySelector: Sendable, Equatable {
                 continue
             }
             let value = by == "identifier" ? node.identifier : by == "value" ? node.value : node.label
-            if accepts(value) { found.append(Match(node: node, attributes: attributes)) }
+            if accepts(value), acceptsTraits(node.traitNames) { found.append(Match(node: node, attributes: attributes)) }
         }
         return found
     }

@@ -230,14 +230,18 @@ struct ElementSelectorOptions<Requirement: SelectorRequirement>: ParsableArgumen
     @Option(help: ArgumentHelp("Choose among several matching elements by position, counted from 1 in the tree's node order (the order an ambiguous-selector failure lists them). Positional: check the tree first.", valueName: "position"))
     var index: String?
 
+    @Option(name: .customLong("trait"), help: ArgumentHelp("Keep only elements whose traitNames carry this public trait (button, link, image, staticText, header, adjustable, toggleButton, …); repeat it for several, all required. Applied before --index. Not with --handle.", valueName: "name"),
+            completion: .list(AccessibilitySelector.traitNames))
+    var traits: [String] = []
+
     /// Whether a selector was given; only a gesture's group may have none.
     var given: Bool { [id, label, withValue, handle].contains { $0 != nil } }
 
     func validate() throws {
         let count = [id, label, withValue, handle].compactMap({ $0 }).count
         if !Requirement.required, count == 0 {
-            guard pid == nil, match == nil, index == nil else {
-                throw ValidationError("--pid, --match and --index belong to a selector: give --id, --label, --with-value or --handle with them, or coordinates without them.")
+            guard pid == nil, match == nil, index == nil, traits.isEmpty else {
+                throw ValidationError("--pid, --match, --index and --trait belong to a selector: give --id, --label, --with-value or --handle with them, or coordinates without them.")
             }
             return
         }
@@ -247,10 +251,12 @@ struct ElementSelectorOptions<Requirement: SelectorRequirement>: ParsableArgumen
         }
         if let handle {
             _ = try ElementHandle(handle)
-            guard match == nil, index == nil else {
-                throw ValidationError("--handle names one element exactly: it takes no --match or --index.")
+            guard match == nil, index == nil, traits.isEmpty else {
+                throw ValidationError("--handle names one element exactly: it takes no --match, --index or --trait.")
             }
         }
+        do { _ = try AccessibilitySelector.parseTraits(traits) }
+        catch let failure as CommandFailure { throw ValidationError(failure.description) }
     }
 
     /// The node field the selector compares: identifier, label, value or handle.
@@ -285,10 +291,11 @@ extension ElementSelectorOptions {
     /// `[pid] <text>`, the operands the selector operations validate.
     var operands: [String] { (pid.map { [$0] } ?? []) + [text] }
 
-    /// `--match <mode>` and `--index <n>` when given, in that order; they
-    /// follow every positional operand.
+    /// `--trait <names>`, `--match <mode>` and `--index <n>` when given, in
+    /// that order; they follow every positional operand. The traits travel
+    /// as one comma-separated operand.
     var trailingOperands: [String] {
-        (match.map { [AccessibilitySelector.matchOption, $0] } ?? []) + (index.map { [AccessibilitySelector.indexOption, $0] } ?? [])
+        AccessibilitySelector.traitOperands(traits) + (match.map { [AccessibilitySelector.matchOption, $0] } ?? []) + (index.map { [AccessibilitySelector.indexOption, $0] } ?? [])
     }
 }
 

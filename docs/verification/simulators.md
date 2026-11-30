@@ -1147,3 +1147,26 @@ Also: `hit` as a `batch` step (`status: completed`, the step's `treeMatch: same-
 So `hit` reports accessibility's own answer at a point, the same one the press guards rely on, including where it is wrong: on the overlay over the map it names the map over the panel and the button under it, which is what press's refusals and its passes rest on.
 
 Left on the simulator: the probe relaunched on its default touch screen; the simulator still running.
+
+## A selector narrowed by trait on the probe's form, 2026-11-30
+
+**2026-11-30**, `manzanero-research-phone` (iPhone 17, iOS 27.2), Xcode 27.2, macOS 27.2.1, manzanero built from `main` with `--trait` on the selector commands ([guide](../guides/direct-accessibility.md#current-guarded-native-press)). The probe was rebuilt with the [same-label pair](../internals/probe-app.md#swiftui-form-probe) and launched with `-ProbeSwiftUI YES -ProbeSameLabel YES`. Its tree listed two elements labelled "Save" with no identifier: a text at 24,328 37x20 with `traitNames` `staticText` (`traits` 8589934656: bit 6 and the unnamed bit 33) and the button at 24,365 61x34 with `button` (8589934593), both visible. The button's count is `probe.swiftui.saves`, read with `wait --until value` after each command.
+
+| Command | Result | `Saves` afterwards |
+| --- | --- | --- |
+| `press --label Save` | Exit 1, nothing sent: "selector has multiple distinct or inconsistent matches: 2 elements (no identifier, visible, frame 24,328 37x20, traits staticText; no identifier, visible, frame 24,365 61x34, traits button). Select one by a unique identifier, by a trait only it carries with --trait, or by its position in this list with --index." | 0 |
+| `press --label Save --trait link` | Exit 1, nothing sent: "selector has no match in the fresh bounded snapshot that carries every trait asked for (link)" | 0 |
+| `press --label Save --trait button` | `status: accepted`, `nativeAccepted: true`; the receipt's `selector` carries `traits: ["button"]` | 1 |
+| `wait --label Save --trait staticText --timeout 2` | `condition-met`, `matchCount: 1`, the element the text | 1 |
+| `press --label sav --match contains --trait button --index 1` (`sav` also matches the text "Save" and the readout "Saves: 1", which the trait leaves out) | `accepted` | 2 |
+| `press --label Save --trait staticText --index 2` | Exit 1, nothing sent: "selector index 2 is beyond the 1 matching element(s)", the one listed being the text | 2 |
+| `press --label Save --trait button --tap-if-hidden` | Exit 1, nothing sent: the button reads visible and its centre answers it, so a plain press takes it | 2 |
+| `double-tap --label Save --trait button` | `dispatched`, `element.route: gesture-at-frame-centre` | 4 |
+| `batch` of `press --label Save --trait button` and a `wait` for 5 | `completed`, the press `accepted` | 5 |
+| `slider --label "Probe level" --trait adjustable 60` | `reached`, `observedPercent: 61`, the receipt's selector with `traits: ["adjustable"]` | – |
+| `slider --label "Probe level" --trait button 60` | Exit 1, nothing sent: "the selector matches 0 elements in a fresh tree" | – |
+| `fill --label "Probe name" --trait staticText abc` | Exit 1, nothing sent: set-value's "no match … that carries every trait asked for (staticText)": the field is not a static text | – |
+
+So the trait tells the button from the text with the same label without `--index` or a handle, a trait no match carries is a refusal that names it, and `--index` counts among what the filter kept. The MCP `traits` field was checked by unit tests only (its argument mapping and the parse of what it builds), not through a live MCP host.
+
+Left on the simulator: the probe on its SwiftUI form; the simulator still running.

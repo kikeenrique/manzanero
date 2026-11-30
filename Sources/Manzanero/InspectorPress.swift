@@ -124,6 +124,7 @@ struct InspectorPress {
         if selector.by == "value" { throw Unavailable(description: "the Inspector's cursor gives no way to select by value") }
         if selector.by == "handle" { throw Unavailable(description: "the Inspector's cursor reads other elements than the tree's, so a tree's handle names nothing there") }
         if selector.index != nil { throw Unavailable(description: "the Inspector's cursor does not walk in the tree's order, so \(AccessibilitySelector.indexOption) is not used on it") }
+        if !selector.traits.isEmpty { throw Unavailable(description: "the Inspector's cursor reads no traits the tool can name, so \(AccessibilitySelector.traitOption) is not used on it") }
     }
 
     static func element(_ argument: Data) -> Element? {

@@ -283,6 +283,9 @@ struct LayoutDetectionCommand: Sendable, Equatable {
         guard selector.match == nil || selector.match == AccessibilitySelector.MatchMode.exact.rawValue else {
             throw CommandFailure.usage("detect-layout does not take --match: it names its field exactly, by --id or --label, with --index among several.")
         }
+        guard selector.traits.isEmpty else {
+            throw CommandFailure.usage("detect-layout does not take --trait: it names its field exactly, by --id or --label, with --index among several, and a text field has no public trait of its own to filter by.")
+        }
         let text = selector.text
         guard (1...4096).contains(text.utf8.count), !text.contains("\0") else {
             throw CommandFailure.usage("detect-layout requires an exact selector of 1...4096 UTF-8 bytes without NUL.")

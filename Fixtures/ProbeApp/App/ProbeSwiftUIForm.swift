@@ -13,6 +13,12 @@ enum ProbeSwiftUIForm {
     static let changesIdentifier = "probe.swiftui.changes"
     static let sliderIdentifier = "probe.swiftui.slider"
     static let levelIdentifier = "probe.swiftui.level"
+    /// `-ProbeSameLabel YES`: a static text and a button that share the
+    /// label "Save" and carry no identifier, so only their traits tell them
+    /// apart (`--trait`), and a count of the button's presses.
+    static var showsSameLabel: Bool { UserDefaults.standard.bool(forKey: "ProbeSameLabel") }
+    static let sameLabel = "Save"
+    static let savesIdentifier = "probe.swiftui.saves"
 
     @MainActor static func controller() -> UIViewController { UIHostingController(rootView: FormView()) }
 
@@ -20,6 +26,7 @@ enum ProbeSwiftUIForm {
         @State private var text = ""
         @State private var changes = 0
         @State private var level = 25.0
+        @State private var saves = 0
 
         var body: some View {
             VStack(alignment: .leading, spacing: 16) {
@@ -46,6 +53,16 @@ enum ProbeSwiftUIForm {
                 Text("Level: \(Int(level.rounded()))")
                     .accessibilityIdentifier(ProbeSwiftUIForm.levelIdentifier)
                     .accessibilityValue(String(format: "%.1f", level))
+                if ProbeSwiftUIForm.showsSameLabel {
+                    // The same label twice, with no identifier: a heading-like
+                    // text and the button it names.
+                    Text(ProbeSwiftUIForm.sameLabel)
+                    Button(ProbeSwiftUIForm.sameLabel) { saves += 1 }
+                        .buttonStyle(.borderedProminent)
+                    Text("Saves: \(saves)")
+                        .accessibilityIdentifier(ProbeSwiftUIForm.savesIdentifier)
+                        .accessibilityValue(String(saves))
+                }
                 Spacer()
             }
             .padding(24)

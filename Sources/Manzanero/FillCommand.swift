@@ -21,6 +21,14 @@ struct FillCommand: Sendable, Equatable {
 
     let target: Target
     let selector: [String: String]
+    /// `--trait`: the public trait names the element must carry.
+    let traits: [String]
+    /// The selector as the receipt and the plan print it.
+    var selectorJSON: [String: Any] {
+        var json: [String: Any] = selector
+        if !traits.isEmpty { json["traits"] = traits }
+        return json
+    }
     let text: String
     let keysOnly: Bool
     let layout: String
@@ -48,6 +56,7 @@ struct FillCommand: Sendable, Equatable {
         if let index = selector.index { described["index"] = index }
         if let pid = selector.pid { described["pid"] = pid }
         self.selector = described
+        traits = try AccessibilitySelector.parseTraits(selector.traits)
         let trailing = selector.trailingOperands
         setValue = keys ? nil : try .input(target, selector.operation("set-value"), selector.operands + [text] + trailing)
         press = try .input(target, selector.operation("press"), selector.operands + trailing)
@@ -75,7 +84,7 @@ struct FillCommand: Sendable, Equatable {
     func run(_ steps: Steps, isolation: isolated (any Actor)? = #isolation) async throws -> CommandOutput {
         if try await steps.isAppleWatch() { throw CommandFailure.unsupported(Self.watchRefusal) }
         var receipt: [String: Any] = ["operation": Self.operation, "platform": target.platform.rawValue, "device": target.identifier,
-                                      "selector": selector, "requestedCharacters": text.count, "requestedUTF8Bytes": text.utf8.count]
+                                      "selector": selectorJSON, "requestedCharacters": text.count, "requestedUTF8Bytes": text.utf8.count]
         var record: [[String: Any]] = []
         if let setValue {
             do {
@@ -183,7 +192,7 @@ struct FillCommand: Sendable, Equatable {
 
     /// The `--dry-run` plan, with the plans of the steps it would run.
     func plan(_ plans: [String: Any]) -> [String: Any] {
-        ["operation": Self.operation, "platform": target.platform.rawValue, "device": target.identifier, "selector": selector,
+        ["operation": Self.operation, "platform": target.platform.rawValue, "device": target.identifier, "selector": selectorJSON,
          "requestedCharacters": text.count, "route": keysOnly ? "keys" : "set-value",
          "layout": keysOnly ? layout as Any : NSNull(), "keyboardType": keysOnly ? resolvedKeyboardType as Any : NSNull(), "steps": plans,
          "execution": keysOnly

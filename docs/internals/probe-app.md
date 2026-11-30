@@ -418,13 +418,26 @@ Launched with `-ProbeSwiftUI YES`, the iOS probe shows a SwiftUI form in place o
 | `probe.swiftui.slider` | A `Slider` from 0 to 100 labelled "Probe level", starting at 25 | Accessibility reports its value as a percentage (`25%`), for [`slider`](../guides/direct-accessibility.md#setting-a-slider-slider) |
 | `probe.swiftui.level` | `Level: <n>` | Its value is the slider's value as the app holds it, with one decimal |
 
+With `-ProbeSameLabel YES` as well, the form adds a text "Save" and a button "Save" under the slider, neither with an identifier, so a `--label Save` selector matches both and only their traits (`staticText`, `button`) tell them apart, for [`--trait`](../guides/direct-accessibility.md#current-guarded-native-press):
+
+| Identifier | Element | Notes |
+| --- | --- | --- |
+| (none) | Text "Save" | `traitNames` `staticText` |
+| (none) | Button "Save" | `traitNames` `button`; each press adds one to `probe.swiftui.saves` |
+| `probe.swiftui.saves` | `Saves: <n>` | Its value is the count |
+
 ```sh
 xcrun simctl launch <simulator-UUID> com.lemambo.manzanero.probeapp -ProbeSwiftUI YES
 manzanero set-value --id probe.swiftui.field 'Año café' --simulator <simulator-UUID>
 manzanero wait --id probe.swiftui.bound --until value --value 'Año café' --simulator <simulator-UUID>
 ```
 
-Run on `manzanero-research-phone` and on the iPhone 13 mini on 2026-11-22: `set-value` by identifier and by label changed the bound value, one change each ([simulator](../verification/simulators.md#simulator-closing-runs-of-2026-11-22), [phone](../verification/iphone.md#phone-session-of-2026-11-22-morning-the-owed-runs-that-need-no-person)).
+Run on `manzanero-research-phone` and on the iPhone 13 mini on 2026-11-22: `set-value` by identifier and by label changed the bound value, one change each ([simulator](../verification/simulators.md#simulator-closing-runs-of-2026-11-22), [phone](../verification/iphone.md#phone-session-of-2026-11-22-morning-the-owed-runs-that-need-no-person)). The same-label pair was added on 2026-11-30 and run on that simulator only ([record](../verification/simulators.md#a-selector-narrowed-by-trait-on-the-probes-form-2026-11-30)):
+
+```sh
+xcrun simctl launch <simulator-UUID> com.lemambo.manzanero.probeapp -ProbeSwiftUI YES -ProbeSameLabel YES
+manzanero press --label Save --trait button --simulator <simulator-UUID>
+```
 
 ## Sheet probe
 

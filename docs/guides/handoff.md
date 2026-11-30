@@ -28,7 +28,7 @@ manzanero handoff 'Sign in' --until visible --id home.title --simulator <UUID>
 | --- | --- | --- |
 | `unlocked` | The display is on and no passcode is required | Physical |
 | `paired` | CoreDevice reports connected and paired | Physical |
-| `visible`, `gone`, `enabled`, `disabled`, `value`, `focused`, `present` | [`wait`](direct-accessibility.md#bounded-wait-for-a-selector-condition)'s condition holds for the element `--id`, `--label` or `--with-value` names (`--index` and `--value` as there) | Both |
+| `visible`, `gone`, `enabled`, `disabled`, `value`, `focused`, `present` | [`wait`](direct-accessibility.md#bounded-wait-for-a-selector-condition)'s condition holds for the element `--id`, `--label` or `--with-value` names (`--trait`, `--index` and `--value` as there) | Both |
 
 How it runs:
 
@@ -63,7 +63,7 @@ Noninteractive stdin is refused. This coordinates workflow; it is not proof of h
 
 ## MCP flow
 
-`request_handoff` takes `platform`, `device` and `message`. With `until` (and `by`, `text`, `index`, `value`, `timeout_seconds`) it [watches the device](#watching-the-device---until) and shows no form; prefer that whenever the step can be seen on the device. Without it, a host advertising form elicitation receives a form with no fields. The host's own Accept and Decline are the answer: accept is `acknowledged`, decline is `declined`, cancel is `cancelled`.
+`request_handoff` takes `platform`, `device` and `message`. With `until` (and `by`, `text`, `traits`, `index`, `value`, `timeout_seconds`) it [watches the device](#watching-the-device---until) and shows no form; prefer that whenever the step can be seen on the device. Without it, a host advertising form elicitation receives a form with no fields. The host's own Accept and Decline are the answer: accept is `acknowledged`, decline is `declined`, cancel is `cancelled`.
 
 ```text
 Accept = step finished (any choice on the device). Decline = not done.
