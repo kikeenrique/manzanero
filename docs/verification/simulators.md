@@ -1248,3 +1248,22 @@ Left on the simulator: the probe on its SwiftUI form with the pasted text in its
 **Change.** A press receipt now carries `targetNote` when the target is marked `staticText`, `image` or `header` and carries none of the traits that say a press acts (`button`, `link`, `toggleButton`, `adjustable`, `keyboardKey`, `searchField`, `tabBar`): `press --label Save --index 1` then answered `accepted` with "The pressed element is marked staticText and carries no trait that says a press acts …", and `press --label Save --trait button` answered without it and counted. It is not a refusal, because an element with a tap handler can lack the button trait and still act ([guide](../guides/direct-accessibility.md#current-guarded-native-press)).
 
 Left on the simulator: the probe on its SwiftUI form; the hardware keyboard setting off; the simulator still running.
+
+## The day's new MCP fields and tools through a live host, 2026-11-30
+
+The MCP server (`manzanero mcp`, built from `main` that day) reconnected in Claude Code after the rebuild, and called by laia-LLM against `manzanero-research-phone` (iPhone 17, iOS 27.2), named by its exact name, with the probe on its SwiftUI form (`-ProbeSwiftUI YES -ProbeSameLabel YES`). Every tool's schema showed the new fields.
+
+| Call | Observed |
+| --- | --- |
+| `get_ui_tree` with `compact: true` | `view: compact`, 15 nodes, `traitNames` and `[x, y, w, h]` frames; the name resolved to the simulator's UUID with `simulatorName` |
+| `press_element` by label `Save` with `traits: ["button"]` | `accepted` on the button (`traitNames: ["button"]`), not the text of the same label |
+| `hit_test` at the button's centre (0.1356, 0.4369) | `treeMatch: same-object`, `inApplicationTree: true`, `sent: false` |
+| `double_tap` by label `Save`, `traits: ["button"]` | `route: gesture-at-frame-centre` at the button's centre; with the press, the probe's Saves went from 2 to 5 |
+| `fill_element` with `text_file` (a made-up string in a file) | `status: filled`, `valueMatches: true`; the result gave counts only |
+| `set_element_value` with `text_file` | `acknowledged`, `valueMatches: true` |
+| `type_text` with `text_file` | `dispatched`, 12 characters; the field then read the string twice (appended at the caret) |
+| `write_clipboard` with `text_file`, then `read_clipboard` | `status: written` with bytes and characters only; the read gave the string back |
+| `long_press` and `multi_tap` (2 contacts) by identifier `probe.swiftui.saves`, `drag` by identifier `probe.swiftui.slider` with `toward: right`, `travel: 0.2` | each `dispatched` at the element's centre after press's guards (`step: locate-for-gesture`, `sent: false` for the look). The drag ran 0.5 → 0.7 along the slider's centre line and the slider stayed at 25 %: it started on the track, not on the thumb, which a `UISlider` needs (`slider` drags from the thumb) |
+| `type_text` with `text_file: "-"` | refused: "--text-file - reads standard input, which only a command run on its own has: in a batch step or an MCP call, name a file." |
+
+Not run through the host: `get_screen` with `compact`, the `record_screen` refusal of an open-ended form, and a refusal by `traits` with no match.
