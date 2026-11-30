@@ -44,6 +44,7 @@ func summary(_ request: CommandRequest) -> [String] {
             + (handoff.timeoutSeconds == 300 ? [] : [String(handoff.timeoutSeconds)])
     case .screen(let screen):
         return [screen.platform, screen.device, "screen"] + (screen.mode == .automatic ? [] : [screen.mode.rawValue])
+            + flag(CompactTree.option, screen.compact)
     case .record(let recording):
         return [platform(recording.physical), recording.device, "record", recording.destination.relativePath,
                 String(format: "%g", recording.seconds)]
@@ -129,6 +130,8 @@ func summary(_ request: CommandRequest) -> [String] {
         return [target.platform.rawValue, target.identifier, HoldStep.releaseOperation]
     case .reportingFocus(let press, _):
         return summary(press) + [RemoteFocusReport.flag]
+    case .compactTree(let tree):
+        return summary(tree) + [CompactTree.option]
     case .scrub(let scrub):
         return [scrub.target.platform.rawValue, scrub.target.identifier, ScrubCommand.operation]
     case .fill(let fill):

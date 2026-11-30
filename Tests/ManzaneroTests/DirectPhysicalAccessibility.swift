@@ -98,7 +98,7 @@ struct DirectPhysicalAccessibilityTests {
         #expect((root["connectionCleanup"] as? [String: Any])?["diagnostic"] as? String == "Fixture release lost")
         #expect(root["transport"] as? String == "apple-network-rsd")
     }
-    private func wire(afterRoot: UInt64 = 1, validSnapshot: Bool = true, cleanup: Bool = true) throws -> AccessibilitySessionTests.Transport {
+    func wire(afterRoot: UInt64 = 1, validSnapshot: Bool = true, cleanup: Bool = true) throws -> AccessibilitySessionTests.Transport {
         let fixture = AccessibilitySessionTests()
         var incoming = [try fixture.reply(1, value: NSNumber(value: 26)), try fixture.reply(2),
             try fixture.callback(kind: 1, rootID: 1), try fixture.reply(3), try fixture.reply(4),

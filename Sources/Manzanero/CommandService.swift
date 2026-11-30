@@ -226,6 +226,15 @@ actor CommandService {
                 try await Task.sleep(for: RemoteFocusReport.settle)
                 return try await self.perform(tree, dryRun: false, allowInteractive: allowInteractive, handoffConfirmation: handoffConfirmation)
             }
+        case .compactTree(let tree):
+            let output = try await perform(tree, dryRun: dryRun, allowInteractive: allowInteractive, handoffConfirmation: handoffConfirmation)
+            if dryRun {
+                var plan = (try? JSONSerialization.jsonObject(with: output.data)) as? [String: Any] ?? [:]
+                plan["view"] = CompactTree.view
+                return try json(plan)
+            }
+            return CommandOutput(data: try CompactTree.output(output.data), exitCode: output.exitCode, note: output.note,
+                                 receiptOnStandardError: output.receiptOnStandardError)
         case .simulatorInput(let simulator):
             if dryRun { return try json(simulator.plan()) }
             return try await executeSimulator(simulator)
@@ -1042,6 +1051,7 @@ actor CommandService {
                 let plan = try screen.capturePlan(image: directory.appendingPathComponent("screen.png"))
                 var output: [String: Any] = ["executable": plan.executable, "arguments": plan.arguments, "analysisMode": screen.mode.rawValue,
                     "analysis": "Prefer accessibility in auto mode (physical selects the app at primary display centre; simulators the frontmost application, else the one at screen centre); fall back to Vision OCR, then explicitly report image-only if analysis fails."]
+                if screen.compact { output["hierarchyView"] = CompactTree.view }
                 if screen.platform == "simulator" {
                     output["display"] = ["requested": screen.display.map { $0 as Any } ?? NSNull(),
                                          "resolution": SimulatorDisplays.resolution + " A display the interface is not on is described by OCR only."]

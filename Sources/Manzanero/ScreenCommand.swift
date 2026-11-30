@@ -10,6 +10,8 @@ struct ScreenCommand: Sendable, Equatable {
     var display: String? = nil
     /// The simulator display chosen at run time; nil keeps the plain capture.
     var selection: SimulatorDisplaySelection? = nil
+    /// `--compact`: the hierarchy in `tree --compact`'s view (`CompactTree`).
+    var compact = false
 
     func capturePlan(image: URL) throws -> DeviceCommand {
         var plan = try DeviceCommand.plan(physical: platform == "physical", device: device, operation: "screenshot", operands: [image.path])
@@ -101,6 +103,10 @@ struct ScreenCommand: Sendable, Equatable {
         if let selection, selection.argument != nil { result["display"] = ["id": selection.display.id, "name": selection.display.name, "primary": selection.display.primary] }
         if let hierarchy { result["hierarchy"] = try JSONSerialization.jsonObject(with: hierarchy) }
         if let text { result["textRegions"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(text.regions)) }
+        if compact, let tree = result["hierarchy"] as? [String: Any] {
+            result["hierarchy"] = CompactTree.compact(tree)
+            return try CompactTree.data(result)
+        }
         return try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
     }
 }

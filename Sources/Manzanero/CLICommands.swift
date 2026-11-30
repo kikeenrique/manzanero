@@ -427,14 +427,24 @@ extension ManzaneroCLI {
             names of the bits set that Apple's SDK declares publicly (button, link, image, selected, staticText, \
             adjustable, header, tabBar, toggleButton and the others). A set bit without a public name stays in \
             traits only. Absent when traits is.
+
+            --compact gives the same tree in a smaller form: each node keeps only id, parentId, identifier, label, \
+            value, traitNames (when not empty), frame as [x, y, width, height] rounded to 0.01 point, visible, \
+            focused, handle and childrenOmitted, with one node per line, and the fixed descriptions and limitation \
+            sentences are left out; the result says view: compact. It is still one JSON object, and the bound and \
+            truncation marks are unchanged. It is only a view of what was read: commands that look an element up \
+            read the whole tree as always.
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Option(help: ArgumentHelp("Positive PID of the application to read.", valueName: "pid")) var pid: String?
         @Option(help: ArgumentHelp("At most this many nodes, 1...\(TreeBound.maximumNodes) (default \(TreeBound.defaultNodes)); a larger tree is returned in part and marked truncated.",
                                    valueName: "n")) var maxNodes: String?
+        @Flag(name: .customLong("compact"), help: "Each node cut to id, parentId, identifier, label, value, traitNames, frame as [x, y, width, height], visible, focused, handle and childrenOmitted, one node per line; the tree's own facts (application, display, nodeCount, maxNodes, truncated, truncation, cleanup) kept. Still one JSON object.")
+        var compact = false
         func request(_ target: Target) throws -> CommandRequest {
-            try .input(target, "tree", (pid.map { [$0] } ?? []) + [TreeBound.option, maxNodes ?? String(TreeBound.defaultNodes)])
+            let tree = try CommandRequest.input(target, "tree", (pid.map { [$0] } ?? []) + [TreeBound.option, maxNodes ?? String(TreeBound.defaultNodes)])
+            return compact ? .compactTree(tree) : tree
         }
     }
 
@@ -649,9 +659,11 @@ extension ManzaneroCLI {
         @OptionGroup var common: CommonOptions
         @Argument(help: "auto (default), tree or ocr.", completion: .list(["auto", "tree", "ocr"])) var mode: String?
         @Option(help: ArgumentHelp("Simulator display: name, device name or screen ID (see displays); the tree follows only the display the interface is on.", valueName: "display")) var display: String?
+        @Flag(name: .customLong("compact"), help: "Give the hierarchy in tree --compact's form, one node per line.") var compact = false
         func request(_ target: Target) throws -> CommandRequest {
             var screen = try ScreenCommand(platform: target.platform.rawValue, device: target.identifier, mode: mode)
             screen.display = try SimulatorDisplays.validated(display, physical: target.platform == .physical, operation: "screen")
+            screen.compact = compact
             return .screen(screen)
         }
     }

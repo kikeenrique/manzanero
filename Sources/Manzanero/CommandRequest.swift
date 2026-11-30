@@ -73,6 +73,10 @@ enum CommandRequest: Sendable, Equatable {
     /// `settings --hardware-keyboard` held for a while: on a device always,
     /// on a simulator in its timed form (`HardwareKeyboardCommand`).
     case hardwareKeyboard(HardwareKeyboardCommand)
+    /// `tree --compact`: the tree read as usual, then shown in the compact
+    /// view (`CompactTree`). Only the `tree` command builds it; no lookup
+    /// reads a tree through it.
+    indirect case compactTree(CommandRequest)
 }
 
 /// A wrapped Apple tool invocation and the operation it implements.
@@ -156,6 +160,7 @@ extension CommandRequest {
         case .hold(let hold): (hold.simulator ? "simulator" : "physical", hold.device, HoldStep.operation)
         case .release(let target): (target.platform.rawValue, target.identifier, HoldStep.releaseOperation)
         case .reportingFocus(let press, _): press.addressed
+        case .compactTree(let tree): tree.addressed
         case .scrub(let scrub): (scrub.target.platform.rawValue, scrub.target.identifier, ScrubCommand.operation)
         case .fill(let fill): (fill.target.platform.rawValue, fill.target.identifier, FillCommand.operation)
         case .slider(let slider): (slider.target.platform.rawValue, slider.target.identifier, SliderCommand.operation)
@@ -195,6 +200,7 @@ extension CommandRequest {
         case .detectLayout: "layout detection"
         case .batch(let batch): batch.requests.contains { $0.signalContext != nil } ? "batch" : nil
         case .reportingFocus(let press, _): press.signalContext
+        case .compactTree(let tree): tree.signalContext
         case .scrub(let scrub): scrub.target.platform == .simulator ? "simulator input" : "physical input"
         case .fill(let fill): fill.target.platform == .simulator ? "simulator input" : "physical input"
         case .slider(let slider): slider.target.platform == .simulator ? "simulator input" : "physical input"

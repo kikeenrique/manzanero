@@ -1170,3 +1170,26 @@ Left on the simulator: the probe relaunched on its default touch screen; the sim
 So the trait tells the button from the text with the same label without `--index` or a handle, a trait no match carries is a refusal that names it, and `--index` counts among what the filter kept. The MCP `traits` field was checked by unit tests only (its argument mapping and the parse of what it builds), not through a live MCP host.
 
 Left on the simulator: the probe on its SwiftUI form; the simulator still running.
+
+## Compact tree output on the probe, 2026-11-30
+
+**2026-11-30**, the same simulator, Xcode, macOS and probe build as [above](#a-selector-narrowed-by-trait-on-the-probes-form-2026-11-30), manzanero built from `main` with `tree --compact` ([guide](../guides/direct-accessibility.md#tree-output-and-consistency)). Each screen was read twice in a row, `tree` and then `tree --compact`, with the simulator given by name; sizes are the bytes written to stdout.
+
+| Probe screen (launch arguments) | Nodes | `tree` | `tree --compact` | Compact share |
+| --- | --- | --- | --- | --- |
+| SwiftUI form with the same-label pair (`-ProbeSwiftUI YES -ProbeSameLabel YES`) | 15 | 11,561 | 3,370 | 29 % |
+| Default touch screen | 15 | 12,524 | 4,336 | 35 % |
+| Sixty-row list (`-ProbeList YES`) | 97 | 61,043 | 14,358 | 24 % |
+| Many elements (`-ProbeMany 600`), default bound | 512 of 635 | 345,744 | 101,783 | 29 % |
+| The same, `--max-nodes 2048` | 635 | 428,236 | 126,076 | 29 % |
+| `screen tree` on the SwiftUI form (with `screen --compact`) | 15 | 12,960 | 3,873 | 30 % |
+
+What was seen in the compact output:
+
+- Both forms parsed as JSON. The compact one put each top-level field on a line and each node on a line of its own (38 lines for the form's 15 nodes), so `grep probe.swiftui.saves` printed that node whole: `{"frame":[24,415,64.33,20.33],"handle":"ax:…","id":"n14","identifier":"probe.swiftui.saves","label":"Saves: 5","parentId":"n5","traitNames":["staticText"],"value":"5","visible":true}`.
+- The two "Save" elements differed only by `traitNames` (`staticText`, `button`), as in the full form; empty `traitNames` and the unnamed bit 33 in `traits` were left out.
+- `application`, `display`, `foregroundSelection`, `screen`, `nodeCount`, `maxNodes`, `truncated`, `cleanup` and the given name's `simulatorName` were kept, with `view: compact`; the limitations, `atomic`, `rootStabilityScope`, `referenceScope`, `parsedHierarchy`, `experimental` and `schemaVersion` were not.
+- On the many-elements screen at the default bound: `nodeCount: 512`, `maxNodes: 512`, `truncated: true` and the `truncation` object (`nodesKept: 512`, `totalNodes: 635`, its note) as in the full form, and `childrenOmitted` on 5 nodes. With `--max-nodes 2048`: `nodeCount: 635`, `truncated: false`.
+- `tree --compact --dry-run` planned the tree with `view: compact`; a `batch` step `["tree","--compact"]` completed and carried the compact tree in the batch's receipt; a `press --label Save --trait button` right after read its own tree and was `accepted`. MCP `get_ui_tree`'s and `get_screen`'s `compact` were checked by unit tests only, not through a live MCP host.
+
+Left on the simulator: the probe on its SwiftUI form; the simulator still running.

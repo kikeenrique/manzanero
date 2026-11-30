@@ -44,7 +44,7 @@ Never report what a screen shows without having read it in this turn, and never 
 
 | Want | Command |
 | --- | --- |
-| The elements on screen, with identifiers, labels, values and frames | `manzanero tree` |
+| The elements on screen, with identifiers, labels, values and frames | `manzanero tree --compact` (the full form without the flag) |
 | A picture | `manzanero screenshot <path>.png` |
 | Both, or text recognized when accessibility has nothing | `manzanero screen` (modes `auto`, `tree`, `ocr`) |
 
@@ -56,7 +56,7 @@ Reading a tree:
 
 - It is the tree of ONE application: the one in front, unless `--pid` names another. `application.pid` and each node's `nativeAttributes` (the bundle identifier) say which. Check it is the app you meant before trusting the rest: a system alert, the keyboard or the Home Screen are other processes.
 - Each node has `identifier`, `label`, `value`, `frame` (in points), `visible` and a `handle`. What an element is comes in `traitNames`: `button` and `link` can be pressed, `staticText` is text to read, `adjustable` is a slider, `header`, `selected`, `notEnabled` and the others mean what they say. Read it instead of decoding `traits`, Apple's numeric bit mask. It names only the bits Apple documents, so it can be empty; the class name in `nativeAttributes` helps then (a `UITextField`, say). A readout with a label and a value but no `button` is usually text to read, not something to press.
-- A tree is tens of kilobytes of JSON. Pipe it through `jq` or `grep` for the fields you need (`"identifier"`, `"label"`, `"value"`) rather than reading it whole, and keep the filter loose enough not to hide the field that carries the answer.
+- A full tree is tens of kilobytes of JSON. Look with `tree --compact` first: the same nodes with only `id`, `parentId`, `identifier`, `label`, `value`, `traitNames`, `frame` (`[x, y, width, height]`), `visible`, `focused` and `handle`, about a third of the size, one node per line, so `grep` on an identifier or label prints the whole element. The tree's facts (`application`, `nodeCount`, `truncated`, `truncation`) are kept. Read the full `tree` when you need what it drops (`nativeAttributes`' class and bundle, `hint`, the raw `traits`). Selector commands always read the full tree themselves.
 
 ### Acting on an element (preferred)
 

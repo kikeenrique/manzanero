@@ -113,7 +113,8 @@ struct CLIInvocation: Sendable, Equatable {
             object["simulatorResolution"] = SimulatorTarget.resolution
         }
         object["simulatorName"] = name
-        guard let data = try? ReceiptSeconds.data(object) else { return output }
+        // A compact tree keeps its one-node-per-line layout.
+        guard let data = try? (CompactTree.isCompact(object) ? CompactTree.data(object) : ReceiptSeconds.data(object)) else { return output }
         return CommandOutput(data: data, exitCode: output.exitCode, note: output.note, receiptOnStandardError: output.receiptOnStandardError)
     }
 

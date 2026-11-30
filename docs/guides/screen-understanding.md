@@ -20,6 +20,8 @@ Simulator screen inspection requires an explicit UUID. Physical capture uses Xco
 | `tree` | Require a hierarchy; on failure, return an error with the retained image path. |
 | `ocr` | Require Vision recognition; on failure, return an error with the retained image path. |
 
+`--compact` (MCP `get_screen`'s `compact`) gives the hierarchy in `tree --compact`'s view, one node per line ([compact form](direct-accessibility.md#tree-output-and-consistency)); whether the tree is useful is judged on the full tree before it is cut down.
+
 A useful physical tree must contain meaningful non-root, non-hidden content with consistent metadata. That heuristic does not prove complete coverage. Empty/application-only, malformed or unavailable trees cause automatic OCR fallback; the raw callback archive is not a hierarchy.
 
 The screenshot precedes the hierarchy query. These are different observations of a changing UI, not an atomic transaction. Native AX subscription/tunnel cleanup uncertainty is preserved in diagnostics.
