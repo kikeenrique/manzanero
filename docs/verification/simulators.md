@@ -1330,3 +1330,14 @@ Landscape-right (`rot90`, read from a `tree`): `long-press --id probe.touch.rece
 So in both landscapes every gesture by element landed at the element's centre in the probe's own coordinates, with its shape and spacing as in portrait, `--toward up` moved up the screen as seen, and `hit` at each element's centre answered that element. No fault found. After `rotate portrait`, a `tree` read 402 × 874, `rot0`.
 
 Left on the simulator: portrait, the probe in front on its default touch screen, the simulated hardware keyboard off.
+
+## The remaining new MCP forms through a live host, 2026-11-30
+
+The MCP server reconnected after the `hit` change (`8e69909`), called by laia-LLM against `manzanero-research-phone` with the probe on its touch screen.
+
+| Call | Observed |
+| --- | --- |
+| `get_screen` with `compact: true`, `method: tree`, `image_include: false` | `status: captured`, `method: accessibility`, the hierarchy in the compact view (`view: compact`, 18 nodes); the PNG saved, the inline image left out as asked |
+| `record_screen` without `seconds` | refused by the tool's schema ("Missing parameter: seconds"): the open-ended form is CLI-only, as its description says |
+| `press_element` by label (`contains`) with `traits: ["link"]` and no such element | refused at `stage=first-snapshot`, "no match … that carries every trait asked for (link)", `state=not-sent` |
+| `hit_test` at (0.5, 0.99), the home indicator's strip | `element: null`, `hitRefused: {deviceError: 8, meaning: "no accessibility element at this point"}`, `container` the probe's full-screen view (same pid), `treeMatch: none`, `sent: false` |
