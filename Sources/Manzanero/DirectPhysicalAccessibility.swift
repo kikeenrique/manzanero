@@ -351,6 +351,7 @@ enum DirectPhysicalAccessibility {
                 catch let cancelled as CancellationError { throw cancelled }
                 catch let failure as CommandFailure where failure.displayKnownOff { throw failure }
                 catch { displayUnavailable = String("\(error)".prefix(500)) }
+                if let reportedDisplay { session.adoptDisplay(reportedDisplay) }
             }
             stage = "start"
             try session.start()

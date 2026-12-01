@@ -111,6 +111,12 @@ final class AccessibilitySession {
     /// Set by each foreground selection from the display read for it.
     private var hitDisplay: AccessibilityDisplay?
 
+    /// A `--pid` tree or wait reads the display and selects nothing; with
+    /// it the session places that application's window by hit tests as a
+    /// foreground tree's is placed. Before 2026-12-01 such a tree read no
+    /// display into the session and marked the window unplaced.
+    func adoptDisplay(_ display: AccessibilityDisplay) { hitDisplay = display }
+
     func hit(x: Double, y: Double) throws -> AccessibilityRequest.Token {
         let point = hitDisplay?.native(x, y) ?? (x: x, y: y)
         let result = try exchange(AccessibilityRequest.hit(x: point.x, y: point.y, displayId: hitDisplay?.hitDisplayId ?? 0), expected: .hit)
@@ -258,7 +264,7 @@ final class AccessibilitySession {
     /// A window in the display's native portrait points under a turned
     /// interface (a system alert on the iPad mini in landscape) comes back
     /// in interface points (`TurnedWindows`), once a foreground selection
-    /// has read the display; a `--pid` tree reads none and is unchanged.
+    /// has read the display or a `--pid` read has given it (`adoptDisplay`).
     ///
     /// An application whose root does not fill the display (an iPad's
     /// window, a portrait-only app on the iPhone Duo's inner display) has its

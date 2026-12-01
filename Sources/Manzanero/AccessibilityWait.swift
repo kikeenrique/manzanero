@@ -239,7 +239,7 @@ struct AccessibilityWait {
             // cannot tell goes on as before; an external display reads awake.
             // A simulator's wait is unchanged.
             if pid != nil, platform.backend == AccessibilityPlatform.physical.backend {
-                do { _ = try display() }
+                do { session.adoptDisplay(try display()) }
                 catch let cancelled as CancellationError { throw cancelled }
                 catch let failure as CommandFailure where failure.displayKnownOff { throw failure }
                 catch {}

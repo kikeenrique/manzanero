@@ -174,6 +174,36 @@ struct DeviceWindowPlaceTests {
         #expect(measured > 0 && measured < 120)
     }
 
+    /// A `--pid` tree selects nothing, but the display it reads places the
+    /// window as a foreground tree's is placed; before 2026-12-01 it marked
+    /// the window unplaced.
+    @Test func aPIDTreePlacesTheWindowToo() throws {
+        let device = Device()
+        let data = try DirectPhysicalAccessibility.capture(device: "fixture", resolved: UUID().uuidString, pid: 42,
+            session: AccessibilitySession(transport: device), display: { try Self.display() })
+        let tree = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect((tree["application"] as? [String: Any])?["selection"] as? String == "explicit-pid")
+        let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect(window["placed"] as? Bool == true && window["placedBy"] as? String == "hit-tests")
+        let nodes = try #require(tree["nodes"] as? [[String: Any]])
+        let button = try #require(nodes.first { $0["identifier"] as? String == "fixture.button" })
+        let buttonFrame = try #require(button["frame"] as? [String: Any])
+        #expect(buttonFrame["x"] as? Double == 211 && buttonFrame["y"] as? Double == 309)
+    }
+
+    /// A `--pid` wait places the window the same way, so its element is
+    /// found at its place on the screen.
+    @Test func aPIDWaitPlacesTheWindowToo() async throws {
+        let device = Device()
+        let wait = try AccessibilityWait(CoreDeviceInput(device: "fixture", operation: "wait-id",
+                                                         operands: ["42", "fixture.button", "--until", "visible", "--timeout", "1"]))
+        let data = try await wait.execute(device: "fixture", resolved: UUID().uuidString, session: AccessibilitySession(transport: device),
+                                          display: { try Self.display() }, clock: ContinuousClock())
+        let result = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(result["status"] as? String == "condition-met")
+        #expect(device.containerHits > 0)
+    }
+
     /// A window far from the display's centre takes many hit tests to find
     /// (in split view on the iPhone Duo, 2026-12-01, a tree failed with
     /// "frame budget exceeded" before each measuring hit added its own

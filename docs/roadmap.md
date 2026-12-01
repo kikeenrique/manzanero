@@ -153,19 +153,19 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name. Nothing is left that needs neither a decision of the human owner's, nor a device the human owner names, nor an event.
 
-1. **A small build, no device or decision needed:** a `tree --pid` or `wait --pid` on a device reads no display before its snapshot, so a window there is marked unplaced and not placed by hit tests; reading the display first, as an iPad simulator's session does (`readsDisplay`), would place it too. Unit-testable with the scripted device of `DeviceWindowPlaceTests`.
-2. **The next iPad mini session**, on the human owner's word, inside the probe:
+1. **The next iPad mini session**, on the human owner's word, inside the probe:
+   - A `tree --pid` and a `wait --pid` on the windowed probe: since 2026-12-01 they give the session the display they read, so the window is placed by hit tests as without `--pid` (unit-tested with the scripted device of `DeviceWindowPlaceTests`, not yet run on a device).
    - A window brought back to full screen by the tool: the top bar's drag from the measured place worked (2026-12-01); the corner drag after it was sent on the docked keyboard and brought SpringBoard to the front. Dismiss the keyboard first, then compute the corner from the measured place.
    - Windows the hit tests have not met on a device: two windows of different apps overlapping, Stage Manager, a window partly off the screen. Each is expected placed or refused with its sentence, never guessed.
    - `launch --relaunch` printed no status twice and left SpringBoard in front, where a plain `launch` then worked (2026-12-01): read its stderr the next time it happens ([record](verification/iphone.md#the-ipad-mini-and-the-iphone-duo-windows-placed-by-hit-tests-2026-12-01)).
    - Control Centre over an app in landscape: swipes and a flick down from the top-right corner were taken by the system but left it closed (2026-12-01), so whether its frames are in portrait points on the device is not known. On the iPad simulator it opened, and its window is in interface points ([record](verification/simulators.md#windows-placed-by-hit-tests-against-springboards-card-2026-12-01)). Worth one more try; not worth many.
-3. **Decisions of the human owner's:**
+2. **Decisions of the human owner's:**
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
-4. **Waiting on chance or setup:**
+3. **Waiting on chance or setup:**
    - The sentence in `battery`'s, `storage`'s and `diagnostics battery`'s refusal for a device the Mac holds no connection to (a `readiness` brings it up), unit-tested only: the iPad mini refused that way once (2026-11-28), and has answered every time since (eight minutes idle on 2026-11-29, several on 2026-12-01), as the iPhone 13 mini did out of `devices`' ready list on 2026-11-30. It cannot be brought about; it is read when it happens.
    - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured. The requests are written and reviewed by the human owner (`skills/manzanero/evals/trigger-queries.json`: ten the skill should catch, ten near-misses); the tuning run was made on 2026-11-30 with the skill-creator's optimizer and measured nothing: every request, in every round and for every rewrite, loaded the skill 0 times in 3, on this Mac with the MCP server configured (the sessions went straight to its tools) and again with no MCP server (they went to Bash). The description was left as it was. A useful run needs a clean machine or account: no global skills (about 100 compete here, one of which names manzanero), no global instructions, no manzanero MCP server, and the optimizer's parallel workers each seeing only their own copy.
    - `PhysicalLogCaptureTests` failed once in a full run on 2026-11-28 ("Log relay closed the socket") and passed in every run after, alone and under the strict three-thread pool; if it fails in CI, start from the failing test's name.
-5. **Waiting for something outside this repository.**
+4. **Waiting for something outside this repository.**
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).
 
 ### Hardware runs owed
