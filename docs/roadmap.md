@@ -143,8 +143,8 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Capability | Checked on |
 | --- | --- |
 | Releases on GitHub and a Homebrew tap, Apple silicon only ([installing](guides/installing.md)) | Installs from the tap |
-| A plain version tag published as a release and a suffixed one as a prerelease, with the installing guide and the skill in the archive ([releasing](contributing/releasing.md#publish-a-release)) | v0.2.0, published as a release |
-| One-command release with the identifier and secrets scans, Developer ID signing and notarization on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-release)) | Every release since v0.1.0-beta.3, v0.2.0 included |
+| A plain version tag published as a release and a suffixed one as a prerelease, with the installing guide and the skill in the archive ([releasing](contributing/releasing.md#publish-a-release)) | Each plain tag from v0.2.0 on, published as a release |
+| One-command release with the identifier and secrets scans, Developer ID signing and notarization on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-release)) | Every release since v0.1.0-beta.3 |
 | The build checked under the hardened runtime on every commit and before publishing ([releasing](contributing/releasing.md#the-hardened-runtime)) | CI and the release |
 
 ## Pending
