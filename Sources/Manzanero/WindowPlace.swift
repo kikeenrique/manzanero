@@ -44,6 +44,13 @@ enum WindowPlace {
     /// Points down a region short of a window's height at which the
     /// application's own element is asked for, to read the window's top.
     static let offsetSamples = 6
+    /// How far below the screen's top a region's top may be and still be
+    /// the status bar's bottom rather than the window's (32 points on the
+    /// iPad mini).
+    static let hiddenTopBand = 40.0
+    /// How far left of the middle the second column of samples is, as a
+    /// share of the region's width: a tenth in from its left edge.
+    static let offsetLeftShare = 0.4
 
     /// `element`, when given, is a plain hit test at an interface point that
     /// answers the frame, in the window's own coordinates, of the
@@ -188,8 +195,8 @@ enum WindowPlace {
             // (under the status bar, or another window). Its top is read from
             // the application's own elements, or it is not placed.
             if let element, let size = sameWidth.filter({ $0.height > height }).min(by: { $0.height < $1.height }),
-               let windowTop = try readTop(left: left, width: width, top: top, bottom: bottom, height: size.height,
-                                           bounds: bounds, element: element) {
+               let windowTop = try readTop(x: left + width / 2, width: width, top: top, sampleBottom: bottom,
+                                           lowest: bottom - size.height - sizeTolerance, highest: top + sizeTolerance, element: element) {
                 let x = min(max(((left - (size.width - width) / 2) * 4).rounded() / 4, bounds.x), maxX - size.width)
                 return .window(AccessibilitySnapshot.Frame(x: x, y: windowTop, width: size.width, height: size.height))
             }
@@ -200,7 +207,21 @@ enum WindowPlace {
         // view pane's) cancels out; a region taller than the window keeps
         // its top. Kept on the screen, to a quarter of a point.
         func quarter(_ value: Double) -> Double { (value * 4).rounded() / 4 }
-        let centredTop = abs(height - size.height) <= sizeTolerance ? top - (size.height - height) / 2 : top
+        var centredTop = abs(height - size.height) <= sizeTolerance ? top - (size.height - height) / 2 : top
+        // A region taller than the window (the application's keyboard below
+        // it) whose top is at the screen's top band may have the window's
+        // top hidden under the status bar: on the iPad mini (2026-12-01) such
+        // a window at y 0 was placed at y 32, and a slider's drags went 32
+        // points below the slider. Its top is read from the application's
+        // elements there, or the window is not placed.
+        if height > size.height + sizeTolerance, top - bounds.y <= hiddenTopBand {
+            guard let element,
+                  let read = try readTop(x: left + width / 2, width: width, top: top, sampleBottom: min(bottom, top + size.height),
+                                         lowest: bounds.y - sizeTolerance, highest: top + sizeTolerance, element: element) else {
+                return .other(AccessibilitySnapshot.Frame(x: left, y: top, width: width, height: height))
+            }
+            centredTop = read
+        }
         let x = min(max(quarter(left - (size.width - width) / 2), bounds.x), maxX - size.width)
         let y = min(max(quarter(centredTop), bounds.y), maxY - size.height)
         return .window(AccessibilitySnapshot.Frame(x: x, y: y, width: size.width, height: size.height))
@@ -213,17 +234,21 @@ enum WindowPlace {
     /// found on the screen by halving, and the window's top is that edge less
     /// the element's top in the window's coordinates. Nil when no element
     /// gives one, or the place found does not hold the region.
-    private static func readTop(left: Double, width: Double, top: Double, bottom: Double, height: Double,
-                                bounds: AccessibilityDisplay.Bounds,
+    /// `lowest` and `highest` bound where the window's top can be: for a
+    /// region short of the window, no lower than the region's top and no
+    /// higher than its bottom less the window's height; for one taller, at
+    /// the screen's top or the region's.
+    private static func readTop(x: Double, width: Double, top: Double, sampleBottom: Double, lowest: Double, highest: Double,
                                 element: (Double, Double) throws -> AccessibilitySnapshot.Frame?) throws -> Double? {
-        // The window holds the region: its top is no lower than the region's
-        // and no higher than the region's bottom less its height.
-        let lowest = bottom - height - sizeTolerance, highest = top + sizeTolerance
         guard lowest <= highest else { return nil }
-        let x = left + width / 2
-        for index in 0..<offsetSamples {
-            let y = top + (bottom - top) * (Double(index) + 0.5) / Double(offsetSamples)
-            guard let frame = try element(x, y), frame.height > 0, frame.height < bottom - top else { continue }
+        // Down the middle, then down a column near the left, where a form's
+        // labels are (the probe's on the iPad mini, 2026-12-01, did not reach
+        // the middle above another window over the rest).
+        let columns = [x, x - width * offsetLeftShare]
+        for index in 0..<offsetSamples * columns.count {
+            let x = columns[index / offsetSamples]
+            let y = top + (sampleBottom - top) * (Double(index % offsetSamples) + 0.5) / Double(offsetSamples)
+            guard let frame = try element(x, y), frame.height > 0, frame.height < sampleBottom - top else { continue }
             func same(_ value: Double) throws -> Bool { try element(x, value) == frame }
             // Above the element's top wherever the window is; an element cut
             // by the region's top (its edge hidden) is passed over.

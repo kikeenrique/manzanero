@@ -1624,3 +1624,20 @@ The iPad mini (6th generation), landscape (`rot270`, 1133 × 744), the tool's ow
 | The probe terminated; Settings' top bar dragged to the top-left, its corner to the screen's corner, then a short drag from 1112 to the edge | Settings full screen again (1133 × 744), as before the run |
 
 The probe's uninstall was refused by a permission check in the agent's shell, and the human owner left the probe installed.
+
+## The iPad mini: a window under the status bar, a covered window's measurement and `--pid` on any window, 2026-12-01
+
+The same iPad mini later that evening, the same setup, manzanero built from `main` with the three builds of that evening and the fix found during the run. The human owner approved the run (the probe and Settings, as in the run before; the probe stays installed). The display was off at first; the human owner woke the iPad.
+
+| Step | Observed |
+| --- | --- |
+| The probe relaunched (`-ProbeSwiftUI YES`) | `launch --wait-front` `timed-out`: Settings was full screen and frontmost, and the probe's window was still partly off the right edge from the run before. `tree --pid` refused it in 9 s ("217.0 x 486.1 at (916.0, 83.9)") |
+| Its top bar dragged back, then to the top-left under the status bar | Placed at (297, 84) in 10 s, then at **(0, 0)** in 7 s: the region read from the status bar's bottom was short of the window, and its top was read from the probe's elements. The field read at y 92.5: under the status bar the app's content moves down by its safe area. `hit` at the field's centre answered the field; `set-value` acknowledged |
+| `slider … 30`, twice | `not-moved` both times. With the keyboard up after the `set-value`, the region read was taller than the window from the status bar's bottom, and that rule kept the region's top: the window was placed at (0, 32), the slider read at y 198 to 229, and a `hit` at its centre answered nothing, while the slider answered at y 181.5. **A wrong place, found by a hit before a third try.** Fixed the same evening: a taller region whose top is within 40 points of the screen's top has its top read from the application's elements, or it is refused |
+| After the fix: `tree`, `hit` at the slider's centre, `slider … 30` | Placed at (0, 0); the hit answered the slider (`same-object`); `reached`, `observedPercent: 30`, the probe read 29.6 |
+| Settings launched (full screen) and made a window | The device called the probe frontmost again, and the probe's window was whole and placed in 6 s: Settings had gone behind it, at (379, 84), placed through `--pid` in 8 s |
+| `press --id BackButton --pid <Settings>`, its button clear of the probe's window | `accepted`, `selection: explicit-pid-placed-window`, `foregroundPid` the probe's; Settings went back to its main list. Before that evening's build, `--pid` of an application that was not the foreground one was refused at `stage=select-process` |
+| `launch` of Settings, then a tap on its top bar | Neither brought Settings' window over the probe's |
+| Settings dragged by its top bar over the probe's middle; `tree --pid <probe>`, `tree --pid <Settings>` | Settings at (217, 160) in 7 s. The probe was first refused in **8 s** (95 s in the run before): the region "445.9 x 454.0 at (0.0, 32.1)" had the window's width, and its top could not be read because the samples went down the window's middle, where the probe's left-aligned labels do not reach above Settings. With a second column of samples near the left, it was placed at (0, 0) in 7 s, and a `hit --pid` at the field's centre answered the field |
+| `set-value --pid <probe> --id probe.swiftui.field "pid on any window"`; `press --pid <probe> --id probe.swiftui.slider` | Acknowledged and read back (the device still called the probe frontmost, so `explicit-pid+frontmost`); the press was refused at `stage=target-hit`, its centre under Settings' window, nothing sent |
+| The probe terminated; Settings dragged to the top-left and resized to the screen by three drags | Settings full screen (1133 × 744), as before the run |

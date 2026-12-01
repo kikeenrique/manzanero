@@ -76,6 +76,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Lookups in an app in a window smaller than the screen, its frames reported on the screen from SpringBoard's card for it, and a refusal that says why when the place cannot be read; `tree` and `wait` with `--pid` placed the same way, and `slider` and `press --tap-if-hidden` refusing an unplaced window before any input ([guide](guides/direct-accessibility.md#applications-in-windows)) | iPad simulator, portrait and landscape, a window in four places and behind another; under Stage Manager too, alone and with a second window on the stage |
 | A device's window placed by hit tests that keep only the answering process, its frames moved onto the screen, so `press`, `set-value`, `slider`, gestures by element and `hit` act in an iPad's window and in a letterbox or split view pane on the iPhone Duo; a window that cannot be placed marked in `tree` and refused with its sentence before any hit test or input, on any device ([guide](guides/direct-accessibility.md#applications-in-windows)) | An iPad simulator against SpringBoard's card (portrait, moved, landscape); the iPad mini, a window at the centre with the keyboard up and beside it; the iPhone Duo, a letterbox and a split view pane; the refusals on the iPad mini when no window was placed (2026-11-29), `scroll`'s check by unit tests |
 | A device's window placed for `tree --pid`, `wait --pid` and `slider --pid` too, under Stage Manager as in Windowed Apps; a window under another app's window or partly off the screen refused with its sentence, never guessed; a window brought back to full screen by the tool's own drags ([guide](guides/direct-accessibility.md#applications-in-windows)) | The iPad mini, with the probe and Settings |
+| A window under the status bar placed from the application's own elements, with the keyboard up too; a covered window measured in seconds instead of 95 s; `--pid` acting in a placed window the device does not call frontmost, with the hit at the target still refusing a covered element ([guide](guides/direct-accessibility.md#web-content)) | The iPad mini, with the probe and Settings |
 
 ### Pictures, video and sound
 
@@ -154,17 +155,13 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name.
 
-1. **The iPad mini, for three builds of 2026-12-01 evening** ([record](verification/iphone.md#the-ipad-mini-a---pid-tree-placed-stage-manager-two-windows-and-a-window-off-the-edge-2026-12-01)), unit-tested with scripted screens and the scripted device:
-   - A window under the status bar placed from the application's own elements (`WindowPlace.readTop`).
-   - A covered window's measurement in fewer hits (299 to 159 in the model of the run's screen; it took 95 s there).
-   - `--pid` acting in a placed window that the device does not call frontmost.
-2. **Decisions of the human owner's:**
+1. **Decisions of the human owner's:**
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
-3. **Waiting on chance or setup:**
+2. **Waiting on chance or setup:**
    - The sentence in `battery`'s, `storage`'s and `diagnostics battery`'s refusal for a device the Mac holds no connection to (a `readiness` brings it up), unit-tested only: the iPad mini refused that way once (2026-11-28), and has answered every time since (eight minutes idle on 2026-11-29, several on 2026-12-01), as the iPhone 13 mini did out of `devices`' ready list on 2026-11-30. It cannot be brought about; it is read when it happens.
    - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured. The requests are written and reviewed by the human owner (`skills/manzanero/evals/trigger-queries.json`: ten the skill should catch, ten near-misses); the tuning run was made on 2026-11-30 with the skill-creator's optimizer and measured nothing: every request, in every round and for every rewrite, loaded the skill 0 times in 3, on this Mac with the MCP server configured (the sessions went straight to its tools) and again with no MCP server (they went to Bash). The description was left as it was. A useful run needs a clean machine or account: no global skills (about 100 compete here, one of which names manzanero), no global instructions, no manzanero MCP server, and the optimizer's parallel workers each seeing only their own copy.
    - `PhysicalLogCaptureTests` failed once in a full run on 2026-11-28 ("Log relay closed the socket") and passed in every run after, alone and under the strict three-thread pool; if it fails in CI, start from the failing test's name.
-4. **Waiting for something outside this repository.**
+3. **Waiting for something outside this repository.**
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).
 
 ### Hardware runs owed
