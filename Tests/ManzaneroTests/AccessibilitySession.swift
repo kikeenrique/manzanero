@@ -152,6 +152,7 @@ struct AccessibilitySessionTests {
         try session.start()
         let token = try session.foregroundProcess(display(iPad: true))
         #expect(token.pid == 77 && session.lastForegroundSelection == "frontmost")
+        #expect(session.lastFrontmostPid == 77 && session.lastFrontmostFills == false && session.lastFrontmostRootUnread == nil)
         #expect(session.close() == .stopAcknowledged)
         #expect(try requestTypes(wire) == [4, 6, 1, 2, 1, 2])
         // The checks read one level, not the whole tree.
@@ -188,8 +189,24 @@ struct AccessibilitySessionTests {
         try session.start()
         let token = try session.foregroundProcess(display(iPad: false))
         #expect(token.pid == 88 && session.lastForegroundSelection == "centre-hit-test")
+        #expect(session.lastFrontmostFills == true && session.lastFrontmostRootUnread == nil)
         #expect(session.close() == .stopAcknowledged)
         #expect(try requestTypes(wire) == [4, 6, 1, 2])
+    }
+
+    /// A frontmost root that cannot be read counts as filling the display,
+    /// and the session says why it was not read.
+    @Test func anUnreadableFrontmostRootLeavesTheCentreProcessAndSaysWhy() throws {
+        let wire = Transport([try reply(1, value: NSNumber(value: 26)), try reply(2),
+                              try callback(kind: 4, pid: 77, rootID: 5), try reply(3),
+                              try callback(kind: 6, pid: 88, rootID: 9), try reply(4),
+                              try callback(kind: 1, pid: 77, rootID: 1), try reply(5),
+                              try callback(kind: 2, attribute: 52, pid: 77, rootID: 1), try reply(6), try reply(7)])
+        let session = AccessibilitySession(transport: wire)
+        try session.start()
+        #expect(try session.foregroundProcess(display(iPad: true)).pid == 88)
+        #expect(session.lastFrontmostFills == true && session.lastFrontmostRootUnread?.isEmpty == false)
+        #expect(session.close() == .stopAcknowledged)
     }
 
     /// When the device names no frontmost application, with no result or
@@ -422,7 +439,11 @@ struct AccessibilitySessionTests {
                 if let rootFrame { attributes[NSNumber(value: 2003)] = NSValue(rect: rootFrame) }
                 result = ["UIAccessibilitySnapshotKeyElement": hosted ?? TokenFixture(pid: pid, objectID: rootID),
                     "UIAccessibilitySnapshotKeyAttributes": attributes as NSDictionary,
-                    "UIAccessibilitySnapshotKeyChildren": [], "UIAccessibilitySnapshotKeyChildrenCount": 0] as NSDictionary
+                    // A one-level read (a root frame or a hosted root given)
+                    // counts children it does not send, as the iPad mini's
+                    // did on 2026-12-01.
+                    "UIAccessibilitySnapshotKeyChildren": [],
+                    "UIAccessibilitySnapshotKeyChildrenCount": rootFrame != nil || rootPID != nil ? 3 : 0] as NSDictionary
             } else { result = ["fixture": "result"] as NSDictionary }
             coder.encode(result, forKey: "resultData")
         }

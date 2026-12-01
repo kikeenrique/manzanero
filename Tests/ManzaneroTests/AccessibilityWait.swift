@@ -221,7 +221,8 @@ struct AccessibilityWaitTests {
         #expect(run.element?["enabled"] as? Bool == true && run.element?["visible"] as? Bool == true)
         #expect((run.element?["frame"] as? [String: Any])?["width"] as? Int == 30)
         #expect(run.observation?["matchCount"] as? Int == 1)
-        #expect((json["application"] as? [String: Any])?["selection"] as? String == "centre-hit-test-per-poll")
+        // The fixture's application is frontmost and answers the centre.
+        #expect((json["application"] as? [String: Any])?["selection"] as? String == "frontmost-per-poll")
         #expect(json["displayRecheck"] as? String == "unchanged" && run.displays == 2)
         #expect((json["cleanup"] as? [String: Any])?["confirmed"] as? Bool == true)
         #expect(json["readOnly"] as? Bool == true && json["inputSent"] as? Bool == false)

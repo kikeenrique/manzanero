@@ -60,6 +60,17 @@ final class AccessibilitySession {
     /// How the latest foreground selection was made: `frontmost` or
     /// `centre-hit-test`.
     private(set) var lastForegroundSelection: String?
+    /// The latest selection's frontmost answer, reported in a tree's
+    /// `application` so a selection can be explained: the PID the device
+    /// named (nil when it named none), and, when another process answered
+    /// the centre, whether the frontmost application's root filled the
+    /// display and, when that root could not be read, why (it then counts as
+    /// filling it). On the iPad mini on 2026-12-01 every root read was
+    /// refused this way until `rootRecord` existed, which these fields found.
+    private(set) var lastFrontmostPid: Int32?
+    private(set) var lastFrontmostFills: Bool?
+    private(set) var lastFrontmostRootUnread: String?
+    private var lastRootFailure: String?
 
     init(transport: any AccessibilitySessionTransport, limits: Limits = .standard,
          now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
@@ -154,6 +165,9 @@ final class AccessibilitySession {
     func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token {
         hitDisplay = display
         lastForegroundSelection = nil
+        lastFrontmostPid = nil
+        lastFrontmostFills = nil
+        lastFrontmostRootUnread = nil
         if display.external {
             let token = try AccessibilityResponse.token(try exchange(AccessibilityRequest.frontmost(), expected: .frontmost))
             lastForegroundSelection = "frontmost"
@@ -166,6 +180,7 @@ final class AccessibilitySession {
             named = try exchange(AccessibilityRequest.frontmost(displayId: display.hitDisplayId), expected: .frontmost)
         }
         let frontmost = named == .null ? nil : try AccessibilityResponse.token(named)
+        lastFrontmostPid = frontmost?.pid
         let centre: AccessibilityRequest.Token
         switch try pointHit(x: display.center.x, y: display.center.y, container: true) {
         case .element(let token): centre = token
@@ -183,6 +198,8 @@ final class AccessibilitySession {
             // display: the centre process is then chosen, as it always was.
             let frontRoot = try top(of: frontmost.pid)
             let fills = frontRoot.map { Self.fills($0, display: display) } ?? true
+            lastFrontmostFills = fills
+            if frontRoot == nil { lastFrontmostRootUnread = lastRootFailure ?? "no root record" }
             if fills {
                 lastForegroundSelection = "centre-hit-test"
                 return centre
@@ -205,7 +222,24 @@ final class AccessibilitySession {
         let root = try application(pid: pid)
         let snapshot = try exchange(AccessibilityRequest.snapshot(root, maxDepth: Self.rootCheckDepth), expected: .snapshot(root),
                                     answerWithin: Self.snapshotAnswer)
-        return (try? AccessibilitySnapshot.normalize(snapshot, root: root, maxNodes: 1, truncating: true))?.nodes.first
+        do {
+            lastRootFailure = nil
+            return try AccessibilitySnapshot.normalize(Self.rootRecord(snapshot), root: root, maxNodes: 1, truncating: true).nodes.first
+        } catch {
+            lastRootFailure = String("\(error)".prefix(300))
+            return nil
+        }
+    }
+
+    /// A snapshot's root record alone, its children dropped. At its depth
+    /// limit the device counts a record's children but sends none (the iPad
+    /// mini, 2026-12-01: every one-level read was refused as malformed by
+    /// `normalize`), and only the root is wanted here.
+    static func rootRecord(_ snapshot: AccessibilityArchiveValue) -> AccessibilityArchiveValue {
+        guard case .dictionary(var record) = snapshot else { return snapshot }
+        record["UIAccessibilitySnapshotKeyChildren"] = .array([])
+        record["UIAccessibilitySnapshotKeyChildrenCount"] = .unsigned(0)
+        return .dictionary(record)
     }
 
     /// Whether an application's root is the display's size, either way round

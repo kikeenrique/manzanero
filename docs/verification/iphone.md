@@ -1512,3 +1512,21 @@ The iPhone 13 mini (iOS 27.2.1, build 24B156, on its cable), Xcode 27.2 (27B52),
 | `press --label "No permitir"`, `tree` | The press went to SpringBoard (`selection: frontmost`), `accepted`; the probe's tree came back with the status `denied`, as before the run |
 
 So on a phone the selection is unchanged in every case tried: the probe, a web page in its web view, Control Centre and an alert. The phone names SpringBoard as frontmost for Control Centre and for an alert, so those two did not depend on the centre-hit rule for full-screen apps; the web page did. Safari was not used, to keep to the probe.
+
+## The foreground selection on the iPad mini, 2026-12-01
+
+The iPad mini (6th generation), held in landscape (`rot270`, 1133 × 744 points), the tool's own tunnel over the network (`ownTunnelLink: network`), Xcode 27.2 (27B52), macOS 27.2.1, manzanero 0.2.0 built from `main`. The device has top privacy restrictions: the human owner approved the run beforehand (the probe only, no captures, windows made by laia-LLM's gestures, the probe's notification prompt declined); only the probe's trees and SpringBoard's root line and the prompt's buttons were printed. The probe was installed by `build-run` at the start and uninstalled at the end.
+
+| Step | Observed |
+| --- | --- |
+| `readiness`; `build-run`; `launch --wait-front`; `tree` | Awake and unlocked; the probe `in-front` and selected `frontmost`, full screen |
+| `press --id probe.permission.request`, `tree` | The prompt was up; the tree was SpringBoard's (pid 37, 116 nodes), `selection: frontmost`: the iPad, like the phone, named SpringBoard frontmost while the alert was up |
+| `press --label "Don’t Allow"` | Refused at `stage=target-hit` with error 8, `state=not-sent`. The alert's buttons read 48 × 140 at (293.5, 422.5) and (293.5, 570.5): portrait-shaped frames on the landscape screen |
+| `hit 0.2802 0.6620` (the frame's centre) and `hit 0.4347 0.5733` (that point turned a quarter into the landscape interface) | The first answered no element, with SpringBoard's container of 744 × 1133 around it; the second answered `Don’t Allow` itself. So SpringBoard gives this alert's frames in portrait coordinates on the iPad mini held in landscape, and `press` hit-tests another point. The probe's own frames are not affected |
+| `tap 0.4347 0.5733`, `tree` | The prompt closed; the probe's status read `denied` |
+| `-ProbeSwiftUI YES`, `drag 0.987 0.978 0.65 0.60 1.0`, `tree`, `launch --wait-front` | A window of 395 × 486 (root 486 × 395), marked unplaced; `frontmost`, `in-front` (the window still covered the centre) |
+| `drag 0.5 0.126 0.2207 0.126 1.0` (the window moved left of the centre), `launch --wait-front --wait-front-seconds 3`, `tree`, `wait --id probe.swiftui.field --until present` | First build: `timed-out`, "the last look found 37"; the tree was SpringBoard's (`centre-hit-test`) and the wait looked in it. The tree's new `application` fields then showed why: `frontmostPid` was the probe and `frontmostFillsDisplay` true, because the probe's root was never read: at the one-level depth the device counted the root's children but sent none, which the tree's normalizer refuses as malformed, and an unread root counts as filling the display |
+| The same after the fix (the root record read alone, `AccessibilitySession.rootRecord`) | `tree`: the probe, `selection: frontmost`, `frontmostFillsDisplay: false`; `launch --wait-front`: `in-front`; `wait`: condition met in the probe, `frontmost-per-poll`; `press --id probe.swiftui.field`: found, and refused for the unplaced window ("Make the application full screen first"), `state=not-sent` |
+| `drag 0.2207 0.126 0.5 0.126 1.0`, `launch --wait-front`, `drag 0.65 0.60 0.987 0.978 1.0`, `tree --pid` | Back in front; the window grew to a root of 486 × 763 and stayed a window. The human owner made it full screen by hand; `tree` then read 744 × 1133 with no window mark, `frontmost` |
+
+So on the iPad a window beside the centre is now the foreground application for `tree`, `wait`, the selector commands and `launch --wait-front`, which on 2026-11-29 all followed the process at the centre. A permission alert is still selected (SpringBoard is frontmost), but in landscape its buttons cannot be pressed by `press`, whose hit test takes the alert's portrait frames for interface points.

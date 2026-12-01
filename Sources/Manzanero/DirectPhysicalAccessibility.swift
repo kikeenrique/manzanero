@@ -396,7 +396,10 @@ enum DirectPhysicalAccessibility {
             let cleanup = Cleanup(session.close())
             try Task.checkCancellation()
             return try JSONEncoder().encode(Observation(platform: platform, device: device, resolvedCoreDeviceUUID: resolved,
-                application: Application(pid: selectedPID, selection: selection),
+                application: Application(pid: selectedPID, selection: selection,
+                                         frontmostPid: pid == nil ? (session as? AccessibilitySession)?.lastFrontmostPid : nil,
+                                         frontmostFillsDisplay: pid == nil ? (session as? AccessibilitySession)?.lastFrontmostFills : nil,
+                                         frontmostRootUnread: pid == nil ? (session as? AccessibilitySession)?.lastFrontmostRootUnread : nil),
                 display: reportedDisplay, displayUnavailable: displayUnavailable,
                 window: reportedDisplay.flatMap { ApplicationWindow.unnoticed(root: nodes.first, display: $0) },
                 nodes: nodes, maxNodes: maxNodes,
@@ -455,6 +458,14 @@ enum DirectPhysicalAccessibility {
     private struct Application: Encodable {
         let pid: Int32
         let selection: String
+        /// Without `--pid` on a phone or iPad: the PID the device named
+        /// frontmost (absent when it named none), and whether its root
+        /// filled the display when another process answered the centre, with
+        /// why its root could not be read when it could not (it then counts
+        /// as filling the display).
+        var frontmostPid: Int32?
+        var frontmostFillsDisplay: Bool?
+        var frontmostRootUnread: String?
     }
 
     struct Cleanup: Encodable {
