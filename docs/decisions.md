@@ -282,11 +282,13 @@ Also on 2026-11-29:
 
 | Reading where an app sits on a physical iPad and the iPhone Duo's inner display; the Duo's refusal with the bare error 8; Control Centre in landscape ("go ahead with 2, 3 and 5", and why not a simulator first) | Read-only hit tests that keep only the answering process, developed against an iPad simulator's SpringBoard card | Built and run that day: the simulator's card and the hit tests agreed; the iPad mini and the Duo placed and acted in windows, a letterbox and a split view pane; an unplaced window refused with its sentence on any device. On the simulator a landscape alert was turned as on the iPad and is now fixed there too, and Control Centre was in interface points ([guide](guides/direct-accessibility.md#applications-in-windows)) |
 | The Duo while the human owner was using it | "Stop"; then "go ahead with the duo tests" | `build-run` had launched the probe without a question; laia-LLM asks right before acting on a device that may be in hand. The split view was arranged by the human owner's hand |
+| The evening iPad mini run outside the probe | Control Centre, a second app (Settings) over the probe and Stage Manager allowed; a screenshot asked for to see a window's edge | Run that evening ([record](verification/iphone.md#the-ipad-mini-a---pid-tree-placed-stage-manager-two-windows-and-a-window-off-the-edge-2026-12-01)); the screenshot read and deleted |
+| With two windows only the application the device calls frontmost could be acted on by selector | "--pid on any window" ok | `--pid` also names an application whose window the session placed on the screen, on a device and an iPad simulator, not an Apple TV; every recheck and the hit at the target unchanged ([guide](guides/direct-accessibility.md#web-content)) |
+| The probe left installed on the iPad mini after the uninstall was refused by a permission check | "Nevermind" | Left installed |
 
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
 
 - `mirror`: whether and when.
-- The next iPad mini session (a window back to full screen by the tool, overlapping windows and Stage Manager, `launch --relaunch`), when the iPad is free.
 - The skill's trigger tuning, on a clean machine or account.

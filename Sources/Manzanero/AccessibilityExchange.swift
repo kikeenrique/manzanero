@@ -40,6 +40,10 @@ protocol AccessibilityExchange: AnyObject {
     /// tests, as it does after a foreground selection. A simulator reads
     /// its display itself (`SimulatorAccessibilitySession.readsDisplay`).
     func adoptDisplay(_ display: AccessibilityDisplay)
+    /// Whether this session places an application's window on the screen
+    /// (a device session with a touch display, an iPad simulator's), so a
+    /// `--pid` naming another application's placed window can be checked.
+    var placesWindows: Bool { get }
 }
 
 /// What a hit test answered: an element, or the device's refusal of the
@@ -66,6 +70,8 @@ extension AccessibilityExchange {
     var lastForegroundSelection: String? { nil }
 
     func adoptDisplay(_ display: AccessibilityDisplay) {}
+
+    var placesWindows: Bool { false }
 
     /// `platform` with its selection name set to how the latest foreground
     /// selection was made, for `application.selection` in a result.

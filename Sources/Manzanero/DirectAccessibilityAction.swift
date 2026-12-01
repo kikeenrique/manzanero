@@ -373,7 +373,7 @@ struct DirectAccessibilityAction {
             try session.start()
             stage = "select-process"
             let selected = try session.foregroundProcess(geometry)
-            let (process, shown) = try chooseProcess(selected: selected.pid, session: session, focusDriven: geometry.focusDriven)
+            let (process, shown, placedWindow) = try chooseProcess(selected: selected.pid, session: session, focusDriven: geometry.focusDriven)
             stage = "application"
             let root = try session.application(pid: process)
             var searchSteps: Int?
@@ -388,14 +388,16 @@ struct DirectAccessibilityAction {
             guard sameIdentity(first.token, target.token) else { throw failure("selector identity changed between snapshots", .preconditionChanged) }
             stage = "live-attributes"
             if locatesForTap {
-                var result = try locateForTap(target, matches: matches, root: root, centre: selected.pid, shown: shown, geometry: geometry,
+                var result = try locateForTap(target, matches: matches, root: root, centre: selected.pid, shown: shown,
+                                              placedWindow: placedWindow, geometry: geometry,
                                               session: session, display: display, stage: &stage)
                 try Task.checkCancellation()
                 result["cleanup"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(DirectPhysicalAccessibility.Cleanup(session.close())))
                 return try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
             }
             if locatesForGesture {
-                var result = try locateForGesture(target, matches: matches, root: root, centre: selected.pid, shown: shown, geometry: geometry,
+                var result = try locateForGesture(target, matches: matches, root: root, centre: selected.pid, shown: shown,
+                                                  placedWindow: placedWindow, geometry: geometry,
                                                   session: session, display: display, stage: &stage)
                 try Task.checkCancellation()
                 result["cleanup"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(DirectPhysicalAccessibility.Cleanup(session.close())))
@@ -412,7 +414,8 @@ struct DirectAccessibilityAction {
             let native = try session.performAction(target.token, action: action, onSubmission: { state = "submitted" })
             var result: [String: Any] = ["backend": platform.backend, "operation": operation,
                 "verified": false, "atomic": false,
-                "application": applicationJSON(root.pid, centre: selected.pid, platform: session.selectionPlatform, shown: shown),
+                "application": applicationJSON(root.pid, centre: selected.pid, platform: session.selectionPlatform, shown: shown,
+                                               placedWindow: placedWindow),
                 "selector": selector.json, "coordinateSpace": "device-logical-points",
                 "limitations": ["Sequential guards are not atomic or a complete hittability check.",
                     "Unit attribute/action replies can lack target/sequence identity; one request is outstanding.",
@@ -687,6 +690,7 @@ struct DirectAccessibilityAction {
     /// accessibility reports visible and whose centre answers it is refused,
     /// because a press takes it with its checks. Read only; nothing is sent.
     func locateForTap(_ target: AccessibilitySnapshot.Node, matches: Int, root: AccessibilityRequest.Token, centre: Int32, shown: Bool,
+                      placedWindow: Bool = false,
                       geometry: AccessibilityDisplay, session: any AccessibilityExchange,
                       display: () throws -> AccessibilityDisplay, stage: inout String) throws -> [String: Any] {
         let live = try checkedLiveState(target, matches: matches, session: session, requireVisible: false, geometry: geometry)
@@ -718,7 +722,7 @@ struct DirectAccessibilityAction {
         var accessibility: [String: Any] = ["visible": visible, "hitAtCentre": answersTarget ? "the-element" : "another-element"]
         if !answersTarget { accessibility["hitElement"] = other ?? "attributes unavailable" }
         var result: [String: Any] = ["backend": session.platform.backend, "operation": operation, "step": "locate-for-tap", "sent": false,
-            "application": applicationJSON(root.pid, centre: centre, platform: session.selectionPlatform, shown: shown),
+            "application": applicationJSON(root.pid, centre: centre, platform: session.selectionPlatform, shown: shown, placedWindow: placedWindow),
             "selector": selector.json, "target": live.json, "accessibility": accessibility,
             "point": ["x": point.x, "y": point.y], "normalized": ["x": normal(point.x, bounds.x, bounds.width), "y": normal(point.y, bounds.y, bounds.height)],
             "interface": ["width": bounds.width, "height": bounds.height, "orientation": geometry.orientation],
@@ -736,6 +740,7 @@ struct DirectAccessibilityAction {
     /// application in a window whose place was not read is refused before
     /// the hit, on every route. Read only; nothing is sent.
     func locateForGesture(_ target: AccessibilitySnapshot.Node, matches: Int, root: AccessibilityRequest.Token, centre: Int32, shown: Bool,
+                          placedWindow: Bool = false,
                           geometry: AccessibilityDisplay, session: any AccessibilityExchange,
                           display: () throws -> AccessibilityDisplay, stage: inout String) throws -> [String: Any] {
         let live = try checkedLiveState(target, matches: matches, session: session, requireVisible: true, geometry: geometry)
@@ -754,7 +759,7 @@ struct DirectAccessibilityAction {
         let bounds = geometry.bounds
         func normal(_ value: Double, _ origin: Double, _ length: Double) -> Double { min(max((value - origin) / length, 0), 1) }
         var result: [String: Any] = ["backend": session.platform.backend, "operation": operation, "step": "locate-for-gesture", "sent": false,
-            "application": applicationJSON(root.pid, centre: centre, platform: session.selectionPlatform, shown: shown),
+            "application": applicationJSON(root.pid, centre: centre, platform: session.selectionPlatform, shown: shown, placedWindow: placedWindow),
             "selector": selector.json, "target": live.json,
             "point": ["x": point.x, "y": point.y], "normalized": ["x": normal(point.x, bounds.x, bounds.width), "y": normal(point.y, bounds.y, bounds.height)],
             "frame": ["x": live.frame.x + offset.dx, "y": live.frame.y + offset.dy, "width": live.frame.width, "height": live.frame.height],
@@ -786,28 +791,46 @@ struct DirectAccessibilityAction {
     /// remote element reported itself hidden while the page was on screen,
     /// so visibility is not required, only a frame). The hit test at the
     /// target's centre must still answer the target, in that process.
-    func chooseProcess(selected: Int32, session: any AccessibilityExchange, focusDriven: Bool = false) throws -> (pid: Int32, shown: Bool) {
-        guard let pid, pid != selected else { return (selected, false) }
-        if pid == overlayProcess { return (pid, false) }
+    ///
+    /// Since the human owner's word of 2026-12-01 ("--pid on any window"),
+    /// `--pid` may also name an application whose window the session placed
+    /// on the screen (an iPad's window, device or simulator): with two
+    /// windows the device names one application frontmost, and it does not
+    /// follow the window on top (the iPad mini, 2026-12-01), so the other
+    /// window could not be acted on. Not on a focus-driven display. The
+    /// window must be placed, not merely listed, and the hit test at the
+    /// target's centre must still answer the target, so a window under
+    /// another is refused at its hit.
+    func chooseProcess(selected: Int32, session: any AccessibilityExchange, focusDriven: Bool = false) throws
+        -> (pid: Int32, shown: Bool, placedWindow: Bool) {
+        guard let pid, pid != selected else { return (selected, false, false) }
+        if pid == overlayProcess { return (pid, false, false) }
         let platform = session.platform
         let page = try session.application(pid: selected)
         let nodes = try AccessibilitySnapshot.normalize(session.snapshot(page), root: page)
-        if let host = nodes.first, host.externalProcessReference == true, host.processIdentifier == pid { return (pid, false) }
+        if let host = nodes.first, host.externalProcessReference == true, host.processIdentifier == pid { return (pid, false, false) }
         let acceptsShown = platform.acceptsShownProcess && !focusDriven
         if acceptsShown, nodes.contains(where: {
             $0.externalProcessReference == true && $0.processIdentifier == pid && ($0.frame.map { $0.width > 0 && $0.height > 0 } ?? false)
-        }) { return (pid, true) }
+        }) { return (pid, true, false) }
+        if !focusDriven, session.placesWindows {
+            let application = try session.application(pid: pid)
+            _ = try session.snapshot(application)
+            if case .placed? = session.window(pid: pid) { return (pid, false, true) }
+        }
         let shown = acceptsShown ? ", and no remote element of it shows that process" : ""
-        throw failure("requested PID differs from \(platform.selectionSubject) process and does not host it\(shown)", .targetUnresolved)
+        throw failure("requested PID differs from \(platform.selectionSubject) process and does not host it\(shown), and is not an application whose window is placed on the screen", .targetUnresolved)
     }
 
     /// `application` in a receipt: the process acted on and how it was chosen.
-    func applicationJSON(_ process: Int32, centre: Int32, platform: AccessibilityPlatform, shown: Bool = false) -> [String: Any] {
+    func applicationJSON(_ process: Int32, centre: Int32, platform: AccessibilityPlatform, shown: Bool = false,
+                         placedWindow: Bool = false) -> [String: Any] {
         guard process != centre else {
             return ["pid": process, "selection": pid == nil ? platform.selection : "explicit-pid+\(platform.selection)"]
         }
         if process == overlayProcess { return ["pid": process, "selection": "overlay-process", "frontmostPid": centre] }
         if shown { return ["pid": process, "selection": "explicit-pid-shown-by-\(platform.selection)", "hostPid": centre] }
+        if placedWindow { return ["pid": process, "selection": "explicit-pid-placed-window", "foregroundPid": centre] }
         return ["pid": process, "selection": "explicit-pid-hosting-\(platform.selection)", "hostedPid": centre]
     }
 
