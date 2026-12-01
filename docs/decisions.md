@@ -281,12 +281,13 @@ Also on 2026-11-29:
 | The run of that rule on the iPhone 13 mini, then on the iPad mini | "Go ahead"; for the iPad: windows made by laia-LLM's gestures, the probe's notification prompt raised and declined | Both run that day ([iPhone](verification/iphone.md#the-foreground-selection-on-the-iphone-13-mini-2026-12-01), [iPad](verification/iphone.md#the-foreground-selection-on-the-ipad-mini-2026-12-01)). On the iPad the declining press was refused (the alert's frames are portrait-shaped in landscape); after a `hit` at the turned point, at the human owner's choice, a `tap` there declined it. The last step back to full screen was made by the human owner's hand |
 | The rest of the iPad mini session | "Go ahead"; `clipboard --set` may overwrite the iPad's clipboard; an open-ended recording with the probe in front, deleted unseen; Control Centre may be opened and its frames read | Run that day ([record](verification/iphone.md#the-ipad-mini-session-the-landscape-alert-the-new-commands-and-a-window-2026-12-01)): the landscape alert fixed and pressed by label; the new commands; the window refusals and `hit`'s window report, fixed for the no-element answer; Control Centre did not open. A drag after a failed relaunch landed on the Home Screen; the human owner checked that nothing moved, and made the probe full screen by hand again |
 
+| Reading where an app sits on a physical iPad and the iPhone Duo's inner display; the Duo's refusal with the bare error 8; Control Centre in landscape ("go ahead with 2, 3 and 5", and why not a simulator first) | Read-only hit tests that keep only the answering process, developed against an iPad simulator's SpringBoard card | Built and run that day: the simulator's card and the hit tests agreed; the iPad mini and the Duo placed and acted in windows, a letterbox and a split view pane; an unplaced window refused with its sentence on any device. On the simulator a landscape alert was turned as on the iPad and is now fixed there too, and Control Centre was in interface points ([guide](guides/direct-accessibility.md#applications-in-windows)) |
+| The Duo while the human owner was using it | "Stop"; then "go ahead with the duo tests" | `build-run` had launched the probe without a question; laia-LLM asks right before acting on a device that may be in hand. The split view was arranged by the human owner's hand |
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
 
 - The release of the commits since v0.2.0, which are local (laia-LLM suggests v0.3.0).
-- The iPad mini session for the new commands, the gestures and `hit` on a windowed app, and the lockdown reads' refusal sentence; it needs the iPad unlocked.
-- Whether a physical iPad's window is to be placed rather than refused.
 - `mirror`: whether and when.
 - The skill's trigger tuning, on a clean machine or account.

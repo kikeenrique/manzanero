@@ -1569,3 +1569,31 @@ The iPad mini (6th generation), held in landscape (`rot270`, 1133 × 744 points)
 
 **The lockdown refusal.** `battery` sent after several minutes with no command to the iPad, without a `readiness`, answered (`status: read`): the connection had not lapsed, and the refusal's sentence was again not seen.
 
+## The iPad mini and the iPhone Duo: windows placed by hit tests, 2026-12-01
+
+Later the same day, with the window placement by hit tests ([applications in windows](../guides/direct-accessibility.md#applications-in-windows)), Xcode 27.2 (27B52), macOS 27.2.1, manzanero 0.2.0 built from `main` during the run; both devices on the tool's own tunnel over the network. Both are under privacy rules: the human owner approved each session beforehand, the probe only; the hit tests kept only which process answered; of other processes only the selection fields were printed. The probe was installed by `build-run` and uninstalled at the end on each device.
+
+**The iPad mini** (6th generation), landscape (`rot270`, 1133 × 744), the SwiftUI form.
+
+| Step | Observed |
+| --- | --- |
+| The corner drag (`drag 0.987 0.978 0.65 0.60 1.0`), `tree` | `applicationWindows`: `placed: true`, `placedBy: hit-tests`, (369, 84, 395, 486), where the probe's own touch readout had put the same window on 2026-11-28; the root and every frame on the screen |
+| `set-value --id probe.swiftui.field "placed window"` | `acknowledged`; the form read the value, one change |
+| `slider --id probe.swiftui.slider 60` | Refused, nothing sent: the place was not taken in this command ("a region of 1133.0 x 660.0"). The `set-value` had focused the field, and the docked keyboard (the probe's own process) answers across the screen below the window. Fixed by reading the region's top first and its sides high in it; then refused again at 323.1 points wide: a row 48 points under the top crossed the window's controls, which another process answers there. Fixed by reading the sides on the first of several rows whose width is a window's |
+| `slider` again, the keyboard still up | `reached`, `observedPercent: 62`; the probe read 61.6 |
+| The top bar dragged left from its measured place (`drag 0.5 0.133 0.2207 0.133 1.0`), `tree` | First refused: the first point of the probe was the keyboard's ("1133.0 x 428.0"). Fixed by passing over a region that matches nothing for the next point of the application; then placed at (53, 84), beside the centre; `launch --wait-front` `in-front` |
+| `set-value --id probe.swiftui.field "beside centre"` | `acknowledged`; the form read it |
+| The top bar dragged from its measured place to the top-left (`drag 0.2211 0.133 0.1743 0.03 1.0`) | The window moved to (0, 32), as measured |
+| The corner drag from the measured corner (`drag 0.3469 0.6935 0.995 0.995 1.2`) | Not a resize: the point (393, 516) was on the docked keyboard, which laia-LLM had not dismissed, and SpringBoard came to the front; a `launch --wait-front` timed out. The human owner brought the probe back full screen by hand and found nothing else changed. A drag at a window's lower part needs the keyboard dismissed, or its frame read, first |
+| `launch --relaunch -- -ProbeSystemEdges YES` | Printed no status, and SpringBoard was frontmost after it, as on the earlier session; a plain `launch` afterwards brought the probe up `in-front`. Not investigated |
+| A flick for Control Centre (`swipe 0.95 0.003 0.95 0.35 0.15`), `hit 0.85 0.3` | The hit answered the probe: Control Centre was not open, as with the earlier swipes; whether its frames are turned on the device stays unknown (on the simulator they are not) |
+
+**The iPhone Duo**, unfolded by the human owner. The first attempt was stopped by the human owner, who was using the phone: `build-run` had installed and launched the probe without a question just before; nothing else was sent.
+
+| Step | Observed |
+| --- | --- |
+| The upright probe (`launch --relaunch -- -ProbeAllowRotation NO`), the phone turned by the human owner, `tree` | Letterboxed: `placed: true`, `placedBy: hit-tests`, (241, 0, 469, 669), measured where the letterbox offset used to assume it |
+| `press --id probe.touch.reset`, `double-tap --id probe.touch.last-gesture` | `accepted`; `dispatched`; the probe: two gestures, the last from (0.4996, 0.3348) of its view, the element's centre |
+| The probe in split view, arranged by the human owner, `tree` | First: refused with "frame budget exceeded" at `stage=snapshot`: the measurement's hit tests ran past the session's 256 frames inside one snapshot. Fixed by an allowance per measuring hit. Then refused at "467.0 x 666.9 at (1.1, 1.0)", a point in on each side of the 469 × 669 pane. Fixed by a tolerance of 3 points and centring the window on what was read: placed at (0, 0, 469, 669); `frontmostFillsDisplay: false`, `selection: frontmost` |
+| The Duo locked with its display off meanwhile: a `press` refused at `stage=display`, nothing sent; the human owner unlocked it, the probe still in split view (relaunched, a new pid), `tree`, `press --id probe.touch.reset`, `double-tap --id probe.touch.last-gesture` | (0, 0, 469, 669); `accepted`; `dispatched`; the probe: two gestures, the last from (0.5004, 0.3348), the element's centre. Before the placement this press was refused with the bare error 8 |
+
