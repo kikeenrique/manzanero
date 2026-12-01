@@ -1355,3 +1355,22 @@ The MCP server reconnected after the `hit` change ("Answer hit where no accessib
 **A system alert in landscape.** With the simulator in landscape, the probe's notification prompt raised: its "Don’t Allow" read 48 × 140 at (283.5, 435), portrait-shaped, as on the iPad mini, and `press --label "Don’t Allow"` was refused at its hit test with error 8, nothing sent. After `TurnedWindows` was applied to the simulator's session as to a device's, the button read 140 × 48 at (435, 424.5) and the press was `accepted`; the probe read `denied`.
 
 **Control Centre in landscape**, the probe launched with `-ProbeSystemEdges YES`. `swipe 0.97 0.0 0.97 0.4 0.5` left it closed (the swipe began above the probe's window). `swipe 0.95 0.003 0.95 0.5 0.8` and a flick `swipe 0.95 0.003 0.95 0.35 0.15` each opened it: the screen dimmed and its top row (add, power, carrier, battery) was drawn. A plain `tree` was refused at `selection-recheck` while it was open; `tree --pid` of SpringBoard read `SBControlCenterWindow`, visible, 1158 × 756, the interface's shape, with `cc-root-folder-view` at (764, 0, 394, 756): Control Centre is in interface points there, unlike the alert's `SBAlertItemWindow`. SpringBoard's other windows were the interface's shape too, except `UIRootSceneWindow` and `_UISystemGestureWindow`, 1512 × 2316, the panel in pixels, which `TurnedWindows` leaves alone. `button home` closed it.
+
+## v0.3.0 through the skill's simulator flow, reported by another session, 2026-12-01
+
+Reported by a laia-LLM session working on the laia-skills repository, which ran its simulator flow against v0.3.0 and the probe built from the `v0.3.0` tag on an iPhone 18 Pro simulator, iOS 27.2, Xcode 27. This session did not watch the run; the results are as that session reported them. The probe was uninstalled afterwards.
+
+**A value wait on a readout marked not visible.** In the Controls screen (`-ProbeControls YES`), after a press on `probe.controls.switchRow`, `wait --id probe.controls.switchState --until value --value on --timeout 5` timed out with reason `not-visible`, while the readout read "Switch: on" with value `on`: the compact tree listed that row `visible: false` although it was on the screen in the table. `--until present` matched at once. The skill recommended `--until value` without saying it needs a visible match; since this run the skill says so, and a value wait's not-visible timeout says whether the value already matches.
+
+**A swipe from a slider.** `swipe --id probe.swiftui.slider --toward left --travel 0.2` was dispatched and did not move the slider, whose thumb sat at 72%: a swipe by element starts at the element's centre and grabs nothing off it. The skill now says to move a slider with `slider`.
+
+**What behaved as documented:**
+
+- `launch --relaunch --wait-front` with launch arguments ended `in-front`; `MANZANERO_SIMULATOR` worked in place of `--simulator`.
+- `tree --compact` was 12 KB against 52 KB for the full tree of the Controls screen (80 nodes).
+- `press` flipped the SwiftUI `Toggle` (value 0 to 1). `press --id probe.controls.switch` was refused (not visible; the hit test at its centre answered another element); `hit 0.83 0.164` named `probe.controls.switchRow` with `treeMatch: same-element`, and a press on the row turned the switch on.
+- With `-ProbeSwiftUI YES -ProbeSameLabel YES`, `press --label Save` was refused listing both matches, and with `--trait button` it pressed the button ("Saves: 1"); `long-press --label Save --trait staticText 0.8` was dispatched.
+- `slider --id probe.swiftui.slider 70` was `reached` at `observedPercent` 72. `fill --id probe.swiftui.field "Año café"` was `filled`, the bound value matching.
+- `fill --id probe.controls.secure --text-file <file>` (15 characters and a trailing newline) gave `status: filled`, `readBack: masked`, `maskedLengthMatches: true`; the probe counted 15 characters and the text did not appear in the output. A `batch` with a `fill --text-file` step completed with the bound value matching.
+- `double-tap --id probe.swiftui.field` and `multi-tap --id probe.swiftui.level --contacts 2` were dispatched.
+- `record <file>.mp4` with no duration, stopped with SIGINT after 34 s, gave `status: recorded`, `stopCause: interrupted`, and the movie was kept.
