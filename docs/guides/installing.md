@@ -72,7 +72,7 @@ Lasting limits worth knowing before reading a failure:
 - A simulator refuses `wake` and `paste`.
 - A physical Apple Watch dims within seconds and its link drops between commands: open an app on it, set a long Wake Duration, and send the launch and the steps after it in one `batch` ([Apple Watch](apple-watch.md#digital-crown-and-side-button-apple-watch)).
 - A password given as an argument shows in the process list and in an agent's transcript: give `type`, `set-value` and `fill` the text with `--text-file <path>` or `--text-file -` instead ([typing](physical-typing.md#passwords-and-other-secret-text)).
-- On a physical iPad an app in a window smaller than the screen is refused by the commands that act at an element's frame: make it full screen first ([applications in windows](direct-accessibility.md#applications-in-windows)).
+- On a physical iPad, and on the iPhone Duo's inner display, an app in a window, a letterbox or a split view pane is placed by read-only hit tests and acted on; when its place cannot be measured (another window over it, for instance), the commands that act at an element's frame refuse it and say so: make it full screen then ([applications in windows](direct-accessibility.md#applications-in-windows)).
 - `web pages` and `web read` take a booted simulator only, and `web read` reads fixed facts of a page (title, address, ready state, visible text); no script of the caller's is evaluated ([web pages](web-pages.md)).
 
 What is open now, and what has run where, is in the [status page](../status.md); the evidence is in [verification](../verification/readme.md).

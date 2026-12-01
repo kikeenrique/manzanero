@@ -73,7 +73,7 @@ A `gesture` is computed before it is sent. When a later touch depends on what th
 manzanero batch --device <UDID> '[["hold","0.3","0.6"],["swipe","0.9","0.0","0.9","0.15","0.25"],["wait","--id","wifi-button","--until","visible","--timeout","60"],["press","--id","wifi-button"],["release"]]'
 ```
 
-With Control Centre open, SpringBoard is the display-centre process, so `tree`, `wait` and `press` act in it with no `--pid`. Its controls carry identifiers that do not depend on the language (`wifi-button`, `airplane-button`, `flashlight`, `cc-volume-slider`, `orientation-lock`); values do (`Activado`, `Brillante`, `No`). Each read of it takes 8 to 20 s on the iPhone 13 mini, which is why a snapshot's answer may take 40 s and a session 120 s. A swipe to 0.15 of the height opens its first page; a longer one moves on to the second.
+With Control Centre open on a phone, SpringBoard is both the frontmost application and the display-centre process ([foreground selection](direct-accessibility.md#foreground-selection-on-a-device)), so `tree`, `wait` and `press` act in it with no `--pid`. Its controls carry identifiers that do not depend on the language (`wifi-button`, `airplane-button`, `flashlight`, `cc-volume-slider`, `orientation-lock`); values do (`Activado`, `Brillante`, `No`). Each read of it takes 8 to 20 s on the iPhone 13 mini, which is why a snapshot's answer may take 40 s and a session 120 s. A swipe to 0.15 of the height opens its first page; a longer one moves on to the second.
 
 How it runs:
 

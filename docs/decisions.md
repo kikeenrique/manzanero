@@ -290,4 +290,5 @@ Which hardware comes next and when to release are the human owner's to name, as 
 
 - The release of the commits since v0.2.0, which are local (laia-LLM suggests v0.3.0).
 - `mirror`: whether and when.
+- The next iPad mini session (a window back to full screen by the tool, overlapping windows and Stage Manager, `launch --relaunch`), when the iPad is free.
 - The skill's trigger tuning, on a clean machine or account.

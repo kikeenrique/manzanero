@@ -15,9 +15,9 @@ After attempting `clientNeedsAccessibility: true`, requests are keyed archives p
 | Application root | Type 1, positive PID | Get the application's translation token |
 | Descendant snapshot | Type 2, attribute 52 | Read native snapshot data |
 | Settable query | Type 3, attribute 53 | Whether an element's value can be set (`set-value`) |
-| Frontmost application | Type 4 | Foreground selection on a simulator only |
+| Frontmost application | Type 4 | Foreground selection: a simulator's, an Apple TV's, and since 2026-12-01 a phone's and an iPad's, beside the centre hit ([foreground selection](../guides/direct-accessibility.md#foreground-selection-on-a-device)). An answer with no result or a refusal names no application |
 | Live attributes | Type 5, IDs 21/25/27/32, plus 28 for `wait --until focused` | Frame, identifier, enabled, visible and focused state |
-| Point selection | Type 6 | Select a native identity/process at a logical point; client type 2 (container) for the display-centre process hit, 0 for element hits. With client type 0 the device answers error 8 at a point where no element is; `hit` reads that as no element and asks once more with client type 2 for the enclosing container ([`hit`](../guides/direct-accessibility.md#what-a-tap-would-reach-hit)) |
+| Point selection | Type 6 | Select a native identity/process at a logical point; client type 2 (container) for the display-centre process hit and for the hit tests that measure a window's place (`WindowPlace`), 0 for element hits. With client type 0 the device answers error 8 at a point where no element is; `hit` reads that as no element and asks once more with client type 2 for the enclosing container ([`hit`](../guides/direct-accessibility.md#what-a-tap-would-reach-hit)) |
 | Press | Type 7, action 5 | One native press |
 | Scroll-to-visible | Type 7, action 11 | One native scroll request |
 | Set value | Type 8, attribute 53, parameter `value` | Replace an element's whole value |
