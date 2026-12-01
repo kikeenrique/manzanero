@@ -255,13 +255,26 @@ final class AccessibilitySession {
     /// The snapshot depth of the selection's root checks.
     static let rootCheckDepth = 1
 
+    /// A window in the display's native portrait points under a turned
+    /// interface (a system alert on the iPad mini in landscape) comes back
+    /// in interface points (`TurnedWindows`), once a foreground selection
+    /// has read the display; a `--pid` tree reads none and is unchanged.
     func snapshot(_ token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
-        try exchange(AccessibilityRequest.snapshot(token), expected: .snapshot(token), answerWithin: Self.snapshotAnswer)
+        let snapshot = try exchange(AccessibilityRequest.snapshot(token), expected: .snapshot(token), answerWithin: Self.snapshotAnswer)
+        guard let hitDisplay else { return snapshot }
+        return TurnedWindows.turning(snapshot, display: hitDisplay, moved: &turnedElements)
     }
 
+    /// An element moved by `TurnedWindows` has its live frame moved the
+    /// same way, so the guards' comparison with its snapshot frame holds.
     func attributes(_ attributes: [Int], of token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
-        try exchange(AccessibilityRequest.attributes(attributes, of: token), expected: .attributes(token))
+        let result = try exchange(AccessibilityRequest.attributes(attributes, of: token), expected: .attributes(token))
+        guard let hitDisplay, turnedElements[token.pid]?.contains(token.objectID) == true else { return result }
+        return TurnedWindows.turningLiveFrame(result, display: hitDisplay)
     }
+
+    /// Elements whose frames `TurnedWindows` moved, by process.
+    private var turnedElements: [Int32: Set<UInt64>] = [:]
 
     func performAction(_ token: AccessibilityRequest.Token, action: AccessibilityRequest.Action, onSubmission: () -> Void) throws -> Bool {
         let result = try exchange(AccessibilityRequest.action(token, action: action), expected: .action, onSubmission: onSubmission)

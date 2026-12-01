@@ -54,6 +54,32 @@ struct AccessibilityDisplay: Equatable, Encodable {
         return (point.0 * nativeSize.width, point.1 * nativeSize.height)
     }
 
+    /// The inverse of `native`: a point in the display's native portrait
+    /// points as an interface point. Unchanged when the interface is not
+    /// turned. On the iPad mini held in landscape (`rot270`) a system
+    /// alert's frame centre (317.5, 492.5) is the interface point
+    /// (492.5, 426.5), which `hit` answered with the alert's button.
+    func interface(fromNative x: Double, _ y: Double) -> (x: Double, y: Double) {
+        guard rotation != 0, let nativeSize else { return (x, y) }
+        let p0 = x / nativeSize.width, p1 = y / nativeSize.height
+        let normalized: (Double, Double)
+        switch rotation {
+        case 90: normalized = (1 - p1, p0)
+        case 180: normalized = (1 - p0, 1 - p1)
+        case 270: normalized = (p1, 1 - p0)
+        default: normalized = (p0, p1)
+        }
+        return (bounds.x + normalized.0 * bounds.width, bounds.y + normalized.1 * bounds.height)
+    }
+
+    /// The display's native portrait size when the interface is turned a
+    /// quarter, the shape a window reports whose frames are in native
+    /// portrait points (`TurnedWindows`); nil otherwise. Not printed.
+    var quarterTurnedNativeSize: (width: Double, height: Double)? {
+        guard rotation == 90 || rotation == 270, let nativeSize else { return nil }
+        return nativeSize
+    }
+
     static func == (left: Self, right: Self) -> Bool {
         left.bounds == right.bounds && left.displayId == right.displayId && left.pointScale == right.pointScale
             && left.orientation == right.orientation && left.external == right.external && left.focusDriven == right.focusDriven
