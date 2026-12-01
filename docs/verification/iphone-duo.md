@@ -202,3 +202,19 @@ Folding took longer here than the 11 reads recorded above, once longer than the 
 So four- and five-path `multi-drag` reach the inner display. New and open: for an app letterboxed on the inner display, selector actions fail at the hit test and normalized touch coordinates are the display's, not the app window's.
 
 **2026-11-18**, `manzanero-research-duo-fold` just booted, with one other simulator running on the Mac (an iPhone 18 Pro that is not this project's): five rounds of `fold` then `unfold`. The first `fold`, seconds after boot, was not observed (`displayObserved: false` after all 40 reads); the other four were, after 12 to 16 reads, and all five unfolds after 1 to 10 reads.
+
+## The foreground selection on the physical iPhone Duo's inner display, 2026-12-01
+
+The physical iPhone Duo, unfolded by the human owner, on the local network, the tool's own tunnel; Xcode 27.2 (27B52), macOS 27.2.1, manzanero 0.2.0 built from `main` with the one foreground selection for phones and iPads ([guide](../guides/direct-accessibility.md#foreground-selection-on-a-device)); the phone's iOS version was not read on this run. Under the Duo's privacy rule the run kept to the probe, installed by `build-run` and uninstalled at the end; the off-centre case was arranged by the human owner's hand, and of the tree then only the `application` fields and the probe's own root were printed.
+
+| Step | Observed |
+| --- | --- |
+| `readiness` | Display off, passcode required; the human owner unlocked and unfolded the phone |
+| The probe's default screen (it turns with the device), `launch --wait-front`, `tree` | The inner display 951 × 669 (`rot90`, display 2); the probe filling it; `selection: frontmost`, `in-front` |
+| `launch --relaunch -- -ProbeAllowRotation NO`, `tree`, `press --id probe.touch.reset` | The inner display turned to portrait (669 × 951, `rot0`) with the probe filling it, as recorded before; `frontmost`; the press `accepted` |
+| The phone turned a quarter by the human owner, `tree`, `launch --wait-front` | The probe letterboxed: root 469 × 669 on the 951 × 669 display, at the centre; `frontmost`, `in-front` |
+| `press --id probe.touch.reset`, `double-tap --id probe.touch.last-gesture` | `accepted`; `dispatched` with `letterboxOffset` dx 241; the probe read two gestures, the last from (0.4996, 0.3348) of its own view, the element's centre |
+| The probe put beside the centre by the human owner, `tree` (the `application` fields only), `launch --wait-front` | `frontmostPid` the probe, `frontmostFillsDisplay: false`, `selection: frontmost`: another process answered the centre and the probe, which did not fill the display, was chosen; `in-front`. `tree --pid` read the probe's root 469 × 669 (reported 669 × 469 at the root) |
+| `press --id probe.touch.reset` there | Refused at `stage=target-hit` with the device's error 8, `state=not-sent`: the letterbox offset assumes a probe centred on the display, so the hit test asked about another point. Safe, but the refusal does not say why |
+
+So on the Duo's inner display the selection follows the frontmost probe wherever it is, as it does on the iPad. Acting on an element of an app off the centre is refused at the hit test, as it is in an iPad's window, because the device route does not read where the app is; the refusal there is the bare error 8, where an iPad's window gets a sentence.
