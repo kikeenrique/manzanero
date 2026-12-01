@@ -474,6 +474,13 @@ struct AccessibilityWait {
         }
         guard visible else {
             observation.reason = "not-visible"; observation.detail = "The element is present but not visible."
+            // A readout accessibility marks not visible although it is on
+            // the screen (a table row's, on a simulator, 2026-12-01) times a
+            // value wait out with its value already right: say so.
+            if case .value(let expected) = condition {
+                observation.detail += node.value == .string(expected)
+                    ? " Its value already matches the expected text." : " Its value does not match the expected text either."
+            }
             return observation
         }
         if case .value(let expected) = condition, node.value != .string(expected) {

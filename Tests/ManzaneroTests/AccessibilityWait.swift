@@ -488,6 +488,21 @@ struct AccessibilityWaitTests {
         #expect(run.observation?["reason"] as? String == reason)
     }
 
+    // A readout marked not visible with its value already right (a table
+    // row's on a simulator, 2026-12-01): the timeout says the value matches
+    // and points at --until present.
+    @Test(arguments: [("Done", "Its value already matches the expected text."), ("Loading", "Its value does not match the expected text either.")])
+    func valueWaitOnAHiddenElementSaysWhetherTheValueMatches(_ shown: String, _ sentence: String) async throws {
+        let run = try await run(["fixture.target", "--until", "value", "--value", "Done", "--timeout", "0.5"]) { _ in
+            Screen(elements: [Element(value: shown, visible: false)])
+        }
+        let json = try #require(run.json)
+        #expect(json["status"] as? String == "timed-out" && run.observation?["reason"] as? String == "not-visible")
+        #expect((run.observation?["detail"] as? String)?.hasSuffix(sentence) == true)
+        let detail = try #require(json["timeoutDetail"] as? String)
+        #expect(detail.contains(sentence) && detail.contains("--until present waits for the element"))
+    }
+
     // MARK: - Failures, display and cancellation
 
     @Test func explicitPIDExitEndsAsASessionFailureWithCleanup() async throws {
