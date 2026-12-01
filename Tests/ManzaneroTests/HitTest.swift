@@ -193,6 +193,24 @@ struct HitTestTests {
         let unnamed = try Self.run(none)
         #expect(unnamed["container"] is NSNull && unnamed["answeredByApplicationProcess"] is NSNull)
         #expect((unnamed["note"] as? String)?.contains("refused too") == true)
+        #expect(result["applicationWindow"] == nil)
+    }
+
+    /// No element at a point of a physical iPad's windowed application: the
+    /// answer says the window's place was not read, as an element's does
+    /// (the iPad mini's probe window, 2026-12-01).
+    @Test func noElementInAWindowSaysTheWindowWasNotPlaced() throws {
+        let windowed = Session()
+        windowed.refusal = 8
+        windowed.window = (486, 395)
+        let result = try Self.run(windowed, ["0.5", "0.5"], display: {
+            var display = try AccessibilityDisplay(AccessibilityDisplayTests.data(orientation: "rot90"))
+            display.windowedApps = true
+            return display
+        })
+        #expect(result["element"] is NSNull && windowed.actions == 0)
+        let window = try #require(result["applicationWindow"] as? [String: Any])
+        #expect(window["placed"] as? Bool == false && window["reason"] as? String == ApplicationWindow.deviceReason)
     }
 
     @Test func anotherRefusalOfTheHitStillFailsWithNothingSent() throws {

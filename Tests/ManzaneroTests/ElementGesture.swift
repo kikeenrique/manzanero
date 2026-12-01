@@ -86,6 +86,9 @@ struct ElementGestureTests {
             let failure = Self.usage(arguments + ["--simulator", Self.simulator])
             #expect(failure?.code == .usage, "\(arguments)")
         }
+        // A missing duration is said as such, not as "not both".
+        #expect(Self.usage(["long-press", "--id", "a", "--simulator", Self.simulator])?.description
+                == "long-press by element needs its hold duration: long-press (--id|--label|--with-value|--handle) <selector> <seconds>, 0.1...10. No input sent.")
         #expect(Self.usage(["double-tap", "--id", "a", "0.5", "0.5", "--simulator", Self.simulator])?.description
                 == "double-tap takes coordinates or an element selector, not both; by element: double-tap (--id|--label|--with-value|--handle) <selector>. No input sent.")
         #expect(Self.usage(["long-press", "--simulator", Self.simulator])?.description

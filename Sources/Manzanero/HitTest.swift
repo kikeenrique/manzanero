@@ -185,6 +185,13 @@ struct HitTest: Sendable, Equatable {
             }
             container = fields
         }
+        // Whether the application is in a window, as the element path says
+        // it: an unplaced window's point of the screen is not a point of its
+        // frames (the iPad mini on 2026-12-01 answered no element at the
+        // centre of a windowed probe, and this answer said nothing of it).
+        stage = "snapshot"
+        let rootNode = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, maxNodes: 1, truncating: true).nodes.first
+        let window = session.window(pid: root.pid) ?? ApplicationWindow.unnoticed(root: rootNode, display: geometry)
         try recheck(session: session, display: display, geometry: geometry, foreground: foreground, selected: selected, root: root, stage: &stage)
         let bounds = geometry.bounds
         var result: [String: Any] = ["backend": platform.backend, "operation": Self.operation, "readOnly": true, "sent": false,
@@ -198,6 +205,12 @@ struct HitTest: Sendable, Equatable {
             "inApplicationTree": false, "treeMatch": "none",
             "answeredByApplicationProcess": containerPid.map { $0 == selected } as Any? ?? NSNull(),
             "note": Self.noElementNote(containerPid: containerPid, selected: selected)]
+        switch window {
+        case .unplaced(let reason)?: result["applicationWindow"] = ["placed": false, "reason": reason]
+        case .placed(let frame)?:
+            result["applicationWindow"] = ["placed": true, "frame": ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height]]
+        case nil: break
+        }
         result["cleanup"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(DirectPhysicalAccessibility.Cleanup(session.close())))
         return try ReceiptSeconds.data(result)
     }

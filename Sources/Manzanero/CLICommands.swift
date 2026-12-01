@@ -46,6 +46,11 @@ extension ManzaneroCLI {
         func request(_ target: Target) throws -> CommandRequest {
             let operands = [x, y, seconds].compactMap { $0 }
             if selector.given {
+                // A missing duration is said as such: "not both" misled when
+                // only the seconds were left out (the iPad mini, 2026-12-01).
+                guard !operands.isEmpty else {
+                    throw CommandFailure.usage("long-press by element needs its hold duration: long-press (--id|--label|--with-value|--handle) <selector> <seconds>, 0.1...10. No input sent.")
+                }
                 guard operands.count == 1 else { throw CommandFailure.usage(elementUsage("long-press", "<seconds>")) }
                 return .elementGesture(try ElementGestureCommand(target, selector: selector, gesture: .longPress(seconds: operands[0])))
             }
