@@ -307,7 +307,7 @@ struct AccessibilityWait {
                 "selector": selector.json, "condition": conditionJSON,
                 "timeoutSeconds": ReceiptSeconds.milliseconds(timeoutMilliseconds), "intervalSeconds": ReceiptSeconds.milliseconds(intervalMilliseconds),
                 "elapsedSeconds": ReceiptSeconds.value(elapsed), "polls": polls,
-                "application": ["pid": Int(last.pid), "selection": pid == nil ? "\(platform.selection)-per-poll" : "explicit-pid"],
+                "application": ["pid": Int(last.pid), "selection": pid == nil ? "\(session.selectionPlatform.selection)-per-poll" : "explicit-pid"],
                 "processesObserved": history.observed.map(Int.init), "processChanges": history.changes,
                 "observation": last.json, "atomic": false, "coordinateSpace": "device-logical-points",
                 "cleanup": try JSONSerialization.jsonObject(with: JSONEncoder().encode(cleanup)),
