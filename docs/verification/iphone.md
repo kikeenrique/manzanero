@@ -1530,3 +1530,42 @@ The iPad mini (6th generation), held in landscape (`rot270`, 1133 × 744 points)
 | `drag 0.2207 0.126 0.5 0.126 1.0`, `launch --wait-front`, `drag 0.65 0.60 0.987 0.978 1.0`, `tree --pid` | Back in front; the window grew to a root of 486 × 763 and stayed a window. The human owner made it full screen by hand; `tree` then read 744 × 1133 with no window mark, `frontmost` |
 
 So on the iPad a window beside the centre is now the foreground application for `tree`, `wait`, the selector commands and `launch --wait-front`, which on 2026-11-29 all followed the process at the centre. A permission alert is still selected (SpringBoard is frontmost), but in landscape its buttons cannot be pressed by `press`, whose hit test takes the alert's portrait frames for interface points.
+
+## The iPad mini session: the landscape alert, the new commands and a window, 2026-12-01
+
+The iPad mini (6th generation), held in landscape (`rot270`, 1133 × 744 points), the tool's own tunnel over the network, Xcode 27.2 (27B52), macOS 27.2.1, manzanero 0.2.0 built from `main` during the run. Top privacy restrictions: the human owner approved the session beforehand (the probe only; the probe's notification prompt raised and declined; `clipboard --set` overwriting the iPad's clipboard; an open-ended recording with the probe full screen, deleted unseen; Control Centre opened over the probe and its frames read). Only the probe's own trees, the alert's and Control Centre's frame shapes and identifiers were printed. The probe was installed by `build-run` and uninstalled at the end.
+
+**The landscape alert.**
+
+| Step | Observed |
+| --- | --- |
+| The probe's notification prompt raised, `tree` saved, the "Don’t Allow" button's ancestors read | The button (48 × 140 at (293.5, 422.5)) sat under SpringBoard's `SBAlertItemWindow`, whose frame was 744 × 1133 at (0, 0), the panel's portrait size; SpringBoard's own root above it was 1133 × 744, the interface's. So the window, not SpringBoard, gives its subtree in native portrait points |
+| `hit 0.4347 0.5733` (the frame's centre turned into the interface), then `tap` there | The hit answered "Don’t Allow"; the tap declined the prompt (`denied`) |
+| After the fix (`TurnedWindows`: a window of the panel's portrait size under a quarter-turned interface has its subtree, and those elements' live frames, moved into interface points by the inverse of the hit test's mapping), the probe reinstalled and the prompt raised again, `tree` | The buttons read 140 × 48 at (422.5, 402.5) and (570.5, 402.5): landscape, "Don’t Allow" on the left |
+| `press --label "Don’t Allow"` | `accepted` in SpringBoard (pid 37, `selection: frontmost`); the probe read `denied` |
+| Control Centre over the probe (`-ProbeSystemEdges YES`): `swipe 0.97 0.0 0.97 0.15 0.3` twice, then `swipe 0.97 0.0 0.97 0.4 0.5` | Each swipe began in the probe and was cancelled there (the probe's counters: 2 began, 2 cancelled after the first two), but Control Centre was not open afterwards: `hit 0.85 0.25` answered the probe's own label each time. The first `tree` after a swipe was refused at `selection-recheck` ("process changed during observation"). Control Centre's frames were therefore not read; laia-LLM stopped after three swipes |
+
+**The new commands, the probe full screen.**
+
+| Step | Observed |
+| --- | --- |
+| `hit 0.5 0.5` | The probe's `probe.touch.recent-gestures`, in the application's tree, `selection: frontmost` |
+| `press --id probe.touch.reset --trait button` | `accepted` |
+| `double-tap --id probe.touch.last-gesture` | `dispatched` with an `element` object; the probe: 2 gestures, 2 ended, at (0.5, 0.301) |
+| `long-press --id probe.touch.recent-gestures` (no seconds) | Refused, nothing sent, with "long-press takes coordinates or an element selector, not both", which misled: only the seconds were missing. Fixed the same day: the refusal now names the hold duration |
+| `long-press --id probe.touch.recent-gestures 1` | `dispatched`; the probe: one contact of 0.99 s at the element's centre |
+| The controls screen (`-ProbeControls YES`), `set-value --id probe.controls.secure --text-file <file>` with 13 bytes | `acknowledged`, `requestedUTF8Bytes: 13`, the text not in the receipt; the field showed 13 bullets and the probe counted 13 characters |
+| `clipboard --set="manzanero ipad test"`, `clipboard` | `written`, 19 bytes; read back exactly. The iPad's clipboard keeps that text |
+| A fresh tree (the probe full screen, no window mark), then `record <file>.mp4 --backend coredevice` without seconds, two `tree` reads meanwhile, SIGTERM | Exit 0, `status: recorded`, `stopCause: interrupted`, 7.988 s; the movie was deleted unseen. (A first try with a `.mov` name was a usage error, exit 64: the output must be `.mp4`) |
+
+**The probe in a window** (the SwiftUI form; the corner drag `drag 0.987 0.978 0.65 0.60 1.0`).
+
+| Step | Observed |
+| --- | --- |
+| `launch --relaunch --wait-front -- -ProbeSwiftUI YES`, then the corner drag | The launch printed no status and the next tree was SpringBoard's: the relaunch had not brought the probe up, so the drag landed on the Home Screen, which was not read. The human owner checked it afterwards: nothing had moved. A second `launch --wait-front` brought the probe in front, and the corner drag then made a window of 395 × 486 |
+| `double-tap --id probe.swiftui.field` | Refused before any input: "the application is in a window whose place on the screen was not read … a gesture there would land elsewhere" |
+| `hit 0.5 0.5` | No element there (error 8), the container the probe's; this answer reported no window. Fixed the same day: the no-element answer reads the application's root and reports `applicationWindow` with `placed: false` and the reason, as the element answer does; run again, it did |
+| `drag 0.65 0.60 0.987 0.978 1.0` (the corner back) | The window widened (root 486 × 1133) and stayed a window; the human owner made it full screen by hand |
+
+**The lockdown refusal.** `battery` sent after several minutes with no command to the iPad, without a `readiness`, answered (`status: read`): the connection had not lapsed, and the refusal's sentence was again not seen.
+
