@@ -156,10 +156,16 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     /// first hosted snapshot of a process in a session is read again and the
     /// second one is used.
     func snapshot(_ token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
-        let snapshot = try hostedSnapshot(token)
+        var snapshot = try hostedSnapshot(token)
         lastSnapshotPID = token.pid
+        // A window in the panel's portrait points under a turned interface
+        // (a system alert on an iPad in landscape), as on a device.
+        if let hitMapping { snapshot = TurnedWindows.turning(snapshot, display: hitMapping, moved: &turnedElements) }
         return readsWindowPlaces ? try placingWindow(snapshot, root: token) : snapshot
     }
+
+    /// Elements whose frames `TurnedWindows` moved, by process.
+    private var turnedElements: [Int32: Set<UInt64>] = [:]
 
     private func hostedSnapshot(_ token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
         let first = try rawSnapshot(token)
@@ -274,6 +280,15 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     /// The window's place from SpringBoard's card for the application, or why not.
     private func readWindowPlace(pid: Int32, bundle: String?, sizes: [AccessibilitySnapshot.Frame],
                                  mapping: SimulatorHitMapping, display: (Double, Double)) throws -> ApplicationWindow {
+        // The device's way, by hit tests (`WindowPlace`), when asked for: the
+        // card is the ground truth to compare it with on a simulator.
+        if ProcessInfo.processInfo.environment["MANZANERO_WINDOW_PLACE"] == "hits" {
+            let bounds = AccessibilityDisplay.Bounds(x: 0, y: 0, width: display.0, height: display.1)
+            return try WindowPlace.measure(pid: pid, bounds: bounds, windowSizes: sizes.map { ($0.width, $0.height) }) { x, y in
+                guard case .element(let answer) = try pointHit(x: x, y: y, container: true) else { return nil }
+                return answer.pid
+            }
+        }
         guard let bundle, !bundle.isEmpty else { return .unplaced("the application's root names no bundle identifier") }
         // SpringBoard answers a container hit where no application window
         // is: one corner of the screen at least, since the window is smaller.
@@ -439,7 +454,10 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     }
 
     func attributes(_ attributes: [Int], of token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
-        let result = try exchange(AccessibilityRequest.attributes(attributes, of: token), expected: .attributes(token))
+        var result = try exchange(AccessibilityRequest.attributes(attributes, of: token), expected: .attributes(token))
+        if let hitMapping, turnedElements[token.pid]?.contains(token.objectID) == true {
+            result = TurnedWindows.turningLiveFrame(result, display: hitMapping)
+        }
         // An element of a placed window: its live frame moves onto the
         // screen as its snapshot frame did, so the two still compare equal.
         guard let record = windows[token.pid], case .placed(let place) = record.window, record.moved.contains(token.objectID),
@@ -547,7 +565,7 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
 
 /// Converts interface points to the simulator's native portrait points for
 /// hit tests, following the latest display read of one command.
-final class SimulatorHitMapping: @unchecked Sendable {
+final class SimulatorHitMapping: @unchecked Sendable, NativeTurnMapping {
     private let lock = NSLock()
     private var rotation = 0
     private var interface = (width: 1.0, height: 1.0)
@@ -576,6 +594,17 @@ final class SimulatorHitMapping: @unchecked Sendable {
             self.display = display
             updated = true
         }
+    }
+
+    /// The native portrait size while the interface is turned a quarter
+    /// (`TurnedWindows`); nil before a display read and otherwise.
+    var quarterTurnedNativeSize: (width: Double, height: Double)? {
+        lock.withLock { updated && (rotation == 90 || rotation == 270) ? native : nil }
+    }
+
+    func interface(fromNative x: Double, _ y: Double) -> (x: Double, y: Double) {
+        let point = interface(x, y)
+        return (point.0, point.1)
     }
 
     /// A native portrait point in interface points: the inverse of `native`.
