@@ -1498,3 +1498,17 @@ The iPhone 13 mini (iOS 27.2.1) taken off its cable by the human owner, listed b
 | `battery`, `storage`, `diagnostics battery` in that state, by UDID | Each answered (`status: read`); the phone stayed out of the ready list afterwards |
 
 So on this phone the lockdown reads open their own connection through the Mac's `remoted` and do not depend on the one `devicectl` keeps, even when `devices` no longer lists it as ready. The refusal was not seen, and its sentence remains read on no device; the iPad mini's refusal of 2026-11-28 is the only one observed.
+
+## The foreground selection on the iPhone 13 mini, 2026-12-01
+
+The iPhone 13 mini (iOS 27.2.1, build 24B156, on its cable), Xcode 27.2 (27B52), macOS 27.2.1, manzanero 0.2.0 built from `main` with the one rule for phones and iPads ([foreground selection](../guides/direct-accessibility.md#foreground-selection-on-a-device)). The question was whether the cases the centre hit alone used to select still select the same process now that the frontmost application is asked for too. Every command was a plain one, without `--pid`. The probe only, with the human owner's word for its reinstall and for the prompt's answer.
+
+| Step | Observed |
+| --- | --- |
+| The probe's default screen, `launch --relaunch --wait-front`, then `tree` | `in-front`; the tree was the probe's, `application.selection: frontmost` (the phone named the probe frontmost and the probe answered the centre) |
+| The probe's web screen (`-ProbeWeb YES`), `launch --wait-front`, `tree`, `press --label "Top button"` | `in-front` with `hostedBy` the probe; the tree was the page's process, rooted at the probe's remote element, `selection: centre-hit-test`, as before the rule; the press went to the page's process with the same selection and was `accepted` (its effect on the page was not read) |
+| The probe with `-ProbeSystemEdges YES`, `swipe 0.95 0.0 0.95 0.15 0.3`, `tree`, `button home` | Control Centre opened on its first page; the tree was SpringBoard's (281 nodes, Control Centre's modules by their identifiers), `selection: frontmost`: the phone named SpringBoard frontmost while Control Centre was open, so both answers agreed. `button home` closed it and `launch --wait-front` found the probe in front again |
+| The probe uninstalled and installed again with `build-run`, its status read `notDetermined`; `press --id probe.permission.request`, `tree` | The prompt "Probe quiere enviarte notificaciones" with `Permitir` and `No permitir`; the tree was SpringBoard's (104 nodes), `selection: frontmost`: the phone named SpringBoard frontmost while the alert was up, as a simulator does |
+| `press --label "No permitir"`, `tree` | The press went to SpringBoard (`selection: frontmost`), `accepted`; the probe's tree came back with the status `denied`, as before the run |
+
+So on a phone the selection is unchanged in every case tried: the probe, a web page in its web view, Control Centre and an alert. The phone names SpringBoard as frontmost for Control Centre and for an alert, so those two did not depend on the centre-hit rule for full-screen apps; the web page did. Safari was not used, to keep to the probe.
