@@ -17,23 +17,35 @@ import Foundation
 /// the same way. A window already in the interface's shape is left as it is,
 /// as is everything when the interface is not turned a quarter (a half turn
 /// keeps the shape and cannot be told this way).
+/// What `TurnedWindows` needs of a display: the panel's portrait size while
+/// the interface is turned a quarter, and native points as interface
+/// points. A device's `AccessibilityDisplay` and a simulator's
+/// `SimulatorHitMapping` give both; an iPad simulator in landscape showed
+/// the same alert frames (48 x 140) as the iPad mini on 2026-12-01.
+protocol NativeTurnMapping {
+    var quarterTurnedNativeSize: (width: Double, height: Double)? { get }
+    func interface(fromNative x: Double, _ y: Double) -> (x: Double, y: Double)
+}
+
+extension AccessibilityDisplay: NativeTurnMapping {}
+
 enum TurnedWindows {
     /// `snapshot` with every turned window's subtree in interface points;
     /// the moved elements' object identifiers, by process, added to `moved`.
-    static func turning(_ snapshot: AccessibilityArchiveValue, display: AccessibilityDisplay,
+    static func turning(_ snapshot: AccessibilityArchiveValue, display: any NativeTurnMapping,
                         moved: inout [Int32: Set<UInt64>]) -> AccessibilityArchiveValue {
         guard let native = display.quarterTurnedNativeSize else { return snapshot }
         return visit(snapshot, display: display, native: native, moved: &moved)
     }
 
     /// A live frame (attribute 21) of a moved element, in interface points.
-    static func turningLiveFrame(_ value: AccessibilityArchiveValue, display: AccessibilityDisplay) -> AccessibilityArchiveValue {
+    static func turningLiveFrame(_ value: AccessibilityArchiveValue, display: any NativeTurnMapping) -> AccessibilityArchiveValue {
         guard case .dictionary(var fields) = value, let frame = frame(fields["21"]) else { return value }
         fields["21"] = SimulatorAccessibilitySession.rectangleValue(interface(frame, display: display))
         return .dictionary(fields)
     }
 
-    private static func visit(_ value: AccessibilityArchiveValue, display: AccessibilityDisplay,
+    private static func visit(_ value: AccessibilityArchiveValue, display: any NativeTurnMapping,
                               native: (width: Double, height: Double), moved: inout [Int32: Set<UInt64>]) -> AccessibilityArchiveValue {
         guard case .dictionary(var record) = value else { return value }
         if case .dictionary(let fields) = record["UIAccessibilitySnapshotKeyAttributes"],
@@ -49,7 +61,7 @@ enum TurnedWindows {
     }
 
     /// A record and its whole subtree in interface points.
-    private static func turn(_ value: AccessibilityArchiveValue, display: AccessibilityDisplay,
+    private static func turn(_ value: AccessibilityArchiveValue, display: any NativeTurnMapping,
                              moved: inout [Int32: Set<UInt64>]) -> AccessibilityArchiveValue {
         guard case .dictionary(var record) = value else { return value }
         if let element = record["UIAccessibilitySnapshotKeyElement"], let token = try? AccessibilityResponse.token(element) {
@@ -67,7 +79,7 @@ enum TurnedWindows {
 
     /// A native portrait frame as an interface frame, to a thousandth of a
     /// point (the turn's arithmetic leaves 77.99999…).
-    static func interface(_ frame: AccessibilitySnapshot.Frame, display: AccessibilityDisplay) -> AccessibilitySnapshot.Frame {
+    static func interface(_ frame: AccessibilitySnapshot.Frame, display: any NativeTurnMapping) -> AccessibilitySnapshot.Frame {
         let a = display.interface(fromNative: frame.x, frame.y)
         let b = display.interface(fromNative: frame.x + frame.width, frame.y + frame.height)
         func round(_ value: Double) -> Double { (value * 1000).rounded() / 1000 }
