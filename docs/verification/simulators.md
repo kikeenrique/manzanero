@@ -1374,3 +1374,17 @@ Reported by a laia-LLM session working on the laia-skills repository, which ran 
 - `fill --id probe.controls.secure --text-file <file>` (15 characters and a trailing newline) gave `status: filled`, `readBack: masked`, `maskedLengthMatches: true`; the probe counted 15 characters and the text did not appear in the output. A `batch` with a `fill --text-file` step completed with the bound value matching.
 - `double-tap --id probe.swiftui.field` and `multi-tap --id probe.swiftui.level --contacts 2` were dispatched.
 - `record <file>.mp4` with no duration, stopped with SIGINT after 34 s, gave `status: recorded`, `stopCause: interrupted`, and the movie was kept.
+
+## `--pid` on a placed window the simulator does not call frontmost, iPad simulator, 2026-12-02
+
+`manzanero-research-ipad` (iPad mini (A20 Pro), iOS 27.2), Xcode 27.2 (27B52), macOS 27.2.1, Windowed Apps chosen as found. laia-LLM booted it for this run (it was shut down) and shut it down at the end. The probe was installed by `build-run`, launched with `-ProbeSwiftUI YES` and uninstalled at the end; Settings was the second app. Each step was looked at with a screenshot and a `tree`. This is the simulator run of [`--pid` on any window](../guides/direct-accessibility.md#web-content), which had run on the iPad mini and in unit tests only.
+
+**Two windows.** The probe opened in a window, placed by its card at (191, 248), 375 × 486. Settings launched full screen over it, and a corner drag (`drag 0.972 0.982 0.55 0.50 1.0`) made it a window in front, placed by its card at (191, 279), 375 × 486. The probe's window behind it was drawn scaled (card 371.9 × 482), so its place was not read. A plain `tree` then selected the probe (`frontmost-or-centre-hit`): the simulator called the probe frontmost while Settings' window was in front, as in the [Stage Manager record](#windowed-apps-under-stage-manager-and-the-frontmost-answer-with-two-windows-ipad-simulator-2026-11-28).
+
+| Command | Observed |
+| --- | --- |
+| `press --label About` (no `--pid`) | Refused at `stage=first-snapshot`, no match, `state=not-sent`: the lookup went to the probe |
+| `press --pid <Settings> --label About` | `accepted`, `application.selection: explicit-pid-placed-window`; the screenshot showed Settings' window on its About page |
+| `press --pid <probe> --id probe.swiftui.field` | Refused at `stage=target-hit`, `state=not-sent`, with the sentence of a window whose place was not read ("… a window behind another is drawn scaled … Make the application full screen first."); the probe's tree still read `Bound: ""` |
+
+Put back afterwards: Settings made full screen by its window controls' green button (a `hit` at the controls first named `window-controls:com.apple.Preferences`) and quit; the probe uninstalled; Windowed Apps left chosen; the simulator shut down.

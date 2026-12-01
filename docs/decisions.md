@@ -286,6 +286,15 @@ Also on 2026-11-29:
 | With two windows only the application the device calls frontmost could be acted on by selector | "--pid on any window" ok | `--pid` also names an application whose window the session placed on the screen, on a device and an iPad simulator, not an Apple TV; every recheck and the hit at the target unchanged ([guide](guides/direct-accessibility.md#web-content)) |
 | The probe left installed on the iPad mini after the uninstall was refused by a permission check | "Nevermind" | Left installed |
 
+## Owner decisions, 2026-12-02
+
+| Question | The human owner's answer | What followed |
+| --- | --- | --- |
+| The roadmap's simulator run of `--pid` on a placed window the simulator does not call frontmost | "Go ahead" | Run that day on an iPad simulator ([record](verification/simulators.md#--pid-on-a-placed-window-the-simulator-does-not-call-frontmost-ipad-simulator-2026-12-02)) |
+| The items waiting on chance: the lockdown reads' refusal for a device the Mac holds no connection to, and `PhysicalLogCaptureTests`' single failure | Marked as done | Taken off the pending list; the refusal's sentence stays unit-tested, and a CI failure of that test is a new task |
+| Which component of iPadOS cancels four contacts that all move the same way | Not pending: already debugged | Closed; what it takes is measured and recorded ([native input](guides/native-input.md), [record](verification/iphone.md#the-ipad-mini-third-run-the-refusals-on-a-windowed-probe-a-floating-keyboard-four-contacts-and-a-window-beside-settings-2026-11-29)) |
+| `hide-keyboard` as an action, and accented letters in `type` on an Apple Watch | Won't do | Moved to not to be built ([roadmap](roadmap.md#not-to-be-built-by-decision)) |
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
