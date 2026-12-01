@@ -35,6 +35,11 @@ protocol AccessibilityExchange: AnyObject {
     /// chooses in more than one way (a physical iPad: `frontmost`, else
     /// `centre-hit-test`); nil where `platform.selection` says it.
     var lastForegroundSelection: String? { get }
+    /// The display a `--pid` read was given, which selects nothing: a
+    /// device session then maps hit points and places a window by hit
+    /// tests, as it does after a foreground selection. A simulator reads
+    /// its display itself (`SimulatorAccessibilitySession.readsDisplay`).
+    func adoptDisplay(_ display: AccessibilityDisplay)
 }
 
 /// What a hit test answered: an element, or the device's refusal of the
@@ -59,6 +64,8 @@ extension AccessibilityExchange {
     func window(pid: Int32) -> ApplicationWindow? { nil }
 
     var lastForegroundSelection: String? { nil }
+
+    func adoptDisplay(_ display: AccessibilityDisplay) {}
 
     /// `platform` with its selection name set to how the latest foreground
     /// selection was made, for `application.selection` in a result.
