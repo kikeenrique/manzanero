@@ -1341,3 +1341,17 @@ The MCP server reconnected after the `hit` change ("Answer hit where no accessib
 | `record_screen` without `seconds` | refused by the tool's schema ("Missing parameter: seconds"): the open-ended form is CLI-only, as its description says |
 | `press_element` by label (`contains`) with `traits: ["link"]` and no such element | refused at `stage=first-snapshot`, "no match … that carries every trait asked for (link)", `state=not-sent` |
 | `hit_test` at (0.5, 0.99), the home indicator's strip | `element: null`, `hitRefused: {deviceError: 8, meaning: "no accessibility element at this point"}`, `container` the probe's full-screen view (same pid), `treeMatch: none`, `sent: false` |
+
+## Windows placed by hit tests against SpringBoard's card, 2026-12-01
+
+`manzanero-research-ipad` (iPad mini (A20 Pro), iOS 27.2), Xcode 27.2 (27B52), macOS 27.2.1. laia-LLM booted it for this run (it was shut down) and shut it down at the end; it was found in Windowed Apps with the probe already in a window. The probe was installed by `build-run` and uninstalled at the end. Each place was read twice from the same window: by SpringBoard's card, as the simulator's session always does, and with `MANZANERO_WINDOW_PLACE=hits`, by the hit tests a device's session now uses ([applications in windows](../guides/direct-accessibility.md#applications-in-windows)).
+
+| Window | Card | Hit tests |
+| --- | --- | --- |
+| The SwiftUI form in its window, portrait (756 × 1158) | (191, 279, 375, 486) | First run: refused, a region of 374.9 × 453.9: the window's top 32 points refused every container hit (`hit` at y 289 and 300 named no container, at 315 the probe's; outside the window SpringBoard's container answered). With a refused point counted with the application: (191, 279, 375, 486) |
+| Moved by its top bar (`drag 0.5007 0.2539 0.30 0.12 1.0`, the bar's place from the card) | (40, 124, 375, 486) | (40, 124, 375, 486) |
+| `rotate landscape-left` (1158 × 756, `rot270`) | (392, 78, 375, 486) | (392, 78, 375, 486) |
+
+**A system alert in landscape.** With the simulator in landscape, the probe's notification prompt raised: its "Don’t Allow" read 48 × 140 at (283.5, 435), portrait-shaped, as on the iPad mini, and `press --label "Don’t Allow"` was refused at its hit test with error 8, nothing sent. After `TurnedWindows` was applied to the simulator's session as to a device's, the button read 140 × 48 at (435, 424.5) and the press was `accepted`; the probe read `denied`.
+
+**Control Centre in landscape**, the probe launched with `-ProbeSystemEdges YES`. `swipe 0.97 0.0 0.97 0.4 0.5` left it closed (the swipe began above the probe's window). `swipe 0.95 0.003 0.95 0.5 0.8` and a flick `swipe 0.95 0.003 0.95 0.35 0.15` each opened it: the screen dimmed and its top row (add, power, carrier, battery) was drawn. A plain `tree` was refused at `selection-recheck` while it was open; `tree --pid` of SpringBoard read `SBControlCenterWindow`, visible, 1158 × 756, the interface's shape, with `cc-root-folder-view` at (764, 0, 394, 756): Control Centre is in interface points there, unlike the alert's `SBAlertItemWindow`. SpringBoard's other windows were the interface's shape too, except `UIRootSceneWindow` and `_UISystemGestureWindow`, 1512 × 2316, the panel in pixels, which `TurnedWindows` leaves alone. `button home` closed it.
