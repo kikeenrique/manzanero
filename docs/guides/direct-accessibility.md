@@ -114,7 +114,7 @@ manzanero press --id com.example.control --device <UDID>
 manzanero press --label 'Exact label' --device <UDID>
 # An element with neither identifier nor label, by its exact current value:
 manzanero press --with-value 'Buscar' --device <UDID>
-# Optional PID: the display-centre process, or the process that hosts it (a browser around a page):
+# Optional PID: the foreground process, or the process that hosts it (a browser around a page):
 manzanero press --id com.example.control --pid <pid> --device <UDID>
 ```
 
