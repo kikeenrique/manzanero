@@ -41,8 +41,22 @@ enum WindowPlace {
     /// The application's window, or why its place was not taken.
     /// `answers` is the process a container hit at an interface point
     /// answers, nil when the device refuses the point.
+    /// Points down a region short of a window's height at which the
+    /// application's own element is asked for, to read the window's top.
+    static let offsetSamples = 6
+
+    /// `element`, when given, is a plain hit test at an interface point that
+    /// answers the frame, in the window's own coordinates, of the
+    /// application's element there (nil for another process's, or one the
+    /// snapshot does not list). It reads where a window is when its top or
+    /// bottom is hidden: a window dragged to the top-left went under the
+    /// status bar on the iPad mini (2026-12-01), which answers with another
+    /// process, so the region read was 32 points short of the window and its
+    /// content began 22 points down, neither at the screen's top nor at the
+    /// region's.
     static func measure(pid: Int32, bounds: AccessibilityDisplay.Bounds, windowSizes: [(width: Double, height: Double)],
-                        answers: (Double, Double) throws -> Int32?) throws -> ApplicationWindow {
+                        answers: (Double, Double) throws -> Int32?,
+                        element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)? = nil) throws -> ApplicationWindow {
         guard !windowSizes.isEmpty else { return .unplaced("the application's root lists no window at its origin") }
         let maxX = bounds.x + bounds.width, maxY = bounds.y + bounds.height
         // Points of the application: the display's centre, then the grid's
@@ -85,7 +99,8 @@ enum WindowPlace {
             guard !regions.contains(where: { px >= $0.x && px < $0.x + $0.width && py >= $0.y && py < $0.y + $0.height }),
                   try answers(px, py) == pid else { continue }
             found = true
-            switch try region(from: (px, py), bounds: bounds, maxX: maxX, maxY: maxY, windowSizes: windowSizes, own: own, edge: edge) {
+            switch try region(from: (px, py), bounds: bounds, maxX: maxX, maxY: maxY, windowSizes: windowSizes, own: own, edge: edge,
+                              element: element) {
             case .window(let frame): return .placed(frame)
             case .other(let frame): regions.append(frame)
             }
@@ -110,25 +125,57 @@ enum WindowPlace {
     /// below it (the keyboard).
     private static func region(from point: (Double, Double), bounds: AccessibilityDisplay.Bounds, maxX: Double, maxY: Double,
                                windowSizes: [(width: Double, height: Double)], own: (Double, Double) throws -> Bool,
-                               edge: (Double, Double, Double, Bool) throws -> Double) throws -> Region {
+                               edge: (Double, Double, Double, Bool) throws -> Double,
+                               element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)?) throws -> Region {
         let (px, py) = point
         let top = try edge(py, bounds.y, px, false)
+        let narrowest = windowSizes.map(\.width).min() ?? 0
         var sides: (left: Double, right: Double, row: Double)?
-        var first: (left: Double, right: Double)?
+        var first: (left: Double, right: Double?, row: Double)?
+        var previous: (left: Double, right: Double?)?
         for depth in sideRowDepths {
             let row = top + depth
             guard row < maxY, try own(px, row) else { continue }
-            let left = try edge(px, bounds.x, row, true)
-            let right = try edge(px, maxX, row, true)
-            if first == nil { first = (left, right) }
-            if windowSizes.contains(where: { abs($0.width - (right - left)) <= sizeTolerance }) {
-                sides = (left, right, row)
-                break
+            // The previous row's edge, when two hits confirm it on this row,
+            // or a halving search.
+            func confirmed(_ edgeValue: Double?, inward: Double) throws -> Bool {
+                guard let edgeValue, edgeValue > bounds.x + precision, edgeValue < maxX - precision else { return false }
+                return try own(edgeValue + inward * precision, row) && !own(edgeValue - inward * precision, row)
             }
+            let left = try confirmed(previous?.left ?? first?.left, inward: 1) ? (previous?.left ?? first!.left)
+                : edge(px, bounds.x, row, true)
+            // A row that cannot be a window's width is not searched to its
+            // right edge: one hit says the application does not reach a
+            // window's narrowest width from this left edge (a strip of a
+            // covered window, or one past the screen's edge). It spares a
+            // halving search, and a covered window's measurement took 95 s on
+            // the iPad mini (2026-12-01), about 0.3 s a hit.
+            let least = left + narrowest - sizeTolerance - 0.5
+            let reaches = try least < maxX && own(least, row)
+            var right: Double?
+            if reaches {
+                let known = previous?.right ?? first?.right
+                let found = try confirmed(known, inward: -1) ? known! : edge(px, maxX, row, true)
+                if windowSizes.contains(where: { abs($0.width - (found - left)) <= sizeTolerance }) {
+                    sides = (left, found, row)
+                    break
+                }
+                right = found
+            }
+            if first == nil || (first?.right == nil && right != nil) { first = (left, right, row) }
+            // Two rows with the same sides read: the rows below read them
+            // again. Rows cut short are not compared, since a window's
+            // controls cut its first rows the same way and a lower row is whole.
+            if let previous, let previousRight = previous.right, let right, abs(previous.left - left) <= precision,
+               abs(previousRight - right) <= precision { break }
+            previous = (left, right)
         }
         guard let (left, right, row) = sides else {
             // The region read, for the refusal and so its points are not tried again.
-            let (left, right) = try first ?? (edge(px, bounds.x, py, true), edge(px, maxX, py, true))
+            let (left, right): (Double, Double)
+            if let first {
+                (left, right) = (first.left, try first.right ?? edge(px, maxX, first.row, true))
+            } else { (left, right) = try (edge(px, bounds.x, py, true), edge(px, maxX, py, true)) }
             let bottom = try edge(py, maxY, px, false)
             return .other(AccessibilitySnapshot.Frame(x: left, y: top, width: right - left, height: bottom - top))
         }
@@ -137,6 +184,15 @@ enum WindowPlace {
         let sameWidth = windowSizes.filter { abs($0.width - width) <= sizeTolerance }
         guard let size = sameWidth.first(where: { abs($0.height - height) <= sizeTolerance })
                 ?? sameWidth.filter({ height > $0.height + sizeTolerance }).max(by: { $0.height < $1.height }) else {
+            // A window's width but short of its height: part of it is hidden
+            // (under the status bar, or another window). Its top is read from
+            // the application's own elements, or it is not placed.
+            if let element, let size = sameWidth.filter({ $0.height > height }).min(by: { $0.height < $1.height }),
+               let windowTop = try readTop(left: left, width: width, top: top, bottom: bottom, height: size.height,
+                                           bounds: bounds, element: element) {
+                let x = min(max(((left - (size.width - width) / 2) * 4).rounded() / 4, bounds.x), maxX - size.width)
+                return .window(AccessibilitySnapshot.Frame(x: x, y: windowTop, width: size.width, height: size.height))
+            }
             return .other(AccessibilitySnapshot.Frame(x: left, y: top, width: width, height: height))
         }
         // The window's size is its own; it is centred on the region read,
@@ -148,6 +204,41 @@ enum WindowPlace {
         let x = min(max(quarter(left - (size.width - width) / 2), bounds.x), maxX - size.width)
         let y = min(max(quarter(centredTop), bounds.y), maxY - size.height)
         return .window(AccessibilitySnapshot.Frame(x: x, y: y, width: size.width, height: size.height))
+    }
+
+    /// The top of a window of `height` that holds the region read (from
+    /// `top` to `bottom`) but is taller than it, from plain hit tests down
+    /// the region's middle: the first element of the application that
+    /// answers there and whose top edge is inside the region has that edge
+    /// found on the screen by halving, and the window's top is that edge less
+    /// the element's top in the window's coordinates. Nil when no element
+    /// gives one, or the place found does not hold the region.
+    private static func readTop(left: Double, width: Double, top: Double, bottom: Double, height: Double,
+                                bounds: AccessibilityDisplay.Bounds,
+                                element: (Double, Double) throws -> AccessibilitySnapshot.Frame?) throws -> Double? {
+        // The window holds the region: its top is no lower than the region's
+        // and no higher than the region's bottom less its height.
+        let lowest = bottom - height - sizeTolerance, highest = top + sizeTolerance
+        guard lowest <= highest else { return nil }
+        let x = left + width / 2
+        for index in 0..<offsetSamples {
+            let y = top + (bottom - top) * (Double(index) + 0.5) / Double(offsetSamples)
+            guard let frame = try element(x, y), frame.height > 0, frame.height < bottom - top else { continue }
+            func same(_ value: Double) throws -> Bool { try element(x, value) == frame }
+            // Above the element's top wherever the window is; an element cut
+            // by the region's top (its edge hidden) is passed over.
+            let above = y - frame.height - precision
+            guard above > top + precision, !(try same(above)) else { continue }
+            var inner = y, outer = above
+            while abs(inner - outer) > precision {
+                let middle = (inner + outer) / 2
+                if try same(middle) { inner = middle } else { outer = middle }
+            }
+            let windowTop = (((inner + outer) / 2 - frame.y) * 4).rounded() / 4
+            guard windowTop >= lowest, windowTop <= highest else { return nil }
+            return windowTop
+        }
+        return nil
     }
 
     private static func round(_ value: Double) -> Double { (value * 10).rounded() / 10 }

@@ -117,6 +117,8 @@ final class AccessibilitySession {
     /// display into the session and marked the window unplaced.
     func adoptDisplay(_ display: AccessibilityDisplay) { hitDisplay = display }
 
+    var placesWindows: Bool { hitDisplay.map { !$0.external } ?? false }
+
     func hit(x: Double, y: Double) throws -> AccessibilityRequest.Token {
         let point = hitDisplay?.native(x, y) ?? (x: x, y: y)
         let result = try exchange(AccessibilityRequest.hit(x: point.x, y: point.y, displayId: hitDisplay?.hitDisplayId ?? 0), expected: .hit)
@@ -347,12 +349,21 @@ final class AccessibilitySession {
         if let known = windows[token.pid], known.rootSize == (rootFrame.width, rootFrame.height) {
             window = known.window
         } else {
+            // The application's elements' frames in the window's own
+            // coordinates, for reading a window whose top is hidden.
+            var elementFrames: [UInt64: AccessibilitySnapshot.Frame] = [:]
+            Self.collectFrames(snapshot, pid: token.pid, into: &elementFrames)
             window = try WindowPlace.measure(pid: token.pid, bounds: bounds,
-                                             windowSizes: windowFrames.compactMap { $0 }.map { ($0.width, $0.height) }) { x, y in
+                                             windowSizes: windowFrames.compactMap { $0 }.map { ($0.width, $0.height) },
+                                             answers: { x, y in
                 measuringFrames += Self.framesPerMeasuringHit
                 guard case .element(let answer) = try pointHit(x: x, y: y, container: true) else { return nil }
                 return answer.pid
-            }
+            }, element: { [self] x, y in
+                measuringFrames += Self.framesPerMeasuringHit
+                guard case .element(let answer) = try pointHit(x: x, y: y, container: false), answer.pid == token.pid else { return nil }
+                return elementFrames[answer.objectID]
+            })
         }
         var record = WindowRecord(window: window, rootSize: (rootFrame.width, rootFrame.height))
         guard case .placed(let place) = window else {
@@ -368,6 +379,18 @@ final class AccessibilitySession {
         attributes["2003"] = SimulatorAccessibilitySession.rectangleValue(place)
         root["UIAccessibilitySnapshotKeyAttributes"] = .dictionary(attributes)
         return .dictionary(root)
+    }
+
+    /// Every record's frame under `snapshot` whose element is `pid`'s, by
+    /// accessibility object identifier.
+    static func collectFrames(_ snapshot: AccessibilityArchiveValue, pid: Int32, into frames: inout [UInt64: AccessibilitySnapshot.Frame]) {
+        guard case .dictionary(let record) = snapshot else { return }
+        if let element = record["UIAccessibilitySnapshotKeyElement"], let token = try? AccessibilityResponse.token(element), token.pid == pid,
+           case .dictionary(let attributes) = record["UIAccessibilitySnapshotKeyAttributes"], let frame = Self.frame(attributes["2003"]) {
+            frames[token.objectID] = frame
+        }
+        guard case .array(let children) = record["UIAccessibilitySnapshotKeyChildren"] else { return }
+        for child in children { collectFrames(child, pid: pid, into: &frames) }
     }
 
     private static func frame(_ value: AccessibilityArchiveValue?) -> AccessibilitySnapshot.Frame? {

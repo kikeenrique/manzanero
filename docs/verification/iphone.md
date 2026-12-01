@@ -1623,4 +1623,4 @@ The iPad mini (6th generation), landscape (`rot270`, 1133 × 744), the tool's ow
 | The probe's top bar dragged right (`drag 0.5004 0.1331 0.9417 0.1331 1.0`), the probe's keyboard up | The device named Settings frontmost (its window read "375.0 x 232.1", the rest covered by the probe's keyboard). `tree --pid <probe>` refused to place the probe: "1133.0 x 428.0 at (0.0, 316.0); 217.0 x 660.1 at (916.0, 83.9)", the keyboard and the window's visible strip with the keyboard under it: a window partly off the screen is refused, not guessed |
 | The probe terminated; Settings' top bar dragged to the top-left, its corner to the screen's corner, then a short drag from 1112 to the edge | Settings full screen again (1133 × 744), as before the run |
 
-The probe's uninstall was not run from the agent's shell (a permission check refused it).
+The probe's uninstall was refused by a permission check in the agent's shell, and the human owner left the probe installed.

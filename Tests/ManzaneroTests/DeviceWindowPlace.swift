@@ -16,6 +16,8 @@ struct DeviceWindowPlaceTests {
         var incoming: [AccessibilityDTX] = []
         var kinds: [UInt64] = []
         var containerHits = 0
+        /// The application the device names frontmost.
+        var frontmost: Int32 = 42
         /// Where the window is; nil puts it nowhere on the screen.
         var place: (x: Double, y: Double)? = (DeviceWindowPlaceTests.window.x, DeviceWindowPlaceTests.window.y)
         func read(until deadline: ContinuousClock.Instant, cancelled: () -> Bool) throws -> AccessibilityDTX {
@@ -38,7 +40,7 @@ struct DeviceWindowPlaceTests {
                 guard case .dictionary(let parameters)? = fields["parameters"], let requested = parameters["pid"]?.unsignedInteger,
                       let pid = Int32(exactly: requested) else { throw CommandFailure(description: "Bad fixture application request") }
                 response = Response(kind: 1, result: Token(1, pid: pid))
-            case 4: response = Response(kind: 4, result: Token(1))
+            case 4: response = Response(kind: 4, result: Token(1, pid: frontmost))
             case 2:
                 // The process asked for: the application, or SpringBoard (7),
                 // whose snapshot is rooted at its own full-screen element.
@@ -231,6 +233,32 @@ struct DeviceWindowPlaceTests {
         let result = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(result["status"] as? String == "accepted")
         #expect(device.kinds.contains(7))
+    }
+
+    /// With another application in front (the device names it frontmost and
+    /// it answers the display's centre), `--pid` names the application whose
+    /// window is placed, and the press reaches its button (the human owner's
+    /// word of 2026-12-01, "--pid on any window"); before, it was refused at
+    /// `stage=select-process`. A window that is not placed is still refused.
+    @Test func aPIDPressReachesAPlacedWindowBehindTheForegroundApplication() throws {
+        let device = Device()
+        device.frontmost = 7
+        device.place = (381, 672)
+        let press = try DirectAccessibilityAction(.init(device: "fixture", operation: "press-id", operands: ["42", "fixture.button"]))
+        let data = try press.execute(session: AccessibilitySession(transport: device), display: { try Self.display() })
+        let result = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(result["status"] as? String == "accepted")
+        let application = try #require(result["application"] as? [String: Any])
+        #expect(application["selection"] as? String == "explicit-pid-placed-window" && application["foregroundPid"] as? Int == 7)
+        #expect(device.kinds.contains(7))
+
+        let nowhere = Device()
+        nowhere.frontmost = 7
+        nowhere.place = nil
+        let failure = try #require(throws: CommandFailure.self) {
+            try press.execute(session: AccessibilitySession(transport: nowhere), display: { try Self.display() })
+        }
+        #expect(failure.description.contains("is not an application whose window is placed on the screen") && !nowhere.kinds.contains(7))
     }
 
     /// A window nowhere the hit tests find is not placed, and a press there

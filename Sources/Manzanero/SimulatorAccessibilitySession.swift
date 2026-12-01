@@ -181,6 +181,7 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     /// measured (iOS 27.2, 2026-11-28): every other simulator, and every
     /// physical route, reads snapshots exactly as before.
     var readsWindowPlaces = false
+    var placesWindows: Bool { readsWindowPlaces }
 
     /// Reads the display and updates `hitMapping`, for a command that has
     /// not read it: a `tree` or `wait` with `--pid` skips the foreground

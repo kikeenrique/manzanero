@@ -103,6 +103,56 @@ struct WindowPlaceTests {
         #expect(try Self.measure(&lower) == .placed(lower.window))
     }
 
+    /// The iPad mini (2026-12-01): another app's window over the middle of
+    /// the probe's left two strips of it showing; refused, and each tree took
+    /// about 95 s at 0.3 s a hit, 299 hits in this model before rows that
+    /// cannot be a window's width were cut short.
+    @Test func aCoveredWindowIsRefusedInFewerHits() throws {
+        let landscape = AccessibilityDisplay.Bounds(x: 0, y: 0, width: 1133, height: 744)
+        var screen = Screen(window: AccessibilitySnapshot.Frame(x: 344, y: 84, width: 446, height: 486),
+                            cover: AccessibilitySnapshot.Frame(x: 357, y: 84, width: 397, height: 486))
+        let place = try WindowPlace.measure(pid: 42, bounds: landscape, windowSizes: [(446, 486)]) { x, y in screen.answer(x, y) }
+        guard case .unplaced(let reason) = place else { Issue.record("placed"); return }
+        #expect(reason.contains("found no region of the application with the size of one of its windows"))
+        #expect(screen.hits < 170, "\(screen.hits) hits")
+    }
+
+    /// The iPad mini (2026-12-01): a 420 x 486 window dragged to the
+    /// top-left went under the status bar, which another process answers;
+    /// the application answered from 32 to 486 points down, while its
+    /// content began 22 points down (a screenshot and the field's hit). The
+    /// region is a window's width and short of its height, so the window's
+    /// top is read from the application's own elements.
+    @Test func aWindowUnderTheStatusBarIsPlacedByItsElements() throws {
+        let landscape = AccessibilityDisplay.Bounds(x: 0, y: 0, width: 1133, height: 744)
+        let window = AccessibilitySnapshot.Frame(x: 0, y: 22, width: 420, height: 486)
+        let statusBar = AccessibilitySnapshot.Frame(x: 0, y: 0, width: 1133, height: 32)
+        let below = AccessibilitySnapshot.Frame(x: 0, y: 486, width: 1133, height: 258)
+        var screen = Screen(window: window, topBar: 0)
+        // Window coordinates: the field and the slider of the SwiftUI form,
+        // inside a container as tall as the window.
+        let elements = [AccessibilitySnapshot.Frame(x: 24, y: 70.5, width: 372, height: 34),
+                        AccessibilitySnapshot.Frame(x: 24, y: 193.5, width: 372, height: 31),
+                        AccessibilitySnapshot.Frame(x: 0, y: 0, width: 420, height: 486)]
+        func covered(_ x: Double, _ y: Double) -> Bool { screen.contains(statusBar, x, y) || screen.contains(below, x, y) }
+        var elementHits = 0
+        let place = try WindowPlace.measure(pid: 42, bounds: landscape, windowSizes: [(420, 486)], answers: { x, y in
+            covered(x, y) ? 7 : screen.answer(x, y)
+        }, element: { x, y in
+            elementHits += 1
+            guard !covered(x, y), screen.contains(window, x, y) else { return nil }
+            let (wx, wy) = (x - window.x, y - window.y)
+            return elements.first { wx >= $0.x && wx < $0.x + $0.width && wy >= $0.y && wy < $0.y + $0.height }
+        })
+        #expect(place == .placed(window))
+        #expect(elementHits > 0 && elementHits < 20)
+        // Without elements to read, it is refused as before.
+        var plain = Screen(window: window, topBar: 0)
+        guard case .unplaced = try WindowPlace.measure(pid: 42, bounds: landscape, windowSizes: [(420, 486)], answers: { x, y in
+            covered(x, y) ? 7 : plain.answer(x, y)
+        }) else { Issue.record("placed without elements"); return }
+    }
+
     @Test func anApplicationThatNoPointAnswersIsNotPlaced() throws {
         var screen = Screen(window: AccessibilitySnapshot.Frame(x: 0, y: 0, width: 4, height: 4))
         guard case .unplaced(let reason) = try Self.measure(&screen, sizes: [(4, 4)]) else { Issue.record("placed"); return }
