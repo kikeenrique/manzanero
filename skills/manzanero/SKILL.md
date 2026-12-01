@@ -78,13 +78,13 @@ manzanero swipe --id inbox.row.3 --toward left --travel 0.4   # from the element
 manzanero multi-tap --id map.view --contacts 2
 ```
 
-`long-press`, `double-tap`, `multi-tap`, `swipe` and `drag` take a selector instead of coordinates, so there is no frame to convert by hand. A swipe by element starts at the element's centre and moves `--toward` up, down, left or right by `--travel`, a share of the screen (default 0.25).
+`long-press`, `double-tap`, `multi-tap`, `swipe` and `drag` take a selector instead of coordinates, so there is no frame to convert by hand. A swipe by element starts at the element's centre and moves `--toward` up, down, left or right by `--travel`, a share of the screen (default 0.25). It does not grab anything off the centre, such as a slider's thumb; move a slider with `slider`.
 
 For a password or other secret, give `type`, `set-value` and `fill` the text with `--text-file <path>` (or `-` to read standard input, for example piped from `security find-generic-password -w`) rather than as an argument, which the process list and the transcript show; over MCP use the `text_file` field. Text from a file is not echoed in refusals or read-backs.
 
 Select by `--id` (accessibility identifier, the most stable), `--label`, `--with-value`, or `--handle` (a node's `handle` from a tree, which names that exact element). Matching is exact; `--match contains` or `--match regex` loosens it, `--trait <name>` keeps only elements whose `traitNames` carry that name (repeatable, all required; `--label Save --trait button` skips a text "Save" beside the button), and `--index <n>` picks among what is left.
 
-After an action, `wait` for the thing that should appear instead of guessing a delay: `wait --until gone`, `--until value --value <text>`, `--until enabled` and others are in its help.
+After an action, `wait` for the thing that should appear instead of guessing a delay: `wait --until gone`, `--until value --value <text>`, `--until enabled` and others are in its help. `--until value` needs a visible match, and accessibility marks some on-screen readouts (a table row's, for one) not visible, so such a wait times out with `not-visible` although the value is already right: wait with `--until present` there, then read the value from a `tree --compact`.
 
 An app in a window smaller than the screen (an iPad's window, a letterbox or split view pane on a foldable iPhone's inner display) is placed by the tool and acted on as usual: `tree` lists it under `applicationWindows` with `placed: true` and its frame, and its elements' frames are screen points. When the place cannot be measured (`placed: false` with the reason, for instance another window over it), its frames are the window's own: the selector commands, the gestures by element and `slider` are refused, and a `tap` at a frame from that tree would land elsewhere; make the app full screen then. On an iPad, four contacts moving the same way are taken by the system and never reach the app; use three or five.
 
