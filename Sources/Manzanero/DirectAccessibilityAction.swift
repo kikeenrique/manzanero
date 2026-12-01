@@ -600,11 +600,15 @@ struct DirectAccessibilityAction {
         // An Apple TV has no pointer: activation goes to the element, not to
         // a point, and the hit test there can answer the system process.
         if geometry.focusDriven { return }
-        // A physical iPad's application in a window: the frame's centre is
-        // a point of the window, so a hit test there asks about another
-        // point of the screen and says nothing of the element. Refused
-        // before the hit, which on the iPad mini answered another element.
-        if case .unplaced(let reason)? = try deviceWindow(geometry: geometry, session: session, root: root) {
+        // An application in a window whose place was not read (a device's
+        // window or an app beside the centre of the iPhone Duo's inner
+        // display that hit tests could not place, an iPad simulator's
+        // window without a card): the frame's centre is a point of the
+        // window, so a hit test there asks about another point of the
+        // screen and says nothing of the element. Refused before the hit,
+        // which on the iPad mini answered another element and on the Duo
+        // was refused with the bare error 8.
+        if case .unplaced(let reason)? = try root.flatMap({ session.window(pid: $0.pid) }) ?? deviceWindow(geometry: geometry, session: session, root: root) {
             throw failure(ApplicationWindow.unplacedText(reason) + ", so a hit test at the centre of the element's frame asks about another point of the screen. "
                 + "Make the application full screen first", .targetUnresolved)
         }
