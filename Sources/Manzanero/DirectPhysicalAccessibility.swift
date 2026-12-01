@@ -401,7 +401,8 @@ enum DirectPhysicalAccessibility {
                                          frontmostFillsDisplay: pid == nil ? (session as? AccessibilitySession)?.lastFrontmostFills : nil,
                                          frontmostRootUnread: pid == nil ? (session as? AccessibilitySession)?.lastFrontmostRootUnread : nil),
                 display: reportedDisplay, displayUnavailable: displayUnavailable,
-                window: reportedDisplay.flatMap { ApplicationWindow.unnoticed(root: nodes.first, display: $0) },
+                window: (session as? AccessibilitySession)?.window(pid: selectedPID)
+                    ?? reportedDisplay.flatMap { ApplicationWindow.unnoticed(root: nodes.first, display: $0) },
                 nodes: nodes, maxNodes: maxNodes,
                 truncation: bounded.truncation, cleanup: cleanup))
         } catch {
@@ -495,10 +496,12 @@ enum DirectPhysicalAccessibility {
         let display: AccessibilityDisplay?
         /// A `--pid` tree's display read that failed: why. Nil otherwise.
         let displayUnavailable: String?
-        /// A physical iPad's application found in a window, whose place the
-        /// device route does not read (`ApplicationWindow.unnoticed`); nil
-        /// otherwise. Written as `applicationWindows`, the key a simulator's
-        /// tree uses, so `slider`'s refusal reads both.
+        /// An application in a window smaller than the display: placed by
+        /// the device session's hit tests (`WindowPlace`), or not, and why
+        /// (`ApplicationWindow.unnoticed` for a `--pid` tree, which reads no
+        /// display before its snapshot); nil otherwise. Written as
+        /// `applicationWindows`, the key a simulator's tree uses, so
+        /// `slider`'s refusal reads both.
         let window: ApplicationWindow?
         var deviceAPIVersion: Int? { platform.deviceAPIVersion }
         let snapshotId = UUID().uuidString
@@ -546,6 +549,12 @@ enum DirectPhysicalAccessibility {
                 try entry.encode(false, forKey: Key("placed"))
                 try entry.encode(reason, forKey: Key("reason"))
                 try entry.encode("The application is in a window whose place on the screen was not read: its elements' frames are in the window's own coordinates, not on the screen. press, set-value, scroll, slider and press --tap-if-hidden are refused there before any input; make the application full screen first.", forKey: Key("note"))
+            } else if case .placed(let frame)? = window {
+                var windows = container.nestedContainer(keyedBy: Key.self, forKey: Key("applicationWindows"))
+                var entry = windows.nestedContainer(keyedBy: Key.self, forKey: Key(String(application.pid)))
+                try entry.encode(true, forKey: Key("placed"))
+                try entry.encode(["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height], forKey: Key("frame"))
+                try entry.encode("hit-tests", forKey: Key("placedBy"))
             }
             try container.encodeIfPresent(deviceAPIVersion, forKey: Key("deviceAPIVersion"))
             try container.encode(snapshotId, forKey: Key("snapshotId"))

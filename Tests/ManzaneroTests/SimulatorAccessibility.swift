@@ -563,8 +563,10 @@ struct SimulatorAccessibilityTests {
             _ = try await Self.service(fixture, leases: Self.usableLeases(), family: "iPad").run(["press", "--id", "fixture.target", "--simulator", Self.uuid])
         })
         #expect(failure.inputSent == .none && fixture.kinds.filter { $0 == 7 }.isEmpty)
-        #expect(failure.description.contains("error 8). The application is in a window whose place on the screen was not read"))
-        #expect(failure.description.contains("stage=target-hit"))
+        // Refused before the hit test since 2026-12-01, as a device's is:
+        // the guard reads the session's unplaced window first.
+        #expect(failure.description.contains("The application is in a window whose place on the screen was not read"))
+        #expect(!failure.description.contains("error 8") && failure.description.contains("stage=target-hit"))
     }
 
     @Test func twoCardsForTheApplicationLeaveItsWindowUnplaced() async throws {
