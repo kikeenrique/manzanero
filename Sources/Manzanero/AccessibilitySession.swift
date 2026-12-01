@@ -303,6 +303,14 @@ final class AccessibilitySession {
     }
     private var windows: [Int32: WindowRecord] = [:]
 
+    /// Frames allowed on top of the session's budget for a window's
+    /// measurement: each of its hit tests is a request, a reply and an
+    /// acknowledgement, and in split view on the iPhone Duo (2026-12-01) a
+    /// measurement passed the 256-frame budget inside one snapshot. Only the
+    /// measurement's own hits add to it, so ordinary requests keep the limit.
+    private var measuringFrames = 0
+    static let framesPerMeasuringHit = 4
+
     func window(pid: Int32) -> ApplicationWindow? { windows[pid]?.window }
 
     /// The snapshot with a window that does not fill the display placed by
@@ -335,6 +343,7 @@ final class AccessibilitySession {
         } else {
             window = try WindowPlace.measure(pid: token.pid, bounds: bounds,
                                              windowSizes: windowFrames.compactMap { $0 }.map { ($0.width, $0.height) }) { x, y in
+                measuringFrames += Self.framesPerMeasuringHit
                 guard case .element(let answer) = try pointHit(x: x, y: y, container: true) else { return nil }
                 return answer.pid
             }
@@ -467,7 +476,7 @@ final class AccessibilitySession {
         try check(limit)
         // Reserve a separate frame budget for cleanup after a read budget fails.
         if !stopping {
-            guard frames < limits.frames else { throw invalid("frame budget exceeded") }
+            guard frames < limits.frames + measuringFrames else { throw invalid("frame budget exceeded") }
             frames += 1
         } else {
             guard cleanupFrames < 32 else { throw invalid("cleanup frame budget exceeded") }

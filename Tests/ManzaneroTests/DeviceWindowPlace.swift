@@ -174,6 +174,24 @@ struct DeviceWindowPlaceTests {
         #expect(measured > 0 && measured < 120)
     }
 
+    /// A window far from the display's centre takes many hit tests to find
+    /// (in split view on the iPhone Duo, 2026-12-01, a tree failed with
+    /// "frame budget exceeded" before each measuring hit added its own
+    /// allowance): the session still answers the tree.
+    @Test func aLongMeasurementStaysWithinTheSessionsBudget() throws {
+        let device = Device()
+        device.place = (381, 672)
+        // A budget far below what the measurement reads (two frames a hit).
+        var limits = AccessibilitySession.Limits.standard
+        limits.frames = 60
+        let data = try DirectPhysicalAccessibility.capture(device: "fixture", resolved: UUID().uuidString, pid: nil,
+            session: AccessibilitySession(transport: device, limits: limits), display: { try Self.display() })
+        let tree = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let frame = try #require(((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])?["frame"] as? [String: Any])
+        #expect(frame["x"] as? Double == 381 && frame["y"] as? Double == 672)
+        #expect(device.containerHits * 2 > limits.frames)
+    }
+
     /// A press on the placed window's button hit-tests the button's place on
     /// the screen, its live frame moved as its snapshot frame was.
     @Test func aPressInAPlacedWindowReachesItsElement() throws {
