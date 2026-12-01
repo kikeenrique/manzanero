@@ -62,7 +62,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | What an element is, by name: a node's `traitNames`, the publicly documented trait bits set in its `traits` ([guide](guides/direct-accessibility.md#tree-output-and-consistency)) | A simulator |
 | A compact view of a tree, the useful node fields one node per line with the tree's facts and bound kept (`tree --compact`, `screen --compact`; MCP `compact`), the default output unchanged ([guide](guides/direct-accessibility.md#tree-output-and-consistency)) | An iPhone simulator, five probe screens, and the iPhone 13 mini, four; about a quarter to a third of the full size |
 | A selector narrowed by public trait names before ties and `--index` (`--trait`, repeatable; MCP `traits`), on every selector command, the gestures by element and `handoff --until` ([guide](guides/direct-accessibility.md#current-guarded-native-press)) | An iPhone simulator and the iPhone 13 mini, a button and a text with the same label on the probe's form; the iPad mini |
-| Bounded waits up to ten minutes, `--until present`, and a timeout that says why (`wait`) ([guide](guides/direct-accessibility.md#bounded-wait-for-a-selector-condition)) | iPhone, Apple TV; simulators |
+| Bounded waits up to ten minutes, `--until present`, and a timeout that says why (`wait`), a value wait's not-visible timeout saying whether the value already matches ([guide](guides/direct-accessibility.md#bounded-wait-for-a-selector-condition)) | iPhone, Apple TV; simulators; the value sentence by unit tests, after a run on an iPhone simulator reported by another session |
 | A search through a list that loads its rows, four directions (`scroll --search`) ([guide](guides/direct-accessibility.md#searching-a-list-that-loads-its-rows---search)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
 | Web pages in browsers and in an app's own web view, `--pid` for a page a remote element shows and for the browser's own controls ([guide](guides/direct-accessibility.md#web-content)) | iPhone, in Safari across two sites and four content processes; simulators |
 | A simulator's inspectable web pages listed, and one page's title, address, ready state and visible text read by the tool's fixed reads through the Web Inspector's route, with no caller's script (`web pages`, `web read`; MCP `list_web_pages`, `read_web_page`) ([guide](guides/web-pages.md)) | an iPhone simulator, Safari and the probe's web view |
@@ -155,13 +155,14 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name.
 
-1. **Decisions of the human owner's:**
+1. **A simulator run, no device or decision needed:** `--pid` on a placed window that the simulator does not call frontmost, on an iPad simulator with two windows (Windowed Apps). The same code ran on the iPad mini; on a simulator only unit tests have run it. It needs an iPad simulator booted, which this task justifies.
+2. **Decisions of the human owner's:**
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
-2. **Waiting on chance or setup:**
+3. **Waiting on chance or setup:**
    - The sentence in `battery`'s, `storage`'s and `diagnostics battery`'s refusal for a device the Mac holds no connection to (a `readiness` brings it up), unit-tested only: the iPad mini refused that way once (2026-11-28), and has answered every time since (eight minutes idle on 2026-11-29, several on 2026-12-01), as the iPhone 13 mini did out of `devices`' ready list on 2026-11-30. It cannot be brought about; it is read when it happens.
    - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured. The requests are written and reviewed by the human owner (`skills/manzanero/evals/trigger-queries.json`: ten the skill should catch, ten near-misses); the tuning run was made on 2026-11-30 with the skill-creator's optimizer and measured nothing: every request, in every round and for every rewrite, loaded the skill 0 times in 3, on this Mac with the MCP server configured (the sessions went straight to its tools) and again with no MCP server (they went to Bash). The description was left as it was. A useful run needs a clean machine or account: no global skills (about 100 compete here, one of which names manzanero), no global instructions, no manzanero MCP server, and the optimizer's parallel workers each seeing only their own copy.
    - `PhysicalLogCaptureTests` failed once in a full run on 2026-11-28 ("Log relay closed the socket") and passed in every run after, alone and under the strict three-thread pool; if it fails in CI, start from the failing test's name.
-3. **Waiting for something outside this repository.**
+4. **Waiting for something outside this repository.**
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).
 
 ### Hardware runs owed
