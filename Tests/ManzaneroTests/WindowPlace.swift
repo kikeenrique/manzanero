@@ -66,7 +66,7 @@ struct WindowPlaceTests {
         // Beside the centre, where the first point of the application is the
         // keyboard's (the iPad mini, 2026-12-01: a region of 1133 x 428),
         // that region is passed over and the window found by the next point.
-        let besideWindow = AccessibilitySnapshot.Frame(x: 20, y: 30, width: 395, height: 486)
+        let besideWindow = AccessibilitySnapshot.Frame(x: 53, y: 84, width: 395, height: 486)
         var beside = Screen(window: besideWindow, keyboard: AccessibilitySnapshot.Frame(x: 0, y: 316, width: 1133, height: 428))
         #expect(try WindowPlace.measure(pid: 42, bounds: landscape, windowSizes: [(395, 486)]) { x, y in beside.answer(x, y) } == .placed(besideWindow))
     }
@@ -146,6 +146,27 @@ struct WindowPlaceTests {
         })
         #expect(place == .placed(window))
         #expect(elementHits > 0 && elementHits < 20)
+        // The same window with the application's keyboard up (the iPad mini,
+        // 2026-12-01): the region reads taller than the window from the
+        // status bar's bottom, and was placed at y 32, a slider's drags then
+        // going 32 points below it. Its top is read from the elements.
+        let keyboard = AccessibilitySnapshot.Frame(x: 0, y: 316, width: 1133, height: 428)
+        let top = AccessibilitySnapshot.Frame(x: 0, y: 0, width: 420, height: 486)
+        var typing = Screen(window: top, topBar: 0, keyboard: keyboard)
+        func hidden(_ x: Double, _ y: Double) -> Bool { typing.contains(statusBar, x, y) }
+        let placedTyping = try WindowPlace.measure(pid: 42, bounds: landscape, windowSizes: [(420, 486)], answers: { x, y in
+            hidden(x, y) ? 7 : typing.answer(x, y)
+        }, element: { x, y in
+            guard !hidden(x, y), typing.contains(top, x, y), !typing.contains(keyboard, x, y) else { return nil }
+            let (wx, wy) = (x - top.x, y - top.y)
+            return elements.first { wx >= $0.x && wx < $0.x + $0.width && wy >= $0.y && wy < $0.y + $0.height }
+        })
+        #expect(placedTyping == .placed(top))
+        // Without elements it is refused, not placed at the status bar's bottom.
+        var blind = Screen(window: top, topBar: 0, keyboard: keyboard)
+        guard case .unplaced = try WindowPlace.measure(pid: 42, bounds: landscape, windowSizes: [(420, 486)], answers: { x, y in
+            hidden(x, y) ? 7 : blind.answer(x, y)
+        }) else { Issue.record("placed at the status bar's bottom"); return }
         // Without elements to read, it is refused as before.
         var plain = Screen(window: window, topBar: 0)
         guard case .unplaced = try WindowPlace.measure(pid: 42, bounds: landscape, windowSizes: [(420, 486)], answers: { x, y in
