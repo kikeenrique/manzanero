@@ -14,6 +14,12 @@ struct WindowPlaceTests {
         var window = AccessibilitySnapshot.Frame(x: 191, y: 279, width: 375, height: 486)
         var topBar = 32.0
         var cover: AccessibilitySnapshot.Frame?
+        /// The application's own software keyboard, which answers with its
+        /// process wherever it is.
+        var keyboard: AccessibilitySnapshot.Frame?
+        /// A border inside the window's edges that another process answers
+        /// (a split view pane's on the iPhone Duo).
+        var border = 0.0
         var hits = 0
 
         func contains(_ frame: AccessibilitySnapshot.Frame, _ x: Double, _ y: Double) -> Bool {
@@ -23,7 +29,10 @@ struct WindowPlaceTests {
         mutating func answer(_ x: Double, _ y: Double) -> Int32? {
             hits += 1
             if let cover, contains(cover, x, y) { return 9 }
+            if let keyboard, contains(keyboard, x, y) { return 42 }
             guard contains(window, x, y) else { return 7 }
+            if x < window.x + border || x >= window.x + window.width - border
+                || y < window.y + border || y >= window.y + window.height - border { return 7 }
             return y < window.y + topBar ? nil : 42
         }
     }
@@ -44,10 +53,54 @@ struct WindowPlaceTests {
         }
     }
 
+    /// The iPad mini on 2026-12-01: a 395 x 486 window at (369, 84) on a
+    /// 1133 x 744 landscape screen, with the application's keyboard docked
+    /// 1133 x 428 at y 316, measured 1133 x 660 before the sides were read
+    /// high in the window.
+    @Test func theApplicationsOwnKeyboardBelowTheWindowDoesNotWidenIt() throws {
+        let landscape = AccessibilityDisplay.Bounds(x: 0, y: 0, width: 1133, height: 744)
+        let window = AccessibilitySnapshot.Frame(x: 369, y: 84, width: 395, height: 486)
+        var screen = Screen(window: window, keyboard: AccessibilitySnapshot.Frame(x: 0, y: 316, width: 1133, height: 428))
+        let place = try WindowPlace.measure(pid: 42, bounds: landscape, windowSizes: [(395, 486)]) { x, y in screen.answer(x, y) }
+        #expect(place == .placed(window))
+        // Beside the centre, where the first point of the application is the
+        // keyboard's (the iPad mini, 2026-12-01: a region of 1133 x 428),
+        // that region is passed over and the window found by the next point.
+        let besideWindow = AccessibilitySnapshot.Frame(x: 20, y: 30, width: 395, height: 486)
+        var beside = Screen(window: besideWindow, keyboard: AccessibilitySnapshot.Frame(x: 0, y: 316, width: 1133, height: 428))
+        #expect(try WindowPlace.measure(pid: 42, bounds: landscape, windowSizes: [(395, 486)]) { x, y in beside.answer(x, y) } == .placed(besideWindow))
+    }
+
+    /// The window's controls at its top-left answered by another process
+    /// (the iPad mini, 2026-12-01: a row 48 points down read 323 of 395
+    /// points): a lower row gives the window's width.
+    @Test func theWindowsControlsDoNotNarrowIt() throws {
+        var screen = Screen(cover: AccessibilitySnapshot.Frame(x: 191, y: 279, width: 72, height: 110))
+        #expect(try Self.measure(&screen) == .placed(screen.window))
+    }
+
+    /// A split view pane on the iPhone Duo's inner display (2026-12-01): a
+    /// 469 x 669 window at the screen's corner read 467.0 x 666.9 at
+    /// (1.1, 1.0); centred on what was read, it is placed at its corner.
+    @Test func aPanesBorderIsCentredOut() throws {
+        let inner = AccessibilityDisplay.Bounds(x: 0, y: 0, width: 951, height: 669)
+        let pane = AccessibilitySnapshot.Frame(x: 0, y: 0, width: 469, height: 669)
+        var screen = Screen(window: pane, topBar: 0, border: 1)
+        #expect(try WindowPlace.measure(pid: 42, bounds: inner, windowSizes: [(469, 669)]) { x, y in screen.answer(x, y) } == .placed(pane))
+        let right = AccessibilitySnapshot.Frame(x: 482, y: 0, width: 469, height: 669)
+        var other = Screen(window: right, topBar: 0, border: 1)
+        #expect(try WindowPlace.measure(pid: 42, bounds: inner, windowSizes: [(469, 669)]) { x, y in other.answer(x, y) } == .placed(right))
+    }
+
     @Test func aPartlyCoveredWindowIsNotPlaced() throws {
-        var screen = Screen(cover: AccessibilitySnapshot.Frame(x: 400, y: 400, width: 300, height: 500))
+        // Another window over the window's right side, across every row its sides are read on.
+        var screen = Screen(cover: AccessibilitySnapshot.Frame(x: 400, y: 279, width: 300, height: 250))
         guard case .unplaced(let reason) = try Self.measure(&screen) else { Issue.record("placed"); return }
-        #expect(reason.contains("no window of the application has that size"))
+        #expect(reason.contains("found no region of the application with the size of one of its windows"))
+        // A window covered lower down is still where it is: its place is
+        // read, and a press on a covered element is refused by its own hit.
+        var lower = Screen(cover: AccessibilitySnapshot.Frame(x: 400, y: 400, width: 300, height: 500))
+        #expect(try Self.measure(&lower) == .placed(lower.window))
     }
 
     @Test func anApplicationThatNoPointAnswersIsNotPlaced() throws {
