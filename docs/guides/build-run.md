@@ -6,7 +6,7 @@
 manzanero build-run 'My App.xcodeproj' 'My App' --simulator <UUID>
 manzanero build-run 'My App.xcworkspace' 'My Scheme' --configuration Release --device <UDID>
 manzanero build-run 'My App.xcworkspace' 'My Scheme' --app-target 'Main App' --simulator <UUID>
-manzanero build-run 'My App.xcodeproj' 'My App' --allow-provisioning-updates --allow-device-registration --device <UDID>
+manzanero build-run 'My App.xcodeproj' 'My App' --allow-provisioning-updates --device <UDID>
 manzanero build-run 'My App.xcodeproj' 'My App' --simulator <UUID> --dry-run
 ```
 
@@ -24,16 +24,14 @@ xcsift must be on PATH.
 
 By default, physical builds use the project's signing settings and only the certificates and provisioning profiles already on the Mac. Apple's developer services are not contacted. A new app, a new bundle identifier or a new device therefore fails to sign unless a matching development profile already exists.
 
-Two opt-in options change that. **Both let Xcode act on your Apple developer account.**
+One opt-in option changes that. **It lets Xcode act on your Apple developer account.**
 
 | Option | Passes to `xcodebuild build` | Effect |
 | --- | --- | --- |
 | `--allow-provisioning-updates` | `-allowProvisioningUpdates` | xcodebuild talks to Apple's developer services with the account signed in under Xcode > Settings > Accounts. For automatically signed targets it may create and update certificates, app IDs and provisioning profiles; for manually signed targets it downloads missing or updated profiles. |
-| `--allow-device-registration` | `-allowProvisioningDeviceRegistration` | Additionally lets xcodebuild register the destination device with the team. Requires `--allow-provisioning-updates`; xcodebuild ignores it otherwise, so Build & Run rejects it alone. |
+**The tool never registers a device with a team** (xcodebuild's `-allowProvisioningDeviceRegistration` is not passed, by the human owner's decision of 2026-12-02): registering adds the device to the team's device list, which counts against the team's yearly device limit, and that is the developer's own step. A device the team lacks is added from Xcode first (build and run there once, or Certificates, Identifiers & Profiles on the developer site); the signing failure's hint says so. `--allow-device-registration` existed until that date and is now refused as an unknown option.
 
-Device registration is a separate option, as in xcodebuild, because it is a separate account change: it adds the device to the team's device list, which counts against the team's yearly device limit (a removed device keeps its slot until the membership year renews). A device that is already registered needs only `--allow-provisioning-updates`. For a phone the team has never used, pass both.
-
-The options apply only to the build, not to the build-settings query, and change nothing else in the pipeline. Neither can choose a team: the project must set `DEVELOPMENT_TEAM`, and Xcode must have an account for that team. App Store Connect API keys (`-authenticationKey*`) are not exposed. Both options are rejected for simulator targets, which build without provisioning profiles. In MCP they are the optional booleans `allow_provisioning_updates` and `allow_device_registration` of `build_run`; an agent should ask before setting them.
+The option applies only to the build, not to the build-settings query, and changes nothing else in the pipeline. It cannot choose a team: the project must set `DEVELOPMENT_TEAM`, and Xcode must have an account for that team. App Store Connect API keys (`-authenticationKey*`) are not exposed. It is rejected for simulator targets, which build without provisioning profiles. In MCP it is the optional boolean `allow_provisioning_updates` of `build_run`; an agent should ask before setting it.
 
 ## Execution
 
@@ -68,7 +66,7 @@ Simulator project/Debug and workspace/Release flows were checked. On the iPhone 
 - After the owner registered the phone with the team, the same command built, signed, installed and launched the app in about 12 seconds.
 - Later, after an `uninstall`, a build without the option reinstalled and launched it with the existing profile.
 
-`--allow-device-registration` and CoreDevice UUID resolution have not been run on hardware; they were checked against `xcodebuild -help`, `man xcodebuild` and `devicectl help`, dry runs and unit tests. See [verification](../verification/iphone.md#touch-delivery-measured-with-the-probe-app).
+CoreDevice UUID resolution has not been run on hardware; it was checked against `xcodebuild -help`, `man xcodebuild` and `devicectl help`, dry runs and unit tests. See [verification](../verification/iphone.md#touch-delivery-measured-with-the-probe-app).
 
 SIGINT or SIGTERM (Ctrl-C) stops the command, as it does the others that own something: during the build `xcodebuild` is stopped with it, nothing is installed or launched, and the exit code is 130 or 143 with no receipt; the build directory and the log so far stay. Between the device steps the command ends at the next one: an install already under way finishes, and the launch after it is not sent ([record](../verification/iphone.md#build-run-interrupted-during-its-build-with-the-signal-scope-2026-11-29)). The stderr line says that: "Interrupted by SIGTERM; stopping build and run. A build under way is stopped; a device step under way (install or launch) finishes, and nothing after it is sent." Until 2026-11-30 it printed the input commands' line, about a release that `build-run` does not have.
 

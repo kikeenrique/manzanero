@@ -79,7 +79,6 @@ func summary(_ request: CommandRequest) -> [String] {
             + option("--configuration", build.configuration == "Debug" ? nil : build.configuration)
             + option("--app-target", build.appTarget)
             + flag(BuildRunCommand.provisioningUpdatesFlag, build.allowProvisioningUpdates)
-            + flag(BuildRunCommand.deviceRegistrationFlag, build.allowDeviceRegistration)
     case .diagnostics(.logs(let logs)):
         let mode: [String] = switch logs.mode {
         case .stream(let seconds): ["--seconds", String(seconds)]

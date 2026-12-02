@@ -13,9 +13,9 @@ struct BuildRunCommandTests {
 
     /// A physical build of `A.xcodeproj`'s scheme `A` (or the given project and scheme).
     static func physical(_ device: String = "00000000-0000000000000000", project: String = "A.xcodeproj", scheme: String = "A",
-                         configuration: String? = nil, updates: Bool = false, registration: Bool = false) throws -> BuildRunCommand {
+                         configuration: String? = nil, updates: Bool = false) throws -> BuildRunCommand {
         try BuildRunCommand(physical: true, device: device, project: project, scheme: scheme, configuration: configuration, appTarget: nil,
-                            allowProvisioningUpdates: updates, allowDeviceRegistration: registration)
+                            allowProvisioningUpdates: updates)
     }
 
     func settings(directory: URL, targets: [String] = ["My App"], platform: String = "iphonesimulator") throws -> Data {
@@ -78,29 +78,28 @@ struct BuildRunCommandTests {
     }
 
     @Test func provisioningFlagsReachOnlyTheBuildInvocation() throws {
-        let command = try Self.physical(configuration: "Release", updates: true, registration: true)
+        let command = try Self.physical(configuration: "Release", updates: true)
         let directory = URL(fileURLWithPath: "/project/tmp/build")
         #expect(command.configuration == "Release")
-        #expect(command.buildArguments(directory: directory).suffix(3) == ["-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration", "build"])
+        #expect(command.buildArguments(directory: directory).suffix(2) == ["-allowProvisioningUpdates", "build"])
+        #expect(!command.buildArguments(directory: directory).contains("-allowProvisioningDeviceRegistration"))
         let settings = command.settingsArguments(directory: directory)
         #expect(!settings.contains("-allowProvisioningUpdates"))
         #expect(settings.suffix(2) == ["-showBuildSettings", "-json"])
-        let updatesOnly = try Self.physical(updates: true)
-        #expect(updatesOnly.buildArguments(directory: directory).suffix(2) == ["-allowProvisioningUpdates", "build"])
     }
 
-    @Test func deviceRegistrationRequiresProvisioningUpdates() {
-        #expect {
-            try Self.physical(registration: true)
-        } throws: { String(describing: $0).contains("requires --allow-provisioning-updates") }
+    @Test func deviceRegistrationIsNotAnOption() async {
+        await #expect {
+            try await CommandService().run(["build-run", "A.xcodeproj", "A", "--allow-provisioning-updates", "--allow-device-registration",
+                                            "--device", "00000000-0000000000000000"], dryRun: true)
+        } throws: { String(describing: $0).contains("--allow-device-registration") }
     }
 
-    @Test(arguments: [(true, false), (true, true), (false, true)])
-    func provisioningFlagsAreRejectedForSimulators(_ updates: Bool, _ registration: Bool) {
+    @Test func provisioningUpdatesAreRejectedForSimulators() {
         #expect {
             try BuildRunCommand(physical: false, device: "11111111-2222-3333-4444-555555555555", project: "A.xcodeproj", scheme: "A",
-                                configuration: nil, appTarget: nil, allowProvisioningUpdates: updates, allowDeviceRegistration: registration)
-        } throws: { String(describing: $0).contains("apply only to physical devices") }
+                                configuration: nil, appTarget: nil, allowProvisioningUpdates: true)
+        } throws: { String(describing: $0).contains("applies only to physical devices") }
     }
 
     func details(identifier: String, udid: String, legacy: Bool = false, outcome: String = "success") throws -> Data {
@@ -160,8 +159,8 @@ struct BuildRunCommandTests {
         #expect(plain.failureHints(log: team).count == 1)
         #expect(plain.failureHints(log: team).first?.contains("DEVELOPMENT_TEAM") == true)
         let device = "Your team has no devices from which to generate a provisioning profile."
-        #expect(plain.failureHints(log: device).first?.contains("--allow-provisioning-updates --allow-device-registration") == true)
-        #expect(updating.failureHints(log: device).first?.contains("--allow-device-registration") == true)
+        #expect(plain.failureHints(log: device).first?.contains("does not register devices") == true)
+        #expect(updating.failureHints(log: device).first?.contains("--allow-device-registration") == false)
         let profile = "No profiles for 'org.example.a' were found"
         #expect(updating.failureHints(log: profile).first?.contains("rerun") == false)
         #expect(plain.failureHints(log: "error: Swift compiler error").isEmpty)
@@ -203,13 +202,13 @@ struct BuildRunCommandTests {
         #expect((plain["installArguments"] as? [String])?.prefix(5) == ["devicectl", "device", "install", "app", "<TARGET_BUILD_DIR>/<FULL_PRODUCT_NAME>"])
 
         let flagged = try #require(try JSONSerialization.jsonObject(with: await service.run(
-            base + ["--allow-provisioning-updates", "--allow-device-registration"], dryRun: true).data) as? [String: Any])
+            base + ["--allow-provisioning-updates"], dryRun: true).data) as? [String: Any])
         let build = try #require(flagged["buildArguments"] as? [String])
-        #expect(build.suffix(3) == ["-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration", "build"])
+        #expect(build.suffix(2) == ["-allowProvisioningUpdates", "build"])
         #expect((flagged["buildSettingsArguments"] as? [String])?.contains("-allowProvisioningUpdates") == false)
         let provisioning = try #require(flagged["provisioning"] as? [String: Any])
-        #expect(provisioning["allowDeviceRegistration"] as? Bool == true)
-        #expect((provisioning["effect"] as? String)?.contains("register this device") == true)
+        #expect(provisioning["allowDeviceRegistration"] == nil)
+        #expect((provisioning["effect"] as? String)?.contains("will not register the device") == true)
 
         let simulator = try #require(try JSONSerialization.jsonObject(with: await service.run(
             ["build-run", "A.xcodeproj", "A", "--simulator", device], dryRun: true).data) as? [String: Any])

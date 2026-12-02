@@ -107,7 +107,8 @@ struct MCPToolsTests {
         let schema = try #require(definition.tool.inputSchema.objectValue)
         let properties = try #require(schema["properties"]?.objectValue)
         let required = Set((schema["required"]?.arrayValue ?? []).compactMap(\.stringValue))
-        for name in ["allow_provisioning_updates", "allow_device_registration"] {
+        #expect(properties["allow_device_registration"] == nil)
+        for name in ["allow_provisioning_updates"] {
             #expect(properties[name]?.objectValue?["type"] == "boolean")
             #expect(!required.contains(name))
         }
@@ -115,10 +116,10 @@ struct MCPToolsTests {
         let plain = ["build-run", "--device=00000000-0000000000000000", "--", "A.xcodeproj", "A"]
         #expect(try definition.command(base) == plain)
         #expect(try definition.command(base.merging(["allow_provisioning_updates": false]) { $1 }) == plain)
-        let flagged = try definition.command(base.merging(["allow_provisioning_updates": true, "allow_device_registration": true]) { $1 })
-        #expect(flagged == ["build-run", "--device=00000000-0000000000000000", "--allow-provisioning-updates", "--allow-device-registration", "--", "A.xcodeproj", "A"])
+        let flagged = try definition.command(base.merging(["allow_provisioning_updates": true]) { $1 })
+        #expect(flagged == ["build-run", "--device=00000000-0000000000000000", "--allow-provisioning-updates", "--", "A.xcodeproj", "A"])
         guard case .buildRun(let parsed) = try request(flagged) else { Issue.record("build_run is not a build-run request"); return }
-        #expect(parsed.allowProvisioningUpdates && parsed.allowDeviceRegistration)
+        #expect(parsed.allowProvisioningUpdates)
         #expect(throws: MCPError.self) { try definition.command(base.merging(["allow_provisioning_updates": "yes"]) { $1 }) }
         let simulator = try definition.command(base.merging(["platform": "simulator", "device": "11111111-2222-3333-4444-555555555555",
                                                              "allow_provisioning_updates": true]) { $1 })
