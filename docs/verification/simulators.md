@@ -1388,3 +1388,34 @@ Reported by a laia-LLM session working on the laia-skills repository, which ran 
 | `press --pid <probe> --id probe.swiftui.field` | Refused at `stage=target-hit`, `state=not-sent`, with the sentence of a window whose place was not read ("… a window behind another is drawn scaled … Make the application full screen first."); the probe's tree still read `Bound: ""` |
 
 Put back afterwards: Settings made full screen by its window controls' green button (a `hit` at the controls first named `window-controls:com.apple.Preferences`) and quit; the probe uninstalled; Windowed Apps left chosen; the simulator shut down.
+
+## Window controls, the escape action and a permission alert's buttons, research, 2026-12-02
+
+Research for three possible commands, none built: a `window` command for an iPad window's controls, a `back` command, and a helper for permission alerts (the roadmap's "to be looked at again later"). `manzanero-research-ipad` (iPad mini (A20 Pro), iOS 27.2, 24B8117) and `manzanero-research-phone`, Xcode 27.2 (27B52), macOS 27.2.1; laia-LLM booted each for this run and shut it down at the end, and the probe was installed by `build-run` and uninstalled afterwards. The accessibility presses and the escape action were sent by a temporary opt-in test (one hit test at a point, then one action on what answered), removed before the commit; the action's number was read from Apple's framework first (below), not guessed.
+
+**The action numbers.** The Mac's `AccessibilityPlatformTranslation` builds the same `AXPTranslatorRequest` the tool sends (type 7). With `-[AXPTranslatorRequest setActionType:]` intercepted in a local program and each of `AXPMacPlatformElement`'s actions called, nothing sent anywhere: escape 2 (and `accessibilityPerformAction: AXCancel` 2), decrement 1, increment 3, scroll down by page 6, scroll up by page 12, scroll next page 16, magic tap 15, and `AXScrollToVisible` 11, the number the tool already sends. `AXPress` set no number that way.
+
+**An iPad window's controls** (Windowed Apps, the probe in a 375 × 486 window).
+
+| What | Observed |
+| --- | --- |
+| SpringBoard's tree, pill collapsed and open | No window-controls element in either; the window's `card:` element is there. The controls are found only by hit tests |
+| The pill | An element hit answers `window-controls:<bundle id>` ("Window Controls, Probe"), 41 × 22 at (21, 21) from the window's corner; a container hit answers SpringBoard's 61 × 42 at (11, 11) |
+| Accessibility press (action 5) on the pill | Accepted; the pill opened, as a tap opens it |
+| The open pill's buttons | `Close-button`, `Minimize-button`, `Zoom-button` (labels Close, Minimize, Zoom), 26 × 26, centres 32.5, 68 and 103.5 points right of the window's left edge, 32 below its top. With the pill collapsed only the pill answers there |
+| Accessibility press on `Zoom-button` | The probe full screen (root 756 × 1158) |
+| The window dragged to the top-left, its place (0, 0) | The pill under the status bar is pushed down: its frame at y 43, centre about (41.5, 54), as on the iPad mini that day ([record](iphone.md#the-ipad-mini-a-window-beside-the-centre-after-the-on-display-check-2026-12-02)); a hit at y 32 or 42 there answers no pill |
+| Accessibility press on `Minimize-button` | The window went, the probe kept running; `launch` brought it back in front at the same place |
+| Accessibility press on `Close-button` | The probe's process ended and SpringBoard was frontmost |
+
+So the buttons can be pressed by accessibility once found, with no tap, but they are not in any tree: a command would find them by hit tests down the column 41.5 points in from the window's left edge (one to three hits when the top is hidden), press the pill, then hit and press the button. A fixed offset from the window's place misses when the top is under the status bar. Globe-F was not tried: `key` has no Globe modifier.
+
+**The escape action** (action 2), on `manzanero-research-phone`:
+
+| Where | Observed |
+| --- | --- |
+| Settings › General, sent to the About row | Accepted (`true`); Settings went back to its root page |
+| Settings' root page | `false`, nothing changed |
+| The probe's sheet (`-ProbeSheet YES`), sent to its button | `true`, and the sheet stayed: it is presented with `interactiveDismissDisabled()`, so this says nothing about an ordinary sheet |
+
+**A permission alert's buttons**, the probe's notification prompt on `manzanero-research-ipad`. On both freshly booted simulators the prompt took long to appear: the probe's request stayed `status: unknown` and nothing showed for about half a minute (on the phone simulator not at all in the time tried), then a later press showed it. In the foreground tree and in SpringBoard's, "Don’t Allow" and "Allow" are buttons with labels only, no identifier, and the alert's container has none either; so no language-independent name exists for them, and a second language was not tried. `press --label "Don’t Allow"` answered it (`denied`).

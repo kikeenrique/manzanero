@@ -157,6 +157,8 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
 
 1. **Decisions of the human owner's:**
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
+   - A `window` command for an iPad window's controls (full screen, minimize, close): the buttons answer an accessibility press, are in no tree and are found by hit tests; pressing them means acting in SpringBoard, which `--pid` does not allow today ([record](verification/simulators.md#window-controls-the-escape-action-and-a-permission-alerts-buttons-research-2026-12-02)).
+   - A `back` command by the accessibility escape action (action 2): it went back a navigation level in Settings on a simulator and answered `false` where there was nothing to go back to; no coordinates and no words. Not yet sent to a device.
 2. **Waiting on setup:**
    - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured. The requests are written and reviewed by the human owner (`skills/manzanero/evals/trigger-queries.json`: ten the skill should catch, ten near-misses); the tuning run was made on 2026-11-30 with the skill-creator's optimizer and measured nothing: every request, in every round and for every rewrite, loaded the skill 0 times in 3, on this Mac with the MCP server configured (the sessions went straight to its tools) and again with no MCP server (they went to Bash). The description was left as it was. A useful run needs a clean machine or account: no global skills (about 100 compete here, one of which names manzanero), no global instructions, no manzanero MCP server, and the optimizer's parallel workers each seeing only their own copy.
 3. **Waiting for something outside this repository.**
@@ -214,8 +216,8 @@ Each is recorded with its reason in [decisions](decisions.md).
 
 By the human owner's word of 2026-11-27; until then each stays not built.
 
-- A permission-alert helper: today `press --label '^Allow' --match regex` answers an alert, and a dedicated command would have to guess the buttons' words in every language.
-- System gestures (Home, the app switcher, the Centres, back) as commands: Home is `button home`.
+- A permission-alert helper: today `press --label '^Allow' --match regex` answers an alert. Its buttons carry no identifier, only their words (a simulator, 2026-12-02, [record](verification/simulators.md#window-controls-the-escape-action-and-a-permission-alerts-buttons-research-2026-12-02)), so a dedicated command would have to rely on words or button order.
+- System gestures (the app switcher, the Centres) as commands: Home is `button home`.
 
 ## Delivery
 
