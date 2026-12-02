@@ -1659,3 +1659,18 @@ The iPhone Duo, unfolded, its interface on the inner display in landscape (951 �
 The hold's receipt: `release: connection-closed`, `releasedBy: off-step`, held 12.2 s, `releaseVerified: false`.
 
 **Found on the way, not changed.** With the probe full screen on the inner display (the human owner's look), the device's frontmost application was another process that did not fill the display, so the [foreground selection](../guides/direct-accessibility.md#foreground-selection-on-a-device) chose it: `launch --wait-front` timed out, and `press --pid <probe>` was refused ("requested PID differs from foreground process …"), while `tree --pid <probe>` read the probe. The field was focused by a `tap` at its centre from the probe's own fresh tree instead. That process was not read. Not looked into in this run.
+
+## The iPad mini: a window beside the centre after the on-display check, 2026-12-02
+
+The iPad mini (6th generation), landscape (1133 × 744 points, `rot270`), Windowed Apps, over the tool's own tunnel on the network; Xcode 27.2 (27B52), macOS 27.2.1. The human owner's word for the run that day, inside the probe, with one screenshot for the window controls asked for by the human owner; each capture was deleted after reading. The probe was installed by `build-run`, launched with `-ProbeSwiftUI YES` and uninstalled at the end. The check: that a window beside the centre is still selected after the [foreground selection](../guides/direct-accessibility.md#foreground-selection-on-a-device) began to ask whether a hit reaches a frontmost application that does not fill the display ([the Duo's record](iphone-duo.md#the-foreground-selection-with-a-frontmost-process-off-the-inner-display-2026-12-02)).
+
+| Step | Observed |
+| --- | --- |
+| `launch --relaunch --wait-front` | First printed no status (as on 2026-12-01); the second ended `in-front` |
+| `tree` | The probe opened in a window at (0, 0), 446 × 486, the display's centre outside it: `selection: frontmost`, `frontmostFillsDisplay: false`, `frontmostOnDisplay: true`; the window placed by hit tests at (0, 0, 446, 486) |
+| `launch --wait-front` | `in-front`, `selection: frontmost` |
+| `press --id probe.swiftui.field` | `accepted`, `frontmost`; the docked keyboard came up (39 keys visible from y 381) |
+| `tap 0.9354 0.9157` (the Hide keyboard key, read from the probe's tree) | The keyboard went: no key elements in the tree |
+| The corner dragged to the screen's corner (`drag 0.3910 0.6492 0.998 0.998 1.0`) | The window grew to 1110.5 × 744, 22.5 points short of the right edge, its top under the status bar; its place was not read (a region of 1110.5 × 712 at (0, 32)); its corner then sat on the screen's bottom edge, so no second drag was sent |
+| The window controls | A `hit` at (40, 15) answered the status bar's clock. On the screenshot the controls' pill was just under the status bar, at about (42, 53); a `hit` there answered `window-controls:com.lemambo.manzanero.probeapp`, a `tap` opened it, and a `hit` at about (104, 54) answered `Zoom-button` |
+| `tap` on `Zoom-button` | Full screen: the probe's root 744 × 1133, and the screenshot showed it |
