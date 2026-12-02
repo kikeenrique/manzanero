@@ -819,7 +819,12 @@ struct DirectAccessibilityAction {
             if case .placed? = session.window(pid: pid) { return (pid, false, true) }
         }
         let shown = acceptsShown ? ", and no remote element of it shows that process" : ""
-        throw failure("requested PID differs from \(platform.selectionSubject) process and does not host it\(shown), and is not an application whose window is placed on the screen", .targetUnresolved)
+        // Why its window was not placed, when the session measured it: an
+        // application the device names frontmost that no hit reaches is not
+        // the foreground one (2026-12-02), and this says where it was looked for.
+        var unplaced = ""
+        if case .unplaced(let reason)? = session.window(pid: pid) { unplaced = ". " + ApplicationWindow.unplacedText(reason) + "." }
+        throw failure("requested PID differs from \(platform.selectionSubject) process and does not host it\(shown), and is not an application whose window is placed on the screen\(unplaced)", .targetUnresolved)
     }
 
     /// `application` in a receipt: the process acted on and how it was chosen.

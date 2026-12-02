@@ -70,6 +70,10 @@ final class AccessibilitySession {
     private(set) var lastFrontmostPid: Int32?
     private(set) var lastFrontmostFills: Bool?
     private(set) var lastFrontmostRootUnread: String?
+    /// Whether a hit test on the display reached the frontmost application,
+    /// asked only when it does not fill the display and another process
+    /// answers the centre; false selects the centre process.
+    private(set) var lastFrontmostOnDisplay: Bool?
     private var lastRootFailure: String?
 
     init(transport: any AccessibilitySessionTransport, limits: Limits = .standard,
@@ -155,7 +159,14 @@ final class AccessibilitySession {
     ///    centre process only if the frontmost application shows it in a
     ///    remote element (a web page inside the app's web view, told by the
     ///    page's snapshot root, as the tree's hosted-process rule tells it),
-    ///    else the frontmost application, beside whatever is at the centre;
+    ///    else the frontmost application, beside whatever is at the centre,
+    ///    when a container hit on the display answers it
+    ///    (`WindowPlace.reaches`, the window search's grid, stopping at the
+    ///    first); when none does, the centre process: on the iPhone Duo's
+    ///    inner display (2026-12-02) the device named a system process,
+    ///    a 466 x 678 root that no hit on that display reached, frontmost
+    ///    while the probe filled it, so `launch --wait-front` timed out and
+    ///    `press --pid` on the probe was refused;
     /// 5. the centre process when the device names no frontmost application
     ///    (no result, or a refusal).
     ///
@@ -176,6 +187,7 @@ final class AccessibilitySession {
         lastFrontmostPid = nil
         lastFrontmostFills = nil
         lastFrontmostRootUnread = nil
+        lastFrontmostOnDisplay = nil
         if display.external {
             let token = try AccessibilityResponse.token(try exchange(AccessibilityRequest.frontmost(), expected: .frontmost))
             lastForegroundSelection = "frontmost"
@@ -213,6 +225,16 @@ final class AccessibilitySession {
                 return centre
             }
             if let page = try top(of: centre.pid), page.externalProcessReference == true, page.processIdentifier == frontmost.pid {
+                lastForegroundSelection = "centre-hit-test"
+                return centre
+            }
+            let reached = try WindowPlace.reaches(pid: frontmost.pid, bounds: display.bounds) { x, y in
+                measuringFrames += Self.framesPerMeasuringHit
+                guard case .element(let answer) = try pointHit(x: x, y: y, container: true) else { return nil }
+                return answer.pid
+            }
+            lastFrontmostOnDisplay = reached
+            if !reached {
                 lastForegroundSelection = "centre-hit-test"
                 return centre
             }

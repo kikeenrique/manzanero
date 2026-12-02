@@ -61,6 +61,27 @@ enum WindowPlace {
     /// process, so the region read was 32 points short of the window and its
     /// content began 22 points down, neither at the screen's top nor at the
     /// region's.
+    /// The grid's cell centres, row by row from the top, the points the
+    /// window search tries after the display's centre.
+    static func gridPoints(_ bounds: AccessibilityDisplay.Bounds) -> [(Double, Double)] {
+        (0..<grid.rows).flatMap { row in
+            (0..<grid.columns).map { column in
+                (bounds.x + (Double(column) + 0.5) * bounds.width / Double(grid.columns),
+                 bounds.y + (Double(row) + 0.5) * bounds.height / Double(grid.rows))
+            }
+        }
+    }
+
+    /// Whether a container hit at one of the grid's points answers `pid`,
+    /// stopping at the first that does: an application the device names
+    /// frontmost that no point of the display reaches is not on it (the
+    /// iPhone Duo's inner display, 2026-12-02). The display's centre is not
+    /// asked, since the selection asks it first.
+    static func reaches(pid: Int32, bounds: AccessibilityDisplay.Bounds, answers: (Double, Double) throws -> Int32?) throws -> Bool {
+        for (x, y) in gridPoints(bounds) where try answers(x, y) == pid { return true }
+        return false
+    }
+
     static func measure(pid: Int32, bounds: AccessibilityDisplay.Bounds, windowSizes: [(width: Double, height: Double)],
                         answers: (Double, Double) throws -> Int32?,
                         element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)? = nil) throws -> ApplicationWindow {
@@ -68,13 +89,7 @@ enum WindowPlace {
         let maxX = bounds.x + bounds.width, maxY = bounds.y + bounds.height
         // Points of the application: the display's centre, then the grid's
         // cell centres, row by row from the top.
-        var candidates = [(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)]
-        for row in 0..<grid.rows {
-            for column in 0..<grid.columns {
-                candidates.append((bounds.x + (Double(column) + 0.5) * bounds.width / Double(grid.columns),
-                                   bounds.y + (Double(row) + 0.5) * bounds.height / Double(grid.rows)))
-            }
-        }
+        let candidates = [(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)] + gridPoints(bounds)
         // A point nobody answers counts with the application: an iPad
         // window's top bar refused every container hit on an iPad simulator
         // (2026-12-01), where the screen outside the window answered
