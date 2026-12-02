@@ -1674,3 +1674,28 @@ The iPad mini (6th generation), landscape (1133 × 744 points, `rot270`), Window
 | The corner dragged to the screen's corner (`drag 0.3910 0.6492 0.998 0.998 1.0`) | The window grew to 1110.5 × 744, 22.5 points short of the right edge, its top under the status bar; its place was not read (a region of 1110.5 × 712 at (0, 32)); its corner then sat on the screen's bottom edge, so no second drag was sent |
 | The window controls | A `hit` at (40, 15) answered the status bar's clock. On the screenshot the controls' pill was just under the status bar, at about (42, 53); a `hit` there answered `window-controls:com.lemambo.manzanero.probeapp`, a `tap` opened it, and a `hit` at about (104, 54) answered `Zoom-button` |
 | `tap` on `Zoom-button` | Full screen: the probe's root 744 × 1133, and the screenshot showed it |
+
+## Escape and the window controls on the iPhone 13 mini and the iPad mini, 2026-12-02
+
+The device round of the research run on six simulators that day ([record](simulators.md#escape-and-the-window-controls-repeated-on-six-simulators-2026-12-02)), before a `back` or a `window` command is built. The human owner's word for each device that day; on the iPad mini the run kept to the probe under its privacy rule. Xcode 27.2 (27B52), macOS 27.2.1. The escape action (2) and the presses on the window controls were sent by a temporary hook in `hit` (an environment variable that made it send one action to the element that answered, after its read), removed before the commit; every other step was the tool's own `build-run`, `launch`, `tree --pid <probe>`, `press`, `drag` and `hit --pid <probe>`. On the iPad a hit's answer was used only when it was one of the probe's own window controls (`window-controls:<probe bundle id>`, `Close-button`, `Minimize-button`, `Zoom-button`) or the probe itself, and otherwise counted as another process without being read; nothing behind the probe was read, and no screenshot was taken.
+
+**The iPhone 13 mini** (iOS 27.2.1, 24B156, over the tool's own tunnel on the cable), the probe's [back screen](../internals/probe-app.md#back-probe):
+
+| Case | Rounds | Result |
+| --- | --- | --- |
+| Pushed screen, escape sent to its button | 4 UIKit, 3 SwiftUI | `true` and `popped` every time |
+| Ordinary sheet | 4, 3 | `true` and `sheet-dismissed` every time |
+| Alert, escape sent to OK | 4, 3 | `true` and `alert-cancel` every time: Cancel, never OK |
+| Root | 3 | `false`, nothing changed |
+
+**The iPad mini (6th generation)**, iOS 27.2.1 (24B156), landscape (1133 × 744 points, `rot270`), Windowed Apps, over the tool's own tunnel on the network. The launch of the installed probe was refused first because the iPad was locked (`FBSOpenApplicationErrorDomain` 7, "the device was not, or could not be, unlocked"); the human owner unlocked it and the run went on.
+
+| What | Observed |
+| --- | --- |
+| Before the corner drag | `hit --pid <probe>` at the screen's centre: the probe was the foreground application, and no process answered the centre or the drag's start (error 8, no element: no keyboard up) |
+| `drag` from 21 points inside the bottom-right corner to (0.70, 0.62) | The probe became a window, 538 × 486 at (298, 84), placed by hit tests |
+| Window controls, 3 rounds of Zoom, Minimize and Close | 9 of 9: the pill answered 32 points below the window's top, 41.5 in from its left edge, in every round, and after its press each button answered at its simulator offset; Zoom left the probe in front with no window (root 744 × 1133, the panel's portrait size of the full screen), Minimize left another application in front and `launch` brought back the same process, Close ended it (`launch` gave a new process). The window came back from Minimize at (309, 84), 516 or 538 points wide |
+| Escape on the back screen | UIKit and SwiftUI, 3 rounds of each case: 18 of 18 as on the phone (popped, dismissed, alert cancelled); `false` at the root twice |
+| Afterwards | The probe's window made full screen by its Zoom button (root 744 × 1133 with no window) and the probe uninstalled (`outcome: success`) |
+
+Each round over the network took tens of seconds, mostly the probe's trees. The window was not at the top-left in this run; the pill under the status bar was read on this iPad earlier that day ([record](#the-ipad-mini-a-window-beside-the-centre-after-the-on-display-check-2026-12-02)).
