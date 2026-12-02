@@ -45,7 +45,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Press, empty, enter and read back a field in one command (`fill`, by set-value or `--keys`) ([guide](guides/direct-accessibility.md#filling-a-field-fill)) | iPhone, including a web input; a simulator |
 | Secret text kept off the command line: `type`, `set-value` and `fill` read it from a file or standard input (`--text-file`; MCP `text_file`), and a secure field is read back by its length ([guide](guides/physical-typing.md#passwords-and-other-secret-text)) | An iPhone simulator and the iPhone 13 mini, into UIKit and SwiftUI secure fields and a plain field, with no trace in receipts or stderr; the iPad mini, a UIKit secure field |
 | Typing on an Apple Watch by its on-screen keys ([guide](guides/apple-watch.md#digital-crown-and-side-button-apple-watch)); the sheet's handwriting refused with its own reason, and `type --pid` when the foreground cannot be read | Apple Watch; simulators in three languages |
-| The software keyboard kept away while text still goes in (`settings --hardware-keyboard`): a state on a simulator; on a device while a command (`--hardware-keyboard-seconds`) or a `batch` (`on` and `off` steps) holds a keyboard service of the tool's own ([simulator](guides/device-settings.md#a-simulated-hardware-keyboard), [device](guides/device-settings.md#a-hardware-keyboard-on-a-device)) | iPhone, to its deadline, interrupted, and in batches that ended and failed, in a SwiftUI field and a web input; iPad, to its deadline and in a batch with `fill`, with the keyboard docked and floating; iPhone and iPad simulators, held forms too, and on the iPad simulator with the floating and split keyboards, in landscape and in a window |
+| The software keyboard kept away while text still goes in (`settings --hardware-keyboard`): a state on a simulator; on a device while a command (`--hardware-keyboard-seconds`) or a `batch` (`on` and `off` steps) holds a keyboard service of the tool's own ([simulator](guides/device-settings.md#a-simulated-hardware-keyboard), [device](guides/device-settings.md#a-hardware-keyboard-on-a-device)) | iPhone, to its deadline, interrupted, and in batches that ended and failed, in a SwiftUI field and a web input; iPad, to its deadline and in a batch with `fill`, with the keyboard docked and floating; the iPhone Duo's inner display with its split keyboard; iPhone and iPad simulators, held forms too, and on the iPad simulator with the floating and split keyboards, in landscape and in a window |
 
 ### Accessibility
 
@@ -155,11 +155,12 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 
 The order is laia-LLM's suggestion, not one the human owner set. Which hardware comes next and when to release are the human owner's to name.
 
-1. **Decisions of the human owner's:**
+1. **A fault seen on the iPhone Duo, to look into:** with the probe full screen on the inner display, the device named another process frontmost that did not fill the display, so the foreground selection chose it: `launch --wait-front` timed out and `press --pid <probe>` was refused ([record](verification/iphone.md#the-iphone-duo-a-held-hardware-keyboard-with-the-split-keyboard-2026-12-02)). Reproduce it inside the probe before changing the selection.
+2. **Decisions of the human owner's:**
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
-2. **Waiting on setup:**
+3. **Waiting on setup:**
    - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured. The requests are written and reviewed by the human owner (`skills/manzanero/evals/trigger-queries.json`: ten the skill should catch, ten near-misses); the tuning run was made on 2026-11-30 with the skill-creator's optimizer and measured nothing: every request, in every round and for every rewrite, loaded the skill 0 times in 3, on this Mac with the MCP server configured (the sessions went straight to its tools) and again with no MCP server (they went to Bash). The description was left as it was. A useful run needs a clean machine or account: no global skills (about 100 compete here, one of which names manzanero), no global instructions, no manzanero MCP server, and the optimizer's parallel workers each seeing only their own copy.
-3. **Waiting for something outside this repository.**
+4. **Waiting for something outside this repository.**
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).
 
 ### Hardware runs owed
@@ -168,7 +169,6 @@ Results go in [verification](verification/readme.md); a run leaves this list onc
 
 On other devices, each only when the human owner names it:
 
-- `settings --hardware-keyboard` with a split keyboard, on the iPhone Duo inside the probe (the human owner, 2026-12-02). The iPad mini's keyboard key opened no menu when held, so it was not reached there.
 - Anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`), when the human owner names it.
 
 #### Before and during a run
