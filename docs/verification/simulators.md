@@ -1419,3 +1419,33 @@ So the buttons can be pressed by accessibility once found, with no tap, but they
 | The probe's sheet (`-ProbeSheet YES`), sent to its button | `true`, and the sheet stayed: it is presented with `interactiveDismissDisabled()`, so this says nothing about an ordinary sheet |
 
 **A permission alert's buttons**, the probe's notification prompt on `manzanero-research-ipad`. On both freshly booted simulators the prompt took long to appear: the probe's request stayed `status: unknown` and nothing showed for about half a minute (on the phone simulator not at all in the time tried), then a later press showed it. In the foreground tree and in SpringBoard's, "Don’t Allow" and "Allow" are buttons with labels only, no identifier, and the alert's container has none either; so no language-independent name exists for them, and a second language was not tried. `press --label "Don’t Allow"` answered it (`denied`).
+
+## Escape and the window controls, repeated on six simulators, 2026-12-02
+
+The research of [the section before](#window-controls-the-escape-action-and-a-permission-alerts-buttons-research-2026-12-02), repeated to see how dependable it is. Xcode 27.2 (27B52), iOS 27.2 (24B8117), macOS 27.2.1. iPhones: `manzanero-research-phone` (iPhone 17) and two simulators laia-LLM created for this run, an iPhone SE (3rd generation) and an iPhone 18 Pro Max. iPads: `manzanero-research-ipad` (iPad mini (A20 Pro)) and two created for the run, an iPad Pro 13-inch (M5) and an iPad (A16), all three with Windowed Apps already chosen. laia-LLM booted each, shut each down at the end, deleted the four it had created, and uninstalled the probe from the other two. As before, the escape action and the presses on the window controls were sent by a temporary opt-in test (one hit test at a point, then one action on what answered), removed before the commit; every look and every other step was the tool's own `tree`, `hit`, `press`, `drag` and `launch`.
+
+**Escape**, on the probe's new [back screen](../internals/probe-app.md#back-probe) (`-ProbeBack uikit` and `-ProbeBack swiftui`): each round pressed the screen's button, found the target inside what it opened in a fresh tree, sent escape to the element at the target's centre, and read `probe.back.state` and the tree again.
+
+| Case | Sent to | Rounds | Result |
+| --- | --- | --- | --- |
+| The pushed detail screen | Its button | 5 per toolkit on each iPhone, 3 on each iPad: 48 | `true` every time; the screen popped (`popped`, the detail gone) every time |
+| The ordinary sheet | Its button | 48 | `true`; the sheet dismissed every time |
+| The alert (Cancel, OK) | The OK button | 48 | `true`; the alert closed by its cancel action (`alert-cancel`) every time, never by OK |
+| The root, nothing to go back to | The state label | 12 | `false`, nothing changed |
+
+UIKit (`UINavigationController`, a `.pageSheet` sheet, `UIAlertController`) and SwiftUI (`NavigationStack`, `.sheet`, `.alert`) answered alike. Sent to an alert's OK button, escape chose Cancel. Earlier the same day a sheet with `interactiveDismissDisabled()` answered `true` and stayed open, so `true` does not say that anything went away.
+
+**The window controls**, on the probe's SwiftUI form in a window: each round looked for the pill with `hit` down the column 41.5 points in from the window's left edge (32, 43, 54 and 65 points below its top), pressed it, waited 0.8 s, checked with `hit` that the button answered at its offset (32.5, 68 or 103.5 points), pressed it, and read the result: Zoom by the probe in front with no window, Minimize by another application in front with the probe still running, Close by the probe's process gone. Even rounds moved the window to the top-left, under the status bar; odd rounds left it in the middle of the screen.
+
+| | iPad mini (A20 Pro) | iPad Pro 13-inch (M5) | iPad (A16) |
+| --- | --- | --- | --- |
+| Display (points) | 756 × 1158 | 1032 × 1376 | 820 × 1180 |
+| Window | 375 × 486 | 474 × 520 | 385 × 486 |
+| Pill found, mid-screen / top-left | 32 / 43 points below the window's top | 32 / 43 | 32 / 43 |
+| Pill and button presses | 15 rounds, 15 as intended | 15, 15 | 15, 15 |
+
+The offsets were the same on all three models, the button answered at its offset in every round, and no press was refused.
+
+**What hid the pill.** On the probe's default touch screen (`prefersStatusBarHidden` and `prefersHomeIndicatorAutoHidden`, and the edges' system gestures deferred) no pill answered: an element hit at its place was refused with error 8, at the top-left and mid-screen, also after a tap in the window and with `-ProbeSystemEdges YES`, which gives the edges back. So an app that hides the status bar or the home indicator showed no window controls; which of the two does it was not separated. The first two runs of the rounds failed this way because a script fault had relaunched the probe on that screen, which a hit refused with error 8 showed.
+
+**The corner drag that makes a window** is a point 21 points in from the screen's bottom-right corner on each model; the fractions used on the iPad mini (`drag 0.972 0.982 …`) missed the corner on the larger screens.

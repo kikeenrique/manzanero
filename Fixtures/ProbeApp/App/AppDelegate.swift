@@ -39,11 +39,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // `-ProbeList YES` shows the list probe in place of the touch surface,
         // `-ProbeWeb YES` the web probe, `-ProbeSwiftUI YES` the SwiftUI form,
         // `-ProbeSheet YES` the sheet probe, `-ProbeControls YES` the controls
-        // probe, `-ProbeMany <n>` n labels.
+        // probe, `-ProbeMany <n>` n labels, `-ProbeBack uikit|swiftui` the back probe.
         let many = ProbeManyViewController.requestedCount
         let lists = ProbeListViewController.isRequested || ProbeWebViewController.isRequested || ProbeSwiftUIForm.isRequested
-            || ProbeSheet.isRequested || ProbeControls.isRequested || many != nil
-        window.rootViewController = many.map { ProbeManyViewController(count: $0) }
+            || ProbeSheet.isRequested || ProbeControls.isRequested || ProbeBack.requested != nil || many != nil
+        window.rootViewController = ProbeBack.requested.map { ProbeBack.controller($0) }
+            ?? many.map { ProbeManyViewController(count: $0) }
             ?? (ProbeListViewController.isRequested ? ProbeListViewController()
             : ProbeWebViewController.isRequested ? ProbeWebViewController()
             : ProbeSwiftUIForm.isRequested ? ProbeSwiftUIForm.controller()

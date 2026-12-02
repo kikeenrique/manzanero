@@ -20,7 +20,7 @@ The app is a test fixture. It is not part of the `manzanero` product and has no 
 | `Fixtures/ProbeApp/App/` | UIKit app: scene setup, touch surface, accessibility elements, drawing, log probe emitter, text probe, permission probe, the screens chosen by launch arguments |
 | `Fixtures/ProbeApp/UITests/` | XCUITest checks of the recording path in the simulator |
 
-Requirements: iOS 18.0 or later, iPhone or iPad (full screen through `UIRequiresFullScreen`; Xcode 27.2's test runs warn that the key "will soon be ignored", and iPadOS 27.2 already makes the probe a window when its corner is dragged, on a simulator and on an iPad mini, from the SwiftUI form: the default screen defers the edge gestures, so a drag from its corner goes to the probe). Portrait only, unless launched with the argument `-ProbeAllowRotation YES` (for example `xcrun simctl launch <UUID> <bundle-id> -ProbeAllowRotation YES`), which lets the interface follow the device into landscape for rotation measurements; positions stay normalized to the current interface. `-ProbeSystemEdges YES` gives the touch surface's screen edges back to the system: without it the probe keeps them (a system edge gesture then needs a second swipe), with it one swipe from the top-right corner opens Control Centre over the probe while a contact the probe records stays down; opening Control Centre cancels the probe's contacts (iPhone 13 mini, 2026-11-22, [record](../verification/iphone.md#phone-session-of-2026-11-22-afternoon-with-the-human-owner-at-the-phone)). The other launch options choose a screen or a probe: `-ProbeList YES` and `-ProbeListStagger YES` ([list](#list-probe)), `-ProbeMany <n>` ([many elements](#many-elements-probe)), `-ProbeSwiftUI YES` ([SwiftUI form](#swiftui-form-probe)), `-ProbeSheet YES` with `-ProbeSheetOverlay YES` and `-ProbeSheetMap YES` ([sheet](#sheet-probe)), `-ProbeControls YES` ([controls](#controls-probe)), `-ProbeWeb YES`, `-ProbeWebZoom YES` and `-ProbeWebFrame YES` ([web](#web-probe)), `-ProbeTone YES` ([tone](#tone-probe)), and `-probeLogToken`, `-probeCrash` and `-probeBulk` ([log](#log-probe)). Swift 6 language mode with complete strict concurrency. Built and tested with Xcode 27.2 and Tuist 4.214.0.
+Requirements: iOS 18.0 or later, iPhone or iPad (full screen through `UIRequiresFullScreen`; Xcode 27.2's test runs warn that the key "will soon be ignored", and iPadOS 27.2 already makes the probe a window when its corner is dragged, on a simulator and on an iPad mini, from the SwiftUI form: the default screen defers the edge gestures, so a drag from its corner goes to the probe). Portrait only, unless launched with the argument `-ProbeAllowRotation YES` (for example `xcrun simctl launch <UUID> <bundle-id> -ProbeAllowRotation YES`), which lets the interface follow the device into landscape for rotation measurements; positions stay normalized to the current interface. `-ProbeSystemEdges YES` gives the touch surface's screen edges back to the system: without it the probe keeps them (a system edge gesture then needs a second swipe), with it one swipe from the top-right corner opens Control Centre over the probe while a contact the probe records stays down; opening Control Centre cancels the probe's contacts (iPhone 13 mini, 2026-11-22, [record](../verification/iphone.md#phone-session-of-2026-11-22-afternoon-with-the-human-owner-at-the-phone)). The other launch options choose a screen or a probe: `-ProbeList YES` and `-ProbeListStagger YES` ([list](#list-probe)), `-ProbeMany <n>` ([many elements](#many-elements-probe)), `-ProbeSwiftUI YES` ([SwiftUI form](#swiftui-form-probe)), `-ProbeSheet YES` with `-ProbeSheetOverlay YES` and `-ProbeSheetMap YES` ([sheet](#sheet-probe)), `-ProbeControls YES` ([controls](#controls-probe)), `-ProbeBack uikit|swiftui` ([back](#back-probe)), `-ProbeWeb YES`, `-ProbeWebZoom YES` and `-ProbeWebFrame YES` ([web](#web-probe)), `-ProbeTone YES` ([tone](#tone-probe)), and `-probeLogToken`, `-probeCrash` and `-probeBulk` ([log](#log-probe)). Swift 6 language mode with complete strict concurrency. Built and tested with Xcode 27.2 and Tuist 4.214.0.
 
 ## Generate, test and build
 
@@ -486,6 +486,25 @@ manzanero wait --id probe.controls.toggleState --until value --value on --simula
 ```
 
 Built for and launched on an iPhone 17 simulator (iOS 27.2) on 2026-11-30: a tree lists every element above, with its readout, and the runs of `press`, `fill`, `type` and `set-value` on it are in [verification](../verification/simulators.md#switches-and-secret-fields-on-the-controls-probe-2026-11-30). On that phone the SwiftUI section lies under the software keyboard, so a selector command there needs the keyboard hidden first (`settings --hardware-keyboard on`, and `off` afterwards). The same holds on the iPhone 13 mini, where the screen ran on 2026-11-30 with the keyboard held away in a `batch` ([record](../verification/iphone.md#the-days-new-commands-on-the-iphone-13-mini-2026-11-30)).
+
+## Back probe
+
+Launched with `-ProbeBack uikit` (or `YES`) or `-ProbeBack swiftui`, the iOS probe shows a navigation stack in place of the touch surface (`App/ProbeBack.swift`), made the toolkit's standard way: a `UINavigationController` with a `.pageSheet` sheet and a `UIAlertController`, or a SwiftUI `NavigationStack` with `.sheet` and `.alert`. Its root offers a pushed detail screen, an ordinary sheet (dismissable, unlike the [sheet probe](#sheet-probe)'s) and an alert with a cancel button, so what "go back" does on each can be read from a tree. It was made for the accessibility escape action ([record](../verification/simulators.md#escape-and-the-window-controls-repeated-on-six-simulators-2026-12-02)).
+
+| Identifier | Element | Notes |
+| --- | --- | --- |
+| `probe.back.state` | `State: <state>` on the root | Its value is the last thing that happened: `root`, `pushed`, `popped`, `sheet`, `sheet-dismissed`, `alert`, `alert-cancel` or `alert-ok` |
+| `probe.back.push` | Button "Push detail" | Pushes the detail screen |
+| `probe.back.sheet` | Button "Show sheet" | Presents the sheet |
+| `probe.back.alert` | Button "Show alert" | An alert "Probe alert" with Cancel (the cancel role) and OK, neither with an identifier |
+| `probe.back.detail`, `probe.back.detail.button` | The detail screen's label and a button that does nothing | A target inside the pushed screen |
+| `probe.back.sheet.content`, `probe.back.sheet.button` | The sheet's label and a button that does nothing | A target inside the sheet |
+
+```sh
+xcrun simctl launch <simulator-UUID> com.lemambo.manzanero.probeapp -ProbeBack swiftui
+manzanero press --id probe.back.push --simulator <simulator-UUID>
+manzanero wait --id probe.back.detail --until present --simulator <simulator-UUID>
+```
 
 ## Web probe
 
