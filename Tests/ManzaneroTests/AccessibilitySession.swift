@@ -129,7 +129,8 @@ struct AccessibilitySessionTests {
 
     /// The frontmost application's root, then the centre process's, each one
     /// level deep, for a selection where another process answers the centre.
-    private func selection(frontRoot: NSRect?, centreRootPID: Int32? = nil, checksCentre: Bool) throws -> [AccessibilityDTX] {
+    private func selection(frontRoot: NSRect?, centreRootPID: Int32? = nil, checksCentre: Bool,
+                           gridAnswers: [Int32] = []) throws -> [AccessibilityDTX] {
         var messages = [try reply(1, value: NSNumber(value: 26)), try reply(2),
                         try callback(kind: 4, pid: 77, rootID: 5), try reply(3),
                         try callback(kind: 6, pid: 88, rootID: 9), try reply(4),
@@ -139,7 +140,12 @@ struct AccessibilitySessionTests {
             messages += [try callback(kind: 1, pid: 88, rootID: 1), try reply(7),
                          try callback(kind: 2, attribute: 52, pid: 88, rootID: 1, nativeSnapshot: true, rootPID: centreRootPID), try reply(8)]
         }
-        return messages + [try reply(checksCentre ? 9 : 7)]
+        var next: UInt32 = checksCentre ? 9 : 7
+        for pid in gridAnswers {
+            messages += [try callback(kind: 6, pid: pid, rootID: 3), try reply(next)]
+            next += 1
+        }
+        return messages + [try reply(next)]
     }
 
     /// An application that does not fill the display (an iPad's window, an
@@ -147,14 +153,16 @@ struct AccessibilitySessionTests {
     /// process, one it does not show, answers the centre: SpringBoard's
     /// one-level snapshot is rooted at its own element.
     @Test func theFrontmostApplicationBesideTheCentreIsSelected() throws {
-        let wire = Transport(try selection(frontRoot: Self.window, checksCentre: true))
+        let wire = Transport(try selection(frontRoot: Self.window, checksCentre: true, gridAnswers: [88, 77]))
         let session = AccessibilitySession(transport: wire)
         try session.start()
         let token = try session.foregroundProcess(display(iPad: true))
         #expect(token.pid == 77 && session.lastForegroundSelection == "frontmost")
         #expect(session.lastFrontmostPid == 77 && session.lastFrontmostFills == false && session.lastFrontmostRootUnread == nil)
+        #expect(session.lastFrontmostOnDisplay == true)
         #expect(session.close() == .stopAcknowledged)
-        #expect(try requestTypes(wire) == [4, 6, 1, 2, 1, 2])
+        // The grid stops at the first point that answers the application.
+        #expect(try requestTypes(wire) == [4, 6, 1, 2, 1, 2, 6, 6])
         // The checks read one level, not the whole tree.
         let depths = try wire.outgoing.compactMap { message -> UInt64? in
             guard try selector(message) == "processDataFromHost:",
@@ -165,6 +173,23 @@ struct AccessibilitySessionTests {
             return options["maxDepth"]?.unsignedInteger
         }
         #expect(depths == [1, 1])
+    }
+
+    /// A frontmost application that no point of the display reaches is not
+    /// on it: the centre process is selected. On the iPhone Duo's inner
+    /// display the device named a 466 x 678 system process frontmost while
+    /// the probe filled the display (2026-12-02).
+    @Test func aFrontmostApplicationNoHitReachesLeavesTheCentreProcess() throws {
+        let points = WindowPlace.grid.columns * WindowPlace.grid.rows
+        let wire = Transport(try selection(frontRoot: NSRect(x: 0, y: 0, width: 466, height: 678), checksCentre: true,
+                                           gridAnswers: Array(repeating: 88, count: points)))
+        let session = AccessibilitySession(transport: wire)
+        try session.start()
+        let token = try session.foregroundProcess(display(iPad: false))
+        #expect(token.pid == 88 && token.objectID == 9 && session.lastForegroundSelection == "centre-hit-test")
+        #expect(session.lastFrontmostPid == 77 && session.lastFrontmostFills == false && session.lastFrontmostOnDisplay == false)
+        #expect(session.close() == .stopAcknowledged)
+        #expect(try requestTypes(wire) == [4, 6, 1, 2, 1, 2] + Array(repeating: 6, count: points))
     }
 
     /// A web page at the centre, shown by a windowed frontmost app in a

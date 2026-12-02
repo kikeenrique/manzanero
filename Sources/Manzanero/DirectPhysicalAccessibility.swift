@@ -400,7 +400,8 @@ enum DirectPhysicalAccessibility {
                 application: Application(pid: selectedPID, selection: selection,
                                          frontmostPid: pid == nil ? (session as? AccessibilitySession)?.lastFrontmostPid : nil,
                                          frontmostFillsDisplay: pid == nil ? (session as? AccessibilitySession)?.lastFrontmostFills : nil,
-                                         frontmostRootUnread: pid == nil ? (session as? AccessibilitySession)?.lastFrontmostRootUnread : nil),
+                                         frontmostRootUnread: pid == nil ? (session as? AccessibilitySession)?.lastFrontmostRootUnread : nil,
+                                         frontmostOnDisplay: pid == nil ? (session as? AccessibilitySession)?.lastFrontmostOnDisplay : nil),
                 display: reportedDisplay, displayUnavailable: displayUnavailable,
                 window: (session as? AccessibilitySession)?.window(pid: selectedPID)
                     ?? reportedDisplay.flatMap { ApplicationWindow.unnoticed(root: nodes.first, display: $0) },
@@ -464,10 +465,13 @@ enum DirectPhysicalAccessibility {
         /// frontmost (absent when it named none), and whether its root
         /// filled the display when another process answered the centre, with
         /// why its root could not be read when it could not (it then counts
-        /// as filling the display).
+        /// as filling the display), and, when it did not fill it, whether a
+        /// hit test on the display reached it (false: the centre process
+        /// was selected).
         var frontmostPid: Int32?
         var frontmostFillsDisplay: Bool?
         var frontmostRootUnread: String?
+        var frontmostOnDisplay: Bool?
     }
 
     struct Cleanup: Encodable {

@@ -432,7 +432,7 @@ extension ManzaneroCLI {
             Without --pid, on a phone or an iPad: the process at the display's centre (an alert, Control Centre or a \
             web page there included), except that a frontmost application that does not fill the display (an iPad's \
             window, an app on an iPhone Duo's inner display) is chosen over another process at the centre that it does \
-            not show; application.selection says centre-hit-test or frontmost. On an Apple TV and a simulator, the \
+            not show, when a hit test on the display reaches it; application.selection says centre-hit-test or frontmost. On an Apple TV and a simulator, the \
             frontmost application (on a simulator, else the process at the screen's centre).
 
             With --pid: that process, with no foreground selection or recheck. The display is read once and reported as \

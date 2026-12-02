@@ -218,3 +218,18 @@ The physical iPhone Duo, unfolded by the human owner, on the local network, the 
 | `press --id probe.touch.reset` there | Refused at `stage=target-hit` with the device's error 8, `state=not-sent`: the letterbox offset assumes a probe centred on the display, so the hit test asked about another point. Safe, but the refusal does not say why |
 
 So on the Duo's inner display the selection follows the frontmost probe wherever it is, as it does on the iPad. Acting on an element of an app off the centre is refused at the hit test, as it is in an iPad's window, because the device route does not read where the app is; the refusal there is the bare error 8, where an iPad's window gets a sentence.
+
+## The foreground selection with a frontmost process off the inner display, 2026-12-02
+
+The physical iPhone Duo, unfolded, its interface on the inner display in landscape (951 × 669 points, `rot90`), over the tool's own tunnel on the network; Xcode 27.2 (27B52), macOS 27.2.1. The human owner's word for the run that day, inside the probe, with the other frontmost process's root allowed to be read; nothing it showed is written here. The probe was installed by `build-run`, launched with `-ProbeSwiftUI YES` and uninstalled at the end. The fault was first seen in the [split-keyboard run](iphone.md#the-iphone-duo-a-held-hardware-keyboard-with-the-split-keyboard-2026-12-02) the same day.
+
+**Reproduced.** With the probe full screen (the human owner's look), `launch --relaunch --wait-front` timed out with `observedPid` another process, and `tree` selected it: `selection: frontmost`, `frontmostFillsDisplay: false`. That process was a system process (no app of the human owner's) with a 466 × 678 root, which is not the inner display's size either way round, and its window search reported that no hit test across the screen answered it: the device named frontmost a process that was not on the interface display, and rule 4 of the [foreground selection](../guides/direct-accessibility.md#foreground-selection-on-a-device) chose it over the probe at the centre.
+
+**The change.** Rule 4 now chooses a frontmost application that does not fill the display only when a container hit at one of the window search's grid points answers it (`WindowPlace.reaches`), and the centre process otherwise; the tree reports `frontmostOnDisplay`. A `--pid` refusal for an application whose window was not placed ends with that window's sentence.
+
+| After the change | Observed |
+| --- | --- |
+| `tree` | `selection: centre-hit-test`, the probe; `frontmostPid` the other process, `frontmostFillsDisplay: false`, `frontmostOnDisplay: false` |
+| `launch --wait-front` | `in-front`, `observedPid` the probe |
+| `press --id probe.swiftui.field` | `accepted`, `centre-hit-test` |
+| `set-value --pid <probe> --id probe.swiftui.field "duo fg"` | `acknowledged`, `explicit-pid+centre-hit-test`; the probe's tree read `Bound: "duo fg"` |
