@@ -296,7 +296,7 @@ Also on 2026-11-29:
 | `hide-keyboard` as an action, and accented letters in `type` on an Apple Watch | Won't do | Moved to not to be built ([roadmap](roadmap.md#not-to-be-built-by-decision)) |
 | `build-run`'s device registration (`--allow-device-registration`, MCP `allow_device_registration`) | Remove it: "we don't want this responsibility" | Removed; xcodebuild's `-allowProvisioningDeviceRegistration` is never passed, the option is refused as unknown, and a signing failure for an unregistered device says to add it from Xcode ([Build & Run](guides/build-run.md#signing-and-provisioning-physical-only)). `--allow-provisioning-updates` stays |
 | The `logs` run on more devices | Close it | Closed: the same relay and tunnel already ran on an iPhone, an Apple TV and an Apple Watch |
-| The split-keyboard run with `settings --hardware-keyboard` | Run it on the iPhone Duo, which has a split keyboard | Owed on the Duo inside the probe ([roadmap](roadmap.md#hardware-runs-owed)) |
+| The split-keyboard run with `settings --hardware-keyboard` | Run it on the iPhone Duo, which has a split keyboard | Run that day on the Duo inside the probe: the keyboard is split there by itself, and it was kept away while held and came back split ([record](verification/iphone.md#the-iphone-duo-a-held-hardware-keyboard-with-the-split-keyboard-2026-12-02)) |
 
 ## Waiting for the human owner
 

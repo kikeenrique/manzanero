@@ -1641,3 +1641,21 @@ The same iPad mini later that evening, the same setup, manzanero built from `mai
 | Settings dragged by its top bar over the probe's middle; `tree --pid <probe>`, `tree --pid <Settings>` | Settings at (217, 160) in 7 s. The probe was first refused in **8 s** (95 s in the run before): the region "445.9 x 454.0 at (0.0, 32.1)" had the window's width, and its top could not be read because the samples went down the window's middle, where the probe's left-aligned labels do not reach above Settings. With a second column of samples near the left, it was placed at (0, 0) in 7 s, and a `hit --pid` at the field's centre answered the field |
 | `set-value --pid <probe> --id probe.swiftui.field "pid on any window"`; `press --pid <probe> --id probe.swiftui.slider` | Acknowledged and read back (the device still called the probe frontmost, so `explicit-pid+frontmost`); the press was refused at `stage=target-hit`, its centre under Settings' window, nothing sent |
 | The probe terminated; Settings dragged to the top-left and resized to the screen by three drags | Settings full screen (1133 × 744), as before the run |
+
+## The iPhone Duo: a held hardware keyboard with the split keyboard, 2026-12-02
+
+The iPhone Duo, unfolded, its interface on the inner display in landscape (951 × 669 points, `rot90`), over the tool's own tunnel on the network; Xcode 27.2 (27B52), macOS 27.2.1. The human owner's word for the run, inside the probe only, was given that day; the probe was installed by `build-run`, launched with `-ProbeSwiftUI YES` and uninstalled at the end. Each capture was deleted after reading, and nothing outside the probe was read or is written here.
+
+**The split keyboard is the Duo's own form there.** With the probe's field focused, the keyboard came up split with nothing done to it: in the probe's tree its keys ran in two halves, `q` to `t` on the left (x 83 to 368) and `y` to `p` on the right (from x 589), with `v` and a space key in each half; the screenshot showed the same. So no menu was needed to reach it.
+
+**Held in a batch.** `settings --hardware-keyboard on`, `tree --pid <probe>`, `screenshot`, `type 'duo split'`, `tree --pid <probe>`, `settings --hardware-keyboard off`, `tree --pid <probe>`, `screenshot`:
+
+| Step | Observed |
+| --- | --- |
+| While held | No keyboard in the screenshot; the probe's tree kept 42 key elements, none visible, below the display (y 681 on a 669-point display) and still in their two halves (`t` at x 236, `y` at x 664): the keys stay in the tree below the screen, as on a phone, not leaving it as on the iPad mini |
+| `type 'duo split'` while held | Went in: `Bound: "duo split"` in the tree and the screenshot |
+| After `off` | The split keyboard came back by itself, keys visible at y 440 with `t` at x 311 and `y` at x 589 as before; the screenshot showed it split, with the text kept |
+
+The hold's receipt: `release: connection-closed`, `releasedBy: off-step`, held 12.2 s, `releaseVerified: false`.
+
+**Found on the way, not changed.** With the probe full screen on the inner display (the human owner's look), the device's frontmost application was another process that did not fill the display, so the [foreground selection](../guides/direct-accessibility.md#foreground-selection-on-a-device) chose it: `launch --wait-front` timed out, and `press --pid <probe>` was refused ("requested PID differs from foreground process …"), while `tree --pid <probe>` read the probe. The field was focused by a `tap` at its centre from the probe's own fresh tree instead. That process was not read. Not looked into in this run.
