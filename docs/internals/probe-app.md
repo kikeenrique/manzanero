@@ -66,16 +66,16 @@ PROBE_APP_BUNDLE_ID = <your.bundle.id>
 
 `Config/ProbeApp.xcconfig` includes that file optionally (`#include?`). The manifest sets the app target's bundle identifier to `$(PROBE_APP_BUNDLE_ID)` because Tuist writes its `bundleId` into the target's build settings, which would otherwise override any xcconfig value. Signing is automatic. The task validates the formats, overwrites the file when either variable is set, and leaves it alone when neither is set.
 
-By default Build & Run signs only with profiles already on the Mac. From a clean state (no profile for the bundle identifier, phone not yet registered with the team), let Xcode create what is missing. Xcode must have an account for the team under Xcode > Settings > Accounts, and the phone must be connected, unlocked, trusted and in Developer Mode:
+By default Build & Run signs only with profiles already on the Mac. The phone must already be registered with the team (the tool never registers a device; do it once from Xcode). From a clean state (no profile for the bundle identifier), let Xcode create what is missing. Xcode must have an account for the team under Xcode > Settings > Accounts, and the phone must be connected, unlocked, trusted and in Developer Mode:
 
 ```sh
 manzanero build-run tmp/probe-app/generated/ProbeApp.xcworkspace ProbeApp --device <UDID> \
-  --allow-provisioning-updates --allow-device-registration --dry-run    # check the plan first
+  --allow-provisioning-updates --dry-run    # check the plan first
 manzanero build-run tmp/probe-app/generated/ProbeApp.xcworkspace ProbeApp --device <UDID> \
-  --allow-provisioning-updates --allow-device-registration
+  --allow-provisioning-updates
 ```
 
-These options let Xcode use your developer account: it may create a development certificate, register the bundle identifier, create or update a development profile, and add the phone to the team's device list. Leave out `--allow-device-registration` if the phone is already registered, and both options once a profile that includes the phone exists. Use the hardware UDID (`00008…-…`) for `<UDID>`; a CoreDevice UUID also works but costs an extra device query. If signing fails, the error names the likely cause after the raw log path. See [Build & Run](../guides/build-run.md#signing-and-provisioning-physical-only).
+This option lets Xcode use your developer account: it may create a development certificate, register the bundle identifier, and create or update a development profile. Leave it out once a profile that includes the phone exists. Use the hardware UDID (`00008…-…`) for `<UDID>`; a CoreDevice UUID also works but costs an extra device query. If signing fails, the error names the likely cause after the raw log path. See [Build & Run](../guides/build-run.md#signing-and-provisioning-physical-only).
 
 On the iPhone 13 mini this signed, installed and launched the app once the phone was registered with the team; a later build without the options reused the profile ([Build & Run](../guides/build-run.md#verification-and-limits)).
 

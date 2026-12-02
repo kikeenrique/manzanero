@@ -294,6 +294,9 @@ Also on 2026-11-29:
 | The items waiting on chance: the lockdown reads' refusal for a device the Mac holds no connection to, and `PhysicalLogCaptureTests`' single failure | Marked as done | Taken off the pending list; the refusal's sentence stays unit-tested, and a CI failure of that test is a new task |
 | Which component of iPadOS cancels four contacts that all move the same way | Not pending: already debugged | Closed; what it takes is measured and recorded ([native input](guides/native-input.md), [record](verification/iphone.md#the-ipad-mini-third-run-the-refusals-on-a-windowed-probe-a-floating-keyboard-four-contacts-and-a-window-beside-settings-2026-11-29)) |
 | `hide-keyboard` as an action, and accented letters in `type` on an Apple Watch | Won't do | Moved to not to be built ([roadmap](roadmap.md#not-to-be-built-by-decision)) |
+| `build-run`'s device registration (`--allow-device-registration`, MCP `allow_device_registration`) | Remove it: "we don't want this responsibility" | Removed; xcodebuild's `-allowProvisioningDeviceRegistration` is never passed, the option is refused as unknown, and a signing failure for an unregistered device says to add it from Xcode ([Build & Run](guides/build-run.md#signing-and-provisioning-physical-only)). `--allow-provisioning-updates` stays |
+| The `logs` run on more devices | Close it | Closed: the same relay and tunnel already ran on an iPhone, an Apple TV and an Apple Watch |
+| The split-keyboard run with `settings --hardware-keyboard` | Run it on the iPhone Duo, which has a split keyboard | Owed on the Duo inside the probe ([roadmap](roadmap.md#hardware-runs-owed)) |
 
 ## Waiting for the human owner
 

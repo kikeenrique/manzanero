@@ -3,7 +3,6 @@ import Foundation
 /// Build orchestration stays separate from single device-operation planning.
 struct BuildRunCommand: Sendable, Equatable {
     static let provisioningUpdatesFlag = "--allow-provisioning-updates"
-    static let deviceRegistrationFlag = "--allow-device-registration"
 
     let physical: Bool
     let device: String
@@ -14,8 +13,6 @@ struct BuildRunCommand: Sendable, Equatable {
     /// Lets xcodebuild sign in to Apple's developer services with the account in Xcode's settings
     /// and create or update certificates, app IDs and provisioning profiles.
     var allowProvisioningUpdates = false
-    /// Lets xcodebuild register the destination device with the team; requires provisioning updates.
-    var allowDeviceRegistration = false
     /// Identifier passed to xcodebuild's `-destination id=`. xcodebuild documents the identifier
     /// shown in Xcode's Devices window (the hardware UDID for a physical device); a CoreDevice
     /// UUID is resolved to it before building. devicectl accepts either and keeps `device`.
@@ -30,7 +27,7 @@ struct BuildRunCommand: Sendable, Equatable {
 
     /// Checks the target, paths and options before anything is built.
     init(physical: Bool, device: String, project: String, scheme: String, configuration: String?, appTarget: String?,
-         allowProvisioningUpdates: Bool = false, allowDeviceRegistration: Bool = false, buildTimeout: String? = nil) throws {
+         allowProvisioningUpdates: Bool = false, buildTimeout: String? = nil) throws {
         if let buildTimeout {
             guard let seconds = Int(buildTimeout), Self.buildTimeoutRange.contains(seconds) else {
                 throw CommandFailure.usage("\(Self.buildTimeoutOption) takes whole seconds in \(Self.buildTimeoutRange.lowerBound)...\(Self.buildTimeoutRange.upperBound).")
@@ -48,17 +45,12 @@ struct BuildRunCommand: Sendable, Equatable {
                 throw CommandFailure.usage("Unknown, repeated, or empty Build & Run option: \(key)")
             }
         }
-        let switches = [allowProvisioningUpdates ? Self.provisioningUpdatesFlag : nil, allowDeviceRegistration ? Self.deviceRegistrationFlag : nil]
-            .compactMap { $0 }
-        if !physical, !switches.isEmpty {
-            throw CommandFailure.usage("Provisioning options (\(switches.sorted().joined(separator: ", "))) apply only to physical devices; simulator builds need no provisioning profile.")
-        }
-        if allowDeviceRegistration, !allowProvisioningUpdates {
-            throw CommandFailure.usage("\(Self.deviceRegistrationFlag) requires \(Self.provisioningUpdatesFlag); xcodebuild ignores device registration without provisioning updates.")
+        if !physical, allowProvisioningUpdates {
+            throw CommandFailure.usage("\(Self.provisioningUpdatesFlag) applies only to physical devices; simulator builds need no provisioning profile.")
         }
         self.init(physical: physical, device: device, project: project, scheme: scheme,
                   configuration: configuration ?? "Debug", appTarget: appTarget,
-                  allowProvisioningUpdates: allowProvisioningUpdates, allowDeviceRegistration: allowDeviceRegistration,
+                  allowProvisioningUpdates: allowProvisioningUpdates,
                   destinationID: device)
         buildTimeoutSeconds = buildTimeout.flatMap(Int.init)
     }
@@ -92,10 +84,10 @@ struct BuildRunCommand: Sendable, Equatable {
     }
 
     init(physical: Bool, device: String, project: String, scheme: String, configuration: String, appTarget: String?,
-         allowProvisioningUpdates: Bool, allowDeviceRegistration: Bool, destinationID: String) {
+         allowProvisioningUpdates: Bool, destinationID: String) {
         self.physical = physical; self.device = device; self.project = project; self.scheme = scheme
         self.configuration = configuration; self.appTarget = appTarget
-        self.allowProvisioningUpdates = allowProvisioningUpdates; self.allowDeviceRegistration = allowDeviceRegistration
+        self.allowProvisioningUpdates = allowProvisioningUpdates
         self.destinationID = destinationID
     }
 
@@ -141,10 +133,9 @@ struct BuildRunCommand: Sendable, Equatable {
     }
 
     /// Provisioning flags apply to the build only; the settings query neither signs nor contacts Apple.
-    var provisioningArguments: [String] {
-        (allowProvisioningUpdates ? ["-allowProvisioningUpdates"] : [])
-            + (allowDeviceRegistration ? ["-allowProvisioningDeviceRegistration"] : [])
-    }
+    /// The tool never asks xcodebuild to register a device with a team
+    /// (`-allowProvisioningDeviceRegistration`): that is the developer's own step.
+    var provisioningArguments: [String] { allowProvisioningUpdates ? ["-allowProvisioningUpdates"] : [] }
 
     func settingsArguments(directory: URL) -> [String] { xcodeArguments(directory: directory) + ["-showBuildSettings", "-json"] }
     func buildArguments(directory: URL) -> [String] { xcodeArguments(directory: directory) + provisioningArguments + ["build"] }
@@ -188,10 +179,9 @@ struct BuildRunCommand: Sendable, Equatable {
             "deployment": "After a successful build, resolve the application from build settings, install it, and launch its bundle identifier, terminating a running copy first."]
         if physical {
             plan["provisioning"] = [
-                "allowProvisioningUpdates": allowProvisioningUpdates, "allowDeviceRegistration": allowDeviceRegistration,
+                "allowProvisioningUpdates": allowProvisioningUpdates,
                 "effect": allowProvisioningUpdates
-                    ? "xcodebuild signs in to Apple's developer services with the account in Xcode's settings and may create or update certificates, app IDs and provisioning profiles"
-                        + (allowDeviceRegistration ? ", and register this device with the team." : "; it will not register the device.")
+                    ? "xcodebuild signs in to Apple's developer services with the account in Xcode's settings and may create or update certificates, app IDs and provisioning profiles; it will not register the device."
                     : "Uses only signing assets already on this Mac; Apple's developer services are not contacted."] as [String: Any]
         }
         if requiresDestinationResolution {
@@ -212,7 +202,7 @@ struct BuildRunCommand: Sendable, Equatable {
             findings.append(("xcodebuild did not find the destination: check that the device is connected, unlocked and trusted, and pass its hardware UDID.", false))
         }
         guard physical else { return findings }
-        let updates = Self.provisioningUpdatesFlag, register = Self.deviceRegistrationFlag
+        let updates = Self.provisioningUpdatesFlag
         if has("requires a development team") {
             findings.append(("No development team: set DEVELOPMENT_TEAM in the project or an xcconfig. \(updates) cannot choose a team.", true))
         }
@@ -226,9 +216,7 @@ struct BuildRunCommand: Sendable, Equatable {
         }
         if has("isn't registered in your developer account", "is not registered in your developer account",
                "has no devices from which to generate a provisioning profile", "doesn't include the currently selected device") {
-            findings.append((allowDeviceRegistration
-                ? "The device is not in the profile even with registration allowed: check the team's device list and limit."
-                : "The device is not registered with the team or not in the profile: rerun with \(updates) \(register) to register it and regenerate the profile.", true))
+            findings.append(("The device is not registered with the team or not in the profile. This tool does not register devices: add it to the team in Xcode (build and run once from Xcode, or Certificates, Identifiers & Profiles on the developer site), then rerun, with \(updates) if the profile has to be regenerated.", true))
         }
         if has("No profiles for", "No matching provisioning profiles found", "requires a provisioning profile",
                "unable to generate a profile", "Automatic signing is disabled") {
