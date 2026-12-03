@@ -1699,3 +1699,32 @@ The device round of the research run on six simulators that day ([record](simula
 | Afterwards | The probe's window made full screen by its Zoom button (root 744 × 1133 with no window) and the probe uninstalled (`outcome: success`) |
 
 Each round over the network took tens of seconds, mostly the probe's trees. The window was not at the top-left in this run; the pill under the status bar was read on this iPad earlier that day ([record](#the-ipad-mini-a-window-beside-the-centre-after-the-on-display-check-2026-12-02)).
+
+## `back` and `window` on the iPhone 13 mini and the iPad mini, 2026-12-03
+
+The commands built that day, run with the human owner's word for each device; on the iPad mini the run kept to the probe under its privacy rule, read no screenshot, and printed nothing a hit test answered outside the probe and its own window controls. The probe's [back screen](../internals/probe-app.md#back-probe), launched with `launch --relaunch --wait-front`; each case opened with `press --id probe.back.<push|sheet|alert>` and was read back from `probe.back.state`.
+
+**The iPhone 13 mini**, over the tool's own tunnel on the cable:
+
+| Case | UIKit | SwiftUI |
+| --- | --- | --- |
+| `back` at the root | Failed, exit 1: "Nothing went back …" | The same |
+| `back` on the pushed screen | `went-back`, `screenChanged: true`; state `popped` | The same |
+| `back` on the sheet | `went-back`, `screenChanged: true`; state `sheet-dismissed` | The same |
+| `back` with the alert in front | Refused, exit 1: "An alert is in front ("Probe alert") …", nothing sent; `press --label Cancel --trait button` then gave `alert-cancel` | The same |
+| `window zoom` | Refused, exit 1: the application "is not in a window: it fills the screen", nothing sent | Not run |
+
+**The iPad mini (6th generation)**, landscape (1133 × 744 points). The probe was installed by `build-run`, whose launch was refused because the iPad was locked; the human owner unlocked it.
+
+| Step | Observed |
+| --- | --- |
+| Full screen, `window zoom` and `back` at the root | Refused as on the phone ("not in a window"; "Nothing went back") |
+| `drag` from 21 points inside the bottom-right corner to (0.70, 0.62) | A window 537 × 486 at (298, 84), placed by hit tests |
+| `back` in the window, UIKit | Root: failed. Pushed screen and sheet: `went-back`, `screenChanged: true`, target point (566.5, 327), the window's centre; states `popped`, `sheet-dismissed`. Alert: refused with its title, then Cancel pressed by label |
+| `window minimize` | `accepted`, 2 hit tests: the pill answered at (339.5, 116), 32 points below the window's top, and `Minimize-button` at its place; `launch` then brought back the same process, in the same window |
+| `window close` | `accepted`, 2 hit tests, the same pill; `launch` then started a new process, in a window of the same size and place |
+| `window zoom` | `accepted`, 2 hit tests; a tree then showed the probe in front with no window (root 744 × 1133, the panel's portrait size of the full screen) |
+| Afterwards | The probe uninstalled (`outcome: success`) |
+
+The SwiftUI form was not run on the iPad.
+
