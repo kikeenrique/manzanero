@@ -866,6 +866,15 @@ actor CommandService {
                     return try json(AccessibilityWait(native).plan(identityArguments: identity.arguments))
                 }
                 if native.operation == DirectPhysicalWake.operation { return try json(DirectPhysicalWake.plan(native)) }
+                if native.operation == AccessibilityBack.operation || native.operation == WindowControl.operation {
+                    var plan = native.operation == AccessibilityBack.operation
+                        ? AccessibilityBack.plan(try AccessibilityBack(native.operands), backend: "coredevice-direct")
+                        : WindowControl.plan(try WindowControl(native.operands), backend: "coredevice-direct")
+                    plan["identityArguments"] = identity.arguments
+                    plan["liveVerified"] = false
+                    plan["execution"] = (plan["execution"] as? String ?? "") + " The foreground application is the display-centre process, or a frontmost application that does not fill the display; the device's details are read first and an Apple TV is refused before any connection."
+                    return try json(plan)
+                }
                 if native.operation == HitTest.operation {
                     var plan = HitTest.plan(try HitTest(native.operands), backend: "coredevice-direct")
                     plan["identityArguments"] = identity.arguments
@@ -998,6 +1007,14 @@ actor CommandService {
                 // A wait suspends between polls, so other calls to this
                 // service can run then; each poll's requests still block it.
                 return try AccessibilityWait.output(await DirectPhysicalAccessibility.executeNativeRSD(native, query: query))
+            }
+            if native.operation == AccessibilityBack.operation || native.operation == WindowControl.operation {
+                // An Apple TV has no windows, and its way back is the remote's
+                // Menu: refused before any connection.
+                if AppleTVRemote.deviceType(try query(identity)) == "appleTV" {
+                    throw CommandFailure.usage(native.operation == AccessibilityBack.operation ? AccessibilityBack.focusRefusal : WindowControl.focusRefusal)
+                }
+                return sent(try await DirectPhysicalAccessibility.executeNativeRSD(native, query: query))
             }
             if native.operation == HitTest.operation {
                 // An Apple TV has no pointer: refused before any connection.

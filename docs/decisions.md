@@ -298,6 +298,14 @@ Also on 2026-11-29:
 | The `logs` run on more devices | Close it | Closed: the same relay and tunnel already ran on an iPhone, an Apple TV and an Apple Watch |
 | The split-keyboard run with `settings --hardware-keyboard` | Run it on the iPhone Duo, which has a split keyboard | Run that day on the Duo inside the probe: the keyboard is split there by itself, and it was kept away while held and came back split ([record](verification/iphone.md#the-iphone-duo-a-held-hardware-keyboard-with-the-split-keyboard-2026-12-02)) |
 
+## Owner decisions, 2026-12-03
+
+| Question | The human owner's answer | What followed |
+| --- | --- | --- |
+| A device round before building `window` and `back` | "Do a physical device round before adding window and back command" | Run on 2026-12-02 on the iPhone 13 mini and inside the probe on the iPad mini: every round as on the simulators ([record](verification/iphone.md#escape-and-the-window-controls-on-the-iphone-13-mini-and-the-ipad-mini-2026-12-02)) |
+| How `window` presses an iPad window's controls | "By accessibility" | `window` presses the pill and the named button by accessibility in SpringBoard, for `window-controls:<the application's bundle id>`, `Zoom-button`, `Minimize-button` and `Close-button` only, each only when a hit test answers exactly that identifier ([guide](guides/direct-accessibility.md#a-windows-controls-window)) |
+| What `back` does with an alert in front, since escape answers an alert with its cancel button | "Refuse by error in result seems ok" | `back` refuses with an error and nothing sent when an alert is in front, and says to press the button meant ([guide](guides/direct-accessibility.md#going-back-back)) |
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):

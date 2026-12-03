@@ -3,7 +3,9 @@ import Foundation
 /// AXP request archives. These are protocol values, not device-side
 /// Objective-C instances. Incoming archives never instantiate these classes.
 enum AccessibilityRequest {
-    enum Action: Int { case press = 5, scrollToVisible = 11 }
+    /// Action numbers as AccessibilityPlatformTranslation sets them
+    /// (docs/internals/accessibility-protocol.md): escape is `back`'s.
+    enum Action: Int { case press = 5, scrollToVisible = 11, escape = 2 }
     struct Token: Sendable {
         let pid: Int32
         let objectID: UInt64

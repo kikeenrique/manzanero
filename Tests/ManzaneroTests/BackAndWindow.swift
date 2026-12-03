@@ -1,0 +1,304 @@
+import Foundation
+import MCP
+import Testing
+@testable import Manzanero
+
+/// `back` and `window`: parsing, what each sends and to what, the refusals
+/// before anything is sent, the plans, and the MCP tools.
+@Suite(.cleansLeaseDirectories)
+struct BackAndWindowTests {
+    typealias Value = AccessibilityArchiveValue
+    typealias Fixture = TapIfHiddenTests.Session
+    static let simulator = TapIfHiddenTests.simulator
+    static let device = TapIfHiddenTests.device
+    static let bundle = "com.example.fixture"
+
+    /// One application (pid 42, bundle `bundle`) on a 375 x 812 phone
+    /// display. Its tree is `screen` until an action is taken, then `after`.
+    /// Element hit tests answer by the point's height (`elements`), a
+    /// container hit `container`.
+    final class Session: AccessibilityExchange {
+        var screen: [Value] = [Fixture.record(3, pid: 42, attributes: ["2001": .string("Detail"), "2025": .boolean(true),
+                                                                         "2003": Fixture.rect(0, 100, 375, 600)])]
+        var after: [Value]? = []
+        var placedWindow: ApplicationWindow?
+        var container: (id: UInt64, pid: Int32)? = (3, 42)
+        /// Element hits: an identifier and a pid for a point's rounded y.
+        var elements: [Int: (id: UInt64, pid: Int32, identifier: String)] = [:]
+        /// Element hits at the button's place before it answers.
+        var buttonLate = 0
+        var accepts = true
+        var hits: [(x: Double, y: Double, container: Bool)] = []
+        var actions: [(id: UInt64, action: AccessibilityRequest.Action)] = []
+        var platform: AccessibilityPlatform { .physical }
+
+        func start() throws {}
+        func application(pid: Int32) throws -> AccessibilityRequest.Token { try AccessibilityResponse.token(Fixture.token(1, pid: pid)) }
+        func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token {
+            try AccessibilityResponse.token(Fixture.token(5, pid: 42))
+        }
+        func hit(x: Double, y: Double) throws -> AccessibilityRequest.Token { throw CommandFailure(.internal, "unused", inputSent: .none) }
+        func pointHit(x: Double, y: Double, container wanted: Bool) throws -> PointHit {
+            hits.append((x, y, wanted))
+            if wanted {
+                guard let container else { return .refused(code: 8) }
+                return .element(try AccessibilityResponse.token(Fixture.token(container.id, pid: container.pid)))
+            }
+            guard let answer = elements[Int(y.rounded())] else { return .refused(code: 8) }
+            if answer.identifier.hasSuffix("-button"), buttonLate > 0 {
+                buttonLate -= 1
+                return .refused(code: 8)
+            }
+            return .element(try AccessibilityResponse.token(Fixture.token(answer.id, pid: answer.pid)))
+        }
+        func snapshot(_ token: AccessibilityRequest.Token) throws -> Value {
+            let children = actions.isEmpty ? screen : (after ?? screen)
+            return Fixture.record(1, pid: token.pid, attributes: ["2001": .string("App"), "2025": .boolean(true), "3003": .string(BackAndWindowTests.bundle)],
+                                  children: children)
+        }
+        func attributes(_ attributes: [Int], of token: AccessibilityRequest.Token) throws -> Value {
+            let identifier = elements.values.first { $0.id == token.objectID }?.identifier
+            return .dictionary(identifier.map { ["25": .string($0)] } ?? [:])
+        }
+        func performAction(_ token: AccessibilityRequest.Token, action: AccessibilityRequest.Action, onSubmission: () -> Void) throws -> Bool {
+            actions.append((token.objectID, action))
+            return accepts
+        }
+        func window(pid: Int32) -> ApplicationWindow? { placedWindow }
+        func close() -> AccessibilitySession.Cleanup { .notSubscribed }
+    }
+
+    static func phone() throws -> AccessibilityDisplay { try AccessibilityDisplay(AccessibilityDisplayTests.data()) }
+
+    static func back(_ session: Session, _ operands: [String] = [],
+                     display: () throws -> AccessibilityDisplay = phone) throws -> [String: Any] {
+        let data = try AccessibilityBack(operands).execute(device: "fixture", resolved: "uuid", session: session, display: display, settle: {})
+        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    static func window(_ session: Session, _ operands: [String] = ["zoom"], pauses: Box = Box()) throws -> [String: Any] {
+        let data = try WindowControl(operands).execute(device: "fixture", resolved: "uuid", session: session, display: phone,
+                                                        pause: { pauses.values.append($0) })
+        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    final class Box { var values: [Double] = [] }
+
+    static func alert(title: String) -> Value {
+        Fixture.record(7, pid: 42, attributes: ["2001": .string(title), "2025": .boolean(true), "5003": .string("_UIAlertControllerPhoneTVMacView"),
+                                                "2003": Fixture.rect(41, 388, 320, 126)],
+                       children: [Fixture.record(8, pid: 42, attributes: ["2001": .string("OK"), "2025": .boolean(true), "2004": .unsigned(1)])])
+    }
+
+    // MARK: back
+
+    @Test func backParsesAnOptionalPidAndTakesTheLease() throws {
+        #expect(try AccessibilityBack([]).pid == nil && AccessibilityBack(["42"]).pid == 42)
+        for bad in [["0"], ["x"], ["1", "2"]] {
+            #expect((#expect(throws: CommandFailure.self) { _ = try AccessibilityBack(bad) })?.code == .usage, "\(bad)")
+        }
+        let physical = try CLI.invocation(["back", "--pid", "42", "--device", Self.device]).request
+        #expect(physical == .physicalInput(try CoreDeviceInput.validated(device: Self.device, operation: "back", operands: ["42"])))
+        let simulated = try CLI.invocation(["back", "--simulator", Self.simulator]).request
+        for request in [physical, simulated] {
+            #expect(!request.isReadOnly && request.signalContext != nil && request.addressed?.operation == "back")
+        }
+        #expect(!CommandService.nativeObservations.contains("back") && !CommandService.observationOperations.contains("back"))
+    }
+
+    @Test func backSendsEscapeToWhatIsOnTopAtTheCentreAndSaysTheScreenChanged() throws {
+        let session = Session()
+        let result = try Self.back(session)
+        // One container hit at the display's centre (375 x 812), then escape there.
+        #expect(session.hits.count == 1 && session.hits[0].container && session.hits[0].x == 187.5 && session.hits[0].y == 406)
+        #expect(session.actions.count == 1 && session.actions[0].id == 3 && session.actions[0].action == .escape)
+        #expect(AccessibilityRequest.Action.escape.rawValue == 2)
+        #expect(result["status"] as? String == "went-back" && result["screenChanged"] as? Bool == true && result["accepted"] as? Bool == true)
+        #expect((result["target"] as? [String: Any])?["handle"] as? String == "ax:42:3")
+        #expect((result["application"] as? [String: Any])?["pid"] as? Int == 42)
+    }
+
+    @Test func backAcceptedWithoutAChangeSaysSo() throws {
+        let session = Session()
+        session.after = nil
+        let result = try Self.back(session)
+        #expect(result["status"] as? String == "accepted-no-change" && result["screenChanged"] as? Bool == false)
+        #expect((result["note"] as? String)?.contains("did not change") == true)
+    }
+
+    @Test func backRefusesAnAlertInFrontBeforeAnythingIsSent() throws {
+        let session = Session()
+        session.screen.append(Self.alert(title: "Delete it?"))
+        let failure = try #require(throws: CommandFailure.self) { try Self.back(session) }
+        #expect(failure.code == .targetUnresolved && failure.inputSent == .none)
+        #expect(failure.description.contains("An alert is in front (\"Delete it?\")") && failure.description.contains("press --label"))
+        #expect(session.actions.isEmpty && session.hits.isEmpty)
+        // A hidden alert view does not count.
+        let hidden = Session()
+        hidden.screen.append(Fixture.record(7, pid: 42, attributes: ["2025": .boolean(false), "5004": .string("_UIAlertControllerView")]))
+        #expect(try Self.back(hidden)["status"] as? String == "went-back")
+    }
+
+    @Test func backFailsWhenNothingTakesTheEscape() throws {
+        let session = Session()
+        session.accepts = false
+        let failure = try #require(throws: CommandFailure.self) { try Self.back(session) }
+        #expect(failure.code == .targetUnresolved && failure.description.hasPrefix("Nothing went back") && session.actions.count == 1)
+    }
+
+    @Test func backRefusesAnotherProcessOrNothingAtTheCentre() throws {
+        let overlay = Session()
+        overlay.container = (9, 77)
+        let other = try #require(throws: CommandFailure.self) { try Self.back(overlay) }
+        #expect(other.inputSent == .none && other.description.contains("another process (pid 77)") && overlay.actions.isEmpty)
+        let empty = Session()
+        empty.container = nil
+        let refused = try #require(throws: CommandFailure.self) { try Self.back(empty) }
+        #expect(refused.inputSent == .none && refused.description.contains("was refused") && empty.actions.isEmpty)
+    }
+
+    @Test func backUsesAPlacedWindowsCentreAndRefusesAnUnplacedOne() throws {
+        let windowed = Session()
+        windowed.placedWindow = .placed(.init(x: 100, y: 200, width: 300, height: 400))
+        let result = try Self.back(windowed)
+        #expect(windowed.hits[0].x == 250 && windowed.hits[0].y == 400 && result["applicationWindow"] != nil)
+        let unplaced = Session()
+        unplaced.placedWindow = .unplaced(ApplicationWindow.deviceReason)
+        let failure = try #require(throws: CommandFailure.self) { try Self.back(unplaced) }
+        #expect(failure.inputSent == .none && unplaced.hits.isEmpty && unplaced.actions.isEmpty)
+    }
+
+    @Test func backAndWindowAreRefusedOnAFocusDrivenDisplay() throws {
+        let tv = { AccessibilityDisplay(bounds: .init(x: 0, y: 0, width: 1920, height: 1080), displayId: 1, pointScale: 1, orientation: "rot0", focusDriven: true) }
+        let session = Session()
+        let back = try #require(throws: CommandFailure.self) { try Self.back(session, display: tv) }
+        #expect(back.code == .usage && back.description.contains("remote menu"))
+        let window = try #require(throws: CommandFailure.self) {
+            try WindowControl(["zoom"]).execute(device: "f", resolved: "u", session: session, display: tv, pause: { _ in })
+        }
+        #expect(window.code == .usage && session.hits.isEmpty && session.actions.isEmpty)
+    }
+
+    // MARK: window
+
+    /// A window at (100, 200) whose pill answers 43 points below its top
+    /// (under the status bar) and whose Zoom button answers beside it.
+    static func windowed(pillDrop: Double = 43, pillIdentifier: String = WindowControl.pillIdentifier(bundle)) -> Session {
+        let session = Session()
+        session.placedWindow = .placed(.init(x: 100, y: 200, width: 375, height: 486))
+        let y = Int((200 + pillDrop).rounded())
+        session.elements[232] = (20, 42, "probe.title")
+        session.elements[y] = (21, 9, pillIdentifier)
+        return session
+    }
+
+    @Test func windowParsesTheButtonAndAnOptionalPid() throws {
+        #expect(try WindowControl(["close", "42"]).button == .close && WindowControl(["minimize"]).pid == nil)
+        for bad in [[], ["up"], ["zoom", "0"], ["zoom", "1", "2"]] {
+            #expect((#expect(throws: CommandFailure.self) { _ = try WindowControl(bad) })?.code == .usage, "\(bad)")
+        }
+        let request = try CLI.invocation(["window", "zoom", "--simulator", Self.simulator]).request
+        #expect(!request.isReadOnly && request.signalContext != nil && request.addressed?.operation == "window")
+        #expect(WindowControl.Button.allCases.map(\.identifier) == ["Zoom-button", "Minimize-button", "Close-button"])
+    }
+
+    @Test func windowPressesThePillAndThenTheNamedButtonFoundByHits() throws {
+        let session = Self.windowed()
+        let pauses = Box()
+        // The pill and the button share a row (y 243), so this session tells
+        // them apart by x, and the button answers only once the pill is pressed.
+        final class Sequenced: AccessibilityExchange {
+            let base: Session
+            var opened = false
+            init(_ base: Session) { self.base = base }
+            var platform: AccessibilityPlatform { .physical }
+            func start() throws {}
+            func application(pid: Int32) throws -> AccessibilityRequest.Token { try base.application(pid: pid) }
+            func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token { try base.foregroundProcess(display) }
+            func hit(x: Double, y: Double) throws -> AccessibilityRequest.Token { try base.hit(x: x, y: y) }
+            func pointHit(x: Double, y: Double, container: Bool) throws -> PointHit {
+                base.hits.append((x, y, container))
+                if Int(y.rounded()) == 232 { return .element(try AccessibilityResponse.token(Fixture.token(20, pid: 42))) }
+                guard Int(y.rounded()) == 243 else { return .refused(code: 8) }
+                if x == 141.5 { return .element(try AccessibilityResponse.token(Fixture.token(21, pid: 9))) }
+                if opened, x == 203.5 { return .element(try AccessibilityResponse.token(Fixture.token(22, pid: 9))) }
+                return .refused(code: 8)
+            }
+            func snapshot(_ token: AccessibilityRequest.Token) throws -> Value { try base.snapshot(token) }
+            func attributes(_ attributes: [Int], of token: AccessibilityRequest.Token) throws -> Value {
+                let names: [UInt64: String] = [20: "probe.title", 21: WindowControl.pillIdentifier(BackAndWindowTests.bundle), 22: "Zoom-button"]
+                return .dictionary(names[token.objectID].map { ["25": .string($0)] } ?? [:])
+            }
+            func performAction(_ token: AccessibilityRequest.Token, action: AccessibilityRequest.Action, onSubmission: () -> Void) throws -> Bool {
+                base.actions.append((token.objectID, action))
+                if token.objectID == 21 { opened = true }
+                return true
+            }
+            func window(pid: Int32) -> ApplicationWindow? { base.placedWindow }
+            func close() -> AccessibilitySession.Cleanup { .notSubscribed }
+        }
+        let sequenced = Sequenced(session)
+        let data = try WindowControl(["zoom"]).execute(device: "fixture", resolved: "uuid", session: sequenced, display: Self.phone,
+                                                        pause: { pauses.values.append($0) })
+        let result = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        // The column 41.5 points in: 232 answered the app's own title, 243 the pill.
+        #expect(session.hits.prefix(2).map(\.y) == [232, 243] && session.hits.prefix(2).allSatisfy { $0.x == 141.5 && !$0.container })
+        // The pill, then Zoom (103.5 in) at the pill's height, both pressed.
+        #expect(session.actions.map(\.id) == [21, 22] && session.actions.allSatisfy { $0.action == .press })
+        #expect(session.hits.last?.x == 203.5 && session.hits.last?.y == 243)
+        #expect(pauses.values.first == WindowControl.openPause)
+        #expect(result["status"] as? String == "accepted" && result["effectVerified"] as? Bool == false && result["button"] as? String == "zoom")
+        let pressed = try #require(result["pressed"] as? [[String: Any]])
+        #expect(pressed.map { $0["identifier"] as? String } == ["window-controls:\(Self.bundle)", "Zoom-button"])
+        #expect((result["application"] as? [String: Any])?["bundleIdentifier"] as? String == Self.bundle)
+    }
+
+    @Test func windowRefusesAFullScreenOrUnplacedApplicationBeforeAnyHit() throws {
+        let full = Session()
+        let failure = try #require(throws: CommandFailure.self) { try Self.window(full) }
+        #expect(failure.inputSent == .none && failure.description.contains("fills the screen") && full.hits.isEmpty)
+        let unplaced = Session()
+        unplaced.placedWindow = .unplaced(ApplicationWindow.deviceReason)
+        _ = try #require(throws: CommandFailure.self) { try Self.window(unplaced) }
+        #expect(unplaced.hits.isEmpty && unplaced.actions.isEmpty)
+    }
+
+    @Test func windowPressesNothingWhenNoPillOrAnotherApplicationsPillAnswers() throws {
+        let none = Session()
+        none.placedWindow = .placed(.init(x: 100, y: 200, width: 375, height: 486))
+        let failure = try #require(throws: CommandFailure.self) { try Self.window(none) }
+        #expect(failure.code == .targetUnresolved && failure.inputSent == .none && failure.description.contains("hides the status bar"))
+        #expect(none.hits.map(\.y) == WindowControl.pillDrops.map { 200 + $0 } && none.actions.isEmpty)
+        let other = Self.windowed(pillIdentifier: "window-controls:com.example.other")
+        _ = try #require(throws: CommandFailure.self) { try Self.window(other) }
+        #expect(other.actions.isEmpty)
+    }
+
+    @Test func aButtonThatNeverAnswersAfterThePillIsAnUnknownOutcome() throws {
+        let session = Self.windowed(pillDrop: 32)
+        let pauses = Box()
+        let failure = try #require(throws: CommandFailure.self) { try Self.window(session, ["close"], pauses: pauses) }
+        #expect(failure.code == .inputOutcomeUnknown && failure.inputSent == .possible && failure.description.contains("Close-button did not answer"))
+        #expect(session.actions.count == 1 && pauses.values == [WindowControl.openPause] + Array(repeating: WindowControl.buttonGap, count: WindowControl.buttonLooks - 1))
+    }
+
+    // MARK: plans and MCP
+
+    @Test func dryRunsPlanWithoutContactingTheDeviceAndMCPCarriesThem() async throws {
+        let service = CommandService(readinessQuery: { _ in Issue.record("Dry run queried a device"); return Data() })
+        for target in [["--device", Self.device], ["--simulator", Self.simulator]] {
+            let back = TapIfHiddenTests.object(try await service.run(["back"] + target, dryRun: true))
+            #expect(back["operation"] as? String == "back" && (back["execution"] as? String)?.contains("alert") == true)
+            let window = TapIfHiddenTests.object(try await service.run(["window", "minimize"] + target, dryRun: true))
+            #expect(window["operation"] as? String == "window" && window["buttonIdentifier"] as? String == "Minimize-button")
+        }
+        let back = try #require(MCPTools.definitions.first { $0.name == "go_back" })
+        #expect(!back.readOnly)
+        #expect(try back.command(["device": .string(Self.device), "pid": 42]) == ["back", "--device=\(Self.device)", "--pid=42"])
+        let window = try #require(MCPTools.definitions.first { $0.name == "window_control" })
+        #expect(try window.command(["platform": "simulator", "device": .string(Self.simulator), "button": "close"])
+                == ["window", "--simulator=\(Self.simulator)", "--", "close"])
+        let batch = try BatchCommand(target: Target(platform: .simulator, identifier: Self.simulator), steps: [["window", "zoom"], ["back"]])
+        #expect(batch.requests.count == 2 && !CommandRequest.batch(batch).isReadOnly)
+    }
+}
