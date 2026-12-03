@@ -564,6 +564,10 @@ xpc_object_t ADCKeyboardEvent(uint64_t usage, uint64_t state, BOOL barrier) {
 }
 
 xpc_object_t ADCTouchEvent(double x, double y, const ADCTouchPoint *second, uint64_t phase, BOOL barrier) {
+    return ADCTouchEventFromEdge(x, y, second, phase, 0, barrier);
+}
+
+xpc_object_t ADCTouchEventFromEdge(double x, double y, const ADCTouchPoint *second, uint64_t phase, uint64_t edge, BOOL barrier) {
     xpc_object_t event = xpc_dictionary_create_empty();
     xpc_dictionary_set_string(event, "featureIdentifier", "com.apple.coredevice.feature.remote.hid.digitizer");
     xpc_dictionary_set_string(event, "messageType", "IndigoDigitizerEvent");
@@ -580,7 +584,7 @@ xpc_object_t ADCTouchEvent(double x, double y, const ADCTouchPoint *second, uint
             xpc_dictionary_set_value(payload, "pointTwo", pointTwo);
         }
         xpc_dictionary_set_uint64(payload, "eventType", phase);
-        xpc_dictionary_set_uint64(payload, "edge", 0);
+        xpc_dictionary_set_uint64(payload, "edge", edge);
         xpc_dictionary_set_uint64(payload, "target", 0);
         xpc_dictionary_set_value(event, "payload", payload);
     }

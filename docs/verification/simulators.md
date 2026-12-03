@@ -1542,3 +1542,29 @@ The human owner approved a tiling option for `window` and asked for an accessibi
 | `window bottom` (Files) | 15 | index 3, Bottom | Files 756 × 574 at (0, 584) |
 
 `window zoom` then made Files full screen. `window zoom --pid <Settings>` while Settings was under full-screen Files ended with the snapshot time-budget error; after `launch` brought Settings forward in its window, `window zoom` without `--pid` named full-screen Files and was refused ("fills the screen"), as the foreground choice does with two windows, and `window zoom --pid <Settings>` made Settings full screen.
+
+## Edge gestures with from-edge, 2026-12-04
+
+The human owner asked to see the Duo's full-screen app go into split view, then corrected how laia-LLM started it ("you have to drag slow from bottom"), and chose to build an edge option for what works and to keep reading for the unfolded Duo. `manzanero-research-duo` (iOS 27.2, Xcode 27.2), folded and unfolded with `fold` and `unfold`; `manzanero-research-ipad` (iOS 27.2), booted for the landscape check and shut down after; Apple's Settings and Safari apps.
+
+**The gesture, by a person in Device Hub.** A recording of the unfolded Duo while the human owner made the gesture in Device Hub (Xcode 27's simulator window; Simulator.app is no longer part of Xcode), read two frames a second: Settings full screen; a slow drag up from the bottom shrank it into a card over the wallpaper, with neighbouring cards at the sides; the card moved left and right while held; let go at the left, Settings took the left part of the inner display and the Home Screen the right part; a second drag swapped the sides, and a last one brought Settings back to full screen.
+
+**The tool's drags before the option.** On the unfolded Duo, a one-contact `gesture` from y 0.999 up to 0.75 over 3 s, held 1 s, then left to x 0.15 over 3 s and held 1.5 s, scrolled Settings' About page; so did a `drag` from y 0.999 to 0.7 over 3 s. A first try of the `gesture` with 530 frames was refused before anything was sent (at most 512).
+
+**How Device Hub marks an edge, read on the Mac, nothing sent.** Device Hub links DeviceKit (Xcode's `SharedFrameworks`). DeviceKit's `DigitizerState.detectEdge(location:frame:outsideFramebufferInsets:insideFramebufferInsets:locationIsInFramebuffer:framebufferRect:)` compares the point with the framebuffer's sides and returns a `CoreDevice.DigitizerEdge`, kept for the touch as `initialEdge` and passed to `HIDDigitizer.send(pointOne:pointTwo:eventType:edge:target:)`. The enum lives in CoreDeviceUtilities: its exported enum-case constants hold none 0, top 1, left 2, bottom 3, right 4, and its `rawValue` getter returns the case's tag, so the event's `edge` field is that number. The Indigo digitizer event this tool sends for one and two contacts has had that field all along, set to 0.
+
+**Folded, with the field set by a temporary switch.** On the outer display (`rot0`), a `drag` from y 0.999 to 0.6 over 2 s with `edge` 3 shrank Settings into a card as it moved, and left the app switcher open with Safari's and Settings' cards when lifted. Without the field the same drag scrolls the app.
+
+**Unfolded.** On `LCD-1` the tool's touch goes as Universal HID complete-state reports to the display's own touchscreen (`route: universal-hid`), because Indigo events never reach that display ([iPhone Duo](../guides/iphone-duo.md#the-inner-display-unfolded)); the drags with `edge` 2, 3 and 4 in the Indigo event therefore sent no edge, and scrolled Settings. UniversalHID's `DigitizerReport` has per-contact flags after the five contacts, five bits each (read from `setContactSwipePending` and the setters after it): swipe pending at bit 424 for contact 0, swipe locked 429, swipe up 434, swipe down 439, swipe left 444, swipe right 449. With the bridge's report check relaxed by a temporary switch, a `drag` from y 0.999 to 0.6 over 2 s with each of up, down, left and right set while the contact was down scrolled Settings, and with pending and each direction, and pending alone, nothing visible happened; no app switcher in any of the nine. The flags were a guess at how the edge is carried there, so they were not pursued further. Device Hub imports `UniversalHIDService.createService(descriptor:)`, `send(report:to:)` and `resetGestureState(service:)`, UniversalHID's `DigitizerFilter` and IOHID's digitizer event constructors, which is where the inner display's route is to be read next. The temporary switches were removed.
+
+**The option, as built.**
+
+| Run | Display | `digitizerEdge` | Result |
+| --- | --- | --- | --- |
+| `drag 0.5 1 0.5 0.6 2 --from-edge bottom`, unfolded | `LCD-1` | — | refused, `unsupported-operation`, nothing sent |
+| the same, folded, Settings in front | `LCD`, `rot0` | 3 | Settings shrank into a card; app switcher open when lifted |
+| `swipe 0.5 1 0.5 0.5 0.25 --from-edge bottom`, folded | `LCD`, `rot0` | 3 | Home Screen |
+| the same swipe on the iPad in `landscape-left`, Settings full screen | `rot270` | 2 | Home Screen |
+| the same swipe without `--from-edge`, Settings relaunched (it opened in a window) | `rot270` | — | Settings stayed |
+
+On the folded Duo Safari stayed portrait after `rotate landscape-left`, so a turned interface was run on the iPad only; `rot90` and `rot180` are covered by unit tests of the native-edge choice, not by a run.

@@ -358,6 +358,12 @@ int ADCSimulatorAXExchange(void *owner, const uint8_t *request, size_t length, d
 /// ADCPerformKeyboard and ADCPressButton. The device must still be Booted.
 int ADCSimulatorPerformTouch(void *owner, const ADCTouchSample *samples, size_t count,
                              ADCInputShouldStop shouldCancel, char *error, size_t errorCapacity);
+/// One contact whose every event carries the payload's edge field (top 1,
+/// left 2, bottom 3, right 4, in the digitizer's native space), as Device
+/// Hub marks a touch that starts at the screen's edge; the system's edge
+/// gestures (Home, the app switcher) follow it. 0 or above 4 is refused.
+int ADCSimulatorPerformEdgeTouch(void *owner, const ADCTouchSample *samples, size_t count, uint64_t edge,
+                                 ADCInputShouldStop shouldCancel, char *error, size_t errorCapacity);
 /// Two contacts in one Indigo digitizer schedule (pointOne and pointTwo), as
 /// ADCPerformTwoContactTouch sends them to a physical device.
 int ADCSimulatorPerformTwoContactTouch(void *owner, const ADCTouchSample *samples, const ADCTouchPoint *secondPoints,

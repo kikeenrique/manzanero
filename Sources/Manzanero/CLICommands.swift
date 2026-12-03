@@ -71,6 +71,9 @@ extension ManzaneroCLI {
                 completion: .list(DirectAccessibilityAction.SearchDirection.allCases.map(\.rawValue))) var toward: String?
         @Option(help: ArgumentHelp("With a selector: how far it moves, a share of the interface's height (up, down) or width (left, right), \(ElementGestureCommand.travelRange.lowerBound)...\(ElementGestureCommand.travelRange.upperBound) (default \(ElementGestureCommand.defaultTravel)); it stops at the interface's edge.", valueName: "share")) var travel: String?
 
+        @Option(name: .customLong("from-edge"), help: ArgumentHelp("Simulator, with coordinates: mark the touch as starting at this edge of the screen, \(TouchEdge.choices), as Device Hub does, so the system's edge gestures (Home, the app switcher) take it instead of the app. The start must lie on that edge of the interface (within \(TouchEdge.band)). Refused on a physical device and on a display other than the simulator's primary one (an unfolded iPhone Duo's inner display), with nothing sent.", valueName: "edge"),
+                completion: .list(TouchEdge.allCases.map(\.rawValue))) var fromEdge: String?
+
         func request<Requirement>(_ target: Target, _ operation: String, selector: ElementSelectorOptions<Requirement>) throws -> CommandRequest {
             let operands = [x1, y1, x2, y2, seconds].compactMap { $0 }
             guard selector.given else {
@@ -80,7 +83,11 @@ extension ManzaneroCLI {
                 guard (4...5).contains(operands.count) else {
                     throw CommandFailure.usage(elementUsage(operation, "--toward <direction> [--travel <share>] [<seconds>]", coordinates: "<x1> <y1> <x2> <y2> [<seconds>]"))
                 }
-                return try .input(target, operation, Array(operands.prefix(4)) + [operands.count == 5 ? operands[4] : defaultPathSeconds])
+                let edge = fromEdge.map { [TouchEdge.option, $0] } ?? []
+                return try .input(target, operation, Array(operands.prefix(4)) + [operands.count == 5 ? operands[4] : defaultPathSeconds] + edge)
+            }
+            guard fromEdge == nil else {
+                throw CommandFailure.usage("\(TouchEdge.option) takes coordinates that start on the edge, not a selector. No input sent.")
             }
             guard operands.count <= 1 else { throw CommandFailure.usage(elementUsage(operation, "--toward <direction> [--travel <share>] [<seconds>]")) }
             guard let toward, let direction = DirectAccessibilityAction.SearchDirection(rawValue: toward) else {

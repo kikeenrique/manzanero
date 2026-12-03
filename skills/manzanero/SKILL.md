@@ -108,6 +108,13 @@ manzanero button home                     # hardware buttons
 
 Use these when there is no element to select (system gestures, drawing, a point read from a fresh screenshot). `gesture` takes a timed JSON sequence for anything more elaborate.
 
+A swipe up from the bottom edge reaches the app under it, not the system, unless the touch says it starts at the edge. On a simulator, `--from-edge` does that (the start must lie on that edge); it is refused on a physical device and on an unfolded iPhone Duo's inner display:
+
+```sh
+manzanero swipe 0.5 1 0.5 0.5 0.25 --from-edge bottom --simulator <UUID>   # Home
+manzanero drag 0.5 1 0.5 0.6 2 --from-edge bottom --simulator <UUID>       # slow: the app switcher
+```
+
 ### Several steps in one call
 
 `batch` runs a JSON array of commands for one device in order, checks every step before any runs, and stops at the first failure. Use it when steps belong together, and to keep a look and the action it justifies in one call:
@@ -144,7 +151,7 @@ Two things about `launch` that bite:
 
 - **Apple TV** has no touch screen. Drive it with `manzanero remote <button>` (arrows, `select`, `menu`, `home`, `play-pause`), `remote swipe-up` and the other three, `remote gesture` for a path and `remote tap`. It is driven by focus: read the focus from a fresh `tree` before every `select`, because a select on an assumed focus presses whatever is focused. Any command can switch a sleeping Apple TV and its television on, so say so before the first one.
 - **Apple Watch**: `crown` turns the Digital Crown; `type` taps the on-screen keys (press the field first; if the sheet shows handwriting, choose `Keyboard` with its `Change input method`). A real watch dims within seconds and its link drops between commands: launch the app and send the steps after it in one `batch`, and give `type --pid <the app's pid>` when the foreground cannot be read.
-- **iPhone Duo** (foldable): every command follows the display the interface is on; `fold`, `unfold` and `hinge` are for its simulator. Unfolded, two apps share the screen in split view: long-press an app's icon on the Home Screen, choose Open in Split View (it takes the left pane), then tap the other app. A full-screen app goes into split view only by the system's Home gesture, which the tool's touches do not reach: start from the Home Screen. The simulator names one of the two frontmost, so address the other with `--pid`; on a simulator a pane is placed only with `MANZANERO_WINDOW_PLACE=hits` set in the tool's environment.
+- **iPhone Duo** (foldable): every command follows the display the interface is on; `fold`, `unfold` and `hinge` are for its simulator. Unfolded, two apps share the screen in split view: long-press an app's icon on the Home Screen, choose Open in Split View (it takes the left pane), then tap the other app. A full-screen app goes into split view only by the system's Home gesture, which the tool's touches do not reach on the inner display: start from the Home Screen. The simulator names one of the two frontmost, so address the other with `--pid`; on a simulator a pane is placed only with `MANZANERO_WINDOW_PLACE=hits` set in the tool's environment.
 
 ## When a command fails
 

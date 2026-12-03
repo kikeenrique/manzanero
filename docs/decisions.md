@@ -307,6 +307,14 @@ Also on 2026-11-29:
 | A tiling option for `window`, which needs the menu a held Zoom button opens | "Ok to that new window command option", then, asked how to open the menu, "Research AX first" | The accessibility show-context-menu action (13) was found in Apple's translation framework and opens the menu; `window left`, `right`, `top` and `bottom` send it to `Zoom-button` and press the Move & Resize item at that place, chosen by place because the items have only localised labels ([guide](guides/direct-accessibility.md#tiling-a-window-to-one-half)) |
 | What `back` does with an alert in front, since escape answers an alert with its cancel button | "Refuse by error in result seems ok" | `back` refuses with an error and nothing sent when an alert is in front, and says to press the button meant ([guide](guides/direct-accessibility.md#going-back-back)) |
 
+## Owner decisions, 2026-12-04
+
+| Question | The human owner's answer | What followed |
+| --- | --- | --- |
+| How a full-screen app goes into split view on the iPhone Duo | "You have to drag slow from bottom", then a recording of the human owner's own gesture in Device Hub | Read from the recording: a slow drag up from the bottom shrinks the app into a card, dropped on one side ([record](verification/simulators.md#edge-gestures-with-from-edge-2026-12-04)) |
+| Whether to check the edge field folded and unfolded | "Both checks, folded and unfolded" | Folded, the edge started the Home gesture; unfolded the touchscreen reports have no edge field and their swipe flags did not start it |
+| An edge option for what works, or the research for the unfolded Duo first | "3": both, the option first | `drag` and `swipe --from-edge` on a simulator's primary display ([guide](guides/simulator-input.md#edge-gestures)); the inner display's route is read next |
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):

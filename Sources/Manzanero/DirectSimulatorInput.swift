@@ -64,7 +64,21 @@ enum DirectSimulatorInput {
             let wire = samples.map { ADCTouchSample(nanoseconds: $0.nanoseconds, x: $0.x, y: $0.y, phase: $0.phase) }
             let second = samples.compactMap(\.second).map { ADCTouchPoint(x: $0.x, y: $0.y) }
             try Task.checkCancellation()
-            if !display.isPrimary {
+            if let edge = try TouchEdge.parse(input.operands) {
+                // The edge travels only in the Indigo digitizer event, which
+                // reaches the primary display alone; a display's own
+                // touchscreen reports have no edge field.
+                guard display.isPrimary else {
+                    throw CommandFailure(.unsupportedOperation, "\(TouchEdge.option) needs the simulator's primary display: touch on \(display.secondary?.name ?? "this display") goes as Universal HID touchscreen reports, which carry no edge (an unfolded iPhone Duo's inner display). Fold it, or drag without \(TouchEdge.option). No input sent.", inputSent: .none)
+                }
+                guard let first = samples.first else {
+                    throw CommandFailure(.internal, "Empty touch schedule; no input sent.", inputSent: .none)
+                }
+                let value = TouchEdge.digitizerValue(nativeX: first.x, nativeY: first.y)
+                try environment.edgeTouch(input.device, wire, value)
+                result["fromEdge"] = edge.rawValue
+                result["digitizerEdge"] = Int(value)
+            } else if !display.isPrimary {
                 // Indigo digitizer events reach only the primary display (an
                 // unfolded Duo's LCD-1 received none, whatever their target
                 // field); its own Universal HID touchscreen does.
@@ -233,6 +247,12 @@ enum DirectSimulatorInput {
     static func touch(_ uuid: String, _ samples: [ADCTouchSample]) throws {
         try dispatch(uuid) { owner, error in
             samples.withUnsafeBufferPointer { ADCSimulatorPerformTouch(owner, $0.baseAddress, $0.count, { Task.isCancelled ? 1 : 0 }, &error, error.count) }
+        }
+    }
+
+    static func edgeTouch(_ uuid: String, _ samples: [ADCTouchSample], _ edge: UInt64) throws {
+        try dispatch(uuid) { owner, error in
+            samples.withUnsafeBufferPointer { ADCSimulatorPerformEdgeTouch(owner, $0.baseAddress, $0.count, edge, { Task.isCancelled ? 1 : 0 }, &error, error.count) }
         }
     }
 

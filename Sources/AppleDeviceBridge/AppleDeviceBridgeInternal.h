@@ -12,6 +12,10 @@
 xpc_object_t ADCButtonEvent(uint64_t usage, uint64_t state, BOOL barrier);
 xpc_object_t ADCKeyboardEvent(uint64_t usage, uint64_t state, BOOL barrier);
 xpc_object_t ADCTouchEvent(double x, double y, const ADCTouchPoint *second, uint64_t phase, BOOL barrier);
+/// The same event with the payload's edge field set: CoreDevice's
+/// DigitizerEdge raw value, none 0, top 1, left 2, bottom 3, right 4 (the
+/// enum-case values in CoreDeviceUtilities), in the digitizer's native space.
+xpc_object_t ADCTouchEventFromEdge(double x, double y, const ADCTouchPoint *second, uint64_t phase, uint64_t edge, BOOL barrier);
 int ADCValidateTouchSchedule(const ADCTouchSample *samples, const ADCTouchPoint *secondPoints,
                              size_t count, char *error, size_t capacity);
 int ADCValidateKeyboardSchedule(const ADCKeyboardSample *samples, size_t count, char *error, size_t capacity);
