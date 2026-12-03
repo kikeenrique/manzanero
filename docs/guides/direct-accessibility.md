@@ -233,6 +233,41 @@ The hit test is the app's own accessibility answer, so `hit` is wrong where acce
 
 It sends no input: an observation, with no lease, no quarantine and no handoff pause, and a `batch` step; the application, the foreground process and the display are read again afterwards and a change fails the command. Refused as a usage error on an Apple TV, physical or simulated: it has no pointer, and its hit test can answer the system process, which is why a press there makes none. On a physical iPad an application in a window whose place is not read is reported in `applicationWindow` (`placed: false` and the reason), where an element answers and, since 2026-12-01, where none does (error 8; run on the iPad mini), and no frame is compared, since the point is the screen's and the window's frames are not ([applications in windows](#applications-in-windows)); a letterboxed window's offset is reported as `letterboxOffset`. Run on an iPhone simulator, and on the iPhone 13 mini in portrait, where four points of the probe answered their elements (`same-object`) ([record](../verification/iphone.md#the-days-new-commands-on-the-iphone-13-mini-2026-11-30)), and where the status bar, which failed there at first, is now answered as above. In both landscapes, on the simulator and on the phone, `hit` at each of the probe's elements' centres answered that element (`same-object`), and the top edge answered no element with the app's container.
 
+## Going back: `back`
+
+```sh
+manzanero back --simulator <UUID>
+manzanero back --pid <pid> --device <UDID>
+```
+
+`back [--pid <pid>]` (MCP `go_back`) sends the accessibility escape action (request type 7, action 2: the action VoiceOver's two-finger scrub sends, numbered as in [the protocol notes](../internals/accessibility-protocol.md)) to the element a container hit test answers at the centre of the foreground application's screen, or of its window when the application is in a [placed window](#applications-in-windows). The application hands it up from that element until something takes it: a navigation stack goes back a level, a sheet that can be dismissed is dismissed, a popover closes. It needs no coordinates and no words, so it works in any language.
+
+- **An alert in front is refused** before anything is sent (the human owner's decision of 2026-12-02): escape answers an alert with its cancel button, which is the alert's choice and not the caller's. An alert is a visible element of one of UIKit's `_UIAlertController…` classes in the application's tree, which SwiftUI's `.alert` and confirmation dialogs use too; the refusal quotes its title and says to press the button meant (`press --label <button> --trait button`).
+- **The centre must be the application's.** When the container hit there answers another process (a system alert, an overlay) or nothing, the command is refused with nothing sent. A window that is not placed is refused too, since its centre is not known.
+- **`false` fails the command**: nothing there takes the escape, such as a root screen with nothing to go back to. Sent to the application's own element instead, escape is answered `false` whatever is on the screen, which is why the command sends it to the element on top ([record](../verification/simulators.md#escape-and-the-window-controls-repeated-on-six-simulators-2026-12-02)).
+- **`true` says something took it, not that the screen changed**: a sheet presented with `interactiveDismissDisabled` answers `true` and stays. So the application's tree is read again 0.8 s later and compared with the tree before (each visible element's class, label, identifier, value and frame): `screenChanged`, and `status` `went-back` or `accepted-no-change`.
+
+It takes the input lease, runs under the signal scope and is a `batch` step. `--pid` follows `press`'s rules ([above](#current-guarded-native-press)). Refused as a usage error on an Apple TV, physical or simulated, whose way back is `remote menu`. What the escape action does was measured before the command was built: on three iPhone and three iPad simulators in UIKit and SwiftUI, on the iPhone 13 mini and on the iPad mini ([simulators](../verification/simulators.md#escape-and-the-window-controls-repeated-on-six-simulators-2026-12-02), [devices](../verification/iphone.md#escape-and-the-window-controls-on-the-iphone-13-mini-and-the-ipad-mini-2026-12-02)).
+
+## A window's controls: `window`
+
+```sh
+manzanero window zoom --simulator <UUID>
+manzanero window minimize --pid <pid> --device <UDID>
+```
+
+`window zoom|minimize|close [--pid <pid>]` (MCP `window_control`) presses, by accessibility, the controls iPadOS draws on an application's window in Windowed Apps or Stage Manager: the pill at the window's top-left (`window-controls:<bundle id>`), which opens to Close, Minimize and Zoom (`Close-button`, `Minimize-button`, `Zoom-button`). Zoom makes the window fill the screen; Minimize puts it away with its process running, and `launch` brings it back; Close closes it.
+
+The controls are drawn by SpringBoard and are in no tree, SpringBoard's included, and the buttons answer only once the pill is open. So the command reads the application's [window place](#applications-in-windows), looks for the pill with element hit tests down a column 41.5 points in from the window's left edge, 32, 43, 54 and 65 points below its top (32 for a window in the middle of the screen, 43 for one whose top is under the status bar), presses the pill, looks for the button at its place (32.5, 68 or 103.5 points in from the window's left edge, at the pill's height) for up to about 1.25 s, and presses it. Those offsets were the same on three iPad simulators and on the iPad mini ([simulators](../verification/simulators.md#escape-and-the-window-controls-repeated-on-six-simulators-2026-12-02), [device](../verification/iphone.md#escape-and-the-window-controls-on-the-iphone-13-mini-and-the-ipad-mini-2026-12-02)).
+
+**It acts in SpringBoard, for these controls only** (the human owner's decision of 2026-12-03). Only a hit test's answer with exactly the pill's identifier for the application's own bundle, or exactly the named button's identifier, is pressed; nothing else of SpringBoard's is, and no operand names a process or an identifier.
+
+- Refused with nothing sent when the application fills the screen, when its window is not placed, and when no pill answers. **An application that hides the status bar or the home indicator shows no window controls** (the probe's touch screen, 2026-12-02), and a window covered at its corner cannot be reached; make the application full screen another way then.
+- After the pill's press, a button that does not answer, or a refused press, fails the command with `inputSent: possible`: the controls may be left open, so read the screen before anything else.
+- The effect is not read (`effectVerified: false`): read a tree afterwards. The receipt names the application's `bundleIdentifier`, the window's frame, both presses with their points and the number of hit tests.
+
+It takes the input lease, runs under the signal scope and is a `batch` step. `--pid` follows `press`'s rules, so another application's placed window can be named. Refused as a usage error on an Apple TV.
+
 ## Current native scroll-to-visible
 
 ```sh

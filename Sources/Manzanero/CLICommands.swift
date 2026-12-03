@@ -501,6 +501,46 @@ extension ManzaneroCLI {
         func request(_ target: Target) throws -> CommandRequest { try .input(target, HitTest.operation, [x, y] + (pid.map { [$0] } ?? [])) }
     }
 
+    struct Back: TargetedCommand {
+        static let configuration = CommandConfiguration(commandName: "back", abstract: "Go back: the accessibility escape action on what is on top.",
+            discussion: """
+            Sends the accessibility escape action, VoiceOver's two-finger scrub, to the element a container hit test \
+            answers at the centre of the foreground application's screen (or of its window, when it is in one). The app \
+            hands it up until something takes it: a navigation stack goes back a level, a sheet that can be dismissed is \
+            dismissed, a popover closes. No coordinates, no words, no touch. \
+            Refused before anything is sent when an alert is in front, because escape answers an alert with its cancel \
+            button: press the button you mean instead. Refused when the centre belongs to another process (a system \
+            alert, an overlay). A false answer fails the command: nothing there takes the escape (a root screen). A true \
+            answer says something took it, not that the screen changed, so the tree is read again after a short pause: \
+            screenChanged (a sheet that cannot be dismissed answers true and stays). \
+            Takes the input lease. Refused on an Apple TV, whose way back is remote menu.
+            """)
+        @OptionGroup var target: TargetOptions
+        @OptionGroup var common: CommonOptions
+        @Option(help: ArgumentHelp("Positive PID of the application to send it to, with the rules press applies to --pid (default: the foreground application).", valueName: "pid")) var pid: String?
+        func request(_ target: Target) throws -> CommandRequest { try .input(target, AccessibilityBack.operation, pid.map { [$0] } ?? []) }
+    }
+
+    struct Window: TargetedCommand {
+        static let configuration = CommandConfiguration(commandName: "window", abstract: "Zoom, minimize or close an iPad app's window by its own controls.",
+            discussion: """
+            For an application in a window smaller than the screen (an iPad in Windowed Apps or Stage Manager), presses \
+            the window's own controls by accessibility: the pill at the window's top-left, then Zoom (the window fills \
+            the screen), Minimize (the window is put away; its process keeps running and launch brings it back) or Close. \
+            The controls are drawn by the system and are in no tree, so they are found by hit tests down the window's \
+            top-left corner, and only an answer with exactly the control's identifier (window-controls:<bundle id>, \
+            Zoom-button, Minimize-button, Close-button) is pressed: nothing else of the system's is. \
+            Refused before anything is sent when the application fills the screen, when its window is not placed, and \
+            when no controls answer: an application that hides the status bar or the home indicator shows none. The \
+            effect is not read: read a tree afterwards. Takes the input lease. Refused on an Apple TV.
+            """)
+        @OptionGroup var target: TargetOptions
+        @OptionGroup var common: CommonOptions
+        @Argument(help: ArgumentHelp("The control to press.", valueName: "zoom|minimize|close")) var button: String
+        @Option(help: ArgumentHelp("Positive PID of the application whose window it is, with the rules press applies to --pid (default: the foreground application).", valueName: "pid")) var pid: String?
+        func request(_ target: Target) throws -> CommandRequest { try .input(target, WindowControl.operation, [button] + (pid.map { [$0] } ?? [])) }
+    }
+
     struct Press: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "press", abstract: "Press one element by identifier, label or value.",
             discussion: """

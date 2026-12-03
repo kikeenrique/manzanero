@@ -72,7 +72,15 @@ enum DirectPhysicalAccessibility {
         var maxNodes: Int?
         var setValue: DirectAccessibilitySetValue?
         var hit: HitTest?
-        if input.operation == HitTest.operation {
+        var back: AccessibilityBack?
+        var windowControl: WindowControl?
+        if input.operation == AccessibilityBack.operation {
+            action = nil; wait = nil; pid = nil
+            back = try AccessibilityBack(input.operands)
+        } else if input.operation == WindowControl.operation {
+            action = nil; wait = nil; pid = nil
+            windowControl = try WindowControl(input.operands)
+        } else if input.operation == HitTest.operation {
             action = nil; wait = nil; pid = nil
             hit = try HitTest(input.operands)
         } else if input.operation == "tree" {
@@ -209,7 +217,17 @@ enum DirectPhysicalAccessibility {
                     return display
                 }
             let bytes: Data
-            if let action {
+            if let back {
+                actionStage = 1
+                bytes = try back.execute(device: input.device, resolved: identity.uuid, session: session, display: display)
+                actionStage = 2
+            }
+            else if let windowControl {
+                actionStage = 1
+                bytes = try windowControl.execute(device: input.device, resolved: identity.uuid, session: session, display: display)
+                actionStage = 2
+            }
+            else if let action {
                 actionStage = 1
                 bytes = try action.execute(session: session, display: display)
                 actionStage = 2
@@ -230,7 +248,7 @@ enum DirectPhysicalAccessibility {
                                        frontOf: TreeBound.frontOf(input.operands)) }
             directory?.close()
             let release = assertion.close()
-            if action != nil || setValue != nil, Task.isCancelled {
+            if action != nil || setValue != nil || back != nil || windowControl != nil, Task.isCancelled {
                 FileHandle.standardError.write(Data("Native AX action completed, but cancellation withheld its receipt. Inspect before retrying. No automatic replay.\n".utf8))
             }
             try Task.checkCancellation()
@@ -250,7 +268,8 @@ enum DirectPhysicalAccessibility {
             let route = routeNote(serviceDirectory: reused ?? (madeConnection ? "opened" : "none"), ownTunnelLink: tunnelLink, ownTunnelUnavailable: tunnelNote)
             let again = retriedAfter.map { " This was the second attempt, on a new connection; the first failed: \($0)" } ?? ""
             let failure = CommandFailure("\(error) \(route) Tunnel assertion release: \(release.status); confirmed=\(release.confirmed). \(release.diagnostic ?? "")\(again)", wrapping: error)
-            if retriedAfter == nil, retriesOnce(sendsInput: action != nil || setValue != nil, serviceDirectory: reused, error: error) {
+            if retriedAfter == nil, retriesOnce(sendsInput: action != nil || setValue != nil || back != nil || windowControl != nil,
+                                                serviceDirectory: reused, error: error) {
                 throw TunnelEnded(failure: failure.noInputSent())
             }
             switch actionStage {
