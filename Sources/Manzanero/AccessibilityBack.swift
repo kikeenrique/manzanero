@@ -48,7 +48,7 @@ struct AccessibilityBack: Sendable, Equatable {
 
     static let focusRefusal = "back is refused on an Apple TV: it is driven by focus, and its own way back is the remote's Menu button (remote menu). Nothing was sent."
 
-    static let execution = "The display, the foreground application (or --pid's, with the rules press applies to it) and its whole tree, read once: a visible element of an alert (a _UIAlertController… class) refuses the command before anything is sent. Then one container hit test at the centre of the application's display, or of its window when it is in one; the answering element must be the application's, and the application, foreground and display are read again. Then one accessibility escape action (type 7, action 2) on that element, a pause, and the application's tree read again to compare. A false answer fails the command. No touch, no key, no fallback or replay."
+    static let execution = "The display, the foreground application (or --pid's, with the rules press applies to it) and its whole tree, read once: a visible element of an alert (a _UIAlertController… class) refuses the command before anything is sent. Then one container hit test at the centre of the application's display, or of its window when it is in one, and an element hit test at the same point when another process answers the container hit (a host such as watchOS's Carousel); the answering element must be the application's, and the application, foreground and display are read again. Then one accessibility escape action (type 7, action 2) on that element, a pause, and the application's tree read again to compare. A false answer fails the command. No touch, no key, no fallback or replay."
 
     static func plan(_ back: AccessibilityBack, backend: String) -> [String: Any] {
         ["backend": backend, "operation": operation, "pid": back.pid.map { Int($0) as Any } ?? NSNull(),
@@ -112,11 +112,26 @@ struct AccessibilityBack: Sendable, Equatable {
             case nil: break
             }
             stage = "centre-hit"
-            guard case .element(let target) = try session.pointHit(x: centre.x, y: centre.y, container: true) else {
-                throw CommandFailure(.targetUnresolved, "A container hit test at the centre of the application's \(windowJSON == nil ? "screen" : "window") (\(centre.x), \(centre.y)) was refused, so there is no element to send the escape to. Nothing was sent.", inputSent: .none)
+            let place = windowJSON == nil ? "screen" : "window"
+            var found = "container hit test at the centre"
+            let container = try session.pointHit(x: centre.x, y: centre.y, container: true)
+            var answer: AccessibilityRequest.Token?
+            if case .element(let token) = container { answer = token }
+            if answer?.pid != root.pid {
+                // A host process can answer the container hit over an
+                // application it shows (Carousel over a watch app): an element
+                // hit at the same point then names the application's own
+                // element, which escape is handed up from as well.
+                if case .element(let token) = try session.pointHit(x: centre.x, y: centre.y, container: false), token.pid == root.pid {
+                    answer = token
+                    found = "element hit test at the centre"
+                }
+            }
+            guard let target = answer else {
+                throw CommandFailure(.targetUnresolved, "A container hit test at the centre of the application's \(place) (\(centre.x), \(centre.y)) was refused, so there is no element to send the escape to. Nothing was sent.", inputSent: .none)
             }
             guard target.pid == root.pid else {
-                throw CommandFailure(.targetUnresolved, "The element at the centre of the application's \(windowJSON == nil ? "screen" : "window") belongs to another process (pid \(target.pid)), such as a system alert or overlay, not to the application (pid \(root.pid)). Nothing was sent.", inputSent: .none)
+                throw CommandFailure(.targetUnresolved, "The element at the centre of the application's \(place) belongs to another process (pid \(target.pid)), such as a system alert or overlay, not to the application (pid \(root.pid)). Nothing was sent.", inputSent: .none)
             }
             stage = "application/display-recheck"
             let again = try session.application(pid: root.pid)
@@ -149,7 +164,7 @@ struct AccessibilityBack: Sendable, Equatable {
                 "action": "escape", "accepted": true, "status": changed ? "went-back" : "accepted-no-change",
                 "screenChanged": changed, "coordinateSpace": "device-logical-points",
                 "target": ["pid": Int(target.pid), "handle": ElementHandle(pid: target.pid, objectID: target.objectID).description,
-                           "point": ["x": centre.x, "y": centre.y], "found": "container hit test at the centre"],
+                           "point": ["x": centre.x, "y": centre.y], "found": found],
                 "note": changed
                     ? "The application took the escape and its tree changed. Read the screen to see where it went."
                     : "The application took the escape, but its tree did not change in \(Self.settleSeconds) s: a sheet that cannot be dismissed answers this way. Read the screen before trying anything else."]

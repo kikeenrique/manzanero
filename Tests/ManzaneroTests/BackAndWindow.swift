@@ -155,6 +155,23 @@ struct BackAndWindowTests {
         empty.container = nil
         let refused = try #require(throws: CommandFailure.self) { try Self.back(empty) }
         #expect(refused.inputSent == .none && refused.description.contains("was refused") && empty.actions.isEmpty)
+        // A host answering the container hit while the element hit names
+        // another process too is still refused, after both hits.
+        overlay.elements[406] = (10, 77, "x")
+        _ = try #require(throws: CommandFailure.self) { try Self.back(overlay) }
+        #expect(overlay.actions.isEmpty && overlay.hits.suffix(2).map(\.container) == [true, false])
+    }
+
+    @Test func backTakesTheApplicationsElementWhenAHostAnswersTheContainerHit() throws {
+        // watchOS's Carousel answers the container hit over the app it shows.
+        let session = Session()
+        session.container = (9, 77)
+        session.elements[406] = (5, 42, "row")
+        let result = try Self.back(session)
+        #expect(session.hits.map(\.container) == [true, false] && session.hits[1].x == 187.5 && session.hits[1].y == 406)
+        #expect(session.actions.count == 1 && session.actions[0].id == 5 && session.actions[0].action == .escape)
+        let target = try #require(result["target"] as? [String: Any])
+        #expect(target["found"] as? String == "element hit test at the centre" && target["handle"] as? String == "ax:42:5")
     }
 
     @Test func backUsesAPlacedWindowsCentreAndRefusesAnUnplacedOne() throws {
