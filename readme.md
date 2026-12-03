@@ -71,6 +71,7 @@ Physical touch coordinates are normalized `0...1`, with the origin at the top le
 | What a tap at a point would reach, read only (`hit`) | [`hit`](docs/guides/direct-accessibility.md#what-a-tap-would-reach-hit) |
 | Long press, double tap, multi-tap, swipe or drag on an element instead of a point | [Gestures by element](docs/guides/direct-accessibility.md#gestures-by-element) |
 | A slider set to a percentage and read back (`slider`) | [Setting a slider](docs/guides/direct-accessibility.md#setting-a-slider-slider) |
+| Going back a screen or dismissing a sheet without coordinates or words (`back`), and an iPad window zoomed, minimized or closed by its own controls (`window`) | [Going back](docs/guides/direct-accessibility.md#going-back-back), [a window's controls](docs/guides/direct-accessibility.md#a-windows-controls-window) |
 | Accessibility press or scroll by identifier, label or current value (`--with-value`), exact or by part or pattern (`--match contains\|regex`), and choosing among elements that share one (`--trait`, `--index`); a tap at the frame's centre for an element accessibility misreads as hidden (`press --tap-if-hidden`) | [Selector actions](docs/guides/direct-accessibility.md#current-guarded-native-press), [when accessibility says not visible](docs/guides/direct-accessibility.md#when-accessibility-says-not-visible) |
 | Rotation, appearance and text size, the hardware keyboard that keeps the software keyboard away (a simulator's, or a device's while held), a simulated location, status bar overrides, reading the clipboard and putting text on it (`clipboard --set`, `--text-file`) | [Device settings](docs/guides/device-settings.md) |
 | Launching an app with arguments, environment, language or locale, and waiting until it is in front; terminating it by bundle identifier | `manzanero launch --help` ([`--wait-front`](docs/guides/direct-accessibility.md#waiting-for-a-launched-app-launch---wait-front)), `manzanero terminate --help` |
@@ -139,7 +140,7 @@ Configure your host to launch the executable by absolute path with argument `mcp
 }
 ```
 
-Host configuration formats vary. Set a suitable working directory: relative files and temporary artifacts are created there. The host controls approvals; the server has no approval UI of its own. The server has 64 tools, and its instructions give every connected agent the skill's working rules in short; see [MCP tools and lifecycle](docs/guides/mcp.md).
+Host configuration formats vary. Set a suitable working directory: relative files and temporary artifacts are created there. The host controls approvals; the server has no approval UI of its own. The server has 66 tools, and its instructions give every connected agent the skill's working rules in short; see [MCP tools and lifecycle](docs/guides/mcp.md).
 
 ## A skill for agents
 

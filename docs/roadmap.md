@@ -57,6 +57,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | A simulator's tree read only to depth 10 refused by every lookup, after one more full-depth read ([guide](guides/simulator-input.md#how-it-works)) | A simulator's Home Screen, right after a change of page: refused four times of eight, answered whole twice |
 | A switch flipped by `press`: a SwiftUI `Toggle` by its own identifier, a UIKit table row's `UISwitch` by the row's ([guide](guides/direct-accessibility.md#pressing-a-switch)) | An iPhone simulator and the iPhone 13 mini |
 | The probe's screens for these checks: switches and secure fields with readouts (`-ProbeControls YES`), and a button beside a text with the same label on its form (`-ProbeSameLabel YES`) ([controls](internals/probe-app.md#controls-probe), [form](internals/probe-app.md#swiftui-form-probe)) | An iPhone simulator and the iPhone 13 mini |
+| The probe's back screen: a navigation stack with a pushed screen, an ordinary sheet and an alert, in UIKit or SwiftUI, with a readout of what went back (`-ProbeBack uikit\|swiftui`) ([back](internals/probe-app.md#back-probe)) | Three iPhone and three iPad simulators, the iPhone 13 mini and the iPad mini |
 | A note on a press receipt whose target is marked as text and as no control (`targetNote`), the press itself unchanged ([guide](guides/direct-accessibility.md#current-guarded-native-press)) | An iPhone simulator and the iPhone 13 mini, `press --label Save --index 1` on the text |
 | Selectors by identifier, label, current value or handle, exact or loose (`--match`), with `--index` for ties ([guide](guides/direct-accessibility.md#current-guarded-native-press)) | iPhone, Apple TV; simulators |
 | What an element is, by name: a node's `traitNames`, the publicly documented trait bits set in its `traits` ([guide](guides/direct-accessibility.md#tree-output-and-consistency)) | A simulator |
@@ -135,6 +136,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | An MCP server over stdio sharing the CLI's parser and operations, calls ordered per device, cancellation and shutdown that clean up ([guide](guides/mcp.md)) | iPhone, Apple TV, Apple Watch, iPhone Duo; simulators |
 | The server's instructions to every connected agent: the skill's working rules in short, the Apple Watch's sleep among them (`MCPServerInstructions`) ([guide](guides/mcp.md#the-servers-instructions)) | Unit tests: every tool they name is offered |
 | The new commands' MCP forms: `hit_test`, `write_clipboard`, `compact`, `traits`, `text_file` and the gestures by element ([guide](guides/mcp.md#tool-catalog)) | An iPhone simulator through a live host, refusals included |
+| `back` and `window` as MCP tools (`go_back`, `window_control`) and as `batch` steps ([guide](guides/mcp.md#tool-catalog)) | Unit tests of the mapping; not yet through a live host |
 | Several commands in one call, checked before any runs (`batch`, MCP `run_batch`) ([guide](guides/mcp.md#several-steps-in-one-call-run_batch)) | Every device family; simulators |
 | Failures as categories that say whether input was sent and whether a retry is safe (`--error-format json`), an accessibility failure naming the stage it stopped at, `tree` included ([guide](guides/errors.md)) | Unit tests; seen on the iPhone, a tree's stage too (`start` with a very large screen in front, `display` with the display off) |
 | A display that is off answered with an error and its reason by every command that needs it, `tree --pid` and `wait --pid` included ([guide](guides/direct-accessibility.md#current-native-tree-route)) | iPhone for `tree`, with and without `--pid`; `wait --pid` by unit tests |
@@ -161,7 +163,11 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
 2. **Waiting on setup:**
    - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured. The requests are written and reviewed by the human owner (`skills/manzanero/evals/trigger-queries.json`: ten the skill should catch, ten near-misses); the tuning run was made on 2026-11-30 with the skill-creator's optimizer and measured nothing: every request, in every round and for every rewrite, loaded the skill 0 times in 3, on this Mac with the MCP server configured (the sessions went straight to its tools) and again with no MCP server (they went to Bash). The description was left as it was. A useful run needs a clean machine or account: no global skills (about 100 compete here, one of which names manzanero), no global instructions, no manzanero MCP server, and the optimizer's parallel workers each seeing only their own copy.
-3. **Waiting for something outside this repository.**
+3. **Checks owed on simulators, no device needed:**
+   - `go_back` and `window_control` through a live MCP host, and `back` and `window` as `batch` steps on a simulator: only the mapping is unit-tested.
+   - `back` on an Apple Watch simulator: the command is not refused there, and what the escape action does on watchOS has not been tried.
+   - `window` on a window whose top is under the status bar, where the pill answers 43 points below the window's top instead of 32: read by hand on the iPad mini on 2026-12-02, not yet by the command.
+4. **Waiting for something outside this repository.**
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)).
 
 ### Hardware runs owed
@@ -170,6 +176,7 @@ Results go in [verification](verification/readme.md); a run leaves this list onc
 
 On other devices, each only when the human owner names it:
 
+- `back` on the iPhone Duo (inner display, a letterbox and a split view pane) and on the iPhone 17 Pro Max, and its SwiftUI round on the iPad mini, inside the probe: the iPhone 13 mini and the iPad mini in UIKit ran on 2026-12-03 ([record](verification/iphone.md#back-and-window-on-the-iphone-13-mini-and-the-ipad-mini-2026-12-03)).
 - Anything outside the probe app on the iPad mini, the iPhone 17 Pro Max and the iPhone Duo, which are under privacy rules (`AGENTS.md`), when the human owner names it.
 
 #### Before and during a run
