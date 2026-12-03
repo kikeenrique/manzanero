@@ -1521,3 +1521,24 @@ A full-screen app on the Duo shows no window controls: hits at 41.5 points in, 0
 - A `tap` on the pill opened the controls (`hit` at 103.5 points in answered `Zoom-button`), and `long-press` there for 1.2 s opened a menu: Move & Resize (four icons), Fill & Arrange (four icons) and Enter Slide Over. A `hit` on the first Move & Resize icon answered label `Left`, in SpringBoard's process.
 - A `tap` there: 1.5 s and 3.5 s later the window was pushed off the left edge, a strip of it at the edge and the Home Screen in front. A `tap` on the strip brought it back as the left half: `tree` placed it at 375 × 1035, (−1, 0), from SpringBoard's card.
 - `window zoom` made it full screen again (`window-controls:com.apple.Preferences`, then `Zoom-button`), and Settings showed its menu bar (File, Edit, View, Window, Help) at the top.
+
+## `window left`, `right`, `top` and `bottom` on an iPad simulator, 2026-12-03
+
+The human owner approved a tiling option for `window` and asked for an accessibility route first. `manzanero-research-ipad` (iOS 27.2), booted for it and shut down after; Apple's Settings and Files apps.
+
+**Apple's description of the iPhone Duo's split view.** Apple's tech talk "Design for iPhone Duo" (2:43 to 2:52) says the Duo's way to run two apps side by side "is built on the iPhone home gesture … Just drag an app to the side to create a split view", which agrees with SpringBoard's code in the previous section: the gesture is the Home gesture, which the tool's touches do not reach.
+
+**The route, read on the Mac, nothing sent.** A local program loaded `AccessibilityPlatformTranslation` and replaced `-[AXPTranslator sendTranslatorRequest:]` with a function that prints the request and answers it itself. `-[AXPMacPlatformElement accessibilityPerformShowMenu]` read attribute 12 (twice, then once when given an answer) and attribute 1, and sent no action, with empty answers and with the Zoom button's real ones; the Mac draws that menu itself. `accessibilityCustomActions` read attribute 13. Requests built with each action number from 0 to 30 described themselves by name: 13 is `AXPActionShowContextMenu` (the others are in the [protocol notes](../internals/accessibility-protocol.md)). The simulator's own translator has the same name in its shared cache.
+
+**On the simulator, by a temporary hook in `window`, not committed.** On Settings' `Zoom-button`, attribute 1 is the activation point (294.5, 225), attribute 12 an integer and attribute 13 (custom actions) empty. Action 13 answered `true` and the tiling menu opened, as a touch hold opens it. A container hit inside the menu answered a `UIVisualEffectView` with no children, and SpringBoard's tree does not hold the menu; element hits over the menu answered, in SpringBoard's process, with labels and no identifiers: "Move & Resize" (184 × 14.5), Left, Right, Top and Bottom (53.5 × 51.5 each, side by side from x 204, 56.5 points under Zoom), "Fill & Arrange", Fill, Left and Right, Arrange thirds and Quarters (the same size, a row 79 points lower), Enter Slide Over (224 × 38), and "Dismiss context menu" over the window's frame. An accessibility press on Left gave what a tap had given: the window pushed off the left edge with the Home Screen in front. A tap on Files' icon then made a split view, Settings on the left half and Files on the right.
+
+**The command**, after it was built, with Settings and Files in that split view:
+
+| Command | Hit tests | Item pressed (label read back) | Result |
+| --- | --- | --- | --- |
+| `window right` (Settings in front, left half) | 15 | index 1, Right | Settings 375 × 1035 at (382, 0), under Files |
+| `window left` (Files in front) | 18 | index 0, Left | Files on the left, Settings on the right, both whole |
+| `window top` (Files) | 15 | index 2, Top | Files 756 × 574 at (0, 0) |
+| `window bottom` (Files) | 15 | index 3, Bottom | Files 756 × 574 at (0, 584) |
+
+`window zoom` then made Files full screen. `window zoom --pid <Settings>` while Settings was under full-screen Files ended with the snapshot time-budget error; after `launch` brought Settings forward in its window, `window zoom` without `--pid` named full-screen Files and was refused ("fills the screen"), as the foreground choice does with two windows, and `window zoom --pid <Settings>` made Settings full screen.
