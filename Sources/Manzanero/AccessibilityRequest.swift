@@ -4,8 +4,10 @@ import Foundation
 /// Objective-C instances. Incoming archives never instantiate these classes.
 enum AccessibilityRequest {
     /// Action numbers as AccessibilityPlatformTranslation sets them
-    /// (docs/internals/accessibility-protocol.md): escape is `back`'s.
-    enum Action: Int { case press = 5, scrollToVisible = 11, escape = 2 }
+    /// (docs/internals/accessibility-protocol.md): escape is `back`'s, and
+    /// show-context-menu (13, AXPActionShowContextMenu) opens the tiling menu
+    /// of an iPad window's Zoom button for `window left|right|top|bottom`.
+    enum Action: Int { case press = 5, scrollToVisible = 11, escape = 2, showContextMenu = 13 }
     struct Token: Sendable {
         let pid: Int32
         let objectID: UInt64

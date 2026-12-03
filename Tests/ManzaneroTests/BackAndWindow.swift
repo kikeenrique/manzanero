@@ -216,7 +216,7 @@ struct BackAndWindowTests {
         }
         let request = try CLI.invocation(["window", "zoom", "--simulator", Self.simulator]).request
         #expect(!request.isReadOnly && request.signalContext != nil && request.addressed?.operation == "window")
-        #expect(WindowControl.Button.allCases.map(\.identifier) == ["Zoom-button", "Minimize-button", "Close-button"])
+        #expect(WindowControl.Button.allCases.map(\.identifier) == ["Zoom-button", "Minimize-button", "Close-button"] + Array(repeating: "Zoom-button", count: 4))
     }
 
     @Test func windowPressesThePillAndThenTheNamedButtonFoundByHits() throws {
@@ -299,6 +299,121 @@ struct BackAndWindowTests {
         #expect(session.actions.count == 1 && pauses.values == [WindowControl.openPause] + Array(repeating: WindowControl.buttonGap, count: WindowControl.buttonLooks - 1))
     }
 
+    // MARK: tiling
+
+    /// A window at (100, 200) on the phone display: its pill (id 21) answers
+    /// at (141.5, 243), its Zoom button (22) at (203.5, 243) once the pill is
+    /// pressed, and the tiling menu's items once Zoom has been sent the
+    /// show-menu action. Items are elements of `menuPid`, 53.5 x 51.5, four
+    /// to a row from x 113, each row's top in `rowTops` (ids 100 + 10 x row
+    /// + column, labels in English for the receipt only). A section title
+    /// (184 x 14.5) answers between the button and the first row.
+    final class TileSession: AccessibilityExchange {
+        let base = Session()
+        var rowTops: [Double] = [299.5, 378.5]
+        var menuPid: Int32 = 9
+        var titleY: ClosedRange<Double>? = 283...297
+        var pillOpen = false
+        var menuOpen = false
+        static let labels = [["Left", "Right", "Top", "Bottom"], ["Fill", "Left and Right", "Arrange thirds", "Quarters"]]
+        init() { base.placedWindow = .placed(.init(x: 100, y: 200, width: 375, height: 486)) }
+        var platform: AccessibilityPlatform { .physical }
+        func start() throws {}
+        func application(pid: Int32) throws -> AccessibilityRequest.Token { try base.application(pid: pid) }
+        func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token { try base.foregroundProcess(display) }
+        func hit(x: Double, y: Double) throws -> AccessibilityRequest.Token { try base.hit(x: x, y: y) }
+        func item(x: Double, y: Double) -> (id: UInt64, frame: (Double, Double, Double, Double))? {
+            guard menuOpen else { return nil }
+            for (row, top) in rowTops.enumerated() where y >= top && y <= top + 51.5 {
+                let column = Int(((x - 113) / 53.5).rounded(.down))
+                guard x >= 113, (0..<4).contains(column) else { return nil }
+                return (UInt64(100 + 10 * row + column), (113 + Double(column) * 53.5, top, 53.5, 51.5))
+            }
+            return nil
+        }
+        func pointHit(x: Double, y: Double, container: Bool) throws -> PointHit {
+            base.hits.append((x, y, container))
+            if Int(y.rounded()) == 243, x == 141.5 { return .element(try AccessibilityResponse.token(Fixture.token(21, pid: 9))) }
+            if Int(y.rounded()) == 243, x == 203.5, pillOpen { return .element(try AccessibilityResponse.token(Fixture.token(22, pid: 9))) }
+            if let found = item(x: x, y: y) { return .element(try AccessibilityResponse.token(Fixture.token(found.id, pid: menuPid))) }
+            if menuOpen, let titleY, titleY.contains(y) { return .element(try AccessibilityResponse.token(Fixture.token(90, pid: menuPid))) }
+            return .refused(code: 8)
+        }
+        func snapshot(_ token: AccessibilityRequest.Token) throws -> Value { try base.snapshot(token) }
+        func attributes(_ attributes: [Int], of token: AccessibilityRequest.Token) throws -> Value {
+            switch token.objectID {
+            case 21: return .dictionary(["25": .string(WindowControl.pillIdentifier(BackAndWindowTests.bundle))])
+            case 22: return .dictionary(["25": .string("Zoom-button")])
+            case 90: return .dictionary(["3": .string("Move & Resize"), "21": Fixture.rect(113, 283, 184, 14.5)])
+            case let id where id >= 100:
+                let row = Int(id - 100) / 10, column = Int(id - 100) % 10
+                return .dictionary(["3": .string(Self.labels[row][column]),
+                                    "21": Fixture.rect(113 + Double(column) * 53.5, rowTops[row], 53.5, 51.5)])
+            default: return .dictionary([:])
+            }
+        }
+        func performAction(_ token: AccessibilityRequest.Token, action: AccessibilityRequest.Action, onSubmission: () -> Void) throws -> Bool {
+            base.actions.append((token.objectID, action))
+            if token.objectID == 21 { pillOpen = true }
+            if token.objectID == 22, action == .showContextMenu { menuOpen = true }
+            return true
+        }
+        func window(pid: Int32) -> ApplicationWindow? { base.placedWindow }
+        func close() -> AccessibilitySession.Cleanup { .notSubscribed }
+    }
+
+    static func tile(_ session: TileSession, _ side: String) throws -> [String: Any] {
+        let data = try WindowControl([side]).execute(device: "fixture", resolved: "uuid", session: session, display: phone, pause: { _ in })
+        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    @Test func tilesParseToZoomAndAPlaceInTheMoveAndResizeRow() throws {
+        #expect(try ["left", "right", "top", "bottom"].map { try WindowControl([$0]).button.tileIndex } == [0, 1, 2, 3])
+        #expect(try WindowControl(["top", "42"]).button.identifier == "Zoom-button" && WindowControl(["zoom"]).button.tileIndex == nil)
+        let failure = try #require(throws: CommandFailure.self) { try WindowControl(["fill"]) }
+        #expect(failure.code == .usage && failure.description.contains("left, right, top or bottom"))
+    }
+
+    @Test func aTileOpensZoomsMenuByAccessibilityAndPressesTheItemAtItsPlace() throws {
+        for (side, index) in [("left", 0), ("right", 1), ("top", 2), ("bottom", 3)] {
+            let session = TileSession()
+            let result = try Self.tile(session, side)
+            // The pill pressed, Zoom sent show-menu (never pressed), the row's item pressed.
+            #expect(session.base.actions.map(\.id) == [21, 22, UInt64(100 + index)], "\(side)")
+            #expect(session.base.actions.map(\.action) == [.press, .showContextMenu, .press], "\(side)")
+            let pressed = try #require(result["pressed"] as? [[String: Any]])
+            #expect(pressed[1]["action"] as? String == "show-context-menu")
+            #expect(pressed[2]["indexFromLeft"] as? Int == index && pressed[2]["section"] as? String == "Move & Resize")
+            #expect(pressed[2]["label"] as? String == TileSession.labels[0][index] && result["button"] as? String == side)
+            // The section title and the lower row were passed over: no other item was pressed.
+            #expect(session.base.actions.count == 3)
+        }
+    }
+
+    @Test func aMenuThatOpensAboveTheButtonIsFoundUpward() throws {
+        let session = TileSession()
+        session.rowTops = [100, 179]
+        session.titleY = nil
+        _ = try Self.tile(session, "left")
+        #expect(session.base.actions.map(\.id) == [21, 22, 100])
+        // Down the column first, up to the reach, then upward.
+        let column = session.base.hits.filter { $0.x == 203.5 && $0.y != 243 }.map(\.y)
+        #expect(column.first == 267 && column.contains(219) && column.allSatisfy { $0 >= 243 - WindowControl.menuReach })
+    }
+
+    @Test func aMenuWhoseRowIsNotFoundIsAnUnknownOutcomeAndPressesNoItem() throws {
+        let oneRow = TileSession()
+        oneRow.rowTops = [299.5]
+        let failure = try #require(throws: CommandFailure.self) { try Self.tile(oneRow, "right") }
+        #expect(failure.code == .inputOutcomeUnknown && failure.inputSent == .possible && failure.description.contains("Move & Resize row was not found"))
+        #expect(oneRow.base.actions.map(\.id) == [21, 22])
+        // Items of another process than the controls' are not the menu's.
+        let other = TileSession()
+        other.menuPid = 77
+        _ = try #require(throws: CommandFailure.self) { try Self.tile(other, "left") }
+        #expect(other.base.actions.map(\.id) == [21, 22])
+    }
+
     // MARK: plans and MCP
 
     @Test func dryRunsPlanWithoutContactingTheDeviceAndMCPCarriesThem() async throws {
@@ -308,6 +423,8 @@ struct BackAndWindowTests {
             #expect(back["operation"] as? String == "back" && (back["execution"] as? String)?.contains("alert") == true)
             let window = TapIfHiddenTests.object(try await service.run(["window", "minimize"] + target, dryRun: true))
             #expect(window["operation"] as? String == "window" && window["buttonIdentifier"] as? String == "Minimize-button")
+            let tile = TapIfHiddenTests.object(try await service.run(["window", "bottom"] + target, dryRun: true))
+            #expect((tile["menuItem"] as? [String: Any])?["indexFromLeft"] as? Int == 3 && (tile["execution"] as? String)?.contains("show-context-menu") == true)
         }
         let back = try #require(MCPTools.definitions.first { $0.name == "go_back" })
         #expect(!back.readOnly)

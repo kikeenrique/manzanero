@@ -149,9 +149,10 @@ struct SimulatorInput: Sendable, Equatable {
             plan["deviceLease"] = "simulator UUID"
             plan["execution"] = "\(route) \(AccessibilityBack.execution)"
         } else if operation == WindowControl.operation {
-            plan.merge(WindowControl.plan(try WindowControl(operands), backend: AccessibilityPlatform.simulator.backend)) { $1 }
+            let window = try WindowControl(operands)
+            plan.merge(WindowControl.plan(window, backend: AccessibilityPlatform.simulator.backend)) { $1 }
             plan["deviceLease"] = "simulator UUID"
-            plan["execution"] = "\(route) \(WindowControl.execution)"
+            plan["execution"] = "\(route) \(window.button.tileIndex == nil ? WindowControl.execution : WindowControl.tileExecution)"
         } else if Self.selectorActions.contains(operation) {
             let action = try DirectAccessibilityAction(coreDeviceInput)
             plan["backend"] = AccessibilityPlatform.simulator.backend
