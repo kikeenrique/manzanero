@@ -188,8 +188,13 @@ enum WindowPlace {
             // Two rows with the same sides read: the rows below read them
             // again. Rows cut short are not compared, since a window's
             // controls cut its first rows the same way and a lower row is whole.
-            if let previous, let previousRight = previous.right, let right, abs(previous.left - left) <= precision,
-               abs(previousRight - right) <= precision { break }
+            // Not for a region at the screen's top: the status bar can cut its
+            // first rows alike, as its block over the top-right corner of a
+            // split view pane on the iPhone Duo's inner display did for 105
+            // points (rows 48 and 96 down read 392.8 of a 469-point pane,
+            // 2026-12-03), and a lower row reads the pane whole.
+            if top - bounds.y > hiddenTopBand, let previous, let previousRight = previous.right, let right,
+               abs(previous.left - left) <= precision, abs(previousRight - right) <= precision { break }
             previous = (left, right)
         }
         guard let (left, right, row) = sides else {

@@ -64,6 +64,27 @@ Not working or not tried:
 
 The [touch runner](../internals/probe-touch-runner.md)'s built-in plan later ran once on `LCD-1`, with `gesture` and a three-path `multi-drag` among its 14 actions: all 14 and 29 of 29 contacts were delivered, one to five at once ([record](../verification/iphone-duo.md#the-duos-inner-display)). Four- and five-path `multi-drag` ran afterwards, and every contact inside the app's window arrived.
 
+### Split view on the inner display
+
+An unfolded iPhone Duo, simulated or physical, shows two apps side by side. On the simulator (iOS 27.2, 2026-12-03):
+
+1. `unfold` the simulator and go to the Home Screen (`button home`).
+2. Long-press the first app's icon (`long-press <x> <y> 1.2` at the icon) and choose **Open in Split View** from its menu (a `tap` at the item). That app opens in the left pane, and the right pane shows the Home Screen.
+3. Tap the second app's icon, or one in the dock: it opens in the right pane.
+
+The app chosen first takes the left pane, so to have an app on the right, open the other one in split view first. The Home Screen's tree cannot be read on this simulator (above), so `press --label "Open in Split View"` cannot reach the menu: take the icon's and the item's points from a `screenshot`. A divider between the panes (at x 475 of 951) moves their border.
+
+What the tool does with a pane:
+
+- **The frontmost application is one of the two**, and not always the one wanted: the simulator named Safari, in the left pane, frontmost while the probe was in the right one. Address the other app with `--pid <its pid>` (from `simctl spawn <UUID> launchctl list`, or a `launch` receipt's `processIdentifier` on a device).
+- **A pane is a window smaller than the screen**, so its frames are in its own coordinates until its place is read. A device measures it by hit tests ([applications in windows](direct-accessibility.md#applications-in-windows)); a simulator does that only with `MANZANERO_WINDOW_PLACE=hits` in the tool's environment, since the iPad's route, SpringBoard's card, answers error 8 on the Duo. Without it, `--pid` on a pane is refused at `stage=select-process` ("… is not an application whose window is placed on the screen").
+- **The right pane's top-right corner is under the status bar's block** (time over Wi‑Fi, about 76 × 105 points), which answers hit tests as another process. The measurement reads lower rows for a region at the screen's top, so the pane is placed whole (469 × 669 at (482, 0)) since 2026-12-03; before, rows 48 and 96 points down read 392.8 points and the pane was refused ([record](../verification/simulators.md#a-split-view-pane-under-the-status-bars-corner-on-the-iphone-duo-simulator-2026-12-03)).
+
+```sh
+MANZANERO_WINDOW_PLACE=hits manzanero tree --pid <pid> --simulator <UUID>     # applicationWindows: placed, placedBy hit-tests
+MANZANERO_WINDOW_PLACE=hits manzanero press --id <id> --pid <pid> --simulator <UUID>
+```
+
 ### A physical iPhone Duo
 
 One iPhone Duo (iOS 27.2.1) ran on the night of 2026-11-25, inside the probe app only, by the device's privacy rule ([record](../verification/iphone-duo.md#first-run-on-a-physical-iphone-duo)). `devicectl device info displays` gives the same two integrated displays as the simulator, both panels native portrait: the outer `LCD` (id 1, primary, 1398 × 2034 pixels) and the inner `LCD-1` (id 2, 2007 × 2853, `rot90` when held in landscape), each with its own `uniqueId`. Unfolded, `LCD` stays primary and off. What a physical command does with that:

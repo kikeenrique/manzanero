@@ -1477,3 +1477,24 @@ The checks the roadmap owed after the commands were built. Xcode 27.2, iOS 27.2 
 
 `press --label General` was refused before `back` was tried: the row's centre was below the display ("target centre is outside the primary display"), so Notifications and Smart Stack were used.
 
+## A split view pane under the status bar's corner on the iPhone Duo simulator, 2026-12-03
+
+The investigation of the iPhone Duo's refused split view pane ([device record](iphone.md#back-on-the-iphone-duo-and-the-iphone-17-pro-max-2026-12-03)). `manzanero-research-duo` (iPhone Duo, iOS 27.2), booted and unfolded for it and shut down after; the probe's [back screen](../internals/probe-app.md#back-probe).
+
+**Making a split view.** On the Home Screen (whose tree this simulator does not give, so points were read from screenshots), a long press on the probe's icon opened its menu: Edit Home Screen, Remove App and **Open in Split View**. A tap on that item put the probe in the left pane and the Home Screen in the right, where a tap on Safari in the dock filled it. The app opened first takes the left pane: Safari's own menu (Open in Split View above New Tab and the others), then the probe's icon, gave the device's layout, Safari left and the probe right, 469 × 669 at (482, 0) on the 951 × 669 interface.
+
+**What the tool read.** A `tree` without `--pid` read Safari, which the simulator named frontmost; its root reported 669 × 951 (the display, unrotated) and its windows 469 × 669. The probe's root, read with `--pid`, reported 669 × 469 (the pane, unrotated) and its two windows 469 × 669 in interface points, in UIKit and in SwiftUI alike. The window sizes the measurement compares with were right; a turned window was not the cause. `--pid` on the pane was refused at `stage=select-process`, because a simulator outside the iPad family does not place windows; SpringBoard's card route, forced on for a check, failed with error 8.
+
+**The fault.** With `MANZANERO_WINDOW_PLACE=hits` turned on for this simulator, the measurement read exactly what the device had: 392.8 × 666.9 at (482.9, 1.0) and 467.0 × 563.1 at (482.9, 105.0), and placed nothing, at the SwiftUI root too. A log of its 131 hits showed why. The status bar is a block over the inner display's top-right corner (time over Wi‑Fi), answered by another process from x 875.7, down to y 105, and not to the screen's edge: a hit at x 948.4 answered the probe again. On the row 48 points below the region's top the right edge was found at 875.6, a 392.7-point row; on the row 96 down the same two edges were confirmed, and the rule that ends the side search when two rows read the same sides stopped there, before the rows at 144 and 192, which cross the pane whole.
+
+**The change.** That rule no longer applies to a region whose top is within 40 points of the screen's top (`WindowPlace.hiddenTopBand`), where the status bar can cut the first rows alike (`WindowPlace.region`, test `aPaneUnderTheStatusBarsCornerIsPlaced`). `MANZANERO_WINDOW_PLACE=hits` now also turns placing on for a simulator outside the iPad family, and a window placed that way says `source: hit-tests`.
+
+| After the change, the probe in the right pane, `--pid`, `MANZANERO_WINDOW_PLACE=hits` | UIKit | SwiftUI |
+| --- | --- | --- |
+| `tree --pid` | Placed 469 × 669 at (482, 0) | The same, in 79 hits |
+| `back` at the root | Failed: "Nothing went back", from the window's centre | The same |
+| Pushed screen, sheet | `went-back`, `screenChanged: true`, `selection: explicit-pid-placed-window`; states `popped`, `sheet-dismissed` | The same |
+| Alert | Refused with "Probe alert"; `press --label Cancel --trait button --pid` gave `alert-cancel` | The same |
+
+**The iPad simulator, for agreement** (`manzanero-research-ipad`, booted for it and shut down after): the probe's UIKit window dragged to the top-left, 385 × 519 at (0, 0) by SpringBoard's card. By hits it read 385.0 × 443.9 at (0, 75) and was not placed: the window's top 75 points (status bar and window controls) answer another process, and the simulator's hits route has no reader of the application's elements, which a device uses for a hidden top. The changed rule does not act there (the region starts 75 points down), so this was so before it too. The window was zoomed back to full screen by `window zoom` afterwards.
+
