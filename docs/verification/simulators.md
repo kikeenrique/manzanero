@@ -1449,3 +1449,31 @@ The offsets were the same on all three models, the button answered at its offset
 **What hid the pill.** On the probe's default touch screen (`prefersStatusBarHidden` and `prefersHomeIndicatorAutoHidden`, and the edges' system gestures deferred) no pill answered: an element hit at its place was refused with error 8, at the top-left and mid-screen, also after a tap in the window and with `-ProbeSystemEdges YES`, which gives the edges back. So an app that hides the status bar or the home indicator showed no window controls; which of the two does it was not separated. The first two runs of the rounds failed this way because a script fault had relaunched the probe on that screen, which a hit refused with error 8 showed.
 
 **The corner drag that makes a window** is a point 21 points in from the screen's bottom-right corner on each model; the fractions used on the iPad mini (`drag 0.972 0.982 …`) missed the corner on the larger screens.
+
+## `back` and `window` through an MCP host, in a batch, under the status bar and on an Apple Watch, 2026-12-03
+
+The checks the roadmap owed after the commands were built. Xcode 27.2, iOS 27.2 and watchOS 27.2 simulators: `manzanero-research-phone` (iPhone 17), `manzanero-research-ipad` (iPad mini (A20 Pro), portrait, 756 × 1158 points) and `manzanero-research-watch` (Apple Watch Series 12, 46 mm), booted for this run and shut down after it. The probe's [back screen](../internals/probe-app.md#back-probe) in UIKit on the phone and the iPad; Apple's Watch Settings on the watch.
+
+**Through a live MCP host** (the server reconnected after the build), on the phone: `go_back` at the root failed with "Nothing went back"; after `press_element` on `probe.back.push` it answered `went-back`, `screenChanged: true`, the target from the container hit at (201, 437). On the iPad, `window_control` `minimize` and `zoom` were accepted (below).
+
+**As `batch` steps** (MCP `run_batch`), on the phone: `press` on the sheet's button, a `wait` for the sheet, then `back`: `went-back`, and the state read `sheet-dismissed`. A second batch pressed the alert's button, waited for "Probe alert" and ran `back`, which failed the batch at that step with `ambiguous-or-missing-target`, `inputSent: none`, `retry: safe` and the alert refusal; `press --label Cancel --trait button` closed the alert afterwards. (A `wait --until value` in the first batch timed out because its expected text was the label's, `State: sheet-dismissed`, where the element's value is `sheet-dismissed`: a mistake in the step, not in `back`.)
+
+**A window under the status bar**, on the iPad: the probe's window (375 × 486) dragged by its top bar to (0, 0).
+
+| Step | Observed |
+| --- | --- |
+| `window_control minimize` (MCP) | `accepted`, 3 hit tests: nothing at 32 points below the window's top, `window-controls:<probe>` at (41.5, 43), `Minimize-button` at (68, 43). A tree then selected SpringBoard; `launch` brought back the same process in the same window at (0, 0) |
+| `back` after a push, in that window | `went-back`, `screenChanged: true`, target at the window's centre (187.5, 243) |
+| `window close` (CLI) | `accepted`, 3 hit tests, the pill at (41.5, 43); `launch` gave a new process, again in a window at (0, 0) |
+| `window_control zoom` (MCP) | `accepted`, 3 hit tests, `Zoom-button` at (103.5, 43); a tree then showed the probe filling the screen (root 756 × 1158, no window) |
+
+**An Apple Watch**, Watch Settings (`com.apple.NanoSettings`), launched with `launch --relaunch`. The first `back` at its root was refused: the container hit at the screen's centre answered another process, Carousel, watchOS's host of the app on the screen, while `hit` at the same point answered Settings' own row (`SMART_STACK_ID`). The command was changed the same day: when another process answers the container hit, an element hit at the same point is tried and its element is taken when it is the application's (`target.found: element hit test at the centre`). After the change:
+
+| Case | Observed |
+| --- | --- |
+| Settings' root | Failed: "Nothing went back" (escape sent to the row from the element hit, answered `false`) |
+| `press --label Notifications`, then `back` | `went-back`, `screenChanged: true`; the tree then showed Settings' root. The target came from the container hit, which on the pushed page answered Settings itself |
+| Notifications and Smart Stack, two rounds each | 4 of 4 `went-back`, back at the root each time |
+
+`press --label General` was refused before `back` was tried: the row's centre was below the display ("target centre is outside the primary display"), so Notifications and Smart Stack were used.
+
