@@ -268,6 +268,16 @@ The controls are drawn by SpringBoard and are in no tree, SpringBoard's included
 
 It takes the input lease, runs under the signal scope and is a `batch` step. `--pid` follows `press`'s rules, so another application's placed window can be named. Refused as a usage error on an Apple TV.
 
+### Tiling a window to one half
+
+`window` has no tiling action; iPadOS's own menu does it, by hand. Holding Zoom (rather than tapping it) opens a menu of SpringBoard's: **Move & Resize** with Left, Right, Top and Bottom, **Fill & Arrange**, and **Enter Slide Over**. On an iPad simulator (iOS 27.2, 2026-12-03), with Settings in a window at (124, 199):
+
+1. `tap` the pill (41.5 points in from the window's left edge, 32 below its top) and check with `hit` that the Zoom button answers `Zoom-button` at 103.5 points in.
+2. `long-press <x> <y> 1.2` at the Zoom button: the menu opens under it.
+3. `hit` the item first (the first Move & Resize item answered label `Left`, in SpringBoard's process), then `tap` it.
+
+The window filled the left half (375 × 1035 at (−1, 0), placed by SpringBoard's card). Right after the tap it was seen pushed off the left edge with the Home Screen in front, and a `tap` on its visible strip brought it back as the left half; take a `screenshot` after the tap. `window zoom` makes a tiled window full screen again. A quick flick of a window's top bar toward an edge only moved the window there ([record](../verification/simulators.md#tiling-an-ipad-window-and-a-full-screen-app-into-split-view-on-the-iphone-duo-simulator-2026-12-03)). The iPhone Duo has no window controls on a full-screen app; its split view starts from the Home Screen ([split view on the inner display](iphone-duo.md#split-view-on-the-inner-display)).
+
 ## Current native scroll-to-visible
 
 ```sh

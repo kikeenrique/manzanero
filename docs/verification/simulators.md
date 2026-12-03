@@ -1498,3 +1498,26 @@ The investigation of the iPhone Duo's refused split view pane ([device record](i
 
 **The iPad simulator, for agreement** (`manzanero-research-ipad`, booted for it and shut down after): the probe's UIKit window dragged to the top-left, 385 × 519 at (0, 0) by SpringBoard's card. By hits it read 385.0 × 443.9 at (0, 75) and was not placed: the window's top 75 points (status bar and window controls) answer another process, and the simulator's hits route has no reader of the application's elements, which a device uses for a hidden top. The changed rule does not act there (the region starts 75 points down), so this was so before it too. The window was zoomed back to full screen by `window zoom` afterwards.
 
+
+## Tiling an iPad window, and a full-screen app into split view on the iPhone Duo simulator, 2026-12-03
+
+Asked: the gesture that takes an iPhone Duo's full-screen app into split view, and the same on iPad simulators. Xcode 27, iOS 27.2 runtimes; `manzanero-research-duo` (unfolded, inner display 951 × 669, `rot90`) and `manzanero-research-ipad` (booted for it and shut down after). Every result below was read from a `screenshot`, captured during the gesture where it says "during".
+
+**The Duo simulator, a full-screen app.** No touch sequence from the tool took the app into split view:
+
+| Sent | App | What happened |
+| --- | --- | --- |
+| Down from the top centre (0.5, 0.006), held 900 ms, then to the left | Probe, `-ProbeBack swiftui` | Nothing, during or after (the probe keeps the screen edges for itself) |
+| Up from the home indicator, held, then to the left; a quick swipe up from y 0.9995 | Probe | Nothing; a slow hold scrolled the probe's list |
+| Down from the top centre (0.5, 0.003) to 0.2, then to the left | Settings | During: the cover sheet coming down over the app. After the lift: Settings, unchanged |
+| Up from the bottom edge (0.5, 0.999) to 0.8, then to the left | Settings | During: Settings' list scrolled. After: Settings |
+| Held 700 ms at (0.6, 0.035), just under the top edge, then dragged to the left edge | Settings | Nothing |
+
+A full-screen app on the Duo shows no window controls: hits at 41.5 points in, 0.03 to 0.07 down, answered Settings' own sidebar. SpringBoard's binary in the Duo runtime names the move from a full-screen app into split view with the Home gesture (`SBButterflyHomeGestureToZoomDownWindowingModifier`, `butterflyDropZone…` settings; "Butterfly" is the Duo's windowing there), and SpringBoard has tile commands (`_handleTileLeftCommand:`), which iPadOS's keyboard shortcuts (Globe‑Control‑arrow) reach. A trial build that sent the Globe key on Apple's top-case page (0xFF, usage 3) in the keyboard schedule, not committed, gave nothing for Globe‑Control‑Left nor for Globe‑H (Home on iPadOS): the key does not reach the simulator by that route, or is not taken from it. Split view on the Duo simulator is therefore started from the Home Screen, as recorded in the previous section.
+
+**The iPad simulator, Settings.** Full screen in Windowed Apps, `window zoom` was refused ("not in a window: it fills the screen"); a drag of the resize corner from (0.965, 0.975) to (0.7, 0.7) made a window, 375 × 646 at (124, 199) after it was moved. Then:
+
+- A flick of the top bar from x 0.6 to 0.08 in 200 ms moved the window off the left edge; it was not tiled. A slow drag brought it back.
+- A `tap` on the pill opened the controls (`hit` at 103.5 points in answered `Zoom-button`), and `long-press` there for 1.2 s opened a menu: Move & Resize (four icons), Fill & Arrange (four icons) and Enter Slide Over. A `hit` on the first Move & Resize icon answered label `Left`, in SpringBoard's process.
+- A `tap` there: 1.5 s and 3.5 s later the window was pushed off the left edge, a strip of it at the edge and the Home Screen in front. A `tap` on the strip brought it back as the left half: `tree` placed it at 375 × 1035, (−1, 0), from SpringBoard's card.
+- `window zoom` made it full screen again (`window-controls:com.apple.Preferences`, then `Zoom-button`), and Settings showed its menu bar (File, Edit, View, Window, Help) at the top.
