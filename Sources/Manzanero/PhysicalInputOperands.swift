@@ -29,11 +29,17 @@ enum PhysicalInputOperands {
             }
             _ = try operands.map(coordinate)
         case "drag", "swipe":
-            try require(5)
+            // A trailing --from-edge <edge> (TouchEdge): simulators only.
+            let edge = try TouchEdge.parse(operands)
+            if edge != nil, subject != "Simulator" {
+                throw CommandFailure.usage("\(TouchEdge.option) is for simulators only. No input sent.")
+            }
+            if edge == nil { try require(5) }
             guard let duration = Double(operands[4]), duration.isFinite, (0.03...10).contains(duration) else {
                 throw CommandFailure.usage("\(subject) drag/swipe duration must be 0.03...10 seconds.")
             }
-            _ = try operands.prefix(4).map(coordinate)
+            let start = try operands.prefix(4).map(coordinate)
+            try edge?.checkStart(x: Double(start[0]) / 65535, y: Double(start[1]) / 65535)
         case "multi-drag":
             guard (9...21).contains(operands.count), (operands.count - 1).isMultiple(of: 4),
                   let duration = Double(operands[0]), duration.isFinite, (0.03...10).contains(duration) else {

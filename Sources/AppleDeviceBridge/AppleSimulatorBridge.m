@@ -366,6 +366,18 @@ int ADCSimulatorPerformTouch(void *owner, const ADCTouchSample *samples, size_t 
         }, error, capacity);
 }
 
+int ADCSimulatorPerformEdgeTouch(void *owner, const ADCTouchSample *samples, size_t count, uint64_t edge,
+                                 ADCInputShouldStop shouldCancel, char *error, size_t capacity) {
+    if (edge < 1 || edge > 4) return ADCSimulatorFail(error, capacity, @"Invalid digitizer edge; no input sent.");
+    if (ADCValidateTouchSchedule(samples, NULL, count, error, capacity)) return 1;
+    return ADCSimulatorPerformInput(owner, @"com.apple.coredevice.feature.remote.hid.digitizer", shouldCancel, NULL,
+        ^int(xpc_connection_t connection, ADCInputShouldStop stop) {
+            return ADCRunTouchSchedule(samples, NULL, count, stop, ^(const ADCTouchSample *sample, const ADCTouchPoint *second) {
+                xpc_connection_send_message(connection, ADCTouchEventFromEdge(sample->x, sample->y, second, sample->phase, edge, NO));
+            });
+        }, error, capacity);
+}
+
 int ADCSimulatorPerformTwoContactTouch(void *owner, const ADCTouchSample *samples, const ADCTouchPoint *secondPoints,
                                        size_t count, ADCInputShouldStop shouldCancel, char *error, size_t capacity) {
     if (!secondPoints) return ADCSimulatorFail(error, capacity, @"Missing second contact; no input sent.");

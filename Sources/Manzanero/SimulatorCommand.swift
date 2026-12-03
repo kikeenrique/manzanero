@@ -207,6 +207,10 @@ struct SimulatorInput: Sendable, Equatable {
             plan["contactCount"] = samples.first?.second == nil ? 1 : 2
             plan["coordinateSpace"] = "normalized-current-interface"
             plan["execution"] = "Read the simulator's display information (dtdeviceinfod) twice around planning: awake primary display and its orientation, which rotates the coordinates into the portrait-native digitizer as on a phone. Then in-process host XPC to the simulator's dtuhidd (com.apple.coredevice.feature.remote.hid.digitizer): readiness barrier, the physical Indigo digitizer schedule\(samples.first?.second == nil ? "" : " with both contacts in each event (pointOne, pointTwo)"), release on stop, completion barrier and a short drain before disconnect. When the interface is on another display than the primary one (an unfolded iPhone Duo's LCD-1, which Indigo digitizer events do not reach), the same samples go as Universal HID complete-state reports to that display's touchscreen instead. No helper executable or automatic replay."
+            if let edge = try TouchEdge.parse(operands) {
+                plan["fromEdge"] = edge.rawValue
+                plan["execution"] = "Read the simulator's display information (dtdeviceinfod) twice around planning: awake primary display and its orientation, which rotates the coordinates into the portrait-native digitizer as on a phone. Refused with nothing sent when the interface is on another display than the primary one (an unfolded iPhone Duo's LCD-1), whose touchscreen reports carry no edge. Then in-process host XPC to the simulator's dtuhidd (com.apple.coredevice.feature.remote.hid.digitizer): readiness barrier, the physical Indigo digitizer schedule with every event's edge field set to the native edge the first sample lies on (CoreDevice's DigitizerEdge: top 1, left 2, bottom 3, right 4), release on stop, completion barrier and a short drain before disconnect. No helper executable or automatic replay."
+            }
         } else if SimulatorHinge.operations.contains(operation) {
             plan.merge(SimulatorHinge.plan(self)) { $1 }
         } else if operation == SimulatorHardwareKeyboard.operation {
@@ -258,6 +262,8 @@ struct SimulatorEnvironment: Sendable {
     var accessibility: @Sendable (String, Duration) throws -> any AccessibilityExchange
     /// Sends one single-contact schedule; throws `CommandFailure.inputDispatch` failures.
     var touch: @Sendable (String, [ADCTouchSample]) throws -> Void = DirectSimulatorInput.touch
+    /// Sends one single-contact schedule whose events carry a digitizer edge (`--from-edge`).
+    var edgeTouch: @Sendable (String, [ADCTouchSample], UInt64) throws -> Void = DirectSimulatorInput.edgeTouch
     /// Sends one two-contact digitizer schedule (pinch, two-path multi-drag).
     var twoContactTouch: @Sendable (String, [ADCTouchSample], [ADCTouchPoint]) throws -> Void = DirectSimulatorInput.twoContactTouch
     /// Universal HID complete-state reports for the primary display's
