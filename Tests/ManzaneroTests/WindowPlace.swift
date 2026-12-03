@@ -92,6 +92,18 @@ struct WindowPlaceTests {
         #expect(try WindowPlace.measure(pid: 42, bounds: inner, windowSizes: [(469, 669)]) { x, y in other.answer(x, y) } == .placed(right))
     }
 
+    /// The right pane of a split view on the iPhone Duo's inner display, with
+    /// the status bar's block (time over Wi-Fi) inside its top-right corner,
+    /// which another process answers, and the pane's own edge beside it: the device and the Duo simulator read
+    /// 392.8 x 666.9 at (482.9, 1.0) and 467.0 x 563.1 at (482.9, 105.0) and
+    /// placed nothing (2026-12-03).
+    @Test func aPaneUnderTheStatusBarsCornerIsPlaced() throws {
+        let inner = AccessibilityDisplay.Bounds(x: 0, y: 0, width: 951, height: 669)
+        let right = AccessibilitySnapshot.Frame(x: 482, y: 0, width: 469, height: 669)
+        var screen = Screen(window: right, topBar: 0, cover: AccessibilitySnapshot.Frame(x: 875.7, y: 0, width: 50, height: 105), border: 1)
+        #expect(try WindowPlace.measure(pid: 42, bounds: inner, windowSizes: [(469, 669)]) { x, y in screen.answer(x, y) } == .placed(right))
+    }
+
     @Test func aPartlyCoveredWindowIsNotPlaced() throws {
         // Another window over the window's right side, across every row its sides are read on.
         var screen = Screen(cover: AccessibilitySnapshot.Frame(x: 400, y: 279, width: 300, height: 250))

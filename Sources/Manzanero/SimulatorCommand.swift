@@ -336,9 +336,13 @@ enum DirectSimulatorAccessibility {
         do { session = try environment.accessibility(input.device, lifetime) }
         catch let failure as CommandFailure { throw failure.noInputSent() }
         (session as? SimulatorAccessibilitySession)?.hitMapping = mapping
-        // Applications in windows smaller than the screen were measured on
-        // an iPad simulator only (`SimulatorAccessibilitySession.placingWindow`).
+        // Applications in windows smaller than the screen are placed on an
+        // iPad simulator (`SimulatorAccessibilitySession.placingWindow`). With
+        // MANZANERO_WINDOW_PLACE=hits any simulator measures them by hits, as
+        // a device does: an iPhone Duo simulator's split view panes, which
+        // SpringBoard's card route refuses there (error 8, 2026-12-03).
         (session as? SimulatorAccessibilitySession)?.readsWindowPlaces = info.family == "iPad"
+            || ProcessInfo.processInfo.environment["MANZANERO_WINDOW_PLACE"] == "hits"
         // With --pid a wait reads no display (a tree reads it first, for its
         // `display` field), so the session reads it itself before placing a
         // window when nothing has.

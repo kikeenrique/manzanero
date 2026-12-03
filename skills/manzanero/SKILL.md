@@ -144,7 +144,7 @@ Two things about `launch` that bite:
 
 - **Apple TV** has no touch screen. Drive it with `manzanero remote <button>` (arrows, `select`, `menu`, `home`, `play-pause`), `remote swipe-up` and the other three, `remote gesture` for a path and `remote tap`. It is driven by focus: read the focus from a fresh `tree` before every `select`, because a select on an assumed focus presses whatever is focused. Any command can switch a sleeping Apple TV and its television on, so say so before the first one.
 - **Apple Watch**: `crown` turns the Digital Crown; `type` taps the on-screen keys (press the field first; if the sheet shows handwriting, choose `Keyboard` with its `Change input method`). A real watch dims within seconds and its link drops between commands: launch the app and send the steps after it in one `batch`, and give `type --pid <the app's pid>` when the foreground cannot be read.
-- **iPhone Duo** (foldable): every command follows the display the interface is on; `fold`, `unfold` and `hinge` are for its simulator.
+- **iPhone Duo** (foldable): every command follows the display the interface is on; `fold`, `unfold` and `hinge` are for its simulator. Unfolded, two apps share the screen in split view: long-press an app's icon on the Home Screen, choose Open in Split View (it takes the left pane), then tap the other app. The simulator names one of the two frontmost, so address the other with `--pid`; on a simulator a pane is placed only with `MANZANERO_WINDOW_PLACE=hits` set in the tool's environment.
 
 ## When a command fails
 

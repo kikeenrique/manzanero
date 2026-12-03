@@ -127,9 +127,13 @@ enum ApplicationWindow: Equatable, Sendable {
     var json: [String: Any] {
         switch self {
         case .placed(let frame):
-            return ["placed": true, "source": "springboard-card",
+            // MANZANERO_WINDOW_PLACE=hits measures a simulator's window by hit
+            // tests, as a device does (`SimulatorAccessibilitySession.readWindowPlace`).
+            let byHits = ProcessInfo.processInfo.environment["MANZANERO_WINDOW_PLACE"] == "hits"
+            return ["placed": true, "source": byHits ? "hit-tests" : "springboard-card",
                     "frame": ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height],
-                    "note": "The application is in a window. Its elements' frames are given in screen points: the window's own coordinates moved by the window's place, read from SpringBoard's card for the application once per command."]
+                    "note": "The application is in a window. Its elements' frames are given in screen points: the window's own coordinates moved by the window's place, "
+                        + (byHits ? "measured by hit tests once per command." : "read from SpringBoard's card for the application once per command.")]
         case .unplaced(let reason):
             return ["placed": false, "reason": reason,
                     "note": "The application is in a window whose place on the screen was not read: its elements' frames are in the window's own coordinates, not on the screen, and selector commands are refused at the hit test."]
