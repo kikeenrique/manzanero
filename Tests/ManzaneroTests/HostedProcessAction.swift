@@ -181,6 +181,48 @@ struct HostedProcessActionTests {
         #expect(failure.description.contains("no remote element of it shows that process"))
     }
 
+    /// A centre process whose tree is too deep to read whole (another app
+    /// beside the requested one in an iPhone Duo's split view, 2026-12-03)
+    /// no longer refuses the request: it is read in part for the host and
+    /// shown checks, and the requested application's placed window decides.
+    final class DeepNeighbour: AccessibilityExchange {
+        let centre: Int32 = 37, requested: Int32 = 50
+        var placed = true
+        var platform: AccessibilityPlatform { .physical }
+        var placesWindows: Bool { true }
+        func start() throws {}
+        func application(pid: Int32) throws -> AccessibilityRequest.Token { try AccessibilityResponse.token(Session.token(1, pid: pid)) }
+        func hit(x: Double, y: Double) throws -> AccessibilityRequest.Token { try AccessibilityResponse.token(Session.token(5, pid: centre)) }
+        func snapshot(_ token: AccessibilityRequest.Token) throws -> Value {
+            guard token.pid == centre else { return Session.record(1, pid: token.pid) }
+            // A chain 40 levels deep under the root.
+            var node = Session.record(100, pid: centre)
+            for id in (2...40).reversed() { node = Session.record(UInt64(id), pid: centre, children: [node]) }
+            return Session.record(1, pid: centre, children: [node])
+        }
+        func window(pid: Int32) -> ApplicationWindow? {
+            guard pid == requested else { return nil }
+            return placed ? .placed(AccessibilitySnapshot.Frame(x: 482, y: 0, width: 469, height: 669)) : .unplaced("no hit reached it")
+        }
+        func attributes(_ attributes: [Int], of token: AccessibilityRequest.Token) throws -> Value { .dictionary([:]) }
+        func performAction(_ token: AccessibilityRequest.Token, action: AccessibilityRequest.Action, onSubmission: () -> Void) throws -> Bool { false }
+        func close() -> AccessibilitySession.Cleanup { .notSubscribed }
+    }
+
+    @Test func aPlacedWindowBesideACentreProcessTooDeepToReadWholeIsAccepted() throws {
+        let session = DeepNeighbour()
+        // The centre process's tree is refused as a whole read.
+        let root = try session.application(pid: session.centre)
+        #expect(throws: CommandFailure.self) { try AccessibilitySnapshot.normalize(session.snapshot(root), root: root) }
+        let chosen = try action(pid: session.requested).chooseProcess(selected: session.centre, session: session)
+        #expect(chosen.pid == session.requested && chosen.placedWindow && !chosen.shown)
+        session.placed = false
+        let failure = try #require(throws: CommandFailure.self) {
+            try action(pid: session.requested).chooseProcess(selected: session.centre, session: session)
+        }
+        #expect(failure.description.contains("is not an application whose window is placed") && !failure.description.contains("deeper than"))
+    }
+
     /// Any other process is refused before the action: one that hosts
     /// nothing, and one that is not the host of the centre process.
     @Test func aPIDThatDoesNotHostTheCentreProcessIsRefused() throws {
