@@ -807,7 +807,14 @@ struct DirectAccessibilityAction {
         if pid == overlayProcess { return (pid, false, false) }
         let platform = session.platform
         let page = try session.application(pid: selected)
-        let nodes = try AccessibilitySnapshot.normalize(session.snapshot(page), root: page)
+        // Read with the tree's bound, not whole: this read only looks for
+        // evidence that the selected process hosts or shows `pid`, so a tree
+        // too large or too deep to take whole (another app beside the
+        // requested one in an iPhone Duo's split view, 2026-12-03) gives its
+        // first nodes, and evidence in the part left out is not found; the
+        // request then goes on to the placed-window check or is refused.
+        let nodes = try AccessibilitySnapshot.normalize(session.snapshot(page), root: page,
+                                                        maxNodes: TreeBound.maximumNodes, truncating: true).nodes
         if let host = nodes.first, host.externalProcessReference == true, host.processIdentifier == pid { return (pid, false, false) }
         let acceptsShown = platform.acceptsShownProcess && !focusDriven
         if acceptsShown, nodes.contains(where: {

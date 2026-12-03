@@ -1728,3 +1728,25 @@ The commands built that day, run with the human owner's word for each device; on
 
 The SwiftUI form was not run on the iPad.
 
+## `back` on the iPhone Duo and the iPhone 17 Pro Max, 2026-12-03
+
+With the human owner's word for both phones, inside the probe only, its [back screen](../internals/probe-app.md#back-probe); no screenshot, nothing outside the probe printed, and the probe uninstalled from both afterwards (`outcome: success`). Each phone was locked or had the probe beside another app at first; the human owner unlocked them.
+
+**The iPhone 17 Pro Max**, full screen, over the tool's own tunnel:
+
+| Case | UIKit | SwiftUI |
+| --- | --- | --- |
+| `back` at the root | Failed: "Nothing went back" | The same |
+| Pushed screen | `went-back`, `screenChanged: true`, target from the container hit; state `popped` | The same |
+| Sheet | `went-back`; state `sheet-dismissed` | The same |
+| Alert | Refused with "Probe alert", nothing sent; `press --label Cancel --trait button` gave `alert-cancel` | The same |
+| `window zoom` | | Refused: the application fills the screen |
+
+**The iPhone Duo**, unfolded, inner display in landscape (951 × 669 points, `rot90`), over the tool's own tunnel on the network. The probe was in split view in the right pane, 469 × 669 at (482, 0), with another app on the left, as the human owner had left it.
+
+- Without `--pid` every command chose the process at the display's centre, not the probe: the device named the left app frontmost, and its root reported the display's size (`frontmostFillsDisplay: true`), so the selection was the centre hit. `launch --wait-front` timed out for the same reason. Every step was refused before any input: `back` and `press` read that process's tree whole, and it was deeper than 32 levels.
+- With `--pid <probe>`, the same tree refused every command at `stage=select-process`, because `chooseProcess` read it whole to see whether it hosted or showed the probe, before looking at the probe's placed window. That read was changed to take the tree in part (`DirectAccessibilityAction.chooseProcess`, `HostedProcessActionTests`).
+- After the change, SwiftUI: `back --pid` at the root reached the probe's window centre and failed with "Nothing went back"; `press --id probe.back.push --pid` was accepted. On the pushed screen the probe's window was no longer placed, and `back` and `press` were refused with nothing sent: the hit tests read 392.8 × 666.9 at (482.9, 1.0) and 467.0 × 563.1 at (482.9, 105.0), neither a window of the pane's size. The UIKit root, which has a navigation bar too, measured the same two regions and was refused the same way. Something drawn with a navigation bar, about the pane's top 105 points and its right 76 points, answers the hit tests as another process; what answers was not printed, under the Duo's privacy rule. The probe's root frame was reported 669 × 469, the pane's size turned a quarter.
+
+So on the Duo `back` ran at one root only; the rest waits for the window measurement in a split view pane with a navigation bar.
+
