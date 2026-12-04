@@ -1568,3 +1568,33 @@ The human owner asked to see the Duo's full-screen app go into split view, then 
 | the same swipe without `--from-edge`, Settings relaunched (it opened in a window) | `rot270` | — | Settings stayed |
 
 On the folded Duo Safari stayed portrait after `rotate landscape-left`, so a turned interface was run on the iPad only; `rot90` and `rot180` are covered by unit tests of the native-edge choice, not by a run.
+
+## Edge gestures on the iPhone Duo's inner display, 2026-12-04
+
+The continuation the human owner chose ("3"): how Device Hub marks an edge touch on the unfolded Duo's `LCD-1`. `manzanero-research-duo` (iOS 27.2, Xcode 27.2), unfolded with Settings in front, folded once and unfolded again with `fold` and `unfold`; Apple's Settings app.
+
+**A debugger is refused.** With the human owner's word, laia-LLM tried to attach `lldb` to Device Hub to record what it sends while the human owner made the gesture; `task_for_pid` failed (`(os/kern) failure`) with Developer Mode on: Device Hub is Apple-signed without `get-task-allow`, which System Integrity Protection keeps from a debugger. Nothing was attached.
+
+**Read on the Mac instead, nothing sent.** DeviceKit is stripped, so its import stubs were matched to the symbols bound in its `__auth_got` (`dyld_info -fixups`). `DigitizerState.TouchResult.digitizerEvent() -> UniversalHID.DigitizerEvent` builds an IOHID digitizer event and finger event whose event mask is range, touch and identity (and position), plus, when the touch's edge is not none, swipe locked and one direction: swipe down for top, swipe right for left, swipe up for bottom, swipe left for right. Both of its callers pass that event to UniversalHID's `DigitizerFilter.filterEvent`, which returns the reports to send. In the copy of UniversalHID inside CoreDevice (not stripped), `filterEvent` writes the finger event's mask bits into each contact's flags through `DigitizerReport.contactFlagsOffset(from:forIndex:)`: bit 13 (pending) at 424, 18 (locked) at 429, 24 (up) at 434, 25 (down) at 439, 26 (left) at 444, 27 (right) at 449 and 7 (cancel) at 454, for contact 0. So Device Hub sends locked plus the direction in every report of an edge touch, from the touch's first report, and never pending. The earlier tries had set the direction alone, pending, or locked only from the third report.
+
+**Runs.** Before the option, with a temporary switch that set two report bits in every report (removed before the commit):
+
+| Bits | Path | Result |
+| --- | --- | --- |
+| 429, 434 (locked, up) | `drag 0.5 0.999 0.5 0.55 1.5` | Settings stayed |
+| 429, 444 (locked, left) | the same | app switcher, Safari's and Settings' cards |
+| 429, 444 | `gesture`: up from y 0.998 to 0.6 in 1.2 s, held 0.5 s, left to x 0.08 in 1 s, held 1 s | split view: Settings in the left pane, the Home Screen in the right |
+
+The interface is turned 90° on `LCD-1` (`displayRotationDegrees` 90), so its bottom edge is the native right edge and the swipe is native left: the direction is the native one, as the Indigo edge value is.
+
+With the option as built (`digitizerEdge` 4 and `reportFlagBits` [429, 444] on `LCD-1`):
+
+| Run | Display | Result |
+| --- | --- | --- |
+| `drag 0.5 0.995 0.5 0.55 1.5 --from-edge bottom` | `LCD-1` | app switcher |
+| `swipe 0.5 0.995 0.5 0.6 0.15 --from-edge bottom` | `LCD-1` | Home Screen |
+| `drag 0.5 0.995 0.12 0.5 2.5 --from-edge bottom`, a straight line up and aside | `LCD-1` | app switcher, not split view |
+| the held `gesture` above with `--from-edge bottom` | `LCD-1` | split view, Settings left, Home Screen right |
+| `gesture` up from y 0.998 to 0.6 in 1.2 s, held 0.5 s, `--from-edge bottom`, folded | `LCD`, `rot0`, `digitizerEdge` 3 | app switcher |
+
+A drag of the divider (x 0.4995) to the right edge brought Settings back to full screen between runs, and a tap on Settings' card left the app switcher. The simulator was left unfolded with Settings in front.

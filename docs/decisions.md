@@ -313,7 +313,8 @@ Also on 2026-11-29:
 | --- | --- | --- |
 | How a full-screen app goes into split view on the iPhone Duo | "You have to drag slow from bottom", then a recording of the human owner's own gesture in Device Hub | Read from the recording: a slow drag up from the bottom shrinks the app into a card, dropped on one side ([record](verification/simulators.md#edge-gestures-with-from-edge-2026-12-04)) |
 | Whether to check the edge field folded and unfolded | "Both checks, folded and unfolded" | Folded, the edge started the Home gesture; unfolded the touchscreen reports have no edge field and their swipe flags did not start it |
-| An edge option for what works, or the research for the unfolded Duo first | "3": both, the option first | `drag` and `swipe --from-edge` on a simulator's primary display ([guide](guides/simulator-input.md#edge-gestures)); the inner display's route is read next |
+| An edge option for what works, or the research for the unfolded Duo first | "3": both, the option first | `drag` and `swipe --from-edge` on a simulator's primary display ([guide](guides/simulator-input.md#edge-gestures)); then the inner display's route, read from DeviceKit and UniversalHID, as swipe flags in the touchscreen reports, with `gesture --from-edge` for a held path ([record](verification/simulators.md#edge-gestures-on-the-iphone-duos-inner-display-2026-12-04)) |
+| How to read Device Hub's route for the inner display | "Go ahead with lldb (Recommended)" | The attach was refused by System Integrity Protection; the route was read from DeviceKit's and UniversalHID's code instead, with nothing sent ([record](verification/simulators.md#edge-gestures-on-the-iphone-duos-inner-display-2026-12-04)) |
 
 ## Waiting for the human owner
 

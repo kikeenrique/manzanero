@@ -12,6 +12,16 @@ enum DirectPhysicalGesture {
         if input.operation == "gesture", input.operands.count == 1 {
             return try NativeGestureSequence(json: input.operands[0], transform: transform)
         }
+        if input.operation == "gesture", let edge = try TouchEdge.parseGesture(input.operands) {
+            // A simulator's edge gesture: every report carries the swipe flags
+            // of the native edge its first frame lies on.
+            let plain = try NativeGestureSequence(json: input.operands[0])
+            try edge.checkGesture(plain)
+            let start = plain.frames[0].touches[0]
+            let native = transform(start.x, start.y)
+            let flags = TouchEdge.reportFlags(digitizerEdge: TouchEdge.digitizerValue(nativeX: native.0, nativeY: native.1))
+            return try NativeGestureSequence(json: input.operands[0], transform: transform, flags: flags)
+        }
         guard ["multi-tap", "multi-drag"].contains(input.operation) else {
             throw CommandFailure.usage("Direct gesture expects a JSON schedule, multi-tap points, or multi-drag paths; no input sent.")
         }

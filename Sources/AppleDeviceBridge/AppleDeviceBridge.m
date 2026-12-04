@@ -1280,9 +1280,18 @@ int ADCValidateDigitizerReport(const uint8_t *bytes, const uint8_t *previous, ch
         if (!(bytes[offset] & 0xc0) && previous && memcmp(bytes + offset + 1, previous + offset + 1, 4))
             return ADCFail(error, capacity, @"Inactive digitizer contact moved; no input sent.");
     }
-    for (size_t byte = 3 + contacts * 5; byte < 58; byte++)
+    for (size_t byte = 3 + contacts * 5; byte < 53; byte++)
         if (bytes[byte] != (byte == 40 ? 2 : 0))
             return ADCFail(error, capacity, @"Unsupported digitizer report fields; no input sent.");
+    // Bits 424 on: per-contact swipe flags, five bits each (pending 424,
+    // locked 429, up 434, down 439, left 444, right 449, cancel 454). An edge
+    // touch sets locked and one direction, as Device Hub's filter writes them;
+    // pending, cancel and a flag of a contact the report lacks are refused.
+    for (size_t bit = 424; bit < 58 * 8; bit++) {
+        if (!(bytes[bit / 8] & (1u << (bit % 8)))) continue;
+        if (bit < 429 || bit >= 454 || (bit - 424) % 5 >= contacts)
+            return ADCFail(error, capacity, @"Unsupported digitizer report fields; no input sent.");
+    }
     return 0;
 }
 

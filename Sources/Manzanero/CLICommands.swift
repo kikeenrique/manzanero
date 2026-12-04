@@ -71,7 +71,7 @@ extension ManzaneroCLI {
                 completion: .list(DirectAccessibilityAction.SearchDirection.allCases.map(\.rawValue))) var toward: String?
         @Option(help: ArgumentHelp("With a selector: how far it moves, a share of the interface's height (up, down) or width (left, right), \(ElementGestureCommand.travelRange.lowerBound)...\(ElementGestureCommand.travelRange.upperBound) (default \(ElementGestureCommand.defaultTravel)); it stops at the interface's edge.", valueName: "share")) var travel: String?
 
-        @Option(name: .customLong("from-edge"), help: ArgumentHelp("Simulator, with coordinates: mark the touch as starting at this edge of the screen, \(TouchEdge.choices), as Device Hub does, so the system's edge gestures (Home, the app switcher) take it instead of the app. The start must lie on that edge of the interface (within \(TouchEdge.band)). Refused on a physical device and on a display other than the simulator's primary one (an unfolded iPhone Duo's inner display), with nothing sent.", valueName: "edge"),
+        @Option(name: .customLong("from-edge"), help: ArgumentHelp("Simulator, with coordinates: mark the touch as starting at this edge of the screen, \(TouchEdge.choices), as Device Hub does, so the system's edge gestures (Home, the app switcher) take it instead of the app. The start must lie on that edge of the interface (within \(TouchEdge.band)). Refused on a physical device, with nothing sent.", valueName: "edge"),
                 completion: .list(TouchEdge.allCases.map(\.rawValue))) var fromEdge: String?
 
         func request<Requirement>(_ target: Target, _ operation: String, selector: ElementSelectorOptions<Requirement>) throws -> CommandRequest {
@@ -180,7 +180,11 @@ extension ManzaneroCLI {
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Argument(help: "The JSON sequence.") var sequence: String
-        func request(_ target: Target) throws -> CommandRequest { try .input(target, "gesture", [sequence]) }
+        @Option(name: .customLong("from-edge"), help: ArgumentHelp("Simulator, one contact only: mark the touch as starting at this edge of the screen, \(TouchEdge.choices), as Device Hub does, so the system takes it (on an iPhone Duo's inner display a slow move up from the bottom, then aside and held, puts the app in split view). The first frame must lie on that edge of the interface (within \(TouchEdge.band)). Refused on a physical device, with nothing sent.", valueName: "edge"),
+                completion: .list(TouchEdge.allCases.map(\.rawValue))) var fromEdge: String?
+        func request(_ target: Target) throws -> CommandRequest {
+            try .input(target, "gesture", [sequence] + (fromEdge.map { [TouchEdge.option, $0] } ?? []))
+        }
     }
 
     struct DoubleTap: TargetedCommand {

@@ -104,20 +104,22 @@ Both routes are private interfaces of CoreSimulator, libxpc and AccessibilityPla
 
 The system's edge gestures (Home and the app switcher, by a swipe up from the bottom edge) take a touch because its events say it starts at an edge, not because of where it starts. Device Hub decides it on the Mac (DeviceKit's `DigitizerState.detectEdge`, kept for the whole touch as `initialEdge`) and sends it in the Indigo digitizer event's `edge` field, CoreDevice's `DigitizerEdge`: none 0, top 1, left 2, bottom 3, right 4 (the enum-case values CoreDeviceUtilities exports, read on 2026-12-04). Every other touch from this tool sends 0, so a swipe up from the bottom edge reaches the app under it.
 
-`drag` and `swipe` take `--from-edge top|bottom|left|right` (MCP `drag`'s `from_edge`) since 2026-12-04, on a simulator, with coordinates:
+`drag`, `swipe` and `gesture` take `--from-edge top|bottom|left|right` (MCP `drag`'s and `perform_gesture`'s `from_edge`) since 2026-12-04, on a simulator, with coordinates (`gesture`: one contact):
 
 ```sh
 manzanero swipe 0.5 1 0.5 0.5 0.25 --from-edge bottom --simulator <UUID>   # Home
 manzanero drag 0.5 1 0.5 0.6 2 --from-edge bottom --simulator <UUID>       # slow: the app switcher
+# up, held, aside, held: on an unfolded iPhone Duo, the app into split view
+manzanero gesture '{"frames":[{"ms":0,"touches":[{"id":0,"x":0.5,"y":1}]},{"ms":1200,"touches":[{"id":0,"x":0.5,"y":0.6}]},{"ms":1700,"touches":[{"id":0,"x":0.5,"y":0.6}]},{"ms":2700,"touches":[{"id":0,"x":0.08,"y":0.6}]},{"ms":3700,"touches":[{"id":0,"x":0.08,"y":0.6}]},{"ms":3716,"touches":[]}]}' --from-edge bottom --simulator <UUID>
 ```
 
 - The start must lie on that edge of the interface, within 0.02 (`y1` 0.98...1 for `bottom`); otherwise the command is a usage error and sends nothing.
 - The value sent is the edge of the digitizer's native (portrait) space that the first sample lies on, so the interface's bottom is sent as 3 upright and as 2 (left) at `rot270`; the receipt gives `fromEdge` and `digitizerEdge`.
-- Only the primary display's Indigo route carries the field. On an unfolded iPhone Duo the interface is on `LCD-1`, whose touchscreen takes Universal HID reports, and the command is refused there with nothing sent ([iPhone Duo](iphone-duo.md#split-view-on-the-inner-display)).
+- Only the primary display's Indigo route carries the field. A touch that goes as Universal HID reports to a display's own touchscreen (every `gesture`, and every touch on an unfolded iPhone Duo's `LCD-1`) carries the edge in the reports' per-contact swipe flags instead, as Device Hub does: DeviceKit's `DigitizerState.TouchResult.digitizerEvent()` turns the touch's edge into the event mask's swipe locked plus the direction away from the edge (swipe down from the top, right from the left, up from the bottom, left from the right), and UniversalHID's `DigitizerFilter.filterEvent` copies the finger event's mask bits into the report: locked at bit 429, up 434, down 439, left 444, right 449 for contact 0. The tool sets locked and that direction, for the native edge, in every report of the touch, release included; the receipt adds `reportFlagBits`. The bridge refuses any other bit there (pending 424, cancel 454, or a flag of a contact the report lacks).
 - A physical device is refused as a usage error: its touch route sends the same event, but nothing has been run there.
 - Without `--from-edge` a drag is unchanged.
 
-Seen on the iPhone Duo simulator folded (a slow drag shrank Settings into a card and left the app switcher open; a quick swipe went to the Home Screen) and on an iPad simulator in landscape (a quick swipe went Home; the same swipe without the option did not) ([record](../verification/simulators.md#edge-gestures-with-from-edge-2026-12-04)).
+Seen on the iPhone Duo simulator folded (a slow drag shrank Settings into a card and left the app switcher open; a quick swipe went to the Home Screen) and on an iPad simulator in landscape (a quick swipe went Home; the same swipe without the option did not) ([record](../verification/simulators.md#edge-gestures-with-from-edge-2026-12-04)); and on the unfolded Duo's `LCD-1`, where a slow drag opened the app switcher, a quick swipe went Home and the `gesture` above put Settings into split view, and folded, where the same `gesture` route opened the app switcher ([record](../verification/simulators.md#edge-gestures-on-the-iphone-duos-inner-display-2026-12-04)).
 
 ## What differs from a physical device
 
