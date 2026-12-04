@@ -186,6 +186,82 @@ struct WindowPlaceTests {
         }) else { Issue.record("placed without elements"); return }
     }
 
+    /// A window's rows in its own coordinates: 343 points wide, as Settings'
+    /// are in a 375-point window, over a container the window's size.
+    static func rows(_ size: (width: Double, height: Double)) -> [AccessibilitySnapshot.Frame] {
+        stride(from: 50.0, to: size.height - 80, by: 100).map { AccessibilitySnapshot.Frame(x: 16, y: $0, width: 343, height: 80) }
+            + [AccessibilitySnapshot.Frame(x: 0, y: 0, width: size.width, height: size.height)]
+    }
+
+    /// The place of `screen`'s window with the application's own elements
+    /// answering where the window shows.
+    static func measureWithElements(_ screen: inout Screen, bounds: AccessibilityDisplay.Bounds, elements: Bool = true) throws -> ApplicationWindow {
+        let window = screen.window, cover = screen.cover
+        let frames = rows((window.width, window.height))
+        func inside(_ frame: AccessibilitySnapshot.Frame, _ x: Double, _ y: Double) -> Bool {
+            x >= frame.x && x < frame.x + frame.width && y >= frame.y && y < frame.y + frame.height
+        }
+        let element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)? = !elements ? nil : { x, y in
+            guard x >= bounds.x, x < bounds.x + bounds.width, inside(window, x, y), cover.map({ !inside($0, x, y) }) ?? true else { return nil }
+            return frames.first { inside($0, x - window.x, y - window.y) }
+        }
+        return try WindowPlace.measure(pid: 42, bounds: bounds, windowSizes: [(window.width, window.height)],
+                                       answers: { x, y in screen.answer(x, y) }, element: element)
+    }
+
+    /// The iPad mini in portrait (744 x 1133, 2026-12-04): a left tile is a
+    /// 375-point window where half the screen less the gap is about 367, so
+    /// it runs past the left edge and the hits read 370.9 points at x 0; a
+    /// right tile runs past the right edge. Refused until the window was
+    /// placed from its visible side, confirmed by one of its own elements.
+    @Test func aTilePastTheScreensSideEdgeIsPlacedByItsElements() throws {
+        let portrait = AccessibilityDisplay.Bounds(x: 0, y: 0, width: 744, height: 1133)
+        for x in [-4.0, 373] {
+            let tile = AccessibilitySnapshot.Frame(x: x, y: 0, width: 375, height: 1064)
+            var screen = Screen(window: tile)
+            #expect(try Self.measureWithElements(&screen, bounds: portrait) == .placed(tile), "x \(x)")
+            // Without elements to confirm it, it is refused as before.
+            var blind = Screen(window: tile)
+            guard case .unplaced = try Self.measureWithElements(&blind, bounds: portrait, elements: false) else { Issue.record("placed without elements at \(x)"); continue }
+        }
+    }
+
+    /// A window dragged far past an edge (an iPad simulator, 2026-12-04:
+    /// 375 x 488 at x -127 and at x 558 of 756 by SpringBoard's card): its
+    /// rows are wider than what shows, so only one of their edges is on the
+    /// screen, and that edge agrees with the window's visible side.
+    @Test func aWindowFarPastAnEdgeIsPlacedByOneVisibleEdgeOfARow() throws {
+        for x in [-127.0, 558] {
+            let window = AccessibilitySnapshot.Frame(x: x, y: 278, width: 375, height: 488)
+            var screen = Screen(window: window)
+            #expect(try Self.measureWithElements(&screen, bounds: Self.screen) == .placed(window), "x \(x)")
+        }
+    }
+
+    /// A window at the screen's left edge with another window over its right
+    /// side reads the same region as a window past the left edge. Its own
+    /// rows say it is at x 0, not 176 points off the screen, so it is not
+    /// placed (Settings under Files on an iPad simulator, 2026-12-04).
+    @Test func aWindowCoveredUpToTheScreensEdgeIsNotTakenForOnePastIt() throws {
+        var screen = Screen(window: AccessibilitySnapshot.Frame(x: 0, y: 0, width: 375, height: 1035),
+                            cover: AccessibilitySnapshot.Frame(x: 199, y: 0, width: 375, height: 1035))
+        guard case .unplaced(let reason) = try Self.measureWithElements(&screen, bounds: Self.screen) else { Issue.record("placed"); return }
+        #expect(reason.contains("found no region of the application with the size of one of its windows"))
+    }
+
+    /// A left tile on an iPad mini simulator (756 points wide, 2026-12-04)
+    /// is at x -1 by SpringBoard's card and reads 374 points at x 0, within
+    /// the tolerance: its elements put it at -1, and without them it is
+    /// centred and kept on the screen, at 0.
+    @Test func aTileOnePointPastTheEdgeIsPlacedThereByItsElements() throws {
+        let tile = AccessibilitySnapshot.Frame(x: -1, y: 0, width: 375, height: 1035)
+        var screen = Screen(window: tile)
+        #expect(try Self.measureWithElements(&screen, bounds: Self.screen) == .placed(tile))
+        var blind = Screen(window: tile)
+        #expect(try Self.measureWithElements(&blind, bounds: Self.screen, elements: false)
+                == .placed(AccessibilitySnapshot.Frame(x: 0, y: 0, width: 375, height: 1035)))
+    }
+
     @Test func anApplicationThatNoPointAnswersIsNotPlaced() throws {
         var screen = Screen(window: AccessibilitySnapshot.Frame(x: 0, y: 0, width: 4, height: 4))
         guard case .unplaced(let reason) = try Self.measure(&screen, sizes: [(4, 4)]) else { Issue.record("placed"); return }

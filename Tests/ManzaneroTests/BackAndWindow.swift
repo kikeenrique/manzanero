@@ -274,10 +274,94 @@ struct BackAndWindowTests {
         let full = Session()
         let failure = try #require(throws: CommandFailure.self) { try Self.window(full) }
         #expect(failure.inputSent == .none && failure.description.contains("fills the screen") && full.hits.isEmpty)
-        let unplaced = Session()
-        unplaced.placedWindow = .unplaced(ApplicationWindow.deviceReason)
-        _ = try #require(throws: CommandFailure.self) { try Self.window(unplaced) }
-        #expect(unplaced.hits.isEmpty && unplaced.actions.isEmpty)
+        // Every button but zoom is refused on an unplaced window before any hit.
+        for button in WindowControl.Button.allCases where button != .zoom {
+            let unplaced = Session()
+            unplaced.placedWindow = .unplaced(ApplicationWindow.deviceReason)
+            let refusal = try #require(throws: CommandFailure.self) { try Self.window(unplaced, [button.rawValue]) }
+            #expect(refusal.inputSent == .none && refusal.description.contains("window zoom, which looks for the window's controls"), "\(button)")
+            #expect(unplaced.hits.isEmpty && unplaced.actions.isEmpty, "\(button)")
+        }
+    }
+
+    /// An application whose window was not placed, with its pill 41 x 22
+    /// points at (20, 43) as a left tile's is on an iPad mini simulator
+    /// (2026-12-04), and Zoom beside it once the pill is pressed.
+    final class Unplaced: AccessibilityExchange {
+        let base = Session()
+        var pill: (x: Double, y: Double, width: Double, height: Double)? = (20, 43, 41, 22)
+        var pillIdentifier = WindowControl.pillIdentifier(BackAndWindowTests.bundle)
+        var opened = false
+        init() { base.placedWindow = .unplaced("hit tests found no region of the application with the size of one of its windows") }
+        var platform: AccessibilityPlatform { .physical }
+        func start() throws {}
+        func application(pid: Int32) throws -> AccessibilityRequest.Token { try base.application(pid: pid) }
+        func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token { try base.foregroundProcess(display) }
+        func hit(x: Double, y: Double) throws -> AccessibilityRequest.Token { try base.hit(x: x, y: y) }
+        func pointHit(x: Double, y: Double, container: Bool) throws -> PointHit {
+            base.hits.append((x, y, container))
+            guard let pill else { return .refused(code: 8) }
+            if x >= pill.x, x < pill.x + pill.width, y >= pill.y, y < pill.y + pill.height {
+                return .element(try AccessibilityResponse.token(Fixture.token(21, pid: 9)))
+            }
+            // Zoom, 62 points right of the pill's centre, once the pill is open.
+            if opened, abs(x - (pill.x + pill.width / 2 + 62)) < 10, abs(y - (pill.y + pill.height / 2)) < 10 {
+                return .element(try AccessibilityResponse.token(Fixture.token(22, pid: 9)))
+            }
+            return .refused(code: 8)
+        }
+        func snapshot(_ token: AccessibilityRequest.Token) throws -> Value { try base.snapshot(token) }
+        func attributes(_ attributes: [Int], of token: AccessibilityRequest.Token) throws -> Value {
+            let names: [UInt64: String] = [21: pillIdentifier, 22: "Zoom-button"]
+            return .dictionary(names[token.objectID].map { ["25": .string($0)] } ?? [:])
+        }
+        func performAction(_ token: AccessibilityRequest.Token, action: AccessibilityRequest.Action, onSubmission: () -> Void) throws -> Bool {
+            base.actions.append((token.objectID, action))
+            if token.objectID == 21 { opened = true }
+            return true
+        }
+        func window(pid: Int32) -> ApplicationWindow? { base.placedWindow }
+        func close() -> AccessibilitySession.Cleanup { .notSubscribed }
+    }
+
+    /// `window zoom` on a window whose place was not read finds its pill
+    /// along the screen's top band, measures the pill's centre by hit tests
+    /// and presses it and Zoom (the human owner's decision of 2026-12-04; an
+    /// iPad simulator the same day, a Files window the card did not place).
+    @Test func zoomFindsAnUnplacedWindowsPillAlongTheScreensTop() throws {
+        let session = Unplaced()
+        let data = try WindowControl(["zoom"]).execute(device: "fixture", resolved: "uuid", session: session, display: Self.phone, pause: { _ in })
+        let result = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(session.base.actions.map(\.id) == [21, 22] && session.base.actions.allSatisfy { $0.action == .press })
+        #expect(session.base.hits.allSatisfy { !$0.container })
+        let pressed = try #require(result["pressed"] as? [[String: Any]])
+        #expect(pressed.map { $0["identifier"] as? String } == ["window-controls:\(Self.bundle)", "Zoom-button"])
+        // The pill's centre, (40.5, 54), to half a point, and Zoom 62 points right of it.
+        let points = pressed.compactMap { $0["point"] as? [String: Double] }
+        #expect(abs((points.first?["x"] ?? 0) - 40.5) <= 0.5 && abs((points.first?["y"] ?? 0) - 54) <= 0.5)
+        #expect(abs((points.last?["x"] ?? 0) - 102.5) <= 0.5)
+        let window = try #require(result["applicationWindow"] as? [String: Any])
+        #expect(window["placed"] as? Bool == false && window["controlsFoundBy"] as? String == "top-band-search")
+        // The first row is searched first, so a tiled window's pill takes a few hits.
+        #expect(session.base.hits.count < 45, "\(session.base.hits.count) hits")
+    }
+
+    @Test func zoomOnAnUnplacedWindowPressesNothingWithoutItsOwnPill() throws {
+        // No pill in the top band: every row is searched and nothing is pressed.
+        let none = Unplaced()
+        none.pill = nil
+        let failure = try #require(throws: CommandFailure.self) {
+            try WindowControl(["zoom"]).execute(device: "fixture", resolved: "uuid", session: none, display: Self.phone, pause: { _ in })
+        }
+        #expect(failure.code == .targetUnresolved && failure.inputSent == .none && failure.description.contains("top band"))
+        #expect(none.base.actions.isEmpty && Set(none.base.hits.map(\.y)) == Set(WindowControl.bandRows))
+        // Another application's pill there is not pressed.
+        let other = Unplaced()
+        other.pillIdentifier = "window-controls:com.example.other"
+        _ = try #require(throws: CommandFailure.self) {
+            try WindowControl(["zoom"]).execute(device: "fixture", resolved: "uuid", session: other, display: Self.phone, pause: { _ in })
+        }
+        #expect(other.base.actions.isEmpty)
     }
 
     @Test func windowPressesNothingWhenNoPillOrAnotherApplicationsPillAnswers() throws {

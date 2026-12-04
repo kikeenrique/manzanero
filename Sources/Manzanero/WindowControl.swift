@@ -99,6 +99,16 @@ struct WindowControl: Sendable, Equatable {
     /// its top where it is looked for, in order.
     static let pillOffset = 41.5
     static let pillDrops: [Double] = [32, 43, 54, 65]
+    /// For a window whose place was not read (`zoom` only): the heights
+    /// below the screen's top where its pill is looked for, in order, and
+    /// the distance between hit tests along each. The pill is 41 x 22 points
+    /// (an iPad simulator, 2026-12-04), so rows 20 points apart and hits 36
+    /// apart cannot pass over one whose centre is 20 to 100 points down; the
+    /// first row is where a tiled window's pill is.
+    static let bandRows: [Double] = [50, 30, 70, 90]
+    static let bandStep = 36.0
+    /// How far from a point of the pill its edges are looked for.
+    static let bandReach = 48.0
     /// After the pill's press: a first pause, then up to `buttonLooks` hit
     /// tests `buttonGap` apart for the button.
     static let openPause = 0.5
@@ -107,7 +117,7 @@ struct WindowControl: Sendable, Equatable {
 
     static let focusRefusal = "window is refused on an Apple TV, which has no windows. Nothing was sent."
 
-    static let execution = "The display, the foreground application (or --pid's, with the rules press applies to it), its whole tree and its window's place (read from SpringBoard's card on a simulator, measured by hit tests on a device); an application that fills the screen or whose window is not placed is refused. Then element hit tests down the column 41.5 points in from the window's left edge, 32, 43, 54 and 65 points below its top, until one answers exactly window-controls:<the application's bundle id>; none refuses the command before anything is sent. The application, foreground and display read again, one accessibility press on the pill, then hit tests at the button's place until it answers exactly its identifier (Zoom-button, Minimize-button or Close-button), and one accessibility press on it. Nothing else in SpringBoard is pressed. No touch, no fallback or replay."
+    static let execution = "The display, the foreground application (or --pid's, with the rules press applies to it), its whole tree and its window's place (read from SpringBoard's card on a simulator, measured by hit tests on a device); an application that fills the screen is refused, and one whose window is not placed is refused for every control but zoom, which then looks for the application's pill by element hit tests along the top of the screen (rows 50, 30, 70 and 90 points down, 36 points apart) and measures the pill's centre by more of them. Then, for a placed window, element hit tests down the column 41.5 points in from the window's left edge, 32, 43, 54 and 65 points below its top, until one answers exactly window-controls:<the application's bundle id>; none refuses the command before anything is sent. The application, foreground and display read again, one accessibility press on the pill, then hit tests at the button's place until it answers exactly its identifier (Zoom-button, Minimize-button or Close-button), and one accessibility press on it. Nothing else in SpringBoard is pressed. No touch, no fallback or replay."
 
     static let tileExecution = "As for zoom up to Zoom-button answering, which is then sent the show-context-menu action (13) instead of a press: it opens the tiling menu. After a pause, element hit tests down Zoom's column (then up), 24 points apart up to 336 points away, until two rows of items of one size answer in SpringBoard's process; the upper row is Move & Resize. Its items are found by hit tests at the item's width on each side, four or the command fails, and the one at the requested place from the left (left, right, top, bottom) gets one accessibility press. The menu's items have labels and no identifiers, so they are chosen by place, not by words. No touch, no fallback or replay."
 
@@ -147,11 +157,18 @@ struct WindowControl: Sendable, Equatable {
             guard let bundle = nodes.first?.nativeAttributes?["3003"], !bundle.isEmpty else {
                 throw CommandFailure(.targetUnresolved, "The application's bundle identifier was not in its tree, so its window controls cannot be named. Nothing was sent.", inputSent: .none)
             }
-            let frame: AccessibilitySnapshot.Frame
+            var frame: AccessibilitySnapshot.Frame?
+            var unplaced: String?
             switch session.window(pid: root.pid) {
             case .placed(let placed)?: frame = placed
             case .unplaced(let reason)?:
-                throw CommandFailure(.targetUnresolved, "\(ApplicationWindow.unplacedText(reason)), so its controls cannot be found. Nothing was sent. \(ApplicationWindow.recoveryText)", inputSent: .none)
+                // Only zoom looks for the controls of a window whose place
+                // was not read (the human owner's decision of 2026-12-04):
+                // it is the way back to a full screen.
+                guard button == .zoom else {
+                    throw CommandFailure(.targetUnresolved, "\(ApplicationWindow.unplacedText(reason)), so its controls cannot be found for \(button.rawValue). Nothing was sent. \(ApplicationWindow.recoveryText)", inputSent: .none)
+                }
+                unplaced = reason
             case nil:
                 throw CommandFailure(.targetUnresolved, "The application (pid \(root.pid)) is not in a window: it fills the screen. Window controls belong to a window smaller than the screen (an iPad in Windowed Apps or Stage Manager). Nothing was sent.", inputSent: .none)
             }
@@ -162,19 +179,65 @@ struct WindowControl: Sendable, Equatable {
             }
             stage = "pill-search"
             let pillName = Self.pillIdentifier(bundle)
-            let x = frame.x + Self.pillOffset
             var hits = 0
             var pill: (token: AccessibilityRequest.Token, point: (x: Double, y: Double))?
-            for drop in Self.pillDrops {
-                let point = (x: x, y: frame.y + drop)
-                guard geometry.bounds.contains(point) else { continue }
-                hits += 1
-                if let answer = try identifier(at: point), answer.identifier == pillName {
-                    pill = (answer.token, point)
-                    break
+            // The window's left edge, which the buttons' places are counted from.
+            let windowX: Double
+            if let frame {
+                windowX = frame.x
+                for drop in Self.pillDrops {
+                    let point = (x: windowX + Self.pillOffset, y: frame.y + drop)
+                    guard geometry.bounds.contains(point) else { continue }
+                    hits += 1
+                    if let answer = try identifier(at: point), answer.identifier == pillName {
+                        pill = (answer.token, point)
+                        break
+                    }
                 }
+                guard pill != nil else { throw CommandFailure(.targetUnresolved, Self.noPillRefusal(bundle, window: frame), inputSent: .none) }
+            } else {
+                // A window whose place was not read: its pill is looked for
+                // along the screen's top band, where a tiled window's and a
+                // window dragged to the top are. Its centre, and with it the
+                // window's left edge, is measured by hit tests that answer
+                // the pill's identifier, not taken from a frame.
+                let bounds = geometry.bounds
+                func isPill(_ point: (x: Double, y: Double)) throws -> AccessibilityRequest.Token? {
+                    guard bounds.contains(point) else { return nil }
+                    hits += 1
+                    guard let answer = try identifier(at: point), answer.identifier == pillName else { return nil }
+                    return answer.token
+                }
+                // The pill's edge between a point of it and one `reach` away.
+                func edge(from point: (x: Double, y: Double), dx: Double, dy: Double) throws -> Double {
+                    var inner = 0.0, outer = Self.bandReach
+                    while outer - inner > 0.5 {
+                        let middle = (inner + outer) / 2
+                        if try isPill((x: point.x + dx * middle, y: point.y + dy * middle)) != nil { inner = middle } else { outer = middle }
+                    }
+                    return (inner + outer) / 2
+                }
+                search: for row in Self.bandRows {
+                    try Task.checkCancellation()
+                    var x = bounds.x + Self.bandStep / 2
+                    while x < bounds.x + bounds.width {
+                        defer { x += Self.bandStep }
+                        let point = (x: x, y: bounds.y + row)
+                        guard try isPill(point) != nil else { continue }
+                        let centreX = try x + (edge(from: point, dx: 1, dy: 0) - edge(from: point, dx: -1, dy: 0)) / 2
+                        let middle = (x: centreX, y: point.y)
+                        let centre = (x: centreX, y: try point.y + (edge(from: middle, dx: 0, dy: 1) - edge(from: middle, dx: 0, dy: -1)) / 2)
+                        guard let token = try isPill(centre) else { continue }
+                        pill = (token, centre)
+                        break search
+                    }
+                }
+                guard let found = pill else {
+                    throw CommandFailure(.targetUnresolved, "\(ApplicationWindow.unplacedText(unplaced ?? "")), and no hit test along the screen's top band answered \(pillName), so its controls were not found. Nothing was sent. \(ApplicationWindow.recoveryText)", inputSent: .none)
+                }
+                windowX = found.point.x - Self.pillOffset
             }
-            guard let pill else { throw CommandFailure(.targetUnresolved, Self.noPillRefusal(bundle, window: frame), inputSent: .none) }
+            guard let pill else { throw CommandFailure(.targetUnresolved, "No window controls answered for \(bundle). Nothing was sent.", inputSent: .none) }
             stage = "application/display-recheck"
             let again = try session.application(pid: root.pid)
             guard again.pid == root.pid, again.objectID == root.objectID else {
@@ -193,7 +256,7 @@ struct WindowControl: Sendable, Equatable {
                 throw CommandFailure(.inputOutcomeUnknown, "The window controls (\(pillName)) refused the press, so they did not open. Read the screen before trying again.", inputSent: .possible)
             }
             stage = "button-search"
-            let place = (x: frame.x + button.offset, y: pill.point.y)
+            let place = (x: windowX + button.offset, y: pill.point.y)
             pause(Self.openPause)
             var target: AccessibilityRequest.Token?
             for look in 0..<Self.buttonLooks {
@@ -248,7 +311,8 @@ struct WindowControl: Sendable, Equatable {
                 "button": button.rawValue, "status": "accepted", "effectVerified": false, "coordinateSpace": "device-logical-points",
                 "application": guards.applicationJSON(root.pid, centre: foreground, platform: session.selectionPlatform, shown: chosen.shown,
                                                      placedWindow: chosen.placedWindow).merging(["bundleIdentifier": bundle]) { $1 },
-                "applicationWindow": ["placed": true, "frame": ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height]],
+                "applicationWindow": frame.map { ["placed": true, "frame": ["x": $0.x, "y": $0.y, "width": $0.width, "height": $0.height]] }
+                    ?? ["placed": false, "reason": unplaced ?? "", "controlsFoundBy": "top-band-search"],
                 "pressed": actions, "hitTests": hits, "note": note]
             return try ReceiptSeconds.data(result)
         } catch let failure as CommandFailure {

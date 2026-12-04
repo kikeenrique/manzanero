@@ -260,7 +260,8 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
             window = known.window
         } else {
             window = try readWindowPlace(pid: token.pid, bundle: attributes["3003"].flatMap(AccessibilityArchiveValue.plainText),
-                                         sizes: windowFrames.compactMap { $0 }, mapping: mapping, display: display)
+                                         sizes: windowFrames.compactMap { $0 },
+                                         elementFrames: Self.windowElementFrames(snapshot, pid: token.pid), mapping: mapping, display: display)
         }
         var record = WindowRecord(window: window, rootSize: (rootFrame.width, rootFrame.height))
         guard case .placed(let place) = window else {
@@ -278,17 +279,33 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         return .dictionary(root)
     }
 
+    /// The application's elements' frames in the window's own coordinates,
+    /// by accessibility object identifier.
+    private static func windowElementFrames(_ snapshot: AccessibilityArchiveValue, pid: Int32) -> [UInt64: AccessibilitySnapshot.Frame] {
+        var frames: [UInt64: AccessibilitySnapshot.Frame] = [:]
+        AccessibilitySession.collectFrames(snapshot, pid: pid, into: &frames)
+        return frames
+    }
+
     /// The window's place from SpringBoard's card for the application, or why not.
     private func readWindowPlace(pid: Int32, bundle: String?, sizes: [AccessibilitySnapshot.Frame],
+                                 elementFrames: @autoclosure () -> [UInt64: AccessibilitySnapshot.Frame],
                                  mapping: SimulatorHitMapping, display: (Double, Double)) throws -> ApplicationWindow {
         // The device's way, by hit tests (`WindowPlace`), when asked for: the
         // card is the ground truth to compare it with on a simulator.
         if ProcessInfo.processInfo.environment["MANZANERO_WINDOW_PLACE"] == "hits" {
             let bounds = AccessibilityDisplay.Bounds(x: 0, y: 0, width: display.0, height: display.1)
-            return try WindowPlace.measure(pid: pid, bounds: bounds, windowSizes: sizes.map { ($0.width, $0.height) }) { x, y in
+            let elementFrames = elementFrames()
+            return try WindowPlace.measure(pid: pid, bounds: bounds, windowSizes: sizes.map { ($0.width, $0.height) }, answers: { x, y in
                 guard case .element(let answer) = try pointHit(x: x, y: y, container: true) else { return nil }
                 return answer.pid
-            }
+            }, element: { [self] x, y in
+                // The application's own element at the point, as a device's
+                // session reads it: for a window whose top is hidden or that
+                // runs past the screen's side edge.
+                guard case .element(let answer) = try pointHit(x: x, y: y, container: false), answer.pid == pid else { return nil }
+                return elementFrames[answer.objectID]
+            })
         }
         guard let bundle, !bundle.isEmpty else { return .unplaced("the application's root names no bundle identifier") }
         // SpringBoard answers a container hit where no application window

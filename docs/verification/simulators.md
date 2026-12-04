@@ -1598,3 +1598,34 @@ With the option as built (`digitizerEdge` 4 and `reportFlagBits` [429, 444] on `
 | `gesture` up from y 0.998 to 0.6 in 1.2 s, held 0.5 s, `--from-edge bottom`, folded | `LCD`, `rot0`, `digitizerEdge` 3 | app switcher |
 
 A drag of the divider (x 0.4995) to the right edge brought Settings back to full screen between runs, and a tap on Settings' card left the app switcher. The simulator was left unfolded with Settings in front.
+
+## A window past the screen's side edge placed, and window zoom on an unplaced window, 2026-12-04
+
+`manzanero-research-ipad` (iPad mini (A20 Pro), iOS 27.2, runtime 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, manzanero built from `main` with the two changes the human owner chose that day ([decisions](../decisions.md#owner-decisions-2026-12-04)). The interface is 756 × 1158 points, portrait, Windowed Apps as found. laia-LLM booted the simulator for this run and shut it down at the end. Settings and Files were the apps; the probe was not installed. Each place was read twice, from SpringBoard's card (the default on an iPad simulator) and by hit tests (`MANZANERO_WINDOW_PLACE=hits`), with `tree --pid`.
+
+**Before the change.** Settings, made a 409 × 572 window by a corner drag, was tiled with `window left`. The card put it at (−1, 0), 375 × 1035: half of 756 points less the gap is narrower than the 375 points iPadOS keeps a window, so the tile runs a point past the left edge, as it runs 4.1 points past on the iPad mini ([record](iphone.md#window-tiles-and-back-in-swiftui-on-the-ipad-mini-2026-12-04)). The hit tests read 374.0 × 947.9 at (0, 75) and placed nothing: the top 75 points and the bottom 12 answer another process, and the simulator's measurement read no elements to find the top from.
+
+**After it.** The simulator's hit measurement reads the application's own elements, as a device's does, and a region that touches one side edge of the screen is taken for a window past that edge when one of those elements says so.
+
+| Window (Settings, 375 points wide) | SpringBoard's card | Hit tests |
+| --- | --- | --- |
+| `window left` | (−1, 0), 375 × 1035 | the same |
+| `window right` | (382, 0), 375 × 1035 | the same (382.25 before readings were rounded to half a point) |
+| Dragged by its top bar past the left edge | (−127, 278), 375 × 488 | the same |
+| Dragged past the right edge | (558, 288), 375 × 488 | the same |
+| At (−1, 0) with Files' window over its right side from x 199 | (−1, 0) | Not placed: "read: 199.0 x 948.0 at (0.0, 75.0)" |
+
+In the window at x −127 Settings' rows, 343 points wide, show only their right ends; the first version of the check wanted an element with both side edges on the screen and refused the window. It now takes one visible edge when the place it gives agrees with the window's visible side within 3 points, and an element with both edges visible decides alone. That is what refuses the last row: the region reads as a window 176 points past the left edge would, and Settings' own rows say the window is at x −1.
+
+With the hit measurement, in the window at x 558, `press --id com.apple.settings.general.about --pid <Settings>` was accepted and opened About, and `window zoom` made the window full screen in 2 hit tests. `window left`, `right` and `left` again, each from the tile before, were accepted in 15 to 18 hit tests, and `window zoom` after them filled the screen (root 756 × 1158).
+
+**A tile from a window far past the right edge.** `window left` on the window at x 558 opened the tiling menu, which the screen's edge cut after its third item, and failed with the row not found (3 of 4 items), nothing in the menu pressed. A tap on the wallpaper closed the menu. `window zoom` first is the way.
+
+**`window zoom` on a window that is not placed.** Files with two windows (Command-N) is not placed by the card ("SpringBoard shows 2 cards for com.apple.DocumentsApp or differing frames for one"). With Files the foreground application, `window zoom` found its pill by hit tests along the top of the screen (37 hit tests in all), measured its centre at (240.6, 54.1) for a window at x 199, pressed it and `Zoom-button` at (302.6, 54.1), and the root read 756 × 1158 afterwards. The receipt says `applicationWindow.placed: false` with the reason and `controlsFoundBy: top-band-search`. `window minimize` on an unplaced window was refused with nothing sent.
+
+Two limits seen:
+
+- **A window that is not the one in front does not answer at its pill.** With Files' window over Settings', a hit at Settings' pill answered SpringBoard's card for Settings (`card:com.apple.Preferences:sceneID:…`), not `window-controls:com.apple.Preferences`, and `window zoom` on Settings found no pill and sent nothing.
+- **`--pid` does not name an unplaced window's application.** `window zoom --pid <Files>` was refused at `select-process` while the simulator called Settings frontmost, by `--pid`'s rule that the window be placed; it ran once Files was the foreground application.
+
+Files was left with two windows when it was closed.

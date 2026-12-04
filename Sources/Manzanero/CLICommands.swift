@@ -547,8 +547,12 @@ extension ManzaneroCLI {
             top-left corner, and only an answer with exactly the control's identifier (window-controls:<bundle id>, \
             Zoom-button, Minimize-button, Close-button) is pressed, and for a tile the one menu item: nothing else of the \
             system's is. \
-            Refused before anything is sent when the application fills the screen, when its window is not placed, and \
-            when no controls answer: an application that hides the status bar or the home indicator shows none. The \
+            Refused before anything is sent when the application fills the screen and when no controls answer: an \
+            application that hides the status bar or the home indicator shows none. A window whose place the tool \
+            could not read (tree lists it with placed false) is refused too, except by zoom, which then looks for \
+            the application's controls by hit tests along the top of the screen and makes it full screen; they \
+            answer only for the application in front, which launch brings there. A window far past the screen's \
+            right edge has its tiling menu cut by the edge, and a tile then fails after opening it: zoom it first. The \
             effect is not read: read a tree afterwards. Takes the input lease. Refused on an Apple TV.
             """)
         @OptionGroup var target: TargetOptions
