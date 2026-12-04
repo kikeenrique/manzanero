@@ -572,7 +572,7 @@ enum DirectPhysicalAccessibility {
                 var entry = windows.nestedContainer(keyedBy: Key.self, forKey: Key(String(application.pid)))
                 try entry.encode(false, forKey: Key("placed"))
                 try entry.encode(reason, forKey: Key("reason"))
-                try entry.encode("The application is in a window whose place on the screen was not read: its elements' frames are in the window's own coordinates, not on the screen. press, set-value, scroll, slider and press --tap-if-hidden are refused there before any input; make the application full screen first.", forKey: Key("note"))
+                try entry.encode("The application is in a window whose place on the screen was not read: its elements' frames are in the window's own coordinates, not on the screen. press, set-value, scroll, slider and press --tap-if-hidden are refused there before any input; make the application full screen first. " + ApplicationWindow.recoveryText, forKey: Key("note"))
             } else if case .placed(let frame)? = window {
                 var windows = container.nestedContainer(keyedBy: Key.self, forKey: Key("applicationWindows"))
                 var entry = windows.nestedContainer(keyedBy: Key.self, forKey: Key(String(application.pid)))

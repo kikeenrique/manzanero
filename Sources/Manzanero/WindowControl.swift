@@ -151,7 +151,7 @@ struct WindowControl: Sendable, Equatable {
             switch session.window(pid: root.pid) {
             case .placed(let placed)?: frame = placed
             case .unplaced(let reason)?:
-                throw CommandFailure(.targetUnresolved, "\(ApplicationWindow.unplacedText(reason)), so its controls cannot be found. Nothing was sent.", inputSent: .none)
+                throw CommandFailure(.targetUnresolved, "\(ApplicationWindow.unplacedText(reason)), so its controls cannot be found. Nothing was sent. \(ApplicationWindow.recoveryText)", inputSent: .none)
             case nil:
                 throw CommandFailure(.targetUnresolved, "The application (pid \(root.pid)) is not in a window: it fills the screen. Window controls belong to a window smaller than the screen (an iPad in Windowed Apps or Stage Manager). Nothing was sent.", inputSent: .none)
             }

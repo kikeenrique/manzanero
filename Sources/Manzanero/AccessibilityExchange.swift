@@ -123,6 +123,14 @@ enum ApplicationWindow: Equatable, Sendable {
         "The application is in a window whose place on the screen was not read (\(reason)); its frames are in the window's own coordinates"
     }
 
+    /// How a caller makes an unplaced window full screen again with
+    /// commands that need no place: its own controls, found by `hit`. A
+    /// window tiled to a half it is too narrow for, or dragged partly off
+    /// the screen, is left that way, and `window` cannot reach it.
+    static let recoveryText = "To make it full screen: look at the screen (screenshot) for the window's controls, three dots at its top-left; "
+        + "hit <x> <y> there answers window-controls:<bundle id>; tap there opens the controls; "
+        + "hit a little to the right finds Zoom-button, and tap on it fills the screen. Confirm each with hit before the tap."
+
     /// For results: the window and how its place was read.
     var json: [String: Any] {
         switch self {
@@ -136,7 +144,7 @@ enum ApplicationWindow: Equatable, Sendable {
                         + (byHits ? "measured by hit tests once per command." : "read from SpringBoard's card for the application once per command.")]
         case .unplaced(let reason):
             return ["placed": false, "reason": reason,
-                    "note": "The application is in a window whose place on the screen was not read: its elements' frames are in the window's own coordinates, not on the screen, and selector commands are refused at the hit test."]
+                    "note": "The application is in a window whose place on the screen was not read: its elements' frames are in the window's own coordinates, not on the screen, and selector commands are refused at the hit test. " + Self.recoveryText]
         }
     }
 }

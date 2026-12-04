@@ -281,8 +281,23 @@ Holding Zoom opens a menu of SpringBoard's: **Move & Resize** (Left, Right, Top,
 - A row that is not found (not four items, or no second row) fails with `inputSent: possible`: the menu may be open, so read the screen.
 - The order from left to right was read in English. In a right-to-left language the row may be mirrored, which has not been seen: check the result with a tree before relying on it there.
 - `window zoom` makes a tiled window fill the screen again.
+- **A half narrower than the narrowest window.** iPadOS keeps a window at least 375 points wide. On an iPad mini in portrait (744 points) `left` and `right` therefore give a window that runs past the screen's side edge. The tool does not place a window that runs off the screen, so after such a tile `tree` marks it `placed: false`, and `window` refuses it like any unplaced window. Make it full screen by its own controls, as [below](#a-window-the-tool-cannot-place). `top` and `bottom` in portrait, and all four in landscape, gave windows that were placed ([record](../verification/iphone.md#window-tiles-and-back-in-swiftui-on-the-ipad-mini-2026-12-04)).
 
-On an iPad simulator on 2026-12-03 all four tiled Settings and Files in 15 to 18 hit tests each ([record](../verification/simulators.md#window-left-right-top-and-bottom-on-an-ipad-simulator-2026-12-03)). A touch hold on Zoom opens the same menu, and a quick flick of a window's top bar toward an edge only moved the window ([record](../verification/simulators.md#tiling-an-ipad-window-and-a-full-screen-app-into-split-view-on-the-iphone-duo-simulator-2026-12-03)). The iPhone Duo has no window controls on a full-screen app; its split view starts from the Home Screen ([split view on the inner display](iphone-duo.md#split-view-on-the-inner-display)).
+### A window the tool cannot place
+
+A window partly off the screen, or covered at its edges, is not placed, and `window` can't find its controls because it doesn't know where the window is. `tree` and the refusal both say how to recover. The controls are still where they always are, at the window's top-left, and `hit` and `tap` need no window place:
+
+```sh
+manzanero screenshot shot.png --device <UDID>      # find the three dots at the window's top-left
+manzanero hit 0.049 0.048 --device <UDID>           # answers identifier window-controls:<bundle id>
+manzanero tap 0.049 0.048 --device <UDID>           # opens Close, Minimize and Zoom, left to right
+manzanero hit 0.13 0.048 --device <UDID>            # answers identifier Zoom-button
+manzanero tap 0.13 0.048 --device <UDID>            # the window fills the screen
+```
+
+The points are only an example: they are where a left tile's controls were on an iPad mini in portrait. Read your own from the screen. Tap only after `hit` answers the identifier you mean, so a tap never lands on another app or on the Home Screen. The pill shows only on an application that shows the status bar and the home indicator.
+
+On an iPad simulator on 2026-12-03 all four tiled Settings and Files in 15 to 18 hit tests each ([record](../verification/simulators.md#window-left-right-top-and-bottom-on-an-ipad-simulator-2026-12-03)). A touch hold on Zoom opens the same menu, and a quick flick of a window's top bar toward an edge only moved the window ([record](../verification/simulators.md#tiling-an-ipad-window-and-a-full-screen-app-into-split-view-on-the-iphone-duo-simulator-2026-12-03)). The iPhone Duo has no window controls on a full-screen app. Its split view starts from the Home Screen, or on its simulator from a held `gesture --from-edge bottom` ([split view on the inner display](iphone-duo.md#split-view-on-the-inner-display)).
 
 ## Current native scroll-to-visible
 
