@@ -292,8 +292,13 @@ struct BackAndWindowTests {
         var pill: (x: Double, y: Double, width: Double, height: Double)? = (20, 43, 41, 22)
         var pillIdentifier = WindowControl.pillIdentifier(BackAndWindowTests.bundle)
         var opened = false
-        init() { base.placedWindow = .unplaced("hit tests found no region of the application with the size of one of its windows") }
+        init() {
+            base.placedWindow = .unplaced("hit tests found no region of the application with the size of one of its windows")
+            // No element of pid 42 under the root, so the tree reads for any --pid.
+            base.screen = []
+        }
         var platform: AccessibilityPlatform { .physical }
+        var placesWindows: Bool { true }
         func start() throws {}
         func application(pid: Int32) throws -> AccessibilityRequest.Token { try base.application(pid: pid) }
         func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token { try base.foregroundProcess(display) }
@@ -344,6 +349,28 @@ struct BackAndWindowTests {
         #expect(window["placed"] as? Bool == false && window["controlsFoundBy"] as? String == "top-band-search")
         // The first row is searched first, so a tiled window's pill takes a few hits.
         #expect(session.base.hits.count < 45, "\(session.base.hits.count) hits")
+    }
+
+    /// `window zoom --pid` names an application whose window is not placed
+    /// and that is not the foreground one (the human owner's word of
+    /// 2026-12-05); every other button keeps `--pid`'s rule and is refused
+    /// before any hit test.
+    @Test func zoomAloneTakesThePidOfAnUnplacedWindowsApplication() throws {
+        let session = Unplaced()
+        let data = try WindowControl(["zoom", "77"]).execute(device: "fixture", resolved: "uuid", session: session, display: Self.phone, pause: { _ in })
+        let result = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let application = try #require(result["application"] as? [String: Any])
+        #expect(application["pid"] as? Int == 77 && application["selection"] as? String == "explicit-pid-unplaced-window")
+        #expect(application["foregroundPid"] as? Int == 42 && application["hostedPid"] == nil)
+        #expect(session.base.actions.map(\.id) == [21, 22])
+        for button in ["minimize", "close", "left"] {
+            let other = Unplaced()
+            let refusal = try #require(throws: CommandFailure.self) {
+                try WindowControl([button, "77"]).execute(device: "fixture", resolved: "uuid", session: other, display: Self.phone, pause: { _ in })
+            }
+            #expect(refusal.inputSent == .none && refusal.description.contains("not an application whose window is placed"), "\(button)")
+            #expect(other.base.hits.isEmpty && other.base.actions.isEmpty, "\(button)")
+        }
     }
 
     @Test func zoomOnAnUnplacedWindowPressesNothingWithoutItsOwnPill() throws {

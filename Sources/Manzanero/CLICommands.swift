@@ -551,7 +551,8 @@ extension ManzaneroCLI {
             application that hides the status bar or the home indicator shows none. A window whose place the tool \
             could not read (tree lists it with placed false) is refused too, except by zoom, which then looks for \
             the application's controls by hit tests along the top of the screen and makes it full screen; they \
-            answer only for the application in front, which launch brings there. A window far past the screen's \
+            answer only for the window in front, which launch brings there, and zoom alone takes the --pid of an \
+            application whose window is not placed. A window far past the screen's \
             right edge has its tiling menu cut by the edge, and a tile then fails after opening it: zoom it first. The \
             effect is not read: read a tree afterwards. Takes the input lease. Refused on an Apple TV.
             """)

@@ -149,7 +149,8 @@ struct WindowControl: Sendable, Equatable {
             stage = "select-process"
             let foreground = try session.foregroundProcess(geometry).pid
             let guards = DirectAccessibilityAction(guardsFor: Self.operation, by: "identifier", text: "-", pid: pid)
-            let chosen = try guards.chooseProcess(selected: foreground, session: session, focusDriven: geometry.focusDriven)
+            let chosen = try guards.chooseProcess(selected: foreground, session: session, focusDriven: geometry.focusDriven,
+                                                  unplacedWindow: button == .zoom)
             stage = "application"
             let root = try session.application(pid: chosen.pid)
             stage = "snapshot"
@@ -310,7 +311,11 @@ struct WindowControl: Sendable, Equatable {
             let result: [String: Any] = ["backend": platform.backend, "operation": Self.operation, "device": device, platform.resolvedKey: resolved,
                 "button": button.rawValue, "status": "accepted", "effectVerified": false, "coordinateSpace": "device-logical-points",
                 "application": guards.applicationJSON(root.pid, centre: foreground, platform: session.selectionPlatform, shown: chosen.shown,
-                                                     placedWindow: chosen.placedWindow).merging(["bundleIdentifier": bundle]) { $1 },
+                                                     placedWindow: chosen.placedWindow)
+                    .filter { !(unplaced != nil && root.pid != foreground) || $0.key == "pid" }
+                    .merging(unplaced != nil && root.pid != foreground
+                             ? ["selection": "explicit-pid-unplaced-window", "foregroundPid": Int(foreground)] : [:]) { $1 }
+                    .merging(["bundleIdentifier": bundle]) { $1 },
                 "applicationWindow": frame.map { ["placed": true, "frame": ["x": $0.x, "y": $0.y, "width": $0.width, "height": $0.height]] }
                     ?? ["placed": false, "reason": unplaced ?? "", "controlsFoundBy": "top-band-search"],
                 "pressed": actions, "hitTests": hits, "note": note]

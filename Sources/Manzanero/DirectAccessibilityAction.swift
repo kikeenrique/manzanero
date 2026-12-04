@@ -801,7 +801,14 @@ struct DirectAccessibilityAction {
     /// window must be placed, not merely listed, and the hit test at the
     /// target's centre must still answer the target, so a window under
     /// another is refused at its hit.
-    func chooseProcess(selected: Int32, session: any AccessibilityExchange, focusDriven: Bool = false) throws
+    ///
+    /// `unplacedWindow` is `window zoom`'s alone (the human owner's word of
+    /// 2026-12-05, "add to window zoom the --pid support"): `--pid` then
+    /// also names an application whose window the session listed and could
+    /// not place, because zoom looks for that window's controls without a
+    /// place and presses only the pill named for that application's own
+    /// bundle. No command that acts at a frame may pass it.
+    func chooseProcess(selected: Int32, session: any AccessibilityExchange, focusDriven: Bool = false, unplacedWindow: Bool = false) throws
         -> (pid: Int32, shown: Bool, placedWindow: Bool) {
         guard let pid, pid != selected else { return (selected, false, false) }
         if pid == overlayProcess { return (pid, false, false) }
@@ -824,6 +831,7 @@ struct DirectAccessibilityAction {
             let application = try session.application(pid: pid)
             _ = try session.snapshot(application)
             if case .placed? = session.window(pid: pid) { return (pid, false, true) }
+            if unplacedWindow, case .unplaced? = session.window(pid: pid) { return (pid, false, false) }
         }
         let shown = acceptsShown ? ", and no remote element of it shows that process" : ""
         // Why its window was not placed, when the session measured it: an

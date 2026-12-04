@@ -129,7 +129,7 @@ enum ApplicationWindow: Equatable, Sendable {
     /// the window's own controls found by `hit`. A window past the screen's
     /// side edge is placed since the same day; one covered by another, or
     /// with two windows of one application on a simulator, is not.
-    static let recoveryText = "To make it full screen: window zoom, which looks for the window's controls along the top of the screen when the application is the one in front (launch brings it there). "
+    static let recoveryText = "To make it full screen: window zoom, which looks for the window's controls along the top of the screen when its window is the one in front (launch brings it there; --pid names its application when another is the foreground one). "
         + "If it finds none: look at the screen (screenshot) for the window's controls, three dots at its top-left; "
         + "hit <x> <y> there answers window-controls:<bundle id>; tap there opens the controls; "
         + "hit a little to the right finds Zoom-button, and tap on it fills the screen. Confirm each with hit before the tap."

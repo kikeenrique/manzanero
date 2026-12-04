@@ -1629,3 +1629,15 @@ Two limits seen:
 - **`--pid` does not name an unplaced window's application.** `window zoom --pid <Files>` was refused at `select-process` while the simulator called Settings frontmost, by `--pid`'s rule that the window be placed; it ran once Files was the foreground application.
 
 Files was left with two windows when it was closed.
+
+## window zoom --pid on an unplaced window's application, 2026-12-05
+
+`manzanero-research-ipad` (iPad mini (A20 Pro), iOS 27.2, runtime 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, manzanero built from `main` with `--pid` accepted by `window zoom` for an application whose window is not placed (the human owner's word that day). laia-LLM booted the simulator for this run and shut it down at the end. Settings was tiled left and was the foreground application (`tree` without `--pid`); Files, with two windows, was not placed by the card ("SpringBoard shows 2 cards for com.apple.DocumentsApp or differing frames for one") and had a window in front.
+
+| Command | Observed |
+| --- | --- |
+| `window minimize --pid <Files>` | Refused at `select-process`, nothing sent: "… is not an application whose window is placed on the screen" |
+| `window zoom --pid <Files>`, Files' front window in the middle of the screen | Past the selection; no pill in the top band, nothing sent |
+| The same after a drag of that window's top bar to the screen's top | `accepted` in 38 hit tests: `application.selection: explicit-pid-unplaced-window`, `foregroundPid` Settings', the pill pressed at (272.4, 54.1) and `Zoom-button` at (334.4, 54.1); Files' root read 756 × 1158 afterwards |
+
+Before the change the first form of `window zoom --pid <Files>` was refused as `minimize` is ([record](#a-window-past-the-screens-side-edge-placed-and-window-zoom-on-an-unplaced-window-2026-12-04)). The second row is the top band's limit: a window lower on the screen is not found.

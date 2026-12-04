@@ -319,6 +319,12 @@ Also on 2026-11-29:
 | A hand to bring back a window the tool could not place | "Snapshot and do it yourself, you must be able to do it"; and that this is not only for this repository's agents: "this tool must be used for other users and agents, and they must have this kind of tips" | One screenshot, read and deleted; the window was brought back with `hit` and `tap` on its own controls, and the route went into the tree's note, `window`'s refusal, the guide, the skill and the MCP server's instructions ([guide](guides/direct-accessibility.md#a-window-the-tool-cannot-place)) |
 | A window cut by the screen's edge: place it from its own size (a), or let `window zoom` look for its pill along the screen's top (b) | "a and b together. all with simulators, i dont see why this needs physical devices" | Both built and run on an iPad simulator that day, where a side tile also runs past the edge: the hit tests agree with SpringBoard's card for a window past either side edge, confirmed by the application's own elements, and `window zoom` made an unplaced window full screen ([guide](guides/direct-accessibility.md#applications-in-windows), [record](verification/simulators.md#a-window-past-the-screens-side-edge-placed-and-window-zoom-on-an-unplaced-window-2026-12-04)). No device run was made |
 
+## Owner decisions, 2026-12-05
+
+| Question | The human owner's answer | What followed |
+| --- | --- | --- |
+| Whether `window zoom` may name with `--pid` an application whose window is not placed | "add to window zoom the --pid support" | Built and run on an iPad simulator that day: `zoom` alone takes such a `--pid`; every other command and `window` button keeps the rule that the window be placed ([guide](guides/direct-accessibility.md#a-window-the-tool-cannot-place), [record](verification/simulators.md#window-zoom---pid-on-an-unplaced-windows-application-2026-12-05)) |
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
