@@ -7,7 +7,9 @@ import Foundation
 /// System gestures (a swipe up from the bottom edge for Home, down from the
 /// top for the Centres) are not here: on an iPhone simulator on 2026-11-21
 /// such sequences reached the app in front, which scrolled, and never the
-/// system (docs/guides/gesture-sequences.md).
+/// system (docs/guides/gesture-sequences.md). A simulator's system takes them
+/// only when the touch is marked as starting at the edge (`TouchEdge`,
+/// `--from-edge`).
 enum GesturePresets {
     /// Two taps 160 ms apart, each held 60 ms.
     static func doubleTap(x: Double, y: Double) throws -> String {

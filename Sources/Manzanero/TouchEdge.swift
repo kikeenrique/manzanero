@@ -1,7 +1,8 @@
 import Foundation
 
 /// A one-contact drag that starts at an edge of the screen and says so
-/// (`drag --from-edge`, `swipe --from-edge`): every event of the touch carries
+/// (`drag --from-edge`, `swipe --from-edge`, and a one-contact
+/// `gesture --from-edge`): every event of the touch carries
 /// the Indigo digitizer payload's edge field, as Device Hub sets it for a touch
 /// that begins at the edge (`DigitizerState.detectEdge`). The system's edge
 /// gestures follow that field, not the point: without it a drag up from the

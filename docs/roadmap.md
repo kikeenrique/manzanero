@@ -227,7 +227,7 @@ Each is recorded with its reason in [decisions](decisions.md).
 By the human owner's word of 2026-11-27; until then each stays not built.
 
 - A permission-alert helper: today `press --label '^Allow' --match regex` answers an alert. Its buttons carry no identifier, only their words (a simulator, 2026-12-02, [record](verification/simulators.md#window-controls-the-escape-action-and-a-permission-alerts-buttons-research-2026-12-02)), so a dedicated command would have to rely on words or button order.
-- System gestures (the app switcher, the Centres) as commands: Home is `button home`.
+- System gestures (the app switcher, the Centres) as named commands: Home is `button home`; on a simulator `drag`, `swipe` and `gesture --from-edge` already reach Home, the app switcher and split view ([guide](guides/simulator-input.md#edge-gestures)).
 
 ## Delivery
 
