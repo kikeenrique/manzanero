@@ -1750,3 +1750,42 @@ With the human owner's word for both phones, inside the probe only, its [back sc
 
 So on the Duo `back` ran at one root only; the rest waits for the window measurement in a split view pane with a navigation bar.
 
+
+## Window tiles and back in SwiftUI on the iPad mini, 2026-12-04
+
+The iPad mini (6th generation), iPadOS 27.2.1 (24B156), on its cable, Xcode 27.2 (27B52), macOS 27.2.1, manzanero 0.3.0 built from `main`. The human owner approved the run inside the probe, in landscape and then in portrait, and turned the iPad by hand between the two. The probe was installed by `build-run` and uninstalled afterwards (`outcome: success`). Every read went through `tree --pid <probe>`. At the human owner's request there was one screenshot, of the probe's window with the Home Screen beside it; it was read and then deleted, and nothing in it besides the probe is recorded here.
+
+**`back` in SwiftUI** (`-ProbeBack swiftui`), full screen in landscape (1133 × 744, `rot270`), `--pid <probe>`:
+
+| Case | Observed |
+| --- | --- |
+| Root | Failed: "Nothing went back …"; state `root` |
+| Pushed screen | `went-back`, `screenChanged: true`; state `popped` |
+| Sheet | `went-back`, `screenChanged: true`; state `sheet-dismissed` |
+| Alert | Refused with "Probe alert", nothing sent; `press --label Cancel --trait button` gave `alert-cancel` |
+
+These are the same results as the UIKit form on 2026-12-03.
+
+**`window left|right|top|bottom`** on the SwiftUI form (`-ProbeSwiftUI YES`). The probe was made a window by a corner drag from 21 points inside the bottom-right corner to (0.70, 0.62). After each tile, `launch` (without `--relaunch`) brought the probe forward, and `tree --pid` read its place. Right after a tile, before the `launch`, the Home Screen fills the other half and the probe's window could not be placed.
+
+| Orientation | Command | Hit tests | Item read back | The probe's window afterwards |
+| --- | --- | --- | --- | --- |
+| Landscape, from 516 × 486 at (309, 84) | `left` | 16 | Left | 561.5 × 645.5 at (0, 0) |
+| | `right` | 16 | Right | 561.5 × 645.5 at (571.5, 0) |
+| | `top` | 18 | Top | 1133 × 486 at (0, 0) |
+| | `bottom` | 16 | Bottom | 1133 × 486 at (0, 318), which reaches 60 points below the screen |
+| | `zoom` | | | Full screen |
+| Portrait (744 × 1133, `rot180`), from 375 × 486 at (185, 293) | `left` | 16 | Left | Not placed: the probe's root was 375 × 1064, and the hits read 370.9 × 1052 at (0, 0), so the window runs past the left edge |
+| | `right`, `top`, `bottom` after it | | | Refused before anything was sent: the window was not placed |
+| Portrait, a new window, same size and place | `top` | 16 | Top | 744 × 561.5 at (0, 0) |
+| | `bottom` | 15 | Bottom | 744 × 561.5 at (0, 571.5) |
+| | `right` | 13 | Right | Not placed, as `left` was |
+
+In portrait a side tile is half of 744 points less the gap, about 367 points, and iPadOS keeps a window at least 375 points wide, so the tile runs off the screen. The tool refuses to place such a window, by design.
+
+**Making the unplaced window full screen without a place.** `window zoom` cannot reach an unplaced window. Both times, the probe was brought back by its own controls with `hit` and `tap`, and each tap was sent only after `hit` answered the identifier:
+
+- After the left tile: `hit` at (0.049, 0.048) answered `window-controls:<probe's bundle id>`, and a tap there opened the controls. Hits across that row answered `Minimize-button` at x 0.08 and 0.10 and `Zoom-button` at x 0.12 and 0.14. A tap at 0.13 made the probe full screen.
+- After the right tile: hits across the top row answered the pill from x 0.54 to 0.58. After a tap at 0.55, `Minimize-button` answered at x 0.60 and `Zoom-button` at x 0.64, and a tap at 0.64 made the probe full screen.
+
+The first time, laia-LLM asked the human owner to do this by hand. The human owner pointed out that the route was already recorded and that it belongs in the tool's own text, for every user. Since then, the `tree` note and `window`'s refusal for an unplaced window describe it, and so do the guide, the skill and the MCP server's instructions.
