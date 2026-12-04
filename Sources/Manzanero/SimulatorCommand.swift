@@ -97,8 +97,9 @@ struct SimulatorInput: Sendable, Equatable {
                 _ = try DirectPhysicalTouch.plan(probe, display: DirectTouchDisplay(portraitPoints: 1, height: 1, scale: 1))
             }
         case "gesture":
-            guard operands.count == 1 else { throw CommandFailure.usage("Simulator gesture requires one JSON sequence argument.") }
-            _ = try NativeGestureSequence(json: operands[0])
+            guard operands.count == 1 || operands.count == 3 else { throw CommandFailure.usage("Simulator gesture requires one JSON sequence argument.") }
+            let sequence = try NativeGestureSequence(json: operands[0])
+            try TouchEdge.parseGesture(operands)?.checkGesture(sequence)
         case "button":
             guard operands.count == 1, Self.buttons[operands[0]] != nil || DigitalCrown.watchButtons[operands[0]] != nil else {
                 throw CommandFailure.usage("Supported simulator buttons: home, lock, volume-up, volume-down, and side and action on an Apple Watch; no input sent.")
@@ -198,6 +199,10 @@ struct SimulatorInput: Sendable, Equatable {
             plan["durationMilliseconds"] = sequence.times.last ?? 0
             plan["coordinateSpace"] = "normalized-current-interface"
             plan["execution"] = "Read the simulator's display information (dtdeviceinfod) twice: awake primary display, orientation, unique identifier (on an unfolded iPhone Duo, the one awake integrated display instead). Then in-process host XPC to the simulator's dtuhidd Universal HID service (com.apple.coredevice.feature.remote.universalhidservice): readiness barrier, connectedServices must list exactly one touchscreen for that display, the physical complete-state report schedule, all-up report on stop, completion barrier and a short drain before disconnect. No helper executable or automatic replay."
+            if operation == "gesture", let edge = try TouchEdge.parseGesture(operands) {
+                plan["fromEdge"] = edge.rawValue
+                plan["execution"] = (plan["execution"] as? String ?? "") + " With \(TouchEdge.option), every report carries contact 0's swipe flags for the native edge the first frame lies on, locked and the direction away from it, as Device Hub's digitizer filter writes them for an edge touch."
+            }
         } else if Self.touchOperations.contains(operation) {
             let samples = try DirectPhysicalTouch.plan(coreDeviceInput, display: DirectTouchDisplay(portraitPoints: 1, height: 1, scale: 1))
             plan["backend"] = DirectSimulatorInput.backend
@@ -209,7 +214,7 @@ struct SimulatorInput: Sendable, Equatable {
             plan["execution"] = "Read the simulator's display information (dtdeviceinfod) twice around planning: awake primary display and its orientation, which rotates the coordinates into the portrait-native digitizer as on a phone. Then in-process host XPC to the simulator's dtuhidd (com.apple.coredevice.feature.remote.hid.digitizer): readiness barrier, the physical Indigo digitizer schedule\(samples.first?.second == nil ? "" : " with both contacts in each event (pointOne, pointTwo)"), release on stop, completion barrier and a short drain before disconnect. When the interface is on another display than the primary one (an unfolded iPhone Duo's LCD-1, which Indigo digitizer events do not reach), the same samples go as Universal HID complete-state reports to that display's touchscreen instead. No helper executable or automatic replay."
             if let edge = try TouchEdge.parse(operands) {
                 plan["fromEdge"] = edge.rawValue
-                plan["execution"] = "Read the simulator's display information (dtdeviceinfod) twice around planning: awake primary display and its orientation, which rotates the coordinates into the portrait-native digitizer as on a phone. Refused with nothing sent when the interface is on another display than the primary one (an unfolded iPhone Duo's LCD-1), whose touchscreen reports carry no edge. Then in-process host XPC to the simulator's dtuhidd (com.apple.coredevice.feature.remote.hid.digitizer): readiness barrier, the physical Indigo digitizer schedule with every event's edge field set to the native edge the first sample lies on (CoreDevice's DigitizerEdge: top 1, left 2, bottom 3, right 4), release on stop, completion barrier and a short drain before disconnect. No helper executable or automatic replay."
+                plan["execution"] = "Read the simulator's display information (dtdeviceinfod) twice around planning: awake primary display and its orientation, which rotates the coordinates into the portrait-native digitizer as on a phone. When the interface is on another display than the primary one (an unfolded iPhone Duo's LCD-1), the samples go as Universal HID complete-state reports to that display's touchscreen, each carrying contact 0's swipe flags for the native edge the first sample lies on (locked and the direction away from it), as Device Hub's digitizer filter writes them. Otherwise in-process host XPC to the simulator's dtuhidd (com.apple.coredevice.feature.remote.hid.digitizer): readiness barrier, the physical Indigo digitizer schedule with every event's edge field set to the native edge the first sample lies on (CoreDevice's DigitizerEdge: top 1, left 2, bottom 3, right 4), release on stop, completion barrier and a short drain before disconnect. No helper executable or automatic replay."
             }
         } else if SimulatorHinge.operations.contains(operation) {
             plan.merge(SimulatorHinge.plan(self)) { $1 }

@@ -22,19 +22,20 @@ struct NativeGestureSequence {
     /// touch surface draws its own schedule from them (`RemoteTouchPath`).
     let frames: [Frame]
 
-    init(json: String, transform: (Double, Double) -> (Double, Double) = { ($0, $1) }) throws {
+    /// `flags` are report bits set in every report (`TouchEdge.reportFlags`).
+    init(json: String, transform: (Double, Double) -> (Double, Double) = { ($0, $1) }, flags: [Int] = []) throws {
         guard (1...65536).contains(json.utf8.count) else {
             throw CommandFailure.usage("Gesture JSON must contain 1...65536 UTF-8 bytes.")
         }
         let frames: [Frame]
         do { frames = try JSONDecoder().decode(Sequence.self, from: Data(json.utf8)).frames }
         catch { throw CommandFailure.usage("Invalid gesture JSON; expected {frames:[{ms:integer,touches:[{id:integer,x:number,y:number}]}]}. \(error)") }
-        try self.init(frames: frames, maximumMilliseconds: 10000, transform: transform)
+        try self.init(frames: frames, maximumMilliseconds: 10000, transform: transform, flags: flags)
     }
 
     // Derived linear drags retain their full movement duration and release 1 ms later.
     init(frames: [Frame], maximumMilliseconds: Int = 10001,
-         transform: (Double, Double) -> (Double, Double) = { ($0, $1) }) throws {
+         transform: (Double, Double) -> (Double, Double) = { ($0, $1) }, flags: [Int] = []) throws {
         guard (2...512).contains(frames.count), frames.first?.ms == 0,
               frames.first?.touches.isEmpty == false, frames.last?.touches.isEmpty == true else {
             throw CommandFailure.usage("Gesture requires 2...512 frames, starting at ms=0 with a touch and ending with touches:[].")
@@ -70,7 +71,7 @@ struct NativeGestureSequence {
                 }
                 positions[touch.id] = [point.0, point.1].map { Int(($0 * 65535).rounded()) }
             }
-            return NativeTouchFrames.report(positions: positions, active: Set(frame.touches.map(\.id)))
+            return NativeTouchFrames.report(positions: positions, active: Set(frame.touches.map(\.id)), flags: flags)
         }
     }
 }

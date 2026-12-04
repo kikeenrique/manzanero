@@ -53,6 +53,9 @@ struct CoreDeviceInput: Sendable, Equatable {
                 throw CommandFailure.usage("Native paste requires 1...65536 UTF-8 bytes without NUL. It replaces the device clipboard and pastes at the focused caret/selection.")
             }
         } else if operation == "gesture" {
+            if operands.count == 3, operands[1] == TouchEdge.option {
+                throw CommandFailure.usage("\(TouchEdge.option) is for simulators only. No input sent.")
+            }
             guard operands.count == 1 else { throw CommandFailure.usage("Native gesture requires one JSON sequence argument.") }
             _ = try NativeGestureSequence(json: operands[0])
         } else if operation == "long-press" {

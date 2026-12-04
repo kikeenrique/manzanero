@@ -57,6 +57,14 @@ enum DirectSimulatorInput {
             result["durationMilliseconds"] = sequence.times.last ?? 0
             result["coordinateSpace"] = "normalized-current-interface"
             result["displayRotationDegrees"] = touch.rotation
+            if input.operation == "gesture", let edge = try TouchEdge.parseGesture(input.operands),
+               let start = sequence.frames.first?.touches.first {
+                let native = touch.portrait(start.x, start.y)
+                let value = TouchEdge.digitizerValue(nativeX: native.0, nativeY: native.1)
+                result["fromEdge"] = edge.rawValue
+                result["digitizerEdge"] = Int(value)
+                result["reportFlagBits"] = TouchEdge.reportFlags(digitizerEdge: value)
+            }
         case let operation where SimulatorInput.touchOperations.contains(operation):
             let (display, touch, samples) = try planned(input, environment: environment) { try touchSamples(input, display: $0) }
             result["screen"] = display.screenJSON(info)
@@ -65,17 +73,23 @@ enum DirectSimulatorInput {
             let second = samples.compactMap(\.second).map { ADCTouchPoint(x: $0.x, y: $0.y) }
             try Task.checkCancellation()
             if let edge = try TouchEdge.parse(input.operands) {
-                // The edge travels only in the Indigo digitizer event, which
-                // reaches the primary display alone; a display's own
-                // touchscreen reports have no edge field.
-                guard display.isPrimary else {
-                    throw CommandFailure(.unsupportedOperation, "\(TouchEdge.option) needs the simulator's primary display: touch on \(display.secondary?.name ?? "this display") goes as Universal HID touchscreen reports, which carry no edge (an unfolded iPhone Duo's inner display). Fold it, or drag without \(TouchEdge.option). No input sent.", inputSent: .none)
-                }
                 guard let first = samples.first else {
                     throw CommandFailure(.internal, "Empty touch schedule; no input sent.", inputSent: .none)
                 }
                 let value = TouchEdge.digitizerValue(nativeX: first.x, nativeY: first.y)
-                try environment.edgeTouch(input.device, wire, value)
+                if display.isPrimary {
+                    // The Indigo digitizer event's edge field.
+                    try environment.edgeTouch(input.device, wire, value)
+                } else {
+                    // A display's own touchscreen: the reports' swipe flags,
+                    // as Device Hub's filter writes them for an edge touch.
+                    let flags = TouchEdge.reportFlags(digitizerEdge: value)
+                    let frames = try reportFrames(samples, flags: flags)
+                    result["surfaceID"] = try environment.digitizerReports(input.device, display.displayUUID, frames.times, frames.reports.flatMap { $0 })
+                    result["route"] = "universal-hid"
+                    result["frameCount"] = frames.times.count
+                    result["reportFlagBits"] = flags
+                }
                 result["fromEdge"] = edge.rawValue
                 result["digitizerEdge"] = Int(value)
             } else if !display.isPrimary {
@@ -213,7 +227,7 @@ enum DirectSimulatorInput {
     /// own touchscreen: the same times and points, contacts active until the
     /// up sample. Long schedules are thinned evenly to the bridge's 512
     /// frames, keeping the first and the last.
-    static func reportFrames(_ samples: [DirectPhysicalTouch.Sample]) throws -> (times: [UInt64], reports: [[UInt8]]) {
+    static func reportFrames(_ samples: [DirectPhysicalTouch.Sample], flags: [Int] = []) throws -> (times: [UInt64], reports: [[UInt8]]) {
         guard samples.count >= 2, samples.first?.phase == 0, samples.last?.phase == 2 else {
             throw CommandFailure(.internal, "Invalid touch schedule for the display's touchscreen; no input sent.", inputSent: .none)
         }
@@ -223,7 +237,7 @@ enum DirectSimulatorInput {
         func position(_ x: Double, _ y: Double) -> [Int] { [x, y].map { Int((min(max($0, 0), 1) * 65535).rounded()) } }
         let reports = kept.map { sample in
             let positions = [position(sample.x, sample.y)] + (sample.second.map { [position($0.x, $0.y)] } ?? [])
-            return NativeTouchFrames.report(positions: positions, active: sample.phase == 2 ? [] : Set(positions.indices))
+            return NativeTouchFrames.report(positions: positions, active: sample.phase == 2 ? [] : Set(positions.indices), flags: flags)
         }
         return (kept.map(\.nanoseconds), reports)
     }

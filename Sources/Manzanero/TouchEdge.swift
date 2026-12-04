@@ -6,6 +6,8 @@ import Foundation
 /// that begins at the edge (`DigitizerState.detectEdge`). The system's edge
 /// gestures follow that field, not the point: without it a drag up from the
 /// bottom reaches the app under it (docs/guides/simulator-input.md#edge-gestures).
+/// On a display reached by its own touchscreen the edge travels as swipe
+/// flags in the reports instead (`reportFlags`).
 ///
 /// The values are CoreDevice's `DigitizerEdge` raw values, read from the
 /// enum-case constants CoreDeviceUtilities exports: none 0, top 1, left 2,
@@ -29,6 +31,24 @@ enum TouchEdge: String, CaseIterable, Sendable {
             throw CommandFailure.usage("\(option) takes \(choices). No input sent.")
         }
         return edge
+    }
+
+    /// A gesture's operands, the sequence and a trailing `--from-edge <edge>`.
+    static func parseGesture(_ operands: [String]) throws -> TouchEdge? {
+        guard operands.count != 1 else { return nil }
+        guard operands.count == 3, operands[1] == option, let edge = TouchEdge(rawValue: operands[2]) else {
+            throw CommandFailure.usage("gesture takes one JSON sequence, optionally followed by \(option) \(choices). No input sent.")
+        }
+        return edge
+    }
+
+    /// An edge gesture is one contact whose first frame lies on this edge:
+    /// the edge is the touch's, and Device Hub marks one contact only.
+    func checkGesture(_ sequence: NativeGestureSequence) throws {
+        guard sequence.contactCount == 1, let start = sequence.frames.first?.touches.first else {
+            throw CommandFailure.usage("\(Self.option) takes a gesture of one contact (id 0). No input sent.")
+        }
+        try checkStart(x: start.x, y: start.y)
     }
 
     /// Refuses a start that is not on this edge of the interface.
@@ -60,5 +80,27 @@ enum TouchEdge: String, CaseIterable, Sendable {
     static func digitizerValue(nativeX x: Double, nativeY y: Double) -> UInt64 {
         let distances: [(UInt64, Double)] = [(1, y), (2, x), (3, 1 - y), (4, 1 - x)]
         return distances.min { $0.1 < $1.1 }!.0
+    }
+
+    /// The same edge on a display's own touchscreen (an unfolded iPhone Duo's
+    /// inner display), whose Universal HID reports have no edge field: contact
+    /// 0's per-contact swipe flags, locked and the direction away from the
+    /// edge, set in every report of the touch. That is what Device Hub sends:
+    /// `DigitizerState.TouchResult.digitizerEvent()` turns the touch's edge
+    /// into the event mask's swipeLocked plus swipeDown (top), swipeRight
+    /// (left), swipeUp (bottom) or swipeLeft (right), and UniversalHID's
+    /// `DigitizerFilter.filterEvent` copies the finger event's mask bits 18,
+    /// 24, 25, 26 and 27 into the report's flag fields at bits 429, 434,
+    /// 439, 444 and 449 (contact n at bit + n). Pending (424) and cancel
+    /// (454) are never set.
+    static func reportFlags(digitizerEdge: UInt64) -> [Int] {
+        let locked = 429
+        switch digitizerEdge {
+        case 1: return [locked, 439]   // top: swipe down
+        case 2: return [locked, 449]   // left: swipe right
+        case 3: return [locked, 434]   // bottom: swipe up
+        case 4: return [locked, 444]   // right: swipe left
+        default: return []
+        }
     }
 }
