@@ -1684,3 +1684,22 @@ Unfolded, the held `gesture --from-edge bottom` put Settings in the left pane, a
 A full-screen application with a window of its own smaller than the display at the origin was not found on the simulator; a unit test holds that it is measured once, read as the display's and reported as no window.
 
 **Not run:** an iPad simulator, whose route is unchanged for a root that is not the display's size; a pane with the software keyboard up; a device, whose session still tells a window from its root alone.
+
+## window zoom from the application's own elements, and two stacked windows no longer placed as one, 2026-12-05
+
+`manzanero-research-ipad` (iPad mini (A20 Pro), iOS 27.2, runtime 24B8117, 756 × 1158 points in portrait), Xcode 27.2 (27B52), macOS 27.2.1, manzanero built from `main`. laia-LLM booted the simulator for this run and shut it down at the end. App: Files, which the earlier runs had left with several windows; a corner drag made its full-screen window a window of 375 × 486 at (191, 279), and Command-N opened a second one of the same size in front of it, 55 points lower.
+
+**Found first: the two windows were placed as one.** SpringBoard showed three cards for Files, so the window was measured by hit tests, which read one region of 374.9 × 540.9 at (191, 281.1), the two windows together. A region taller than a window of its width was taken for that window at the region's top, so `tree` said `placed: true`, 375 × 486 at (191, 281), `source: hit-tests`: the back window's place. A hit at (232.5, 313) answered SpringBoard's card for the back window (192.5, 281, 371.9 × 482), and a hit at (232.5, 369) the front window's `window-controls:com.apple.DocumentsApp` at (212, 357), which puts the front window at y 336. Every frame of the front window's elements was therefore 55 points too high in the tree.
+
+**The change.** In a region taller than the window and below the screen's top band, the application's own elements are asked by plain hit tests down two columns of the region; an element whose top edge is found, with its bottom edge its own height below, reads the window's top, and a reading more than 3 points from the region's top means the region is not one window: nothing is placed.
+
+| Command | Observed after the change |
+| --- | --- |
+| `tree`, the two Files windows stacked | `placed: false`: "SpringBoard shows 3 cards for com.apple.DocumentsApp or differing frames for one; by hit tests: hit tests found no region of the application with the size of one of its windows (read: 374.9 x 540.9 at (191.0, 281.1)); another window may cover part of it" |
+| `window zoom` on them | `accepted` in 45 hit tests, `applicationWindow.placed: false`, `controlsFoundBy: element-origin`: the pill pressed at (232.5, 368) and `Zoom-button` at (294.5, 368), the front window's; Files' root read 756 × 1158 afterwards and the screenshot showed it full screen |
+| `tree`, one Files window at (191, 279), before and after its search field brought the keyboard up | `placed: true`, 375 × 486 at (191, 279), `source: hit-tests`, both times |
+| `tree --pid <Settings>`, a Settings window at the same place, by the card and with `MANZANERO_WINDOW_PLACE=hits` | 375 × 486 at (191, 279) both ways |
+
+**Also seen, unchanged:** with Settings' window alone on the screen the simulator still named Files frontmost, and a `tree` without `--pid` failed at `stage=snapshot` until Files was launched again; Settings' own tree then came back only to depth 10 once, and `back --pid` refused to resolve in it.
+
+**Not run:** a window whose own keyboard reaches it from below (the simulator's keyboard stayed 50 points under the window), which a unit test holds; a device.
