@@ -186,6 +186,39 @@ struct WindowPlaceTests {
         }) else { Issue.record("placed without elements"); return }
     }
 
+    /// Two Files windows on an iPad simulator (2026-12-05), the front one 55
+    /// points below the back one at the same sides: the application answers
+    /// one region 541 points tall, which was placed at the back window's top
+    /// while the elements in front were the lower window's. Their readings
+    /// of the top differ from the region's, so nothing is placed; one window
+    /// with the application's keyboard below it reads the same shape and is.
+    @Test func twoWindowsOfOneApplicationOneOverTheOtherAreNotPlaced() throws {
+        let back = AccessibilitySnapshot.Frame(x: 191, y: 281, width: 375, height: 486)
+        let front = AccessibilitySnapshot.Frame(x: 191, y: 336, width: 375, height: 486)
+        let frames = Self.rows((375, 486))
+        func inside(_ frame: AccessibilitySnapshot.Frame, _ x: Double, _ y: Double) -> Bool {
+            x >= frame.x && x < frame.x + frame.width && y >= frame.y && y < frame.y + frame.height
+        }
+        let stacked = try WindowPlace.measure(pid: 42, bounds: Self.screen, windowSizes: [(375, 486)], answers: { x, y in
+            inside(back, x, y) || inside(front, x, y) ? 42 : 7
+        }, element: { x, y in
+            let window = inside(front, x, y) ? front : back
+            guard inside(window, x, y) else { return nil }
+            return frames.first { inside($0, x - window.x, y - window.y) }
+        })
+        guard case .unplaced(let reason) = stacked else { Issue.record("placed: \(stacked)"); return }
+        #expect(reason.contains("found no region of the application with the size of one of its windows"))
+        // One window, with the application's keyboard under it and across the screen.
+        let keyboard = AccessibilitySnapshot.Frame(x: 0, y: 730, width: 756, height: 428)
+        let typing = try WindowPlace.measure(pid: 42, bounds: Self.screen, windowSizes: [(375, 486)], answers: { x, y in
+            inside(back, x, y) || inside(keyboard, x, y) ? 42 : 7
+        }, element: { x, y in
+            guard inside(back, x, y), !inside(keyboard, x, y) else { return nil }
+            return frames.first { inside($0, x - back.x, y - back.y) }
+        })
+        #expect(typing == .placed(back))
+    }
+
     /// A window's rows in its own coordinates: 343 points wide, as Settings'
     /// are in a 375-point window, over a container the window's size.
     static func rows(_ size: (width: Double, height: Double)) -> [AccessibilitySnapshot.Frame] {

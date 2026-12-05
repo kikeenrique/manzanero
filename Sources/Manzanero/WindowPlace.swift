@@ -280,6 +280,15 @@ enum WindowPlace {
                 return .other(region)
             }
             centredTop = read
+        } else if height > size.height + sizeTolerance, let element,
+                  try anotherTop(x: left + width / 2, width: width, top: top, bottom: bottom, element: element) {
+            // Lower on the screen a region taller than the window may be two
+            // windows of the application, one over the other: two Files
+            // windows 55 points apart on an iPad simulator (2026-12-05) read
+            // as one region 542 points tall and were placed at the back
+            // window's top, while the tree's elements in front were the lower
+            // window's. One place is not right for both, so none is taken.
+            return .other(region)
         }
         guard let x = try placeX(size) else { return .other(region) }
         let y = min(max(quarter(centredTop), bounds.y), maxY - size.height)
@@ -371,6 +380,39 @@ enum WindowPlace {
             return windowTop
         }
         return nil
+    }
+
+    /// Whether one of the application's own elements in a region taller
+    /// than its window says the window's top is not the region's: plain hit
+    /// tests down the region's middle and a column near its left, over its
+    /// whole height. An element counts when its top edge, found by halving,
+    /// has its bottom edge its own height below it (an edge that is a
+    /// child's or a neighbour's does not), and its reading is that edge less
+    /// its top in the window's coordinates. The application's keyboard below
+    /// a window gives no reading that differs; a second window of the
+    /// application does.
+    private static func anotherTop(x: Double, width: Double, top: Double, bottom: Double,
+                                   element: (Double, Double) throws -> AccessibilitySnapshot.Frame?) throws -> Bool {
+        let columns = [x, x - width * offsetLeftShare]
+        var read: [AccessibilitySnapshot.Frame] = []
+        for index in 0..<offsetSamples * columns.count {
+            let x = columns[index / offsetSamples]
+            let y = top + (bottom - top) * (Double(index % offsetSamples) + 0.5) / Double(offsetSamples)
+            guard let frame = try element(x, y), frame.height > 0, frame.height < bottom - top, !read.contains(frame) else { continue }
+            read.append(frame)
+            func same(_ value: Double) throws -> Bool { try element(x, value) == frame }
+            let above = y - frame.height - precision
+            guard above > top + precision, !(try same(above)) else { continue }
+            var inner = y, outer = above
+            while abs(inner - outer) > precision {
+                let middle = (inner + outer) / 2
+                if try same(middle) { inner = middle } else { outer = middle }
+            }
+            let edge = (inner + outer) / 2
+            guard edge + frame.height + 1 < bottom, try same(edge + frame.height - 1), !(try same(edge + frame.height + 1)) else { continue }
+            if abs(edge - frame.y - top) > sizeTolerance { return true }
+        }
+        return false
     }
 
     private static func round(_ value: Double) -> Double { (value * 10).rounded() / 10 }
