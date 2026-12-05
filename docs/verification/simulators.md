@@ -1667,3 +1667,20 @@ Before the change the first form of `window zoom --pid <Files>` was refused as `
 **Found on the same run, and not changed:** Settings and Safari in a pane report a root of the display's size (669 × 951) with windows of 469 × 669 under it, as the record of 2026-12-03 says of Safari. The tool tells a window from the root's size, so it reads those two as full screen and lists no `applicationWindows` for them; the probe, whose root is the pane's size, is placed.
 
 **Not run live:** `window zoom` finding an unplaced window's controls from the application's own elements, below the top band. No window on the simulator was both unplaced and in front that day (a second Safari window did not open by Command-N), so that route is held by its unit test only.
+
+## A pane under a root of the display's size placed, 2026-12-05
+
+`manzanero-research-duo` (iPhone Duo, iOS 27.2, runtime 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, manzanero built from `main` with the change of that day. laia-LLM booted the simulator for this run and shut it down at the end. Apps: Settings and Safari.
+
+Unfolded, the held `gesture --from-edge bottom` put Settings in the left pane, and a tap on Safari's icon in the dock put Safari in the right one.
+
+| Step | Before the change | After it |
+| --- | --- | --- |
+| `tree --pid <Settings>`, left pane | Root 669 × 951, two windows of 469 × 669 at (0, 0) under it, no `applicationWindows` | `applicationWindows`: placed, 469 × 669 at (0, 0), `source: hit-tests`; the root's frame is the pane's |
+| `tree --pid <Safari>`, right pane | Not read on this run; read as full screen on 2026-12-03 and earlier on 2026-12-05 | Placed, 469 × 669 at (482, 0), `source: hit-tests`; `TabOverviewButton` at (879, 587), where the screenshot draws it |
+| `press --id TabOverviewButton --pid <Safari>` | Not run | `accepted`, `application.selection: explicit-pid-placed-window`; the tree after it listed the tab overview (Search, Done, Start Page) |
+| `tree`, Settings alone and full screen | Root 669 × 951, one window of 951 × 669, no `applicationWindows`, 1.7 s | The same, 1.3 s: a full-screen application whose windows are the display's size is not measured |
+
+A full-screen application with a window of its own smaller than the display at the origin was not found on the simulator; a unit test holds that it is measured once, read as the display's and reported as no window.
+
+**Not run:** an iPad simulator, whose route is unchanged for a root that is not the display's size; a pane with the software keyboard up; a device, whose session still tells a window from its root alone.

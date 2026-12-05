@@ -210,6 +210,10 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         var moved: Set<UInt64> = []
     }
     private var windows: [Int32: WindowRecord] = [:]
+    /// The windows of an application measured as full screen although one
+    /// of them is smaller than the display: not measured again while its
+    /// windows are the same.
+    private var fullScreenWindows: [Int32: [AccessibilitySnapshot.Frame?]] = [:]
     private var lastSnapshotPID: Int32?
 
     func window(pid: Int32) -> ApplicationWindow? { windows[pid]?.window }
@@ -252,17 +256,31 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
               case .dictionary(var attributes) = root["UIAccessibilitySnapshotKeyAttributes"],
               let rootFrame = Self.frame(attributes["2003"]), rootFrame.x == 0, rootFrame.y == 0, rootFrame.width > 0, rootFrame.height > 0,
               case .array(var children) = root["UIAccessibilitySnapshotKeyChildren"] else { return snapshot }
-        // A full-screen application: its root is the display's size, either way round.
-        let shortSide = min(rootFrame.width, rootFrame.height), longSide = max(rootFrame.width, rootFrame.height)
-        guard abs(shortSide - min(display.0, display.1)) > 0.5 || abs(longSide - max(display.0, display.1)) > 0.5 else {
-            windows[token.pid] = nil
-            return snapshot
+        // The display's size, either way round: a root can report its sides unrotated.
+        func fillsDisplay(_ frame: AccessibilitySnapshot.Frame) -> Bool {
+            abs(min(frame.width, frame.height) - min(display.0, display.1)) <= 0.5
+                && abs(max(frame.width, frame.height) - max(display.0, display.1)) <= 0.5
         }
         // The application's own windows: the root's children at (0, 0).
         let windowFrames = children.map { child -> AccessibilitySnapshot.Frame? in
             guard case .dictionary(let record) = child, case .dictionary(let fields) = record["UIAccessibilitySnapshotKeyAttributes"],
                   let frame = Self.frame(fields["2003"]), frame.x == 0, frame.y == 0 else { return nil }
             return frame
+        }
+        // A full-screen application: its root is the display's size and so
+        // are its windows. A root of the display's size does not say so by
+        // itself: Settings and Safari in a split view pane of an iPhone Duo
+        // simulator report the display (669 x 951) with windows of the
+        // pane's size (469 x 669) under it, their frames in the pane's own
+        // coordinates (2026-12-05). So under such a root a window smaller
+        // than the display has the place measured as any window's is, and
+        // the application is full screen only when the place read is the
+        // display's.
+        let rootFills = fillsDisplay(rootFrame)
+        guard !rootFills || (windowFrames.contains(where: { $0.map { $0.width > 0 && $0.height > 0 && !fillsDisplay($0) } ?? false })
+                             && fullScreenWindows[token.pid] != windowFrames) else {
+            windows[token.pid] = nil
+            return snapshot
         }
         let window: ApplicationWindow
         var byHits = false
@@ -273,6 +291,14 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
             (window, byHits) = try readWindowPlace(pid: token.pid, bundle: attributes["3003"].flatMap(AccessibilityArchiveValue.plainText),
                                          sizes: windowFrames.compactMap { $0 },
                                          elementFrames: Self.windowElementFrames(snapshot, pid: token.pid), mapping: mapping, display: display)
+        }
+        // Under a root of the display's size, a place that is the display's
+        // too is a full-screen application with a smaller window of its own
+        // at the origin: nothing to move and no window to report.
+        if rootFills, case .placed(let place) = window, place.x == 0, place.y == 0, fillsDisplay(place) {
+            fullScreenWindows[token.pid] = windowFrames
+            windows[token.pid] = nil
+            return snapshot
         }
         var record = WindowRecord(window: window, byHits: byHits, rootSize: (rootFrame.width, rootFrame.height))
         guard case .placed(let place) = window else {

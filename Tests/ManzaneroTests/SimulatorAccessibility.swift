@@ -110,6 +110,8 @@ final class SimulatorAXFixture: @unchecked Sendable {
     /// coordinates, while hits land on them at `windowOrigin` (interface points).
     var window: NSSize?
     var windowOrigin = NSPoint.zero
+    /// A second, empty window of the process at (0, 0), beside `window`.
+    var extraWindow: NSSize?
     /// One element in a screen-sized window of the same process, framed in
     /// screen points, as the software keyboard's window is.
     var screenElement: Element?
@@ -209,6 +211,10 @@ final class SimulatorAXFixture: @unchecked Sendable {
                                          visible: screenElement.visible, frame: screenElement.frame)
                     children.append(record(Token(60, pid: pid), label: nil, identifier: nil, visible: true,
                                            frame: NSRect(x: 0, y: 0, width: 390, height: 844), children: [element]))
+                }
+                if let extraWindow {
+                    children.append(record(Token(61, pid: pid), label: nil, identifier: nil, visible: true,
+                                           frame: NSRect(origin: .zero, size: extraWindow)))
                 }
             }
             response = Response(kind: 2, translation: root, result: empty ? nil :
@@ -645,6 +651,44 @@ struct SimulatorAccessibilityTests {
         #expect(window["placed"] as? Bool == true && window["source"] as? String == "hit-tests")
         // One snapshot only, the application's: SpringBoard's tree was not read.
         #expect(fixture.kinds.filter { $0 == 2 }.count == 1)
+    }
+
+    /// A root of the display's size does not make an application full
+    /// screen: Settings and Safari in a split view pane of an iPhone Duo
+    /// simulator report the display with pane-sized windows under it
+    /// (2026-12-05), and were read as full screen with the pane's own frames.
+    /// The window is told from the application's windows and placed.
+    @Test func aPaneUnderARootOfTheDisplaysSizeIsPlaced() async throws {
+        let fixture = Self.windowed()
+        fixture.rootFrame = NSRect(x: 0, y: 0, width: 390, height: 844)
+        let tree = try Self.json(await Self.service(fixture, family: "iPhone").run(["tree", "--simulator", Self.uuid]))
+        #expect(Self.frame(try Self.node(tree, label: "Target")) == [120, 430, 80, 40])
+        #expect(Self.frame(try Self.node(tree, label: "q")) == [4, 700, 30, 40])
+        #expect(Self.frame(try Self.node(tree, label: "App")) == [100, 400, 200, 300])
+        let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect(window["placed"] as? Bool == true && window["source"] as? String == "hit-tests")
+        let press = try Self.json(await Self.service(fixture, leases: Self.usableLeases(), family: "iPhone")
+            .run(["press", "--id", "fixture.target", "--simulator", Self.uuid]))
+        #expect(press["status"] as? String == "accepted" && fixture.hitPoints.last == NSPoint(x: 160, y: 450))
+    }
+
+    /// A full-screen application stays one: with windows of the display's
+    /// size nothing is measured, and with a smaller window of its own at the
+    /// origin beside them the place read is the display's, so no window is
+    /// reported and no frame moves.
+    @Test func aFullScreenApplicationWithASmallerWindowOfItsOwnIsNotAWindow() async throws {
+        let fixture = SimulatorAXFixture()
+        fixture.rootFrame = NSRect(x: 0, y: 0, width: 390, height: 844)
+        fixture.window = NSSize(width: 390, height: 844)
+        fixture.springBoardPID = 30
+        fixture.elements = [.init(identifier: "fixture.target", label: "Target", frame: NSRect(x: 20, y: 30, width: 80, height: 40))]
+        let plain = try Self.json(await Self.service(fixture, family: "iPhone").run(["tree", "--simulator", Self.uuid]))
+        #expect(plain["applicationWindows"] == nil && fixture.hitPoints.isEmpty)
+        fixture.extraWindow = NSSize(width: 100, height: 50)
+        let tree = try Self.json(await Self.service(fixture, family: "iPhone").run(["tree", "--simulator", Self.uuid]))
+        #expect(tree["applicationWindows"] == nil && !fixture.hitPoints.isEmpty)
+        #expect(Self.frame(try Self.node(tree, label: "Target")) == [20, 30, 80, 40])
+        #expect(Self.frame(try Self.node(tree, label: "App")) == [0, 0, 390, 844])
     }
 
     /// Under Stage Manager the card of the window in front reads not visible
