@@ -328,6 +328,7 @@ Also on 2026-11-29:
 | Whether `window zoom` should look for an unplaced window's controls below the screen's top band (recommended: rows under each region the application answers in) | The same answer | Built another way and said so: the regions merge when a window is over another of the same application, so the corner is read from the application's own elements instead. Held by a unit test; not run live ([guide](guides/direct-accessibility.md#a-window-the-tool-cannot-place)) |
 | Whether a simulator should measure a window by hit tests where SpringBoard's card gives no place, without `MANZANERO_WINDOW_PLACE=hits` (recommended: yes) | The same answer | An iPad simulator falls back to the hit measurement, and an iPhone simulator uses it alone; run on both ([record](verification/simulators.md#the-rest-of-zooms-menu-a-menu-refused-when-the-edge-would-cut-it-and-the-hit-measurement-where-the-card-gives-no-place-2026-12-05)) |
 | Whether `window` should press the rest of Zoom's menu | "5. do all tiles." | `window fill`, `halves`, `thirds`, `quarters` and `slide-over`, each chosen by place; the scope of what is pressed in SpringBoard grew to the Fill & Arrange row and the Slide Over item, and no further |
+| Which pending item to take first, from laia-LLM's order (the split view pane read as full screen on the iPhone Duo simulator first) | "Go on with 1" | A simulator tells a pane from the application's windows when its root reports the display's size; run on the iPhone Duo simulator with Settings and Safari. The device session was left as it is, for a device run ([guide](guides/iphone-duo.md#split-view-on-the-inner-display), [record](verification/simulators.md#a-pane-under-a-root-of-the-displays-size-placed-2026-12-05)) |
 
 ## Waiting for the human owner
 
@@ -335,3 +336,5 @@ Which hardware comes next and when to release are the human owner's to name, as 
 
 - `mirror`: whether and when.
 - The skill's trigger tuning, on a clean machine or account.
+- Whether `window` may drag back, by its top bar, a window whose controls are past the screen's left edge: it would be the command's first touch.
+- Whether a device's Apple app may be read in a split view pane, to see if its root reports the display's size as the simulator's does.
