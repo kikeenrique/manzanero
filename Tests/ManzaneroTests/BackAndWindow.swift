@@ -216,7 +216,7 @@ struct BackAndWindowTests {
         }
         let request = try CLI.invocation(["window", "zoom", "--simulator", Self.simulator]).request
         #expect(!request.isReadOnly && request.signalContext != nil && request.addressed?.operation == "window")
-        #expect(WindowControl.Button.allCases.map(\.identifier) == ["Zoom-button", "Minimize-button", "Close-button"] + Array(repeating: "Zoom-button", count: 4))
+        #expect(WindowControl.Button.allCases.map(\.identifier) == ["Zoom-button", "Minimize-button", "Close-button"] + Array(repeating: "Zoom-button", count: 9))
     }
 
     @Test func windowPressesThePillAndThenTheNamedButtonFoundByHits() throws {
@@ -292,6 +292,8 @@ struct BackAndWindowTests {
         var pill: (x: Double, y: Double, width: Double, height: Double)? = (20, 43, 41, 22)
         var pillIdentifier = WindowControl.pillIdentifier(BackAndWindowTests.bundle)
         var opened = false
+        /// An element of the application (pid 42) and where it is drawn on the screen.
+        var element: (id: UInt64, x: Double, y: Double, width: Double, height: Double)?
         init() {
             base.placedWindow = .unplaced("hit tests found no region of the application with the size of one of its windows")
             // No element of pid 42 under the root, so the tree reads for any --pid.
@@ -305,6 +307,9 @@ struct BackAndWindowTests {
         func hit(x: Double, y: Double) throws -> AccessibilityRequest.Token { try base.hit(x: x, y: y) }
         func pointHit(x: Double, y: Double, container: Bool) throws -> PointHit {
             base.hits.append((x, y, container))
+            if let element, !container, x >= element.x, x < element.x + element.width, y >= element.y, y < element.y + element.height {
+                return .element(try AccessibilityResponse.token(Fixture.token(element.id, pid: 42)))
+            }
             guard let pill else { return .refused(code: 8) }
             if x >= pill.x, x < pill.x + pill.width, y >= pill.y, y < pill.y + pill.height {
                 return .element(try AccessibilityResponse.token(Fixture.token(21, pid: 9)))
@@ -349,6 +354,35 @@ struct BackAndWindowTests {
         #expect(window["placed"] as? Bool == false && window["controlsFoundBy"] as? String == "top-band-search")
         // The first row is searched first, so a tiled window's pill takes a few hits.
         #expect(session.base.hits.count < 45, "\(session.base.hits.count) hits")
+    }
+
+    /// An unplaced window whose pill is not in the screen's top band (a
+    /// window in the middle of the screen over another of the same
+    /// application) is found from the application's own elements: one that
+    /// answers a hit test at its place gives the window's top-left corner,
+    /// and the pill is looked for where a placed window's is (the human
+    /// owner's decision of 2026-12-05).
+    @Test func zoomFindsAnUnplacedWindowsPillFromItsOwnElementsBelowTheTopBand() throws {
+        let session = Unplaced()
+        // The window is at (120, 300): its element at (30, 100) is drawn at (150, 400).
+        session.base.screen = [Fixture.record(7, pid: 42, attributes: ["2001": .string("Row"), "2025": .boolean(true),
+                                                                         "2003": Fixture.rect(30, 100, 200, 60)])]
+        session.element = (7, 150, 400, 200, 60)
+        session.pill = (141, 321, 41, 22)
+        let data = try WindowControl(["zoom"]).execute(device: "fixture", resolved: "uuid", session: session, display: Self.phone, pause: { _ in })
+        let result = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(session.base.actions.map(\.id) == [21, 22] && session.base.actions.allSatisfy { $0.action == .press })
+        let window = try #require(result["applicationWindow"] as? [String: Any])
+        #expect(window["placed"] as? Bool == false && window["controlsFoundBy"] as? String == "element-origin")
+        let points = (try #require(result["pressed"] as? [[String: Any]])).compactMap { $0["point"] as? [String: Double] }
+        #expect(points.first?["x"] == 161.5 && points.last?["x"] == 223.5)
+        // An element whose drawn size is not its frame's gives no corner: the top band is searched.
+        let cut = Unplaced()
+        cut.base.screen = session.base.screen
+        cut.element = (7, 150, 400, 120, 60)
+        let other = try WindowControl(["zoom"]).execute(device: "fixture", resolved: "uuid", session: cut, display: Self.phone, pause: { _ in })
+        let found = try #require((JSONSerialization.jsonObject(with: other) as? [String: Any])?["applicationWindow"] as? [String: Any])
+        #expect(found["controlsFoundBy"] as? String == "top-band-search")
     }
 
     /// `window zoom --pid` names an application whose window is not placed
@@ -424,6 +458,12 @@ struct BackAndWindowTests {
         var rowTops: [Double] = [299.5, 378.5]
         var menuPid: Int32 = 9
         var titleY: ClosedRange<Double>? = 283...297
+        /// The wide item under the lower row (id 95, 224 x 38 from x 108).
+        var wideTop: Double? = 439
+        /// The window's left edge: the pill answers 41.5 points in from it.
+        var originX = 100.0
+        /// Whether Zoom answers at its place for a window moved by `originX`.
+        var zoomAnswers = false
         var pillOpen = false
         var menuOpen = false
         static let labels = [["Left", "Right", "Top", "Bottom"], ["Fill", "Left and Right", "Arrange thirds", "Quarters"]]
@@ -444,9 +484,14 @@ struct BackAndWindowTests {
         }
         func pointHit(x: Double, y: Double, container: Bool) throws -> PointHit {
             base.hits.append((x, y, container))
-            if Int(y.rounded()) == 243, x == 141.5 { return .element(try AccessibilityResponse.token(Fixture.token(21, pid: 9))) }
-            if Int(y.rounded()) == 243, x == 203.5, pillOpen { return .element(try AccessibilityResponse.token(Fixture.token(22, pid: 9))) }
+            if Int(y.rounded()) == 243, x == originX + 41.5 { return .element(try AccessibilityResponse.token(Fixture.token(21, pid: 9))) }
+            if Int(y.rounded()) == 243, x == originX + 103.5, pillOpen, originX == 100 || zoomAnswers {
+                return .element(try AccessibilityResponse.token(Fixture.token(22, pid: 9)))
+            }
             if let found = item(x: x, y: y) { return .element(try AccessibilityResponse.token(Fixture.token(found.id, pid: menuPid))) }
+            if menuOpen, let wideTop, y >= wideTop, y <= wideTop + 38, x >= 108, x <= 332 {
+                return .element(try AccessibilityResponse.token(Fixture.token(95, pid: menuPid)))
+            }
             if menuOpen, let titleY, titleY.contains(y) { return .element(try AccessibilityResponse.token(Fixture.token(90, pid: menuPid))) }
             return .refused(code: 8)
         }
@@ -456,6 +501,7 @@ struct BackAndWindowTests {
             case 21: return .dictionary(["25": .string(WindowControl.pillIdentifier(BackAndWindowTests.bundle))])
             case 22: return .dictionary(["25": .string("Zoom-button")])
             case 90: return .dictionary(["3": .string("Move & Resize"), "21": Fixture.rect(113, 283, 184, 14.5)])
+            case 95: return .dictionary(["3": .string("Enter Slide Over"), "21": Fixture.rect(108, wideTop ?? 0, 224, 38)])
             case let id where id >= 100:
                 let row = Int(id - 100) / 10, column = Int(id - 100) % 10
                 return .dictionary(["3": .string(Self.labels[row][column]),
@@ -481,8 +527,71 @@ struct BackAndWindowTests {
     @Test func tilesParseToZoomAndAPlaceInTheMoveAndResizeRow() throws {
         #expect(try ["left", "right", "top", "bottom"].map { try WindowControl([$0]).button.tileIndex } == [0, 1, 2, 3])
         #expect(try WindowControl(["top", "42"]).button.identifier == "Zoom-button" && WindowControl(["zoom"]).button.tileIndex == nil)
-        let failure = try #require(throws: CommandFailure.self) { try WindowControl(["fill"]) }
-        #expect(failure.code == .usage && failure.description.contains("left, right, top or bottom"))
+        // The rest of Zoom's menu (the human owner's "do all tiles", 2026-12-05).
+        #expect(try ["fill", "halves", "thirds", "quarters"].map { try WindowControl([$0]).button.menuPlace }
+                == (0..<4).map { .item(row: 1, index: $0) })
+        #expect(try WindowControl(["slide-over"]).button.menuPlace == .slideOver && WindowControl(["fill"]).button.tileIndex == nil)
+        let failure = try #require(throws: CommandFailure.self) { try WindowControl(["fifths"]) }
+        #expect(failure.code == .usage && failure.description.contains("quarters or slide-over"))
+    }
+
+    @Test func theFillAndArrangeRowIsTheLowerOneAndItsItemIsPressedByPlace() throws {
+        for (name, index) in [("fill", 0), ("halves", 1), ("thirds", 2), ("quarters", 3)] {
+            let session = TileSession()
+            let result = try Self.tile(session, name)
+            #expect(session.base.actions.map(\.id) == [21, 22, UInt64(110 + index)], "\(name)")
+            #expect(session.base.actions.map(\.action) == [.press, .showContextMenu, .press], "\(name)")
+            let pressed = try #require(result["pressed"] as? [[String: Any]])
+            #expect(pressed[2]["indexFromLeft"] as? Int == index && pressed[2]["section"] as? String == "Fill & Arrange")
+            #expect(pressed[2]["label"] as? String == TileSession.labels[1][index] && result["button"] as? String == name)
+        }
+        // Without the lower row nothing in the menu is pressed.
+        let oneRow = TileSession()
+        oneRow.rowTops = [299.5]
+        let failure = try #require(throws: CommandFailure.self) { try Self.tile(oneRow, "fill") }
+        #expect(failure.code == .inputOutcomeUnknown && failure.description.contains("Fill & Arrange row was not found"))
+        #expect(oneRow.base.actions.map(\.id) == [21, 22])
+    }
+
+    @Test func slideOverPressesTheOneWideItemUnderTheRows() throws {
+        let session = TileSession()
+        let result = try Self.tile(session, "slide-over")
+        #expect(session.base.actions.map(\.id) == [21, 22, 95])
+        let pressed = try #require(result["pressed"] as? [[String: Any]])
+        #expect(pressed[2]["section"] as? String == "Slide Over" && pressed[2]["label"] as? String == "Enter Slide Over")
+        // No wide item: an item of a row is never taken for it.
+        let none = TileSession()
+        none.wideTop = nil
+        let failure = try #require(throws: CommandFailure.self) { try Self.tile(none, "slide-over") }
+        #expect(failure.code == .inputOutcomeUnknown && failure.inputSent == .possible && failure.description.contains("wide item"))
+        #expect(none.base.actions.map(\.id) == [21, 22])
+    }
+
+    /// A window so far past the screen's side edge that the menu's rows
+    /// would be cut is refused before the pill is pressed (the human owner's
+    /// decision of 2026-12-05): on an iPad simulator a tile from a window at
+    /// x 558 of 756 had opened the menu, found three of four items and left
+    /// it open.
+    @Test func aMenuItemIsRefusedBeforeAnythingIsSentWhenTheMenuWouldBeCutByTheScreensEdge() throws {
+        for name in ["left", "quarters", "slide-over"] {
+            let session = TileSession()
+            session.originX = 200
+            session.base.placedWindow = .placed(.init(x: 200, y: 200, width: 375, height: 486))
+            let failure = try #require(throws: CommandFailure.self) { try Self.tile(session, name) }
+            #expect(failure.code == .targetUnresolved && failure.inputSent == .none, "\(name)")
+            #expect(failure.description.contains("window zoom") && failure.description.contains("Nothing was sent"))
+            #expect(session.base.actions.isEmpty)
+        }
+        #expect(WindowControl.cutMenuRefusal(windowX: 148, bounds: .init(x: 0, y: 0, width: 375, height: 812)) == nil)
+        #expect(WindowControl.cutMenuRefusal(windowX: 149, bounds: .init(x: 0, y: 0, width: 375, height: 812)) != nil)
+        #expect(WindowControl.cutMenuRefusal(windowX: -14, bounds: .init(x: 0, y: 0, width: 375, height: 812)) != nil)
+        // Zoom itself needs no menu and is not refused there.
+        let zoom = TileSession()
+        zoom.originX = 200
+        zoom.base.placedWindow = .placed(.init(x: 200, y: 200, width: 375, height: 486))
+        zoom.zoomAnswers = true
+        _ = try Self.tile(zoom, "zoom")
+        #expect(zoom.base.actions.map(\.id) == [21, 22] && zoom.base.actions.allSatisfy { $0.action == .press })
     }
 
     @Test func aTileOpensZoomsMenuByAccessibilityAndPressesTheItemAtItsPlace() throws {

@@ -119,6 +119,13 @@ final class SimulatorAXFixture: @unchecked Sendable {
     var cards: [(identifier: String, frame: NSRect)] = []
     /// Cards that read not visible, as the front window's does under Stage Manager.
     var hiddenCards: Set<String> = []
+    /// Another application's window over part of the screen (interface
+    /// points): container hits there answer its process, as a window in
+    /// front of the application's does.
+    var coveredBy: NSRect?
+    /// SpringBoard refuses its snapshot with error 8, as an iPad simulator's
+    /// did once three windows were arranged side by side (2026-12-05).
+    var springBoardRefuses = false
     /// Element hits that answer no element are refused with a reply whose
     /// error is 8, as the simulator refuses a point over no element.
     var refuseMissedElementHits = false
@@ -161,6 +168,10 @@ final class SimulatorAXFixture: @unchecked Sendable {
             if let springBoardPID, case .object(_, let translation) = fields["translation"] ?? .null,
                translation["pid"]?.unsignedInteger == UInt64(springBoardPID) {
                 let root = Token(1, pid: springBoardPID, application: true)
+                if springBoardRefuses {
+                    response = Response(kind: 2, translation: root, result: nil, error: 8)
+                    break
+                }
                 let children = cards.enumerated().map { index, card in
                     record(Token(71 + index, pid: springBoardPID), label: "Probe", identifier: card.identifier,
                            visible: !hiddenCards.contains(card.identifier), frame: card.frame,
@@ -251,6 +262,10 @@ final class SimulatorAXFixture: @unchecked Sendable {
                 NSPointInRect(asked, nativeFrame(window == nil ? element.frame : element.frame.offsetBy(dx: windowOrigin.x, dy: windowOrigin.y)))
             } ?? screenElement.flatMap { NSPointInRect(asked, nativeFrame($0.frame)) ? $0 : nil }
             let container = fields["clientType"]?.unsignedInteger == 2
+            if let coveredBy, NSPointInRect(asked, nativeFrame(coveredBy)) {
+                response = container ? Response(kind: 6, result: Token(80, pid: 55)) : Response(kind: 6, result: nil, error: 8)
+                break
+            }
             if hit == nil, container, let springBoardPID, let window,
                !NSPointInRect(asked, nativeFrame(NSRect(origin: windowOrigin, size: window))) {
                 response = Response(kind: 6, result: Token(70, pid: springBoardPID))
@@ -553,12 +568,14 @@ struct SimulatorAccessibilityTests {
     @Test func aWindowWhosePlaceIsNotReadIsLeftAsItIsAndTheRefusalSaysSo() async throws {
         let fixture = Self.windowed()
         fixture.cards = [(Self.cardIdentifier, NSRect(x: 100, y: 400, width: 198, height: 297))]
+        fixture.coveredBy = Self.cover
         fixture.refuseMissedElementHits = true
         let tree = try Self.json(await Self.service(fixture, family: "iPad").run(["tree", "--simulator", Self.uuid]))
         #expect(Self.frame(try Self.node(tree, label: "Target")) == [20, 30, 80, 40])
         let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
         #expect(window["placed"] as? Bool == false)
-        #expect((window["reason"] as? String)?.contains("no window of the application has that size") == true)
+        // The card's reason, then the hit measurement's (since 2026-12-05).
+        #expect((window["reason"] as? String)?.contains("no window of the application has that size; a window behind another is drawn scaled; by hit tests: ") == true)
         let failure = try #require(await #expect(throws: CommandFailure.self) {
             _ = try await Self.service(fixture, leases: Self.usableLeases(), family: "iPad").run(["press", "--id", "fixture.target", "--simulator", Self.uuid])
         })
@@ -569,13 +586,65 @@ struct SimulatorAccessibilityTests {
         #expect(!failure.description.contains("error 8") && failure.description.contains("stage=target-hit"))
     }
 
-    @Test func twoCardsForTheApplicationLeaveItsWindowUnplaced() async throws {
+    /// The right half of the fixture's window under another application's.
+    static let cover = NSRect(x: 200, y: 350, width: 175, height: 400)
+
+    /// Where the card does not give the place, the window is measured by hit
+    /// tests as a device's is (the human owner's decision of 2026-12-05): two
+    /// cards for the application do not say which is this window, and the
+    /// hits do when the window is whole on the screen; covered, it stays
+    /// unplaced with both reasons.
+    @Test func twoCardsForTheApplicationHaveItsWindowMeasuredByHitTests() async throws {
         let fixture = Self.windowed()
         fixture.cards.append(("card:com.example.fixture:sceneID:com.example.fixture-second", NSRect(x: 0, y: 0, width: 200, height: 300)))
         let tree = try Self.json(await Self.service(fixture, family: "iPad").run(["tree", "--simulator", Self.uuid]))
-        #expect(Self.frame(try Self.node(tree, label: "Target")) == [20, 30, 80, 40])
+        #expect(Self.frame(try Self.node(tree, label: "Target")) == [120, 430, 80, 40])
         let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
-        #expect((window["reason"] as? String)?.contains("2 cards") == true)
+        #expect(window["placed"] as? Bool == true && window["source"] as? String == "hit-tests")
+        #expect((window["note"] as? String)?.contains("measured by hit tests") == true)
+        let covered = Self.windowed()
+        covered.cards = fixture.cards
+        covered.coveredBy = Self.cover
+        let other = try Self.json(await Self.service(covered, family: "iPad").run(["tree", "--simulator", Self.uuid]))
+        #expect(Self.frame(try Self.node(other, label: "Target")) == [20, 30, 80, 40])
+        let unplaced = try #require((other["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect(unplaced["placed"] as? Bool == false && (unplaced["reason"] as? String)?.contains("2 cards") == true)
+        #expect((unplaced["reason"] as? String)?.contains("; by hit tests: ") == true)
+    }
+
+    /// A snapshot SpringBoard refuses is a reason, not a failure: the
+    /// session stays open, the window is measured by hit tests, and a press
+    /// lands where the target is drawn.
+    @Test func aRefusedSpringBoardSnapshotLeavesTheSessionOpenForTheHitMeasurement() async throws {
+        let fixture = Self.windowed()
+        fixture.springBoardRefuses = true
+        let tree = try Self.json(await Self.service(fixture, family: "iPad").run(["tree", "--simulator", Self.uuid]))
+        #expect(Self.frame(try Self.node(tree, label: "Target")) == [120, 430, 80, 40])
+        let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect(window["placed"] as? Bool == true && window["source"] as? String == "hit-tests")
+        let press = try Self.json(await Self.service(fixture, leases: Self.usableLeases(), family: "iPad")
+            .run(["press", "--id", "fixture.target", "--simulator", Self.uuid]))
+        #expect(press["status"] as? String == "accepted" && fixture.hitPoints.last == NSPoint(x: 160, y: 450))
+        let covered = Self.windowed()
+        covered.springBoardRefuses = true
+        covered.coveredBy = Self.cover
+        let other = try Self.json(await Self.service(covered, family: "iPad").run(["tree", "--simulator", Self.uuid]))
+        let unplaced = try #require((other["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect(unplaced["placed"] as? Bool == false && (unplaced["reason"] as? String)?.contains("was refused (error 8)") == true)
+    }
+
+    /// An iPhone simulator's application smaller than the display (a split
+    /// view pane on an iPhone Duo's inner display) is measured by hit tests
+    /// alone, with no request to SpringBoard, without
+    /// MANZANERO_WINDOW_PLACE=hits (the human owner's decision of 2026-12-05).
+    @Test func anIPhoneSimulatorsWindowIsMeasuredByHitTestsWithoutAskingSpringBoard() async throws {
+        let fixture = Self.windowed()
+        let tree = try Self.json(await Self.service(fixture, family: "iPhone").run(["tree", "--simulator", Self.uuid]))
+        #expect(Self.frame(try Self.node(tree, label: "Target")) == [120, 430, 80, 40])
+        let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
+        #expect(window["placed"] as? Bool == true && window["source"] as? String == "hit-tests")
+        // One snapshot only, the application's: SpringBoard's tree was not read.
+        #expect(fixture.kinds.filter { $0 == 2 }.count == 1)
     }
 
     /// Under Stage Manager the card of the window in front reads not visible
@@ -601,16 +670,17 @@ struct SimulatorAccessibilityTests {
         let fixture = Self.windowed()
         fixture.cards = [(Self.cardIdentifier, NSRect(x: 100, y: 400, width: 198, height: 297))]
         fixture.hiddenCards = [Self.cardIdentifier]
+        fixture.coveredBy = Self.cover
         let tree = try Self.json(await Self.service(fixture, family: "iPad").run(["tree", "--simulator", Self.uuid]))
         #expect(Self.frame(try Self.node(tree, label: "Target")) == [20, 30, 80, 40])
         let window = try #require((tree["applicationWindows"] as? [String: Any])?["42"] as? [String: Any])
         #expect((window["reason"] as? String)?.contains("no window of the application has that size") == true)
     }
 
-    /// Only an iPad simulator reads window places: elsewhere the same
-    /// snapshot is read as before, with no request to SpringBoard; and a
-    /// full-screen iPad application costs no extra request either.
-    @Test(arguments: [("", true), ("iPhone", true), ("iPad", false)])
+    /// Only an iPad or iPhone simulator reads window places: elsewhere the
+    /// same snapshot is read as before, with no request to SpringBoard; and
+    /// a full-screen iPad or iPhone application costs no extra request either.
+    @Test(arguments: [("", true), ("Apple Watch", true), ("iPad", false), ("iPhone", false)])
     func windowPlacesAreReadOnlyForAWindowedIPadApplication(_ family: String, _ windowed: Bool) async throws {
         let fixture = windowed ? Self.windowed() : SimulatorAXFixture()
         if !windowed { fixture.springBoardPID = 30 }
@@ -657,6 +727,7 @@ struct SimulatorAccessibilityTests {
         #expect(press["status"] as? String == "accepted" && fixture.hitPoints.last == NSPoint(x: 160, y: 450))
         let unplaced = Self.windowed()
         unplaced.cards = [(Self.cardIdentifier, NSRect(x: 100, y: 400, width: 198, height: 297))]
+        unplaced.coveredBy = Self.cover
         unplaced.refuseMissedElementHits = true
         let tree = try Self.json(await Self.service(unplaced, family: "iPad").run(["tree", "--pid", "42", "--simulator", Self.uuid]))
         #expect(Self.frame(try Self.node(tree, label: "Target")) == [20, 30, 80, 40])
@@ -685,6 +756,7 @@ struct SimulatorAccessibilityTests {
     @Test func tapIfHiddenRefusesAnUnplacedWindow() async throws {
         let fixture = Self.windowed()
         fixture.cards = [(Self.cardIdentifier, NSRect(x: 100, y: 400, width: 198, height: 297))]
+        fixture.coveredBy = Self.cover
         fixture.elements[0].visible = false
         let failure = try #require(await #expect(throws: CommandFailure.self) {
             _ = try await Self.service(fixture, leases: Self.usableLeases(), family: "iPad")

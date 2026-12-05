@@ -1641,3 +1641,29 @@ Files was left with two windows when it was closed.
 | The same after a drag of that window's top bar to the screen's top | `accepted` in 38 hit tests: `application.selection: explicit-pid-unplaced-window`, `foregroundPid` Settings', the pill pressed at (272.4, 54.1) and `Zoom-button` at (334.4, 54.1); Files' root read 756 × 1158 afterwards |
 
 Before the change the first form of `window zoom --pid <Files>` was refused as `minimize` is ([record](#a-window-past-the-screens-side-edge-placed-and-window-zoom-on-an-unplaced-window-2026-12-04)). The second row is the top band's limit: a window lower on the screen is not found.
+
+## The rest of Zoom's menu, a menu refused when the edge would cut it, and the hit measurement where the card gives no place, 2026-12-05
+
+`manzanero-research-ipad` (iPad mini (A20 Pro), iOS 27.2, runtime 24B8117, 756 × 1158 points in portrait) and `manzanero-research-duo` (iPhone Duo, the same runtime), Xcode 27.2 (27B52), macOS 27.2.1, manzanero built from `main` with the human owner's decisions of that day ("1,2,4. ok to recommended", "5. do all tiles"). laia-LLM booted each simulator for this run and shut it down at the end; the probe was installed on the Duo simulator by `build-run` and uninstalled afterwards. Apps: Settings, Files and Safari.
+
+**The menu, measured.** With a Settings window at (188, 264), Zoom's menu opened by the show-context-menu action is a panel 224 points wide starting 8 points right of the window's left edge. Its two rows hold four items of 53.5 × 51.5 points each, from 13 to 227 points right of the window's left edge: Move & Resize (Left, Right, Top, Bottom) and, 79 points lower, Fill & Arrange (Fill, Left and Right, Arrange thirds, Quarters). One wide item, 224 × 38 points, is 9 points under the lower row: Enter Slide Over. The menu does not move to stay on the screen.
+
+| Command | Observed |
+| --- | --- |
+| `window fill` on a Settings window | `accepted`, 16 hit tests, item label "Fill"; Settings' root read 756 × 1158 afterwards: full screen, not a window |
+| `window halves` on the only window | `accepted`, 16 hit tests, "Left and Right"; the window moved aside and the Home Screen showed to choose the other app; after a tap on Files, Settings read 375 × 1035 at (−1, 0) and Files 375 × 1035 at (382, 0) |
+| `window thirds` with Settings, Files and Safari open | `accepted`, 15 hit tests, "Arrange thirds"; three windows 375 points wide overlapped on the 756-point screen, Settings in front at (−65, 0), its controls past the screen's left edge |
+| `window quarters --pid <Settings>`, Settings a window over a full-screen Files | `accepted`, 15 hit tests, "Quarters"; Settings 375 × 574 at (−1, 0), Files 375 × 574 at (382, 584), Safari 375 × 574 at (−1, 584), each placed by its card |
+| `window slide-over --pid <Settings>` | `accepted`, 17 hit tests, "Enter Slide Over"; Settings read 375 × 1094 at (361, 44) |
+| `window slide-over --pid <Settings>` again | `accepted`, 19 hit tests, the same item now labelled "Exit Slide Over"; Settings back at 375 × 574 at (−1, 0) |
+| `window left`, `thirds` and `slide-over` on a Settings window dragged to x 544 | Each refused with nothing sent: "its rows of items would span x 557.0 to 771.0 on a screen 756.0 points wide"; `window zoom --pid` right after it was accepted |
+| `window quarters` on the Settings window at (−65, 0) | Refused with nothing sent (the controls' column is at x −23.5); the refusal was reworded afterwards to say the controls are past the screen's edge |
+| `window zoom --pid` on Settings, Files and Safari afterwards | Each full screen again |
+
+**After `thirds` the card route gave no place.** A container hit at every corner of the screen answered an application, or was refused, so SpringBoard's tree was not reached; before the change of that day a `tree` of any of the three failed outright at `stage=snapshot` with error 8. With the hit measurement as the fallback, and no environment switch, the same `tree` placed Settings at 375 × 1158 at (−65, 0) with `source: hit-tests`, and marked Files and Safari, both partly covered, `placed: false` with both reasons ("no corner of the screen answered SpringBoard …; by hit tests: … (read: 190.7 x 1158.0 at (565.3, 0.0)); another window may cover part of it").
+
+**The iPhone Duo simulator, without `MANZANERO_WINDOW_PLACE=hits`.** Unfolded, with Settings full screen, `tree` read as before (root 669 × 951, no `applicationWindows`). The held `gesture --from-edge bottom` put Settings in the left pane; Safari, then the probe, took the right one. `tree --pid <probe>` placed the probe's pane 469 × 669 at (482, 0) with `source: hit-tests`, and `press --id probe.text.field --pid <probe>` was `accepted` with `application.selection: explicit-pid-placed-window`.
+
+**Found on the same run, and not changed:** Settings and Safari in a pane report a root of the display's size (669 × 951) with windows of 469 × 669 under it, as the record of 2026-12-03 says of Safari. The tool tells a window from the root's size, so it reads those two as full screen and lists no `applicationWindows` for them; the probe, whose root is the pane's size, is placed.
+
+**Not run live:** `window zoom` finding an unplaced window's controls from the application's own elements, below the top band. No window on the simulator was both unplaced and in front that day (a second Safari window did not open by Command-N), so that route is held by its unit test only.

@@ -85,12 +85,13 @@ The app chosen first takes the left pane, so to have an app on the right, open t
 What the tool does with a pane:
 
 - **The frontmost application is one of the two**, and not always the one wanted: the simulator named Safari, in the left pane, frontmost while the probe was in the right one. Address the other app with `--pid <its pid>` (from `simctl spawn <UUID> launchctl list`, or a `launch` receipt's `processIdentifier` on a device).
-- **A pane is a window smaller than the screen**, so its frames are in its own coordinates until its place is read. A device measures it by hit tests ([applications in windows](direct-accessibility.md#applications-in-windows)); a simulator does that only with `MANZANERO_WINDOW_PLACE=hits` in the tool's environment, since the iPad's route, SpringBoard's card, answers error 8 on the Duo. Without it, `--pid` on a pane is refused at `stage=select-process` ("… is not an application whose window is placed on the screen").
+- **A pane is a window smaller than the screen**, so its frames are in its own coordinates until its place is read. A device measures it by hit tests ([applications in windows](direct-accessibility.md#applications-in-windows)); so does an iPhone simulator, with no switch, since 2026-12-05 (the human owner's decision), because the iPad's route, SpringBoard's card, answers error 8 on the Duo. Until then it needed `MANZANERO_WINDOW_PLACE=hits` in the tool's environment, and without it `--pid` on a pane was refused at `stage=select-process`.
+- **Settings and Safari in a pane are read as full screen** on the simulator (2026-12-05, and Safari on 2026-12-03): their root reports the display's size, 669 × 951, with windows of 469 × 669 under it, and a window is told from the root's size. Their frames are then the pane's own with no `applicationWindows` entry to say so. The probe's root is the pane's size, and it is placed ([record](../verification/simulators.md#the-rest-of-zooms-menu-a-menu-refused-when-the-edge-would-cut-it-and-the-hit-measurement-where-the-card-gives-no-place-2026-12-05)).
 - **The right pane's top-right corner is under the status bar's block** (time over Wi‑Fi, about 76 × 105 points), which answers hit tests as another process. The measurement reads lower rows for a region at the screen's top, so the pane is placed whole (469 × 669 at (482, 0)) since 2026-12-03; before, rows 48 and 96 points down read 392.8 points and the pane was refused ([record](../verification/simulators.md#a-split-view-pane-under-the-status-bars-corner-on-the-iphone-duo-simulator-2026-12-03)).
 
 ```sh
-MANZANERO_WINDOW_PLACE=hits manzanero tree --pid <pid> --simulator <UUID>     # applicationWindows: placed, placedBy hit-tests
-MANZANERO_WINDOW_PLACE=hits manzanero press --id <id> --pid <pid> --simulator <UUID>
+manzanero tree --pid <pid> --simulator <UUID>     # applicationWindows: placed, source hit-tests
+manzanero press --id <id> --pid <pid> --simulator <UUID>
 ```
 
 ### A physical iPhone Duo

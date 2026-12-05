@@ -134,13 +134,13 @@ enum ApplicationWindow: Equatable, Sendable {
         + "hit <x> <y> there answers window-controls:<bundle id>; tap there opens the controls; "
         + "hit a little to the right finds Zoom-button, and tap on it fills the screen. Confirm each with hit before the tap."
 
-    /// For results: the window and how its place was read.
-    var json: [String: Any] {
+    /// For results: the window and how its place was read. `byHits` says a
+    /// simulator's window was measured by hit tests, as a device's is, and
+    /// not read from SpringBoard's card
+    /// (`SimulatorAccessibilitySession.readWindowPlace`).
+    func json(byHits: Bool) -> [String: Any] {
         switch self {
         case .placed(let frame):
-            // MANZANERO_WINDOW_PLACE=hits measures a simulator's window by hit
-            // tests, as a device does (`SimulatorAccessibilitySession.readWindowPlace`).
-            let byHits = ProcessInfo.processInfo.environment["MANZANERO_WINDOW_PLACE"] == "hits"
             return ["placed": true, "source": byHits ? "hit-tests" : "springboard-card",
                     "frame": ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height],
                     "note": "The application is in a window. Its elements' frames are given in screen points: the window's own coordinates moved by the window's place, "

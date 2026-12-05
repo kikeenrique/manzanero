@@ -543,22 +543,29 @@ extension ManzaneroCLI {
             Resize row is pressed. The menu's items have no identifiers, so they are found by hit tests and chosen by \
             place, never by their words. With no other window on the screen, the Home Screen then shows beside the \
             window to choose the app for the other half. \
+            fill, halves, thirds and quarters press the items of the same menu's Fill & Arrange row: fill makes the \
+            window fill the screen, halves puts it at one side with another app beside it, and thirds and quarters \
+            arrange the windows on the screen in three columns or four quarters (on a narrow screen they overlap, and \
+            a window can end with its controls past the edge). slide-over presses the one wide item under the rows, \
+            which puts the window into Slide Over or takes a Slide Over window out again; the result gives the \
+            pressed item's label. \
             The controls are drawn by the system and are in no tree, so they are found by hit tests down the window's \
             top-left corner, and only an answer with exactly the control's identifier (window-controls:<bundle id>, \
-            Zoom-button, Minimize-button, Close-button) is pressed, and for a tile the one menu item: nothing else of the \
+            Zoom-button, Minimize-button, Close-button) is pressed, and for a menu item that one item: nothing else of the \
             system's is. \
             Refused before anything is sent when the application fills the screen and when no controls answer: an \
             application that hides the status bar or the home indicator shows none. A window whose place the tool \
             could not read (tree lists it with placed false) is refused too, except by zoom, which then looks for \
-            the application's controls by hit tests along the top of the screen and makes it full screen; they \
+            the application's controls by hit tests, where its own elements put the window's corner and along the \
+            top of the screen, and makes it full screen; they \
             answer only for the window in front, which launch brings there, and zoom alone takes the --pid of an \
-            application whose window is not placed. A window far past the screen's \
-            right edge has its tiling menu cut by the edge, and a tile then fails after opening it: zoom it first. The \
+            application whose window is not placed. A window so far past the screen's side edge that Zoom's menu \
+            would be cut by it is refused for every menu item before anything is sent: zoom it first. The \
             effect is not read: read a tree afterwards. Takes the input lease. Refused on an Apple TV.
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
-        @Argument(help: ArgumentHelp("The control to press.", valueName: "zoom|minimize|close|left|right|top|bottom")) var button: String
+        @Argument(help: ArgumentHelp("The control to press.", valueName: WindowControl.buttonNames)) var button: String
         @Option(help: ArgumentHelp("Positive PID of the application whose window it is, with the rules press applies to --pid (default: the foreground application).", valueName: "pid")) var pid: String?
         func request(_ target: Target) throws -> CommandRequest { try .input(target, WindowControl.operation, [button] + (pid.map { [$0] } ?? [])) }
     }

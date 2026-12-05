@@ -153,7 +153,7 @@ struct SimulatorInput: Sendable, Equatable {
             let window = try WindowControl(operands)
             plan.merge(WindowControl.plan(window, backend: AccessibilityPlatform.simulator.backend)) { $1 }
             plan["deviceLease"] = "simulator UUID"
-            plan["execution"] = "\(route) \(window.button.tileIndex == nil ? WindowControl.execution : WindowControl.tileExecution)"
+            plan["execution"] = "\(route) \(window.button.menuPlace == nil ? WindowControl.execution : WindowControl.tileExecution)"
         } else if Self.selectorActions.contains(operation) {
             let action = try DirectAccessibilityAction(coreDeviceInput)
             plan["backend"] = AccessibilityPlatform.simulator.backend
@@ -349,12 +349,17 @@ enum DirectSimulatorAccessibility {
         catch let failure as CommandFailure { throw failure.noInputSent() }
         (session as? SimulatorAccessibilitySession)?.hitMapping = mapping
         // Applications in windows smaller than the screen are placed on an
-        // iPad simulator (`SimulatorAccessibilitySession.placingWindow`). With
-        // MANZANERO_WINDOW_PLACE=hits any simulator measures them by hits, as
-        // a device does: an iPhone Duo simulator's split view panes, which
-        // SpringBoard's card route refuses there (error 8, 2026-12-03).
-        (session as? SimulatorAccessibilitySession)?.readsWindowPlaces = info.family == "iPad"
-            || ProcessInfo.processInfo.environment["MANZANERO_WINDOW_PLACE"] == "hits"
+        // iPad simulator from SpringBoard's card, and by hit tests when the
+        // card does not give the place
+        // (`SimulatorAccessibilitySession.placingWindow`). An iPhone
+        // simulator measures them by hits alone, as a device does: an iPhone
+        // Duo's split view panes, where the card route is refused (error 8,
+        // 2026-12-03). An application that fills the display is read as
+        // before on all of them. MANZANERO_WINDOW_PLACE=hits measures by
+        // hits on any simulator.
+        let byHits = ProcessInfo.processInfo.environment["MANZANERO_WINDOW_PLACE"] == "hits"
+        (session as? SimulatorAccessibilitySession)?.readsWindowPlaces = info.family == "iPad" || info.family == "iPhone" || byHits
+        (session as? SimulatorAccessibilitySession)?.readsCards = info.family == "iPad"
         // With --pid a wait reads no display (a tree reads it first, for its
         // `display` field), so the session reads it itself before placing a
         // window when nothing has.

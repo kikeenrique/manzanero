@@ -182,6 +182,13 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     /// physical route, reads snapshots exactly as before.
     var readsWindowPlaces = false
     var placesWindows: Bool { readsWindowPlaces }
+    /// Whether a window's place is read from SpringBoard's card first (an
+    /// iPad simulator). Where it is not, or where the card does not give the
+    /// place, the window is measured by hit tests as a device's is
+    /// (`WindowPlace`): an iPhone Duo simulator's split view panes, and an
+    /// iPad's windows once SpringBoard refuses its snapshot or shows two
+    /// cards for the application.
+    var readsCards = true
 
     /// Reads the display and updates `hitMapping`, for a command that has
     /// not read it: a `tree` or `wait` with `--pid` skips the foreground
@@ -193,6 +200,8 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
 
     private struct WindowRecord {
         let window: ApplicationWindow
+        /// Whether the place was measured by hit tests, not read from the card.
+        var byHits = false
         /// The application root's frame the window was read for: a later
         /// snapshot with another root size reads the place again.
         let rootSize: (Double, Double)
@@ -207,7 +216,7 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
 
     /// Every application this session found in a window, for results.
     var windowsJSON: [String: Any] {
-        Dictionary(uniqueKeysWithValues: windows.map { (String($0.key), $0.value.window.json) })
+        Dictionary(uniqueKeysWithValues: windows.map { (String($0.key), $0.value.window.json(byHits: $0.value.byHits)) })
     }
 
     /// An application's snapshot with its window's elements moved onto the
@@ -256,14 +265,16 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
             return frame
         }
         let window: ApplicationWindow
+        var byHits = false
         if let known = windows[token.pid], known.rootSize == (rootFrame.width, rootFrame.height) {
             window = known.window
+            byHits = known.byHits
         } else {
-            window = try readWindowPlace(pid: token.pid, bundle: attributes["3003"].flatMap(AccessibilityArchiveValue.plainText),
+            (window, byHits) = try readWindowPlace(pid: token.pid, bundle: attributes["3003"].flatMap(AccessibilityArchiveValue.plainText),
                                          sizes: windowFrames.compactMap { $0 },
                                          elementFrames: Self.windowElementFrames(snapshot, pid: token.pid), mapping: mapping, display: display)
         }
-        var record = WindowRecord(window: window, rootSize: (rootFrame.width, rootFrame.height))
+        var record = WindowRecord(window: window, byHits: byHits, rootSize: (rootFrame.width, rootFrame.height))
         guard case .placed(let place) = window else {
             windows[token.pid] = record
             return snapshot
@@ -287,46 +298,73 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         return frames
     }
 
-    /// The window's place from SpringBoard's card for the application, or why not.
+    /// The window's place and whether hit tests measured it. SpringBoard's
+    /// card is read first where `readsCards` says so; when it does not give
+    /// the place (no card or two, a card of another size, a snapshot
+    /// SpringBoard refuses or returns empty), or with
+    /// MANZANERO_WINDOW_PLACE=hits, the window is measured by hit tests, the
+    /// device's way (`WindowPlace`), which refuses what it cannot tell.
     private func readWindowPlace(pid: Int32, bundle: String?, sizes: [AccessibilitySnapshot.Frame],
                                  elementFrames: @autoclosure () -> [UInt64: AccessibilitySnapshot.Frame],
-                                 mapping: SimulatorHitMapping, display: (Double, Double)) throws -> ApplicationWindow {
-        // The device's way, by hit tests (`WindowPlace`), when asked for: the
-        // card is the ground truth to compare it with on a simulator.
-        if ProcessInfo.processInfo.environment["MANZANERO_WINDOW_PLACE"] == "hits" {
-            let bounds = AccessibilityDisplay.Bounds(x: 0, y: 0, width: display.0, height: display.1)
-            let elementFrames = elementFrames()
-            return try WindowPlace.measure(pid: pid, bounds: bounds, windowSizes: sizes.map { ($0.width, $0.height) }, answers: { x, y in
-                guard case .element(let answer) = try pointHit(x: x, y: y, container: true) else { return nil }
-                return answer.pid
-            }, element: { [self] x, y in
-                // The application's own element at the point, as a device's
-                // session reads it: for a window whose top is hidden or that
-                // runs past the screen's side edge.
-                guard case .element(let answer) = try pointHit(x: x, y: y, container: false), answer.pid == pid else { return nil }
-                return elementFrames[answer.objectID]
-            })
+                                 mapping: SimulatorHitMapping, display: (Double, Double)) throws -> (ApplicationWindow, byHits: Bool) {
+        var card: ApplicationWindow?
+        if readsCards, ProcessInfo.processInfo.environment["MANZANERO_WINDOW_PLACE"] != "hits" {
+            let read = try readCard(pid: pid, bundle: bundle, sizes: sizes, mapping: mapping, display: display)
+            if case .placed = read { return (read, false) }
+            card = read
         }
+        let bounds = AccessibilityDisplay.Bounds(x: 0, y: 0, width: display.0, height: display.1)
+        let elementFrames = elementFrames()
+        let measured = try WindowPlace.measure(pid: pid, bounds: bounds, windowSizes: sizes.map { ($0.width, $0.height) }, answers: { x, y in
+            guard case .element(let answer) = try pointHit(x: x, y: y, container: true) else { return nil }
+            return answer.pid
+        }, element: { [self] x, y in
+            // The application's own element at the point, as a device's
+            // session reads it: for a window whose top is hidden or that
+            // runs past the screen's side edge.
+            guard case .element(let answer) = try pointHit(x: x, y: y, container: false), answer.pid == pid else { return nil }
+            return elementFrames[answer.objectID]
+        })
+        if case .unplaced(let why) = measured, case .unplaced(let cardWhy)? = card {
+            return (.unplaced("\(cardWhy); by hit tests: \(why)"), true)
+        }
+        return (measured, true)
+    }
+
+    /// The window's place from SpringBoard's card for the application, or
+    /// why not. A request SpringBoard refuses is a reason, not a failure: the
+    /// session stays open for the hit measurement.
+    private func readCard(pid: Int32, bundle: String?, sizes: [AccessibilitySnapshot.Frame],
+                          mapping: SimulatorHitMapping, display: (Double, Double)) throws -> ApplicationWindow {
         guard let bundle, !bundle.isEmpty else { return .unplaced("the application's root names no bundle identifier") }
         // SpringBoard answers a container hit where no application window
         // is: one corner of the screen at least, since the window is smaller.
         let corners = [(1.0, 1.0), (display.0 - 1, 1.0), (1.0, display.1 - 1), (display.0 - 1, display.1 - 1)]
         var tried: Set<Int32> = [pid]
+        var refused: Int64?
         for (x, y) in corners {
-            let process = try hit(x: x, y: y, container: true).pid
+            guard case .element(let answer) = try pointHit(x: x, y: y, container: true) else { continue }
+            let process = answer.pid
             guard tried.insert(process).inserted else { continue }
             let application = try self.application(pid: process)
             let snapshot: AccessibilityArchiveValue
             do {
-                snapshot = try exchange(AccessibilityRequest.snapshot(application), expected: .snapshot(application), keepOpenOnEmptySnapshot: true)
+                snapshot = try exchange(AccessibilityRequest.snapshot(application), expected: .snapshot(application),
+                                        keepOpenOnEmptySnapshot: true, keepRefusal: true)
             } catch SnapshotEmpty.empty {
                 return .unplaced("SpringBoard's snapshot came back empty")
+            } catch RefusedRequest.code(let code) {
+                // Seen once three windows were arranged side by side on an
+                // iPad, and on an iPhone Duo in split view.
+                refused = code
+                continue
             }
             let nodes = try AccessibilitySnapshot.normalize(snapshot, root: application, maxNodes: TreeBound.maximumNodes, truncating: true).nodes
             guard nodes.first?.nativeAttributes?["3003"] == "com.apple.springboard" else { continue }
             return Self.window(from: nodes, bundle: bundle, sizes: sizes, mapping: mapping)
         }
-        return .unplaced("every corner of the screen answered the application, so SpringBoard's tree was not reached")
+        if let refused { return .unplaced("the snapshot of a process at a screen corner was refused (error \(refused)), so SpringBoard's tree was not read") }
+        return .unplaced("no corner of the screen answered SpringBoard, so its tree was not reached")
     }
 
     /// The application's window from SpringBoard's nodes: its one card, in
@@ -432,6 +470,7 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
 
     private enum SnapshotEmpty: Error { case empty }
     private enum RefusedHit: Error { case code(Int64) }
+    private enum RefusedRequest: Error { case code(Int64) }
 
     /// Whether a snapshot cut at the shallow depth is returned. Only a
     /// bounded `tree` sets it, and says so in `shallowSnapshot`; every read
@@ -508,7 +547,7 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
 
     private func exchange(_ archive: Data, expected: AccessibilityResponse.Expected, allowEmpty: Bool = false,
                           keepOpenOnEmptySnapshot: Bool = false, keepRefusedHit: Bool = false,
-                          onSubmission: () -> Void = {}) throws -> AccessibilityArchiveValue {
+                          keepRefusal: Bool = false, onSubmission: () -> Void = {}) throws -> AccessibilityArchiveValue {
         guard state == .active, !busy else { throw invalid("session unavailable or request already active") }
         busy = true
         defer { busy = false }
@@ -535,6 +574,9 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
                 throw invalid("the simulator returned no snapshot data for this application; a large hierarchy such as the Home Screen's can exceed the simulator's snapshot time budget")
             }
             if keepRefusedHit, let code = response.hitRefusal(for: expected) { throw RefusedHit.code(code) }
+            if keepRefusal, response.requestType == expected.requestType, response.notification == 0, response.error != 0 {
+                throw RefusedRequest.code(response.error)
+            }
             guard let result = try response.matchingResult(for: expected) else {
                 throw invalid("response does not match the request")
             }
@@ -545,6 +587,9 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         } catch RefusedHit.code(let code) {
             // A whole reply refusing the point; the session stays usable.
             throw RefusedHit.code(code)
+        } catch RefusedRequest.code(let code) {
+            // A whole reply refusing the request; the session stays usable.
+            throw RefusedRequest.code(code)
         } catch {
             _ = close()
             throw error
