@@ -281,7 +281,7 @@ enum WindowPlace {
             }
             centredTop = read
         } else if height > size.height + sizeTolerance, let element,
-                  try anotherTop(x: left + width / 2, width: width, top: top, bottom: bottom, element: element) {
+                  try anotherTop(x: left + width / 2, width: width, top: top, bottom: bottom, windowHeight: size.height, screenTop: bounds.y, element: element) {
             // Lower on the screen a region taller than the window may be two
             // windows of the application, one over the other: two Files
             // windows 55 points apart on an iPad simulator (2026-12-05) read
@@ -389,11 +389,25 @@ enum WindowPlace {
     /// has its bottom edge its own height below it (an edge that is a
     /// child's or a neighbour's does not), and its reading is that edge less
     /// its top in the window's coordinates. The application's keyboard below
-    /// a window gives no reading that differs; a second window of the
-    /// application does.
-    private static func anotherTop(x: Double, width: Double, top: Double, bottom: Double,
+    /// a window gives no reading, or the screen's top (its keys' frames are
+    /// screen points), which is passed over; a second window of the
+    /// application gives its own top.
+    private static func anotherTop(x: Double, width: Double, top: Double, bottom: Double, windowHeight: Double, screenTop: Double,
                                    element: (Double, Double) throws -> AccessibilitySnapshot.Frame?) throws -> Bool {
         let columns = [x, x - width * offsetLeftShare]
+        // Under a window at the region's top nothing of the window is left:
+        // an element of the application there whose frame is not its place
+        // on the screen (a key's is) belongs to another window, whatever of
+        // it shows. The lower of two Files windows showed 53 points of its
+        // tab bar between the upper one and the keyboard (an iPad
+        // simulator, 2026-12-06), too little for an edge to be measured.
+        let under = top + windowHeight + sizeTolerance
+        for index in 0..<offsetSamples * columns.count where under < bottom {
+            let x = columns[index / offsetSamples]
+            let y = under + (bottom - under) * (Double(index % offsetSamples) + 0.5) / Double(offsetSamples)
+            guard let frame = try element(x, y) else { continue }
+            if !(x >= frame.x && x < frame.x + frame.width && y >= frame.y && y < frame.y + frame.height) { return true }
+        }
         var read: [AccessibilitySnapshot.Frame] = []
         for index in 0..<offsetSamples * columns.count {
             let x = columns[index / offsetSamples]
@@ -410,7 +424,14 @@ enum WindowPlace {
             }
             let edge = (inner + outer) / 2
             guard edge + frame.height + 1 < bottom, try same(edge + frame.height - 1), !(try same(edge + frame.height + 1)) else { continue }
-            if abs(edge - frame.y - top) > sizeTolerance { return true }
+            // An element whose frame is its place on the screen is not a
+            // window's: the keys of the application's keyboard answer so on
+            // an iPad simulator (2026-12-06), under a window they overlap.
+            // A window with its top at the screen's would have put the
+            // region's top there too.
+            let reading = edge - frame.y
+            if abs(reading - screenTop) <= sizeTolerance { continue }
+            if abs(reading - top) > sizeTolerance { return true }
         }
         return false
     }

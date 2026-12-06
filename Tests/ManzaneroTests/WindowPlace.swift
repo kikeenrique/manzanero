@@ -217,6 +217,34 @@ struct WindowPlaceTests {
             return frames.first { inside($0, x - back.x, y - back.y) }
         })
         #expect(typing == .placed(back))
+        // The keyboard over the window's lower part, its keys answering as
+        // the application's elements with frames in screen points (Files on
+        // an iPad simulator, 2026-12-06: a window at y 375 read 375 x 783
+        // with the keyboard from y 818, and was refused by a key at y 824).
+        let low = AccessibilitySnapshot.Frame(x: 191, y: 375, width: 375, height: 486)
+        let keys = AccessibilitySnapshot.Frame(x: 0, y: 818, width: 756, height: 340)
+        let key = AccessibilitySnapshot.Frame(x: 302.5, y: 824, width: 150.5, height: 49)
+        let overlapped = try WindowPlace.measure(pid: 42, bounds: Self.screen, windowSizes: [(375, 486)], answers: { x, y in
+            inside(low, x, y) || inside(keys, x, y) ? 42 : 7
+        }, element: { x, y in
+            if inside(keys, x, y) { return inside(key, x, y) ? key : nil }
+            guard inside(low, x, y) else { return nil }
+            return frames.first { inside($0, x - low.x, y - low.y) }
+        })
+        #expect(overlapped == .placed(low))
+        // The front window above the back one, whose last 53 points show
+        // between it and the keyboard: the tab bar there is the back
+        // window's, so nothing is placed.
+        let upper = AccessibilitySnapshot.Frame(x: 191, y: 279, width: 375, height: 486)
+        let tabBar = AccessibilitySnapshot.Frame(x: 30, y: 400, width: 315, height: 70)
+        let peeking = try WindowPlace.measure(pid: 42, bounds: Self.screen, windowSizes: [(375, 486)], answers: { x, y in
+            inside(upper, x, y) || inside(low, x, y) || inside(keys, x, y) ? 42 : 7
+        }, element: { x, y in
+            if inside(keys, x, y) { return inside(key, x, y) ? key : nil }
+            if inside(upper, x, y) { return frames.first { inside($0, x - upper.x, y - upper.y) } }
+            return inside(low, x, y) && inside(tabBar, x - low.x, y - low.y) ? tabBar : nil
+        })
+        guard case .unplaced = peeking else { Issue.record("placed: \(peeking)"); return }
     }
 
     /// A window's rows in its own coordinates: 343 points wide, as Settings'

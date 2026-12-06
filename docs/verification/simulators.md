@@ -1703,3 +1703,21 @@ A full-screen application with a window of its own smaller than the display at t
 **Also seen, unchanged:** with Settings' window alone on the screen the simulator still named Files frontmost, and a `tree` without `--pid` failed at `stage=snapshot` until Files was launched again; Settings' own tree then came back only to depth 10 once, and `back --pid` refused to resolve in it.
 
 **Not run:** a window whose own keyboard reaches it from below (the simulator's keyboard stayed 50 points under the window), which a unit test holds; a device.
+
+## A window with its keyboard over its lower part, and a back window showing under the front one, 2026-12-06
+
+`manzanero-research-ipad` (iPad mini (A20 Pro), iOS 27.2, runtime 24B8117), Xcode 27.2 (27B52), macOS 27.2.1, manzanero built from `main` with the check of 2026-12-05 for two stacked windows. laia-LLM booted the simulator for this run and shut it down at the end. App: Files. Its one window on the screen, 375 × 486, was dragged by its top bar to (191, 375), and a tap in its search field brought the keyboard up from y 818, over the window's last 43 points.
+
+**The check of the day before refused that window.** By hit tests (`MANZANERO_WINDOW_PLACE=hits`) the region read 374.9 × 783.0 at (191, 375), the window and the keyboard under it, and `tree` said `placed: false`, where SpringBoard's card gave 375 × 486 at (191, 375). The element that disagreed was a key: 150.7 × 49 with a frame at y 824, found on the screen at y 824. The keyboard's keys answer as the application's own elements with frames in screen points, so the key read a window top of 0. Such an element is now passed over.
+
+**A second arrangement was still placed as one.** Command-N opened a second window, made 375 × 486 at (191, 279) by a corner drag, over the first one at (191, 375): the back window showed 53 points of its tab bar between the front window and the keyboard. `tree` placed the application at (191, 279), right for the front window and 96 points off for the back one's elements, because no element of the strip had both its edges showing. An element of the application under the window that is not a key is now another window's, and nothing is placed.
+
+| Command | Observed after both changes |
+| --- | --- |
+| `tree`, one window at (191, 375) with the keyboard over its lower part, by the card and with `MANZANERO_WINDOW_PLACE=hits` | 375 × 486 at (191, 375) and at (191, 374) on a second run, the same both ways each time |
+| `tree`, the front window at (191, 279) over the back one at (191, 375), keyboard up | `placed: false`: "SpringBoard shows 2 cards for com.apple.DocumentsApp or differing frames for one; by hit tests: … (read: 374.9 x 879.1 at (191.0, 278.9); 756.0 x 340.0 at (0.0, 818.0)); another window may cover part of it" |
+| `window zoom` on them | `accepted` in 23 hit tests, `controlsFoundBy: element-origin`; the front window filled the screen |
+
+Command-W then closed the full-screen window and left the first one, with its keyboard, as the table's first row reads it.
+
+**Not run:** a device, where whether a keyboard's keys answer as the application's elements is unseen.
