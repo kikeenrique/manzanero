@@ -1721,3 +1721,10 @@ A full-screen application with a window of its own smaller than the display at t
 Command-W then closed the full-screen window and left the first one, with its keyboard, as the table's first row reads it.
 
 **Not run:** a device, where whether a keyboard's keys answer as the application's elements is unseen.
+
+## A hit test at window controls past the screen's edge answers nothing, 2026-12-06
+
+The same simulator and build, booted by laia-LLM for this and shut down afterwards. A Files window of 375 × 486 was dragged by its top bar to (−89, 374) (SpringBoard's card), so its controls, 41.5 points in from its left edge, were at x −47.5. `window zoom` refused it with nothing sent ("The controls of com.apple.DocumentsApp's window at (-89.0, 374.0) are past the screen's side edge …").
+
+With the command's on-screen guard taken out in a build made for this question and not kept, element hit tests at (−47.5, 406), (−47.5, 417), (−47.5, 428) and (−47.5, 439) each answered no element. The controls answer only where they are drawn on the screen, and they are in no tree, so accessibility alone does not reach the controls of a window past the left edge. The window was dragged back to (191, 374) afterwards.
+
