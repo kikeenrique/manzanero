@@ -1121,7 +1121,8 @@ static int ADCPerformInputOnTouchscreen(const char *uuid, const char *version, u
             scheduleStopped = ADCRunTouchSchedule(samples, secondPoints, count,
                 ^int { return status.failed || (shouldCancel && shouldCancel()); },
                 ^(const ADCTouchSample *sample, const ADCTouchPoint *second) {
-                    send(remote, ADCTouchEvent(sample->x, sample->y, second, sample->phase, NO));
+                    // For a touch schedule `usage` is the digitizer edge (0 none).
+                    send(remote, ADCTouchEventFromEdge(sample->x, sample->y, second, sample->phase, usage, NO));
                 }) != 0;
         } else if (keys) {
             scheduleStopped = ADCRunKeyboardSchedule(keys, count,
@@ -1340,6 +1341,14 @@ int ADCValidateTouchSchedule(const ADCTouchSample *samples, const ADCTouchPoint 
 int ADCPerformTouch(const char *uuid, const char *version, const ADCTouchSample *samples,
                     size_t count, ADCInputShouldStop shouldCancel, char *error, size_t capacity) {
     return ADCValidateAndPerformTouch(uuid, version, samples, NULL, count, shouldCancel, error, capacity);
+}
+
+int ADCPerformEdgeTouch(const char *uuid, const char *version, const ADCTouchSample *samples, size_t count, uint64_t edge,
+                    ADCInputShouldStop shouldCancel, char *error, size_t capacity) {
+    if (edge < 1 || edge > 4) return ADCFail(error, capacity, @"Invalid digitizer edge; no input sent.");
+    if (ADCValidateTouchSchedule(samples, NULL, count, error, capacity)) return 1;
+    // ADCPerformInput's `usage` carries the edge into each event of a touch schedule.
+    return ADCPerformInput(uuid, version, edge, 0, NO, samples, NULL, NULL, NULL, NULL, NULL, count, NULL, NULL, shouldCancel, error, capacity);
 }
 
 int ADCPerformTwoContactTouch(const char *uuid, const char *version, const ADCTouchSample *samples,

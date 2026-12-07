@@ -219,7 +219,8 @@ enum DirectPhysicalTouch {
 
     static func execute(_ input: CoreDeviceInput, query: (DeviceCommand) throws -> Data,
                         send: (String, String, [Sample]) throws -> Void = dispatch,
-                        sendReports: (String, String, String, [UInt64], [UInt8]) throws -> UInt64 = dispatchReports) throws -> Data {
+                        sendReports: (String, String, String, [UInt64], [UInt8]) throws -> UInt64 = dispatchReports,
+                        sendEdge: (String, String, [Sample], UInt64) throws -> Void = dispatchEdge) throws -> Data {
         try validateOperation(input)
         let identity = try DirectPhysicalInput.identity(input, query: query)
         let displayPlan = DeviceCommand(arguments: ["devicectl", "device", "info", "displays", "--device", identity.uuid,
@@ -231,10 +232,28 @@ enum DirectPhysicalTouch {
         }
         try Task.checkCancellation()
         var route: [String: Any] = [:]
-        if let touchscreen = display.touchscreen {
+        // drag or swipe --from-edge: the native edge the first sample lies
+        // on, as a simulator's edge touch sends it.
+        var edgeValue: UInt64?
+        if let edge = try TouchEdge.parse(input.operands) {
+            guard let first = samples.first, first.second == nil else {
+                throw CommandFailure(.internal, "An edge touch has one contact; no input sent.", inputSent: .none)
+            }
+            let value = TouchEdge.digitizerValue(nativeX: first.x, nativeY: first.y)
+            edgeValue = value
+            route["fromEdge"] = edge.rawValue
+            route["digitizerEdge"] = Int(value)
+        }
+        if let edgeValue, display.touchscreen == nil {
+            // The Indigo digitizer event's edge field.
+            try sendEdge(identity.uuid, identity.version, samples, edgeValue)
+        } else if let touchscreen = display.touchscreen {
             // A device with more than one display (an iPhone Duo): the
-            // display's own touchscreen, as on the Duo simulator.
-            let frames = try DirectSimulatorInput.reportFrames(samples)
+            // display's own touchscreen, as on the Duo simulator; an edge
+            // goes there as the reports' swipe flags.
+            let flags = edgeValue.map { TouchEdge.reportFlags(digitizerEdge: $0) } ?? []
+            if edgeValue != nil { route["reportFlagBits"] = flags }
+            let frames = try DirectSimulatorInput.reportFrames(samples, flags: flags)
             route["surfaceID"] = try sendReports(identity.uuid, identity.version, touchscreen, frames.times, frames.reports.flatMap { $0 })
             route["route"] = "universal-hid"
             route["frameCount"] = frames.times.count
@@ -266,6 +285,14 @@ enum DirectPhysicalTouch {
             throw CommandFailure.inputDispatch(status: status, message: String(decoding: error.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self))
         }
         return surface
+    }
+
+    private static func dispatchEdge(_ uuid: String, _ version: String, _ samples: [Sample], _ edge: UInt64) throws {
+        let wire = samples.map { ADCTouchSample(nanoseconds: $0.nanoseconds, x: $0.x, y: $0.y, phase: $0.phase) }
+        var error = [CChar](repeating: 0, count: 1024)
+        let status = wire.withUnsafeBufferPointer { ADCPerformEdgeTouch(uuid, version, $0.baseAddress, $0.count, edge, { Task.isCancelled ? 1 : 0 }, &error, error.count) }
+        try Task.checkCancellation()
+        guard status == 0 else { throw CommandFailure.inputDispatch(status: status, message: String(decoding: error.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)) }
     }
 
     private static func dispatch(_ uuid: String, _ version: String, _ samples: [Sample]) throws {

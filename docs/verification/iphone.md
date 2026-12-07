@@ -1809,3 +1809,18 @@ So a device takes a touch from the bottom edge for the system when its reports c
 
 **Not run:** the slow, held form (the app switcher), left out because it shows other apps' cards; the other edges; `drag` and `swipe --from-edge`, whose route (the Indigo event's edge field) has no device function; another device.
 
+## swipe --from-edge on the iPhone 17 Pro Max, 2026-12-07
+
+The same phone, route and rules as the run above, later that day, with manzanero built from `main` plus `drag` and `swipe --from-edge` for a device (the Indigo digitizer event's `edge` field, `ADCPerformEdgeTouch`; the human owner's decision). The probe was installed by `build-run`, launched with `-ProbeSystemEdges YES` and uninstalled afterwards; nothing outside it was read or captured.
+
+| Step | Observed |
+| --- | --- |
+| `readiness`, `tree` after the launch | Display on, `passcodeRequired: false`; the probe in front |
+| `swipe 0.5 1 0.5 0.5 0.25` | Reached the probe whole: began 1, moved 8, ended 1, cancelled 0, from (0.5, 1) to (0.5, 0.5) in 0.254 s; the probe stayed in front |
+| `swipe 0.5 1 0.5 0.5 0.25 --from-edge bottom` | `dispatched`, `fromEdge: bottom`, `digitizerEdge: 3`; `tree --pid <probe>` right after it failed at `stage=snapshot` with no data |
+| `launch` without `--relaunch`, then `tree` | The same process and session; the readout still held only the first swipe: no touch of the second reached the probe |
+
+So the `edge` field of a device's Indigo event does what the reports' swipe flags did in the run above: the system takes the touch and the app receives none of it. What the screen showed this time was not reported back.
+
+**Not run:** `drag --from-edge` (the same call with a longer duration), the slow form for the app switcher, the other edges, an edge step refused inside a `hold` (a unit-tested refusal), a device with a touchscreen per display, another device.
+

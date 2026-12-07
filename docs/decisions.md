@@ -335,7 +335,8 @@ Also on 2026-11-29:
 | Question | The human owner's answer | What followed |
 | --- | --- | --- |
 | Whether the release archive's entries, which recorded the builder's login name, should be fixed, and the published archive replaced | "ok, fix it now, not replace anything" | The package and notarize tasks write every entry as owned by root and the package test checks it; the published archive stays ([releasing](contributing/releasing.md)) |
-| Whether to open `gesture --from-edge` on physical devices, after one run on the iPhone 17 Pro Max | "`gesture --from-edge` on physical devices for good, yes" | Open for a one-contact `gesture`; `drag` and `swipe --from-edge` stay refused on a device ([guide](guides/simulator-input.md#edge-gestures), [record](verification/iphone.md#an-edge-gesture-on-the-iphone-17-pro-max-2026-12-07)) |
+| Whether to open `gesture --from-edge` on physical devices, after one run on the iPhone 17 Pro Max | "`gesture --from-edge` on physical devices for good, yes" | Open for a one-contact `gesture` ([guide](guides/simulator-input.md#edge-gestures), [record](verification/iphone.md#an-edge-gesture-on-the-iphone-17-pro-max-2026-12-07)) |
+| Whether to build `drag` and `swipe --from-edge` for devices too | "yes, build drag and swipe --from-edge for devices too" | Built with one bridge function for the Indigo event's `edge` field, and a `swipe` run on the iPhone 17 Pro Max; an edge step inside a `hold` is refused ([record](verification/iphone.md#swipe---from-edge-on-the-iphone-17-pro-max-2026-12-07)) |
 
 ## Waiting for the human owner
 

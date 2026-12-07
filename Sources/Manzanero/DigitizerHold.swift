@@ -85,6 +85,11 @@ struct HoldSegment: Equatable {
     /// made when the batch is built, and for plans).
     init(_ input: CoreDeviceInput, display: DirectTouchDisplay? = nil) throws {
         let display = display ?? DirectTouchDisplay(portraitPoints: 1, height: 1, scale: 1)
+        // A step inside a hold is sent as contacts 1...4 of the held stream,
+        // which carries no edge: refused, not sent without it.
+        if input.operands.contains(TouchEdge.option) {
+            throw CommandFailure.usage("\(TouchEdge.option) is not sent inside a hold: an edge touch is a touch of its own. No input sent.")
+        }
         if DirectPhysicalGesture.handles(input) {
             let sequence = try DirectPhysicalGesture.sequence(for: input, transform: display.portrait)
             contactCount = sequence.contactCount

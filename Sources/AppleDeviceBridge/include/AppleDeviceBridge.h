@@ -295,6 +295,13 @@ typedef struct { double x; double y; } ADCTouchPoint;
 int ADCPerformTouch(const char *uuid, const char *version,
                     const ADCTouchSample *samples, size_t count,
                     ADCInputShouldStop shouldCancel, char *error, size_t errorCapacity);
+/// ADCPerformTouch with every event marked as starting at a digitizer edge
+/// (CoreDevice's DigitizerEdge: top 1, left 2, bottom 3, right 4), the Indigo
+/// digitizer event's `edge` field, as ADCSimulatorPerformEdgeTouch sends a
+/// simulator. Another edge value fails before anything is sent.
+int ADCPerformEdgeTouch(const char *uuid, const char *version,
+                    const ADCTouchSample *samples, size_t count, uint64_t edge,
+                    ADCInputShouldStop shouldCancel, char *error, size_t errorCapacity);
 int ADCPerformTwoContactTouch(const char *uuid, const char *version,
                     const ADCTouchSample *samples, const ADCTouchPoint *secondPoints,
                     size_t count, ADCInputShouldStop shouldCancel, char *error, size_t errorCapacity);

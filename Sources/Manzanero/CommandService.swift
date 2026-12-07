@@ -937,9 +937,15 @@ actor CommandService {
                 guard (["button"] + DirectPhysicalTouch.operations).contains(native.operation) else {
                     throw CommandFailure.unsupported("Unsupported native physical operation: \(native.operation).")
                 }
-                return try json(["backend": "coredevice-direct", "identityArguments": identity.arguments,
+                var plan: [String: Any] = ["backend": "coredevice-direct", "identityArguments": identity.arguments,
                     "operation": native.operation, "operands": native.operands,
-                    "execution": "In-process Apple CoreDevice/RemoteXPC; fresh display checks for touch; no helper executable."])
+                    "execution": "In-process Apple CoreDevice/RemoteXPC; fresh display checks for touch; no helper executable."]
+                if ["drag", "swipe"].contains(native.operation), let edge = try TouchEdge.parse(native.operands) {
+                    plan["operands"] = Array(native.operands.prefix(5))
+                    plan["fromEdge"] = edge.rawValue
+                    plan["execution"] = (plan["execution"] as? String ?? "") + " With \(TouchEdge.option), every event carries the native edge the first sample lies on (the Indigo digitizer event's edge field; on a display with its own touchscreen, the reports' swipe flags), so the system takes the touch."
+                }
+                return try json(plan)
             }
             try checkHandoffPause(.physicalInput(native))
             let identity = try native.identityPlan()

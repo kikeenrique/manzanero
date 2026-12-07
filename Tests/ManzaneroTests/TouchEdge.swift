@@ -55,12 +55,31 @@ struct TouchEdgeTests {
         #expect(edges.sent.isEmpty && sent.touches.isEmpty && sent.reports.isEmpty)
     }
 
-    @Test func aPhysicalDeviceIsRefused() throws {
-        let failure = try #require(#expect(throws: CommandFailure.self) {
-            _ = try CoreDeviceInput.validated(device: "00008110-000A11112222801E", operation: "drag",
-                                              operands: ["0.5", "1", "0.5", "0.6", "2", "--from-edge", "bottom"])
+    /// A device's drag takes the edge since 2026-12-07 (the human owner's
+    /// decision): the same samples as without it, sent once with the native
+    /// edge, and never by the plain touch call.
+    @Test func aPhysicalDragFromAnEdgeIsSentOnceWithItsEdge() throws {
+        let fixtures = DirectPhysicalTouchTests()
+        let input = try CoreDeviceInputTests().input(["drag", "0.5", "1", "0.5", "0.6", "2", "--from-edge", "bottom"])
+        var plain = 0, edges: [UInt64] = [], counts: [Int] = []
+        let output = try DirectPhysicalTouch.execute(input, query: { plan in
+            try plan.arguments.contains("details") ? DirectPhysicalInputTests().details() : fixtures.display()
+        }, send: { _, _, _ in plain += 1 }, sendEdge: { _, _, samples, edge in
+            edges.append(edge)
+            counts.append(samples.count)
         })
-        #expect(failure.code == .usage && failure.description == "On a physical device --from-edge is for a one-contact gesture only. No input sent.")
+        #expect(plain == 0 && edges == [3] && counts == [32])
+        let receipt = try #require(JSONSerialization.jsonObject(with: output) as? [String: Any])
+        #expect(receipt["fromEdge"] as? String == "bottom" && receipt["digitizerEdge"] as? Int == 3)
+        // A start off the edge is refused before anything is read.
+        #expect(throws: CommandFailure.self) {
+            _ = try CoreDeviceInput.validated(device: "00008110-000A11112222801E", operation: "swipe",
+                                              operands: ["0.5", "0.5", "0.5", "0.2", "0.25", "--from-edge", "bottom"])
+        }
+        // The bridge refuses an edge it does not know before any device access.
+        var error = [CChar](repeating: 0, count: 256)
+        var sample = ADCTouchSample(nanoseconds: 0, x: 0.5, y: 1, phase: 0)
+        #expect(ADCPerformEdgeTouch("fixture", "1", &sample, 1, 5, nil, &error, error.count) != 0)
     }
 
     /// The edge sent is the native edge the first sample lies on: an interface

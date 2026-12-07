@@ -108,12 +108,12 @@ manzanero button home                     # hardware buttons
 
 Use these when there is no element to select (system gestures, drawing, a point read from a fresh screenshot). `gesture` takes a timed JSON sequence for anything more elaborate.
 
-A swipe up from the bottom edge reaches the app under it, not the system, unless the touch says it starts at the edge. `--from-edge` does that (the start must lie on that edge): on a simulator with `swipe`, `drag` or a one-contact `gesture`, on a physical device with a one-contact `gesture` only:
+A swipe up from the bottom edge reaches the app under it, not the system, unless the touch says it starts at the edge. `--from-edge` on `swipe`, `drag` or a one-contact `gesture` does that, on a simulator or a physical device (the start must lie on that edge). It leaves the app, so look again afterwards:
 
 ```sh
 manzanero swipe 0.5 1 0.5 0.5 0.25 --from-edge bottom --simulator <UUID>   # Home
 manzanero drag 0.5 1 0.5 0.6 2 --from-edge bottom --simulator <UUID>       # slow: the app switcher
-manzanero gesture '{"frames":[{"ms":0,"touches":[{"id":0,"x":0.5,"y":0.999}]},{"ms":120,"touches":[{"id":0,"x":0.5,"y":0.8}]},{"ms":240,"touches":[{"id":0,"x":0.5,"y":0.5}]},{"ms":260,"touches":[]}]}' --from-edge bottom --device <UDID>   # Home, on a device
+manzanero swipe 0.5 1 0.5 0.5 0.25 --from-edge bottom --device <UDID>      # Home, on a device
 ```
 
 ### Several steps in one call
