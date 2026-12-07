@@ -174,7 +174,7 @@ mise run check:hardened --binary "$binary" --signed ${MANZANERO_RELEASE_SIMULATO
 
 # 4. The archive again, made as the package task makes it, with its checksum,
 # then the same checks as any archive. Cheap, so every run does it.
-COPYFILE_DISABLE=1 tar -cf "$state/payload.tar" -C "$payload" .
+COPYFILE_DISABLE=1 tar --uid 0 --gid 0 --uname root --gname root -cf "$state/payload.tar" -C "$payload" .
 gzip -n -c "$state/payload.tar" > "$archive"
 rm -f "$state/payload.tar"
 (cd "$directory" && shasum -a 256 manzanero-aarch64-apple-darwin.tar.gz > SHA256SUMS && shasum -a 256 -c SHA256SUMS)

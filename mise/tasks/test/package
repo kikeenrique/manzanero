@@ -9,6 +9,12 @@ work=$(mktemp -d tmp/package-smoke.XXXXXX)
 payload="$work/Cellar/manzanero/$version/libexec"
 mkdir -p "$payload" "$work/bin"
 tar -xzf "$directory/manzanero-aarch64-apple-darwin.tar.gz" -C "$payload"
+# No entry owned by the builder's account: every one is root's.
+owners=$(tar -tvzf "$directory/manzanero-aarch64-apple-darwin.tar.gz" | tr -s ' ' | cut -d' ' -f3,4 | sort -u)
+if [ "$owners" != "root root" ]; then
+    echo "The archive's entries are not all owned by root (the owners are not printed: one may be the builder's login name)." >&2
+    exit 1
+fi
 codesign --verify --strict "$payload/manzanero"
 test "$(xcrun lipo -archs "$payload/manzanero")" = "arm64"
 # The executable refuses to load on anything older than the Xcode 27 host floor.
