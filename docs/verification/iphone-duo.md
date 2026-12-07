@@ -233,3 +233,21 @@ The physical iPhone Duo, unfolded, its interface on the inner display in landsca
 | `launch --wait-front` | `in-front`, `observedPid` the probe |
 | `press --id probe.swiftui.field` | `accepted`, `centre-hit-test` |
 | `set-value --pid <probe> --id probe.swiftui.field "duo fg"` | `acknowledged`, `explicit-pid+centre-hit-test`; the probe's tree read `Bound: "duo fg"` |
+
+## swipe --from-edge on the iPhone Duo's inner display, 2026-12-07
+
+The iPhone Duo paired with the Mac (`iPhone19,4`), over the local network, unfolded, on the human owner's word ("run on duo"), with manzanero built from `main` with `drag` and `swipe --from-edge` for a device. The probe was installed by `build-run`, launched with `-ProbeSystemEdges YES` and uninstalled afterwards; nothing outside it was read or captured, and what the screen showed after the edge swipe was not reported back.
+
+The interface was on the inner display (display 2), 951 × 669, turned a quarter from the panel, with the probe full screen. A touch there goes to that display's own touchscreen as Universal HID reports, so the edge is carried by contact 0's swipe flags, not by the Indigo event's field.
+
+| Step | Observed |
+| --- | --- |
+| `readiness`, `tree` after the launch | Display on, `passcodeRequired: false`; the probe in front (`centre-hit-test`), no touch in its readout |
+| `swipe 0.5 1 0.5 0.5 0.25` | `route: universal-hid`; reached the probe whole: began 1, moved 13, ended 1, cancelled 0, from (0.4998, 1) to (0.4998, 0.5003) in 0.252 s; the probe stayed in front |
+| `swipe 0.5 1 0.5 0.5 0.25 --from-edge bottom` | `dispatched`, `route: universal-hid`, `fromEdge: bottom`, `digitizerEdge: 4` (the interface's bottom is the panel's right edge at this turn), `reportFlagBits: [429, 444]`; `tree --pid <probe>` right after it failed at `stage=snapshot` with no data |
+| `launch` without `--relaunch`, then `tree` | The same process and session; the readout still held only the first swipe: no touch of the second reached the probe |
+
+So on the device, as on its simulator, a touch from the interface's bottom edge sent with the swipe flags of the native edge goes to the system and not to the app.
+
+**Not run:** the Duo folded, `drag`, the held `gesture` up and aside for split view, the other edges.
+
