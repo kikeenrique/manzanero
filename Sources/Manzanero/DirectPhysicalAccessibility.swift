@@ -208,6 +208,7 @@ enum DirectPhysicalAccessibility {
             madeConnection = true
             defer { directory?.close() }
             let session = AccessibilitySession(transport: transport, limits: wait?.sessionLimits ?? action?.sessionLimits ?? .standard)
+            session.windowMemory = (.shared, udid)
             let display = {
                     try Task.checkCancellation()
                     var display = try AccessibilityDisplay(query(AccessibilityDisplay.plan(device: identity.uuid)))
@@ -422,6 +423,7 @@ enum DirectPhysicalAccessibility {
                                          frontmostRootUnread: pid == nil ? (session as? AccessibilitySession)?.lastFrontmostRootUnread : nil,
                                          frontmostOnDisplay: pid == nil ? (session as? AccessibilitySession)?.lastFrontmostOnDisplay : nil),
                 display: reportedDisplay, displayUnavailable: displayUnavailable,
+                windowConfirmed: session.windowConfirmed(pid: selectedPID),
                 window: (session as? AccessibilitySession)?.window(pid: selectedPID)
                     ?? reportedDisplay.flatMap { ApplicationWindow.unnoticed(root: nodes.first, display: $0) },
                 nodes: nodes, maxNodes: maxNodes,
@@ -526,6 +528,9 @@ enum DirectPhysicalAccessibility {
         /// display before its snapshot); nil otherwise. Written as
         /// `applicationWindows`, the key a simulator's tree uses, so
         /// `slider`'s refusal reads both.
+        /// Whether the place is an earlier command's measurement that this
+        /// one's hit tests found unchanged (`WindowPlace.confirms`).
+        var windowConfirmed = false
         let window: ApplicationWindow?
         var deviceAPIVersion: Int? { platform.deviceAPIVersion }
         let snapshotId = UUID().uuidString
@@ -579,6 +584,10 @@ enum DirectPhysicalAccessibility {
                 try entry.encode(true, forKey: Key("placed"))
                 try entry.encode(["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height], forKey: Key("frame"))
                 try entry.encode("hit-tests", forKey: Key("placedBy"))
+                if windowConfirmed {
+                    try entry.encode(true, forKey: Key("confirmed"))
+                    try entry.encode(ApplicationWindow.confirmedNote, forKey: Key("note"))
+                }
             }
             try container.encodeIfPresent(deviceAPIVersion, forKey: Key("deviceAPIVersion"))
             try container.encode(snapshotId, forKey: Key("snapshotId"))

@@ -218,9 +218,15 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
 
     func window(pid: Int32) -> ApplicationWindow? { windows[pid]?.window }
 
+    /// As the device session's: where a place measured by hit tests is
+    /// kept for the next command, and read back to be confirmed.
+    var windowMemory: (places: WindowPlaceMemory, device: String)?
+    private var confirmedWindows: Set<Int32> = []
+    func windowConfirmed(pid: Int32) -> Bool { confirmedWindows.contains(pid) }
+
     /// Every application this session found in a window, for results.
     var windowsJSON: [String: Any] {
-        Dictionary(uniqueKeysWithValues: windows.map { (String($0.key), $0.value.window.json(byHits: $0.value.byHits)) })
+        Dictionary(uniqueKeysWithValues: windows.map { (String($0.key), $0.value.window.json(byHits: $0.value.byHits, confirmed: confirmedWindows.contains($0.key))) })
     }
 
     /// An application's snapshot with its window's elements moved onto the
@@ -341,7 +347,8 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         }
         let bounds = AccessibilityDisplay.Bounds(x: 0, y: 0, width: display.0, height: display.1)
         let elementFrames = elementFrames()
-        let measured = try WindowPlace.measure(pid: pid, bounds: bounds, windowSizes: sizes.map { ($0.width, $0.height) }, answers: { x, y in
+        let read = try WindowPlace.place(pid: pid, bounds: bounds, windowSizes: sizes.map { ($0.width, $0.height) },
+                                         remembered: windowMemory?.places.reading(device: windowMemory!.device, pid: pid), answers: { x, y in
             guard case .element(let answer) = try pointHit(x: x, y: y, container: true) else { return nil }
             return answer.pid
         }, element: { [self] x, y in
@@ -351,6 +358,9 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
             guard case .element(let answer) = try pointHit(x: x, y: y, container: false), answer.pid == pid else { return nil }
             return elementFrames[answer.objectID]
         })
+        let measured = read.window
+        if read.confirmed { confirmedWindows.insert(pid) } else { confirmedWindows.remove(pid) }
+        windowMemory?.places.remember(read.reading, device: windowMemory!.device, pid: pid)
         if case .unplaced(let why) = measured, case .unplaced(let cardWhy)? = card {
             return (.unplaced("\(cardWhy); by hit tests: \(why)"), true)
         }
@@ -648,7 +658,9 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
             }
             return response
         }
-        return SimulatorAccessibilitySession(carrier: carrier, lifetime: lifetime)
+        let session = SimulatorAccessibilitySession(carrier: carrier, lifetime: lifetime)
+        session.windowMemory = (.shared, uuid)
+        return session
     }
 }
 

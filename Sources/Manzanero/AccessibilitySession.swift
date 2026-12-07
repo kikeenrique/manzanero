@@ -343,6 +343,12 @@ final class AccessibilitySession {
 
     func window(pid: Int32) -> ApplicationWindow? { windows[pid]?.window }
 
+    /// Where a measured place is kept for the next command and read back
+    /// to be confirmed (`WindowPlaceMemory`); nil measures every time.
+    var windowMemory: (places: WindowPlaceMemory, device: String)?
+    private var confirmedWindows: Set<Int32> = []
+    func windowConfirmed(pid: Int32) -> Bool { confirmedWindows.contains(pid) }
+
     /// The snapshot with a window that does not fill the display placed by
     /// hit tests and its subtree moved onto the screen; unchanged for an
     /// application that fills the display (either way round, since a root
@@ -375,8 +381,9 @@ final class AccessibilitySession {
             // coordinates, for reading a window whose top is hidden.
             var elementFrames: [UInt64: AccessibilitySnapshot.Frame] = [:]
             Self.collectFrames(snapshot, pid: token.pid, into: &elementFrames)
-            window = try WindowPlace.measure(pid: token.pid, bounds: bounds,
+            let read = try WindowPlace.place(pid: token.pid, bounds: bounds,
                                              windowSizes: windowFrames.compactMap { $0 }.map { ($0.width, $0.height) },
+                                             remembered: windowMemory?.places.reading(device: windowMemory!.device, pid: token.pid),
                                              answers: { x, y in
                 measuringFrames += Self.framesPerMeasuringHit
                 guard case .element(let answer) = try pointHit(x: x, y: y, container: true) else { return nil }
@@ -386,6 +393,9 @@ final class AccessibilitySession {
                 guard case .element(let answer) = try pointHit(x: x, y: y, container: false), answer.pid == token.pid else { return nil }
                 return elementFrames[answer.objectID]
             })
+            window = read.window
+            if read.confirmed { confirmedWindows.insert(token.pid) } else { confirmedWindows.remove(token.pid) }
+            windowMemory?.places.remember(read.reading, device: windowMemory!.device, pid: token.pid)
         }
         var record = WindowRecord(window: window, rootSize: (rootFrame.width, rootFrame.height))
         guard case .placed(let place) = window else {

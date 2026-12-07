@@ -27,6 +27,9 @@ protocol AccessibilityExchange: AnyObject {
     /// window is; nil for a full-screen application and on every route that
     /// does not read window places (all but an iPad simulator's).
     func window(pid: Int32) -> ApplicationWindow?
+    /// Whether that place was an earlier command's measurement, confirmed
+    /// by this one's hit tests (`WindowPlace.confirms`).
+    func windowConfirmed(pid: Int32) -> Bool
     /// A hit test at a point in interface points whose refusal by the device
     /// is returned, not thrown, and leaves the session open for more
     /// requests; `container` asks with client type 2. Only `hit` uses it.
@@ -66,6 +69,7 @@ extension AccessibilityExchange {
     }
 
     func window(pid: Int32) -> ApplicationWindow? { nil }
+    func windowConfirmed(pid: Int32) -> Bool { false }
 
     var lastForegroundSelection: String? { nil }
 
@@ -134,12 +138,20 @@ enum ApplicationWindow: Equatable, Sendable {
         + "hit <x> <y> there answers window-controls:<bundle id>; tap there opens the controls; "
         + "hit a little to the right finds Zoom-button, and tap on it fills the screen. Confirm each with hit before the tap."
 
+    static let confirmedNote = "The application is in a window. Its elements' frames are given in screen points: the window's own coordinates moved by the window's place, which an earlier command measured by hit tests and this command's hit tests at its edges found unchanged."
+
     /// For results: the window and how its place was read. `byHits` says a
     /// simulator's window was measured by hit tests, as a device's is, and
     /// not read from SpringBoard's card
     /// (`SimulatorAccessibilitySession.readWindowPlace`).
-    func json(byHits: Bool) -> [String: Any] {
+    /// `confirmed` says the place is an earlier command's measurement that
+    /// this command's hit tests found unchanged (`WindowPlace.confirms`).
+    func json(byHits: Bool, confirmed: Bool = false) -> [String: Any] {
         switch self {
+        case .placed(let frame) where confirmed:
+            return ["placed": true, "source": "hit-tests", "confirmed": true,
+                    "frame": ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height],
+                    "note": Self.confirmedNote]
         case .placed(let frame):
             return ["placed": true, "source": byHits ? "hit-tests" : "springboard-card",
                     "frame": ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height],

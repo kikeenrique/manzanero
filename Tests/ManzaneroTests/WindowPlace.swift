@@ -334,4 +334,93 @@ struct WindowPlaceTests {
         #expect(try Self.measure(&screen, sizes: []) == .unplaced("the application's root lists no window at its origin"))
         #expect(screen.hits == 0)
     }
+
+    static func place(_ screen: inout Screen, remembered: WindowPlace.Reading?, sizes: [(width: Double, height: Double)] = [(375, 486)])
+        throws -> (window: ApplicationWindow, reading: WindowPlace.Reading?, confirmed: Bool) {
+        try WindowPlace.place(pid: 42, bounds: Self.screen, windowSizes: sizes, remembered: remembered) { x, y in screen.answer(x, y) }
+    }
+
+    /// A split view pane on the iPhone Duo's simulator cost 79 measuring
+    /// hits in every command (2026-12-08), and on the device one command in
+    /// a pane took 86 s. A measured place is confirmed by the hits that
+    /// decided its edges, and measured again when one answers otherwise.
+    @Test func aRememberedPlaceIsConfirmedByAFewHitsAndMeasuredAgainWhenTheWindowMoved() throws {
+        let window = AccessibilitySnapshot.Frame(x: 191, y: 279, width: 375, height: 486)
+        var screen = Screen(window: window)
+        let first = try Self.place(&screen, remembered: nil)
+        #expect(first.window == .placed(window) && !first.confirmed)
+        let reading = try #require(first.reading)
+        let measuringHits = screen.hits
+        screen.hits = 0
+        let second = try Self.place(&screen, remembered: reading)
+        #expect(second.window == .placed(window) && second.confirmed && second.reading == reading)
+        #expect(screen.hits <= 9 && screen.hits < measuringHits / 4)
+        // Moved by a point or by a pane, another size, covered, gone: measured again.
+        for moved in [AccessibilitySnapshot.Frame(x: 192, y: 279, width: 375, height: 486),
+                      AccessibilitySnapshot.Frame(x: 191, y: 281, width: 375, height: 486),
+                      AccessibilitySnapshot.Frame(x: 381, y: 279, width: 375, height: 486)] {
+            var other = Screen(window: moved)
+            let read = try Self.place(&other, remembered: reading)
+            #expect(read.window == .placed(moved) && !read.confirmed && read.reading != reading, "\(moved)")
+        }
+        var covered = Screen(window: window, cover: AccessibilitySnapshot.Frame(x: 400, y: 279, width: 300, height: 486))
+        let read = try Self.place(&covered, remembered: reading)
+        #expect(!read.confirmed && read.reading == nil)
+        if case .placed = read.window { Issue.record("a covered window was placed") }
+        // Another application's process identifier, another display and
+        // other window sizes are not confirmed.
+        var same = Screen(window: window)
+        #expect(try !WindowPlace.confirms(reading, pid: 43, bounds: Self.screen, windowSizes: [(375, 486)]) { x, y in same.answer(x, y) })
+        #expect(try !WindowPlace.confirms(reading, pid: 42, bounds: .init(x: 0, y: 0, width: 1158, height: 756), windowSizes: [(375, 486)]) { x, y in same.answer(x, y) })
+        #expect(try !WindowPlace.confirms(reading, pid: 42, bounds: Self.screen, windowSizes: [(375, 486), (375, 486)]) { x, y in same.answer(x, y) })
+        #expect(try WindowPlace.confirms(reading, pid: 42, bounds: Self.screen, windowSizes: [(375, 486)]) { x, y in same.answer(x, y) })
+    }
+
+    /// At the screen's corner each edge is the screen's, confirmed by one
+    /// hit; and a window with the application's keyboard below it, whose
+    /// region is taller than the window, is not remembered.
+    @Test func aPlaceAtTheScreensEdgesIsConfirmedAndOneWithAKeyboardBelowIsNotRemembered() throws {
+        let corner = AccessibilitySnapshot.Frame(x: 381, y: 672, width: 375, height: 486)
+        var screen = Screen(window: corner)
+        let reading = try #require(try Self.place(&screen, remembered: nil).reading)
+        screen.hits = 0
+        #expect(try Self.place(&screen, remembered: reading).confirmed)
+        #expect(screen.hits <= 7)
+        // The application's keyboard comes up under a remembered window:
+        // its bottom edge no longer holds, and nothing is remembered.
+        let window = AccessibilitySnapshot.Frame(x: 191, y: 279, width: 375, height: 486)
+        var plain = Screen(window: window)
+        let before = try #require(try Self.place(&plain, remembered: nil).reading)
+        var typing = Screen(window: window, keyboard: AccessibilitySnapshot.Frame(x: 0, y: 700, width: 756, height: 458))
+        let read = try Self.place(&typing, remembered: before)
+        #expect(read.window == .placed(window) && !read.confirmed && read.reading == nil)
+    }
+
+    @Test func aRememberedPlaceIsReadByAnotherProcessUntilItIsOldOrDropped() throws {
+        final class Clock: @unchecked Sendable { var date = Date(timeIntervalSince1970: 1_800_000_000) }
+        let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("tmp/window-places-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("window-places.json")
+        let clock = Clock()
+        var screen = Screen()
+        let reading = try #require(try Self.place(&screen, remembered: nil).reading)
+        let device = "00008110-000A11112222801E"
+        let first = WindowPlaceMemory(file: file, now: { clock.date })
+        first.remember(reading, device: device, pid: 42)
+        #expect(WindowPlaceMemory(file: file, now: { clock.date }).reading(device: device, pid: 42) == reading)
+        #expect(WindowPlaceMemory(file: file, now: { clock.date }).reading(device: device, pid: 43) == nil)
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        // The file holds the edges and the place, and no name.
+        let text = String(decoding: try Data(contentsOf: file), as: UTF8.self)
+        #expect(!text.contains("bundle") && !text.contains("label"))
+        clock.date += WindowPlaceMemory.maximumAge + 1
+        #expect(WindowPlaceMemory(file: file, now: { clock.date }).reading(device: device, pid: 42) == nil)
+        clock.date -= WindowPlaceMemory.maximumAge + 1
+        first.remember(nil, device: device, pid: 42)
+        #expect(first.reading(device: device, pid: 42) == nil)
+        #expect(WindowPlaceMemory(file: file, now: { clock.date }).reading(device: device, pid: 42) == nil)
+        try Data("not json".utf8).write(to: file)
+        #expect(WindowPlaceMemory(file: file, now: { clock.date }).reading(device: device, pid: 42) == nil)
+    }
 }

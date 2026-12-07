@@ -82,9 +82,95 @@ enum WindowPlace {
         return false
     }
 
+    /// A measurement that placed a window, kept so a later command can
+    /// confirm the place with a few hit tests instead of measuring again: in
+    /// a split view pane on the iPhone Duo one `back --pid` took 86 s
+    /// (2026-12-08), and the same pane on its simulator cost 79 measuring
+    /// hits in every command. It holds the region's edges as read, the
+    /// column its top and bottom were read on and the row its sides were
+    /// read on, with the display and the window sizes it was read for.
+    /// Only a region of the window's own height gives one: a window whose
+    /// top was read from an element (hidden under the status bar), or with
+    /// the application's keyboard below it, is measured every time, because
+    /// there the region's edges do not say where the window is.
+    struct Reading: Codable, Equatable, Sendable {
+        var left: Double, right: Double, top: Double, bottom: Double
+        var column: Double, row: Double
+        /// The window's place: x, y, width, height.
+        var place: [Double]
+        /// The display's bounds: x, y, width, height.
+        var bounds: [Double]
+        /// The application's window sizes, width then height, in order.
+        var sizes: [[Double]]
+
+        var frame: AccessibilitySnapshot.Frame? {
+            place.count == 4 ? AccessibilitySnapshot.Frame(x: place[0], y: place[1], width: place[2], height: place[3]) : nil
+        }
+    }
+
+    /// How far inside and outside a remembered edge the confirming hits are.
+    static let confirmReach = 0.5
+
+    /// Whether the application's region still has the edges `reading`
+    /// holds: the hits that decided each edge when it was measured, asked
+    /// again. A point of the region must answer the application itself;
+    /// each edge on the screen's edge must still reach it, and each other
+    /// edge must have the application half a point inside it and not half a
+    /// point outside (a refused point counts with the application, as in
+    /// the measurement). A window of the same size cannot be elsewhere with
+    /// all four edges where they were. Another display, or other window
+    /// sizes, is not confirmed.
+    static func confirms(_ reading: Reading, pid: Int32, bounds: AccessibilityDisplay.Bounds,
+                         windowSizes: [(width: Double, height: Double)],
+                         answers: (Double, Double) throws -> Int32?) throws -> Bool {
+        guard reading.bounds == [bounds.x, bounds.y, bounds.width, bounds.height],
+              reading.sizes == windowSizes.map({ [$0.width, $0.height] }), reading.frame != nil,
+              reading.left < reading.right, reading.top < reading.bottom,
+              reading.column > reading.left, reading.column < reading.right, reading.row > reading.top, reading.row < reading.bottom,
+              try answers(reading.column, reading.row) == pid else { return false }
+        func own(_ x: Double, _ y: Double) throws -> Bool {
+            let answer = try answers(x, y)
+            return answer == nil || answer == pid
+        }
+        // `outward` is the direction away from the region along the axis.
+        func holds(_ value: Double, limit: Double, outward: Double, probe: (Double) throws -> Bool) throws -> Bool {
+            if abs(value - limit) <= precision { return try probe(limit - outward * confirmReach) }
+            return try probe(value - outward * confirmReach) && !probe(value + outward * confirmReach)
+        }
+        return try holds(reading.top, limit: bounds.y, outward: -1) { try own(reading.column, $0) }
+            && holds(reading.left, limit: bounds.x, outward: -1) { try own($0, reading.row) }
+            && holds(reading.right, limit: bounds.x + bounds.width, outward: 1) { try own($0, reading.row) }
+            && holds(reading.bottom, limit: bounds.y + bounds.height, outward: 1) { try own(reading.column, $0) }
+    }
+
+    /// The application's window, by a remembered reading the hits confirm
+    /// or by a measurement, and the reading to remember for the next
+    /// command (nil when the place is not one to remember).
+    static func place(pid: Int32, bounds: AccessibilityDisplay.Bounds, windowSizes: [(width: Double, height: Double)],
+                      remembered: Reading?,
+                      answers: (Double, Double) throws -> Int32?,
+                      element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)? = nil)
+        throws -> (window: ApplicationWindow, reading: Reading?, confirmed: Bool) {
+        if let remembered, let frame = remembered.frame,
+           try confirms(remembered, pid: pid, bounds: bounds, windowSizes: windowSizes, answers: answers) {
+            return (.placed(frame), remembered, true)
+        }
+        var reading: Reading?
+        let window = try measure(pid: pid, bounds: bounds, windowSizes: windowSizes, answers: answers, element: element, reading: &reading)
+        return (window, reading, false)
+    }
+
     static func measure(pid: Int32, bounds: AccessibilityDisplay.Bounds, windowSizes: [(width: Double, height: Double)],
                         answers: (Double, Double) throws -> Int32?,
                         element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)? = nil) throws -> ApplicationWindow {
+        var reading: Reading?
+        return try measure(pid: pid, bounds: bounds, windowSizes: windowSizes, answers: answers, element: element, reading: &reading)
+    }
+
+    private static func measure(pid: Int32, bounds: AccessibilityDisplay.Bounds, windowSizes: [(width: Double, height: Double)],
+                                answers: (Double, Double) throws -> Int32?,
+                                element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)?,
+                                reading: inout Reading?) throws -> ApplicationWindow {
         guard !windowSizes.isEmpty else { return .unplaced("the application's root lists no window at its origin") }
         let maxX = bounds.x + bounds.width, maxY = bounds.y + bounds.height
         // Points of the application: the display's centre, then the grid's
@@ -123,7 +209,14 @@ enum WindowPlace {
             found = true
             switch try region(from: (px, py), bounds: bounds, maxX: maxX, maxY: maxY, windowSizes: windowSizes, own: own, edge: edge,
                               element: element) {
-            case .window(let frame): return .placed(frame)
+            case .window(let frame, let edges):
+                if let edges {
+                    reading = Reading(left: edges.x, right: edges.x + edges.width, top: edges.y, bottom: edges.y + edges.height,
+                                      column: px, row: edges.row, place: [frame.x, frame.y, frame.width, frame.height],
+                                      bounds: [bounds.x, bounds.y, bounds.width, bounds.height],
+                                      sizes: windowSizes.map { [$0.width, $0.height] })
+                }
+                return .placed(frame)
             case .other(let frame): regions.append(frame)
             }
         }
@@ -133,7 +226,9 @@ enum WindowPlace {
     }
 
     private enum Region {
-        case window(AccessibilitySnapshot.Frame)
+        /// The window, and for a region of the window's own height the
+        /// region read and the row its sides were read on (`Reading`).
+        case window(AccessibilitySnapshot.Frame, (x: Double, y: Double, width: Double, height: Double, row: Double)?)
         case other(AccessibilitySnapshot.Frame)
     }
 
@@ -260,7 +355,7 @@ enum WindowPlace {
                let windowTop = try readTop(x: left + width / 2, width: width, top: top, sampleBottom: bottom,
                                            lowest: bottom - size.height - sizeTolerance, highest: top + sizeTolerance, element: element),
                let x = try placeX(size) {
-                return .window(AccessibilitySnapshot.Frame(x: x, y: windowTop, width: size.width, height: size.height))
+                return .window(AccessibilitySnapshot.Frame(x: x, y: windowTop, width: size.width, height: size.height), nil)
             }
             return .other(region)
         }
@@ -292,7 +387,9 @@ enum WindowPlace {
         }
         guard let x = try placeX(size) else { return .other(region) }
         let y = min(max(quarter(centredTop), bounds.y), maxY - size.height)
-        return .window(AccessibilitySnapshot.Frame(x: x, y: y, width: size.width, height: size.height))
+        let sameHeight = abs(height - size.height) <= sizeTolerance && row > top && row < bottom
+        return .window(AccessibilitySnapshot.Frame(x: x, y: y, width: size.width, height: size.height),
+                       sameHeight ? (left, top, width, height, row) : nil)
     }
 
     /// The left edge of the window that holds `region`, from one of the

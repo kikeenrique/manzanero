@@ -1728,3 +1728,13 @@ The same simulator and build, booted by laia-LLM for this and shut down afterwar
 
 With the command's on-screen guard taken out in a build made for this question and not kept, element hit tests at (−47.5, 406), (−47.5, 417), (−47.5, 428) and (−47.5, 439) each answered no element. The controls answer only where they are drawn on the screen, and they are in no tree, so accessibility alone does not reach the controls of a window past the left edge. The window was dragged back to (191, 374) afterwards.
 
+## A pane's measurement counted, and a remembered place confirmed, on the iPhone Duo simulator (2026-12-08)
+
+`manzanero-research-duo` (iOS 27.2), booted by laia-LLM for this and shut down afterwards, unfolded, with the probe's back screen (`-ProbeBack uikit -ProbeSystemEdges YES`) put into the right split view pane by the held `gesture --from-edge bottom` drawn to the right. The question came from the iPhone Duo, where one `back --pid` in such a pane had taken 86 s ([record](iphone-duo.md#back-full-screen-a-split-view-made-by-the-edge-gesture-and-a-pane-too-slow-to-work-in-2026-12-07-and-08)).
+
+**Counted, in a build with a counter that was not kept.** `tree --pid`, `back --pid` and `press --id probe.back.push --pid` each measured the pane once, with 79 container hit tests and no element hit test, and placed it at 469 × 669 at (482, 0). So every command paid the whole measurement again.
+
+**With the place remembered.** The first `tree --pid <probe>` measured as before (`source: hit-tests`, 1.37 s) and the second said `confirmed: true` with the same frame (0.64 s). The entry it kept held the region read, 482.9 to 950.0 across and 1.0 to 668.1 down, the column 534.9 and the row 145.0: no edge was on the screen's, so the confirmation is 9 hits against 79. After it, in the same pane: `back --pid` at the root answered "Nothing went back"; `press --id probe.back.push --pid` was `accepted`; `back --pid` was `went-back` with `screenChanged: true`.
+
+**Not seen here:** a window that moved between two commands (the tests script it: a window a point aside, two points down, in the other half, covered, and one with the keyboard come up under it are each measured again), and the time on a device, which is what the change is for.
+
