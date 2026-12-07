@@ -251,3 +251,22 @@ So on the device, as on its simulator, a touch from the interface's bottom edge 
 
 **Not run:** the Duo folded, `drag`, the held `gesture` up and aside for split view, the other edges.
 
+## back full screen, a split view made by the edge gesture, and a pane too slow to work in, 2026-12-07 and 08
+
+The same Duo, unfolded, inner display 951 × 669, over the tool's own tunnel on the network, on the human owner's word ("run all duo tests pending"), inside the probe's back screen (`-ProbeBack`), with the probe uninstalled afterwards and nothing outside it read or captured.
+
+**`back`, full screen.** UIKit and SwiftUI gave the same answers, each step chosen by `centre-hit-test`:
+
+| Case | Observed |
+| --- | --- |
+| `back` at the root | Failed: "Nothing went back" |
+| `press --id probe.back.push`, then `back` | `accepted`; `went-back`, `screenChanged: true`; state `popped` |
+| `press --id probe.back.sheet`, then `back` | `accepted`; `went-back`, `screenChanged: true`; state `sheet-dismissed` |
+| `press --id probe.back.alert`, then `back` | Refused with "Probe alert", nothing sent; `press --label Cancel --trait button` gave `alert-cancel` |
+
+**Split view from a full-screen app, by the edge gesture.** With the probe launched with `-ProbeSystemEdges YES` too, the held `gesture --from-edge bottom` of the [guide](../guides/iphone-duo.md#split-view-on-the-inner-display), drawn to the right (up to y 0.6 in 1.2 s, held 0.5 s, aside to x 0.92 in 1 s, held 1 s), was `dispatched` with `digitizerEdge: 4`, and `tree --pid <probe>` after it read the probe's root 469 × 669 at (482, 0), `placed: true`: the right pane. Until this run a split view on the device had been started only from the Home Screen. What the left pane showed was not read.
+
+**In that pane the commands were too slow to finish a sequence.** `back --pid <probe>` at the root answered "Nothing went back", correctly, after 86 s. Three times the phone's display went off and the phone locked while a step was under way, by its own timer: the tool's reads are not activity to the phone, and nothing shows on the screen during them. A `batch` of `press --id probe.back.push --pid`, `back`, the sheet and `back` failed at its first step after 62 s with the device's error 8 at `stage=target-hit`, nothing sent. laia-LLM first took the dark display for an effect of `back`; the human owner said the tool was too slow, and the 86 s measured afterwards agreed.
+
+**Not run:** `back` on a pushed screen and a sheet in a pane, a letterbox, the Duo folded, `drag --from-edge` and the other edges, and the read of an Apple app's root in a pane. They wait for the pane's commands to be made faster.
+
