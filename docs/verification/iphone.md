@@ -1789,3 +1789,23 @@ In portrait a side tile is half of 744 points less the gap, about 367 points, an
 - After the right tile: hits across the top row answered the pill from x 0.54 to 0.58. After a tap at 0.55, `Minimize-button` answered at x 0.60 and `Zoom-button` at x 0.64, and a tap at 0.64 made the probe full screen.
 
 The first time, laia-LLM asked the human owner to do this by hand. The human owner pointed out that the route was already recorded and that it belongs in the tool's own text, for every user. Since then, the `tree` note and `window`'s refusal for an unplaced window describe it, and so do the guide, the skill and the MCP server's instructions.
+
+## An edge gesture on the iPhone 17 Pro Max, 2026-12-07
+
+iPhone 17 Pro Max, iOS 27.2.1, over the network on the tool's own tunnel (`serviceDirectory: own-tunnel`, `ownTunnelLink: network`), Xcode 27.2, manzanero built from `main` with the refusal of `gesture --from-edge` on a device lifted behind an environment switch for this run. The run was the human owner's to name and stayed inside the probe, installed by `build-run`, launched with `-ProbeSystemEdges YES` and uninstalled afterwards; laia-LLM read and captured nothing outside it, and what the phone showed after the gesture is the human owner's report.
+
+The gesture, both times: one contact from (0.5, 0.999) straight up to (0.5, 0.5) in 240 ms over five frames, then lifted.
+
+| Step | Observed |
+| --- | --- |
+| `readiness` | Display on, `passcodeRequired: false` |
+| `tree` after the launch | The probe in front, 440 × 956, its readout with no touch |
+| The gesture without `--from-edge` | Reached the probe whole: began 1, moved 4, ended 1, cancelled 0, from (0.5, 0.99895) to (0.5, 0.5) in 0.237 s; the probe stayed in front |
+| The gesture with `--from-edge bottom` | `dispatched`; `tree --pid <probe>` right after it failed at `stage=snapshot` with no data, on both of its attempts |
+| `launch` without `--relaunch`, then `tree` | The same process and session; the readout still held only the first gesture: no touch of the second one reached the probe, not a begin and not a cancel |
+| The same, sent a second time with the human owner watching the phone | The probe went away and the phone showed the screen the app had been launched from (the human owner's words: "the screen where the app was launched from, but not home") |
+
+So a device takes a touch from the bottom edge for the system when its reports carry contact 0's swipe flags (locked and up), as a simulator does: the Home gesture, which returns to where the app's icon is.
+
+**Not run:** the slow, held form (the app switcher), left out because it shows other apps' cards; the other edges; `drag` and `swipe --from-edge`, whose route (the Indigo event's edge field) has no device function; another device.
+
