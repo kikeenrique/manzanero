@@ -180,7 +180,7 @@ extension ManzaneroCLI {
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Argument(help: "The JSON sequence.") var sequence: String
-        @Option(name: .customLong("from-edge"), help: ArgumentHelp("Simulator, one contact only: mark the touch as starting at this edge of the screen, \(TouchEdge.choices), as Device Hub does, so the system takes it (on an iPhone Duo's inner display a slow move up from the bottom, then aside and held, puts the app in split view). The first frame must lie on that edge of the interface (within \(TouchEdge.band)). Refused on a physical device, with nothing sent.", valueName: "edge"),
+        @Option(name: .customLong("from-edge"), help: ArgumentHelp("One contact only: mark the touch as starting at this edge of the screen, \(TouchEdge.choices), as Device Hub does, so the system takes it (on an iPhone Duo's inner display a slow move up from the bottom, then aside and held, puts the app in split view). The first frame must lie on that edge of the interface (within \(TouchEdge.band)). On a physical device too: a quick move up from the bottom edge is the Home gesture, which leaves the app.", valueName: "edge"),
                 completion: .list(TouchEdge.allCases.map(\.rawValue))) var fromEdge: String?
         func request(_ target: Target) throws -> CommandRequest {
             try .input(target, "gesture", [sequence] + (fromEdge.map { [TouchEdge.option, $0] } ?? []))

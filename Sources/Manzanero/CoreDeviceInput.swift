@@ -54,7 +54,11 @@ struct CoreDeviceInput: Sendable, Equatable {
             }
         } else if operation == "gesture" {
             if operands.count == 3, operands[1] == TouchEdge.option {
-                throw CommandFailure.usage("\(TouchEdge.option) is for simulators only. No input sent.")
+                // A device's gesture goes as Universal HID reports, which carry
+                // the edge as contact 0's swipe flags, as a simulator's do.
+                guard let edge = try TouchEdge.parseGesture(operands) else { throw CommandFailure.usage("Native gesture requires one JSON sequence argument.") }
+                try edge.checkGesture(try NativeGestureSequence(json: operands[0]))
+                return Self(device: device, operation: operation, operands: operands)
             }
             guard operands.count == 1 else { throw CommandFailure.usage("Native gesture requires one JSON sequence argument.") }
             _ = try NativeGestureSequence(json: operands[0])

@@ -60,7 +60,7 @@ struct TouchEdgeTests {
             _ = try CoreDeviceInput.validated(device: "00008110-000A11112222801E", operation: "drag",
                                               operands: ["0.5", "1", "0.5", "0.6", "2", "--from-edge", "bottom"])
         })
-        #expect(failure.code == .usage && failure.description == "--from-edge is for simulators only. No input sent.")
+        #expect(failure.code == .usage && failure.description == "On a physical device --from-edge is for a one-contact gesture only. No input sent.")
     }
 
     /// The edge sent is the native edge the first sample lies on: an interface
@@ -152,12 +152,23 @@ struct TouchEdgeTests {
         #expect(failure.code == .usage && failure.inputSent == .none && failure.description == message && sent.reports.isEmpty)
     }
 
-    @Test func aPhysicalGestureFromAnEdgeIsRefused() throws {
-        let failure = try #require(#expect(throws: CommandFailure.self) {
+    /// A device's gesture takes the edge since 2026-12-07 (the human owner's
+    /// decision after a run on an iPhone): the same swipe flags in every
+    /// report as a simulator's, and a start off the edge refused.
+    @Test func aPhysicalGestureFromAnEdgeCarriesTheSwipeFlags() throws {
+        let input = try CoreDeviceInput.validated(device: "00008110-000A11112222801E", operation: "gesture",
+                                                  operands: [Self.upAndAside, "--from-edge", "bottom"])
+        let flagged = try DirectPhysicalGesture.sequence(for: input)
+        let plain = try DirectPhysicalGesture.sequence(for: CoreDeviceInput(device: input.device, operation: "gesture", operands: [Self.upAndAside]))
+        #expect(flagged.times == plain.times && flagged.reports != plain.reports)
+        let bits = TouchEdge.reportFlags(digitizerEdge: 3)
+        for report in flagged.reports {
+            for bit in bits { #expect(report[bit / 8] & (1 << (bit % 8)) != 0) }
+        }
+        #expect(throws: CommandFailure.self) {
             _ = try CoreDeviceInput.validated(device: "00008110-000A11112222801E", operation: "gesture",
-                                              operands: [Self.upAndAside, "--from-edge", "bottom"])
-        })
-        #expect(failure.code == .usage && failure.description == "--from-edge is for simulators only. No input sent.")
+                                              operands: [Self.upAndAside, "--from-edge", "top"])
+        }
     }
 
     /// The bridge accepts a contact's locked and direction flags and nothing

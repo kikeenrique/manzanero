@@ -29,10 +29,10 @@ enum PhysicalInputOperands {
             }
             _ = try operands.map(coordinate)
         case "drag", "swipe":
-            // A trailing --from-edge <edge> (TouchEdge): simulators only.
+            // A trailing --from-edge <edge> (TouchEdge): a simulator's; a device takes it with gesture only.
             let edge = try TouchEdge.parse(operands)
             if edge != nil, subject != "Simulator" {
-                throw CommandFailure.usage("\(TouchEdge.option) is for simulators only. No input sent.")
+                throw CommandFailure.usage("On a physical device \(TouchEdge.option) is for a one-contact gesture only. No input sent.")
             }
             if edge == nil { try require(5) }
             guard let duration = Double(operands[4]), duration.isFinite, (0.03...10).contains(duration) else {

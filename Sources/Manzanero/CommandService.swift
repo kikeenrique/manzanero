@@ -891,10 +891,14 @@ actor CommandService {
                 }
                 if DirectPhysicalGesture.handles(native) {
                     let sequence = try DirectPhysicalGesture.sequence(for: native)
-                    return try json(["backend": "coredevice-direct", "operation": native.operation, "identityArguments": identity.arguments,
+                    let edge = native.operation == "gesture" ? try TouchEdge.parseGesture(native.operands) : nil
+                    var plan: [String: Any] = ["backend": "coredevice-direct", "operation": native.operation, "identityArguments": identity.arguments,
                         "frameCount": sequence.times.count, "contactSlots": sequence.contactCount,
                         "durationMilliseconds": sequence.times.last ?? 0,
-                        "execution": "In-process Apple Universal HID; fresh display checks and touchscreen discovery; no helper executable or automatic replay."])
+                        "execution": "In-process Apple Universal HID; fresh display checks and touchscreen discovery; no helper executable or automatic replay."
+                            + (edge == nil ? "" : " With \(TouchEdge.option), every report carries contact 0's swipe flags for the native edge the first frame lies on, locked and the direction away from it, so the system takes the touch.")]
+                    if let edge { plan["fromEdge"] = edge.rawValue }
+                    return try json(plan)
                 }
                 if native.operation == "paste" {
                     return try json(["backend": "coredevice-direct", "operation": "paste", "identityArguments": identity.arguments,

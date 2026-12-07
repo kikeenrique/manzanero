@@ -13,8 +13,8 @@ enum DirectPhysicalGesture {
             return try NativeGestureSequence(json: input.operands[0], transform: transform)
         }
         if input.operation == "gesture", let edge = try TouchEdge.parseGesture(input.operands) {
-            // A simulator's edge gesture: every report carries the swipe flags
-            // of the native edge its first frame lies on.
+            // An edge gesture, on a simulator or a device: every report carries
+            // the swipe flags of the native edge its first frame lies on.
             let plain = try NativeGestureSequence(json: input.operands[0])
             try edge.checkGesture(plain)
             let start = plain.frames[0].touches[0]
@@ -72,7 +72,13 @@ enum DirectPhysicalGesture {
         try Task.checkCancellation()
         let surface = try send(Request(uuid: identity.uuid, version: identity.version, sequence: sequence, touchscreen: display.touchscreen))
         let after = DirectTouchDisplay.afterInput(display, reread: { try DirectTouchDisplay(query(plan)) })
-        return try JSONSerialization.data(withJSONObject: after.merging(["backend": "coredevice-direct", "operation": input.operation,
+        var edgeFields: [String: Any] = [:]
+        if input.operation == "gesture", let edge = try TouchEdge.parseGesture(input.operands), let start = sequence.frames.first?.touches.first {
+            let native = display.portrait(start.x, start.y)
+            let value = TouchEdge.digitizerValue(nativeX: native.0, nativeY: native.1)
+            edgeFields = ["fromEdge": edge.rawValue, "digitizerEdge": Int(value), "reportFlagBits": TouchEdge.reportFlags(digitizerEdge: value)]
+        }
+        return try JSONSerialization.data(withJSONObject: after.merging(edgeFields) { _, new in new }.merging(["backend": "coredevice-direct", "operation": input.operation,
             "status": "dispatched", "verified": false, "releaseVerified": false, "device": input.device,
             "resolvedCoreDeviceUUID": identity.uuid, "surfaceID": surface,
             "frameCount": sequence.times.count, "contactSlots": sequence.contactCount,

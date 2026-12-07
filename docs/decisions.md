@@ -330,6 +330,13 @@ Also on 2026-11-29:
 | Whether `window` should press the rest of Zoom's menu | "5. do all tiles." | `window fill`, `halves`, `thirds`, `quarters` and `slide-over`, each chosen by place; the scope of what is pressed in SpringBoard grew to the Fill & Arrange row and the Slide Over item, and no further |
 | Which pending item to take first, from laia-LLM's order (the split view pane read as full screen on the iPhone Duo simulator first) | "Go on with 1" | A simulator tells a pane from the application's windows when its root reports the display's size; run on the iPhone Duo simulator with Settings and Safari. The device session was left as it is, for a device run ([guide](guides/iphone-duo.md#split-view-on-the-inner-display), [record](verification/simulators.md#a-pane-under-a-root-of-the-displays-size-placed-2026-12-05)) |
 
+## Owner decisions, 2026-12-07
+
+| Question | The human owner's answer | What followed |
+| --- | --- | --- |
+| Whether the release archive's entries, which recorded the builder's login name, should be fixed, and the published archive replaced | "ok, fix it now, not replace anything" | The package and notarize tasks write every entry as owned by root and the package test checks it; the published archive stays ([releasing](contributing/releasing.md)) |
+| Whether to open `gesture --from-edge` on physical devices, after one run on the iPhone 17 Pro Max | "`gesture --from-edge` on physical devices for good, yes" | Open for a one-contact `gesture`; `drag` and `swipe --from-edge` stay refused on a device ([guide](guides/simulator-input.md#edge-gestures), [record](verification/iphone.md#an-edge-gesture-on-the-iphone-17-pro-max-2026-12-07)) |
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
