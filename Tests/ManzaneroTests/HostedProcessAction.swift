@@ -193,8 +193,10 @@ struct HostedProcessActionTests {
         func start() throws {}
         func application(pid: Int32) throws -> AccessibilityRequest.Token { try AccessibilityResponse.token(Session.token(1, pid: pid)) }
         func hit(x: Double, y: Double) throws -> AccessibilityRequest.Token { try AccessibilityResponse.token(Session.token(5, pid: centre)) }
+        var centreSnapshots = 0
         func snapshot(_ token: AccessibilityRequest.Token) throws -> Value {
             guard token.pid == centre else { return Session.record(1, pid: token.pid) }
+            centreSnapshots += 1
             // A chain 40 levels deep under the root.
             var node = Session.record(100, pid: centre)
             for id in (2...40).reversed() { node = Session.record(UInt64(id), pid: centre, children: [node]) }
@@ -216,6 +218,14 @@ struct HostedProcessActionTests {
         #expect(throws: CommandFailure.self) { try AccessibilitySnapshot.normalize(session.snapshot(root), root: root) }
         let chosen = try action(pid: session.requested).chooseProcess(selected: session.centre, session: session)
         #expect(chosen.pid == session.requested && chosen.placedWindow && !chosen.shown)
+        // A placed window is taken from the application's own snapshot,
+        // before the centre process's tree is read for evidence: beside a
+        // pane on the iPhone Duo that tree was SpringBoard's, 2 s of a press
+        // (2026-12-08).
+        #expect(session.centreSnapshots == 1)
+        session.centreSnapshots = 0
+        _ = try action(pid: session.requested).chooseProcess(selected: session.centre, session: session)
+        #expect(session.centreSnapshots == 0)
         session.placed = false
         let failure = try #require(throws: CommandFailure.self) {
             try action(pid: session.requested).chooseProcess(selected: session.centre, session: session)

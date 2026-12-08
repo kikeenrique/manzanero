@@ -813,6 +813,16 @@ struct DirectAccessibilityAction {
         guard let pid, pid != selected else { return (selected, false, false) }
         if pid == overlayProcess { return (pid, false, false) }
         let platform = session.platform
+        // An application whose window the session places is taken first:
+        // its own snapshot says so, and the selected process's tree, read
+        // below only for evidence, need not be read at all. Beside a pane on
+        // the iPhone Duo that tree was SpringBoard's, 2 s of a 10 s press,
+        // followed by a second of hit tests measuring SpringBoard as if it
+        // were a window (2026-12-08).
+        if !focusDriven, session.placesWindows {
+            _ = try session.snapshot(session.application(pid: pid))
+            if case .placed? = session.window(pid: pid) { return (pid, false, true) }
+        }
         let page = try session.application(pid: selected)
         // Read with the tree's bound, not whole: this read only looks for
         // evidence that the selected process hosts or shows `pid`, so a tree
@@ -827,12 +837,7 @@ struct DirectAccessibilityAction {
         if acceptsShown, nodes.contains(where: {
             $0.externalProcessReference == true && $0.processIdentifier == pid && ($0.frame.map { $0.width > 0 && $0.height > 0 } ?? false)
         }) { return (pid, true, false) }
-        if !focusDriven, session.placesWindows {
-            let application = try session.application(pid: pid)
-            _ = try session.snapshot(application)
-            if case .placed? = session.window(pid: pid) { return (pid, false, true) }
-            if unplacedWindow, case .unplaced? = session.window(pid: pid) { return (pid, false, false) }
-        }
+        if !focusDriven, session.placesWindows, unplacedWindow, case .unplaced? = session.window(pid: pid) { return (pid, false, false) }
         let shown = acceptsShown ? ", and no remote element of it shows that process" : ""
         // Why its window was not placed, when the session measured it: an
         // application the device names frontmost that no hit reaches is not

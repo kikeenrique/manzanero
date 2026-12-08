@@ -12,6 +12,8 @@ final class NativeTunnelAssertion {
 
     /// Browses at most this many times when the browse connection is interrupted.
     static let browseAttempts = 5
+    /// The refusal of an assertion whose tunnel is not the one the details name.
+    static let addressChanged = "Apple assertion address differs from fresh selected-device details; discard it and refresh discovery."
 
     let address: String
     private var owner: UnsafeMutableRawPointer?
@@ -51,7 +53,7 @@ final class NativeTunnelAssertion {
         let value = String(decoding: address.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
         do {
             _ = try RSDPortDiscovery.socketAddress(value, port: 1)
-            guard value == expected else { throw CommandFailure(.preconditionChanged, "Apple assertion address differs from fresh selected-device details; discard it and refresh discovery.", inputSent: .none) }
+            guard value == expected else { throw CommandFailure(.preconditionChanged, Self.addressChanged, inputSent: .none) }
         } catch {
             let release = Self.release(owner)
             throw CommandFailure("\(error) Assertion release confirmed=\(release.confirmed); \(release.diagnostic ?? release.status)", wrapping: error).noInputSent()

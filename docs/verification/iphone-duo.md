@@ -270,3 +270,36 @@ The same Duo, unfolded, inner display 951 × 669, over the tool's own tunnel on 
 
 **Not run:** `back` on a pushed screen and a sheet in a pane, a letterbox, the Duo folded, `drag --from-edge` and the other edges, and the read of an Apple app's root in a pane. They wait for the pane's commands to be made faster.
 
+## Where a pane command's time went, and three cuts, 2026-12-08
+
+The same Duo, unfolded, over Apple's tunnel on Wi‑Fi (`transport: apple-network-rsd`; every result said the tool's own tunnel was not used because Apple's MobileDevice framework did not list the device), inside the probe's back screen in the right split view pane, made each time by the held `gesture --from-edge bottom`. Times are from a build that printed each request's duration and was not kept.
+
+**The remembered place.** The first `tree --pid` measured the pane (469 × 669 at (482, 0)) in 7 s; the second said `confirmed: true` in 3 s. A hit test cost about 65 ms here.
+
+**`back` in the right pane, complete.** Pushed screen and sheet: `press --id … --pid` then `back --pid` gave `went-back`, `screenChanged: true`, each. Alert: `back --pid` was refused with "Probe alert" and nothing sent; `press --label Cancel --trait button --pid` then gave `alert-cancel`.
+
+**One `press --pid`, 10.1 s, before the cuts:**
+
+| Part | Time | Count |
+| --- | --- | --- |
+| `devicectl device info` (details twice, displays twice, lock state once) | 5.1 s | 5 |
+| Snapshots, one of them the neighbour's tree, 2.0 s (the process at the display's centre, between the panes) | 2.6 s | 7 |
+| Hit tests (17 of them measuring that neighbour as if it were a window, 9 confirming the pane) | 1.9 s | 29 |
+
+After a relaunch the device named another application frontmost, one no hit on the inner display reached: the grid's 48 hits then ran before and after the action, and a press took 10.5 s with 108 hits. Earlier the same evening four batch steps had taken 83 s; that run was not timed by request and is not explained.
+
+**After the cuts** (one details read per command; the placed window taken before the neighbour's tree is read; the frontmost check once per command and per batch; in a batch, details and displays once and the lock state at the end):
+
+| Run | Time | `devicectl` calls | Hits |
+| --- | --- | --- | --- |
+| One `press --pid` | 9 s | 4 | 60 (48 of them the frontmost check, once) |
+| A batch of seven steps (`back`, sheet, `back`, push, `back`, alert, Cancel), all completed | 28 s, 4 s a step | 5 for the batch | 132 |
+
+The batch's result said `displayChanged: false` and `passcodeRequired: false`.
+
+**Two faults met on the way.** With the first step's details kept for the batch, a third step was refused, nothing sent, with "Apple assertion address differs from fresh selected-device details": the tunnel had been replaced during the batch, and its address is in the details. Such a step now runs once more with details read then; in the seven-step batch that happened once (two details reads) and every step completed. And the probe was found dead twice after the phone had locked ("request returned no data", "Accessibility socket deadline exceeded" from `tree --pid`); a `launch --relaunch` and the gesture brought it back each time.
+
+**`drag --from-edge bottom` under the pane.** `drag 0.75 1 0.75 0.45 0.3 --from-edge bottom` was `dispatched` with `digitizerEdge: 4`; the screen was not read afterwards, by this device's rule.
+
+**Not run:** a letterbox, the other edges, the folded display, and the read of an Apple app's root in a pane.
+

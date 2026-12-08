@@ -75,6 +75,8 @@ final class AccessibilitySession {
     /// answers the centre; false selects the centre process.
     private(set) var lastFrontmostOnDisplay: Bool?
     private var lastRootFailure: String?
+    /// Whether the grid's hits reached each frontmost application asked about.
+    private var reachedFrontmost: [Int32: Bool] = [:]
 
     init(transport: any AccessibilitySessionTransport, limits: Limits = .standard,
          now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
@@ -228,11 +230,25 @@ final class AccessibilitySession {
                 lastForegroundSelection = "centre-hit-test"
                 return centre
             }
-            let reached = try WindowPlace.reaches(pid: frontmost.pid, bounds: display.bounds) { x, y in
-                measuringFrames += Self.framesPerMeasuringHit
-                guard case .element(let answer) = try pointHit(x: x, y: y, container: true) else { return nil }
-                return answer.pid
+            // Asked once per session, and in a batch once while its steps
+            // are this kind (`BatchReads`): a frontmost application off the
+            // display costs the whole grid, 48 hits, and each command asked
+            // twice, before and after its action (2.5 s each time on the
+            // iPhone Duo, 2026-12-08). Only "not reached" is kept by a batch.
+            let reached: Bool
+            if let known = reachedFrontmost[frontmost.pid] {
+                reached = known
+            } else if BatchReads.current?.frontmostOffDisplay(frontmost.pid) == true {
+                reached = false
+            } else {
+                reached = try WindowPlace.reaches(pid: frontmost.pid, bounds: display.bounds) { x, y in
+                    measuringFrames += Self.framesPerMeasuringHit
+                    guard case .element(let answer) = try pointHit(x: x, y: y, container: true) else { return nil }
+                    return answer.pid
+                }
+                if !reached { BatchReads.current?.noteFrontmostOffDisplay(frontmost.pid) }
             }
+            reachedFrontmost[frontmost.pid] = reached
             lastFrontmostOnDisplay = reached
             if !reached {
                 lastForegroundSelection = "centre-hit-test"

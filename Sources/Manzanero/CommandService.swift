@@ -476,6 +476,10 @@ actor CommandService {
             holdSummaries.append(current.summary(releasedBy: reason, releaseStep: releaseStep, outcome: outcome))
             return (current, outcome)
         }
+        // A physical batch reads the device's details and its displays once,
+        // at the first step that needs them, and its lock state once, after
+        // the last step (`BatchReads`).
+        let reads: BatchReads? = !dryRun && batch.target.platform == .physical ? BatchReads() : nil
         do {
             for (index, step) in batch.requests.enumerated() {
                 try Task.checkCancellation()
@@ -548,7 +552,17 @@ actor CommandService {
                             output = try mergeIntoHold(input, request: step, session: session, step: number)
                         }
                     default:
-                        output = try await execute(step, dryRun: dryRun)
+                        reads?.beginStep()
+                        if case .physicalInput = step {} else { reads?.forgetFrontmost() }
+                        do {
+                            output = try await BatchReads.$current.withValue(reads) { try await execute(step, dryRun: dryRun) }
+                        } catch let failure as CommandFailure where failure.description.contains(NativeTunnelAssertion.addressChanged)
+                                    && reads?.dropDetailsIfServed() == true {
+                            // The tunnel was replaced since the step that read
+                            // the details: nothing was sent, so the step runs
+                            // once with details read now.
+                            output = try await BatchReads.$current.withValue(reads) { try await execute(step, dryRun: dryRun) }
+                        }
                     }
                     result["exitCode"] = Int(output.exitCode)
                     result["output"] = BatchCommand.output(output.data)
@@ -579,9 +593,10 @@ actor CommandService {
         if let summary = endKeyboard(by: reason, offStep: nil), summary["status"] as? String != "released", failedStep == nil {
             keyboardFailed = true
         }
-        let receipt = BatchCommand.receipt(batch, results: results, failedStep: failedStep, dryRun: dryRun,
+        var receipt = BatchCommand.receipt(batch, results: results, failedStep: failedStep, dryRun: dryRun,
                                            holds: holdSummaries, holdFailed: holdFailed, keyboards: keyboardSummaries,
                                            keyboardFailed: keyboardFailed)
+        if let reads { receipt.merge(reads.closing(query: uiReadinessQuery)) { _, new in new } }
         return CommandOutput(data: try ReceiptSeconds.data(receipt),
                              exitCode: failedStep == nil && !holdFailed && !keyboardFailed ? 0 : 1)
     }
@@ -960,7 +975,13 @@ actor CommandService {
             let lease: DeviceLease?
             var leased: String?
             do {
-                details = try readinessQuery(native.device)
+                let batchReads = BatchReads.current
+                if let kept = batchReads?.details(for: native.device) {
+                    details = kept
+                } else {
+                    details = try readinessQuery(native.device)
+                    if let details { batchReads?.keep(details: details, for: native.device) }
+                }
                 if Self.nativeObservations.contains(native.operation) {
                     lease = nil
                 } else {
@@ -977,11 +998,20 @@ actor CommandService {
             let query: (DeviceCommand) throws -> Data = { plan in
                 do {
                     if plan.executable == identity.executable, plan.arguments == identity.arguments {
-                        if let prefetched = details {
-                            details = nil
-                            return prefetched
-                        }
-                        return try self.readinessQuery(native.device)
+                        // The details read above serve every identity read
+                        // of this command: until 2026-12-08 only the first,
+                        // and each command asked Apple's tool twice.
+                        if let prefetched = details { return prefetched }
+                        let read = try self.readinessQuery(native.device)
+                        details = read
+                        return read
+                    }
+                    // In a batch the displays are read once (`BatchReads`).
+                    if let reads = BatchReads.current, BatchReads.isDisplays(plan) {
+                        if let kept = reads.displays(plan) { return kept }
+                        let read = try self.runner.run(plan.arguments, executable: plan.executable, timeout: 40)
+                        reads.keep(displays: read, for: plan)
+                        return read
                     }
                     return try self.runner.run(plan.arguments, executable: plan.executable, timeout: 40)
                 } catch let failure as CommandFailure {
@@ -993,7 +1023,12 @@ actor CommandService {
             let inputDevice = leased
             let lockQuery = uiReadinessQuery
             func sent(_ data: Data) -> CommandOutput {
-                CommandOutput(data: inputDevice.map { DeviceUIReadiness.annotateInput(data, uuid: $0, query: lockQuery) } ?? data)
+                // In a batch the lock state is read once, after the last step.
+                if let reads = BatchReads.current, let inputDevice {
+                    reads.noteInput(uuid: inputDevice)
+                    return CommandOutput(data: data)
+                }
+                return CommandOutput(data: inputDevice.map { DeviceUIReadiness.annotateInput(data, uuid: $0, query: lockQuery) } ?? data)
             }
             func appleTVPower(_ name: String, operation: String, details: Data) async throws -> CommandOutput {
                 let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("tmp/power-\(UUID().uuidString)")
