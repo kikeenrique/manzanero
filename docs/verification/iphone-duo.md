@@ -303,3 +303,18 @@ The batch's result said `displayChanged: false` and `passcodeRequired: false`.
 
 **Not run:** a letterbox, the other edges, the folded display, and the read of an Apple app's root in a pane.
 
+## back and an edge swipe on the folded display, 2026-12-08
+
+The same Duo, folded by the human owner, the probe's back screen (`-ProbeBack uikit -ProbeSystemEdges YES`) full screen on the outer display (466 × 678), chosen by `centre-hit-test`, over Apple's tunnel on Wi‑Fi. A step took about 2 s here (nine steps in 19 s).
+
+| Case | Observed |
+| --- | --- |
+| `back` at the root | Failed: "Nothing went back" |
+| `press --id probe.back.push`, a `tree`, then `back` | `went-back`, `screenChanged: true`; state `popped` |
+| `press --id probe.back.sheet`, a `tree` (state `sheet`), then `back` | `went-back`, `screenChanged: true`; state `sheet-dismissed` |
+| `press --id probe.back.alert`, a `tree` (state `alert`), then `back` | Refused with "Probe alert", nothing sent; `press --label Cancel --trait button` gave `alert-cancel` |
+
+**A `back` sent right after the press that pushes a screen answered "Nothing went back".** In a batch of `press --id probe.back.push` and `back` with nothing between, about a second apart, the escape answered false; a `tree` and a `back` a few seconds later went back from the same pushed screen. The escape is not taken while the push is still animating. In the pane, where each step took 4 s or more, this did not show. A `wait --label Detail --timeout 3` put between them timed out (two elements carry that label on the pushed screen), so the runs above used a `tree` as the pause.
+
+**`swipe 0.5 1 0.5 0.45 0.3 --from-edge bottom`** was `dispatched` with `digitizerEdge: 3`, the outer display's own bottom edge. The screen was not read afterwards, by this device's rule.
+
