@@ -349,6 +349,8 @@ Also on 2026-11-29:
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
 
 - `mirror`: whether and when.
+- Whether `back` should ask once more after a pause when a screen that is still arriving answers that nothing went back; today it repeats nothing.
+- What the iPhone Duo showed after the two edge touches sent without a read: the `drag` up under a pane, unfolded, and the `swipe` on the folded display.
 - The skill's trigger tuning, on a clean machine or account.
 - Whether `window` may drag back, by its top bar, a window whose controls are past the screen's left edge: it would be the command's first touch.
 - Whether a device's Apple app may be read in a split view pane, to see if its root reports the display's size as the simulator's does.
