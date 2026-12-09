@@ -1738,3 +1738,19 @@ With the command's on-screen guard taken out in a build made for this question a
 
 **Not seen here:** a window that moved between two commands (the tests script it: a window a point aside, two points down, in the other half, covered, and one with the keyboard come up under it are each measured again), and the time on a device, which is what the change is for.
 
+
+## Xcode 27.3 release candidate: the CI tasks and iOS 27.3 simulators, 2026-12-09
+
+Xcode 27.3 (27C47, Swift 6.4.4), a release candidate, on macOS 27.2.1, manzanero 0.3.0 built from `main` with no source change. The human owner asked for the tool to support and use it; this Mac's untracked pin (`DEVELOPER_DIR` in `.env.local`) was moved from Xcode 27.2 to it. laia-LLM booted each simulator for this run and shut it down at the end, and created two on the new iOS 27.3 runtime (24C64): `manzanero-research-phone-27-3` (iPhone 17) and `manzanero-research-duo-27-3` (iPhone Duo).
+
+| Check | Observed |
+| --- | --- |
+| `mise tasks validate`, `build`, `check:hardened`, `test` | All passed: no warning, 1341 tests, 17 private-interface capabilities loaded under the hardened runtime; `doctor` reported Xcode 27.3 (27C47) |
+| `check:hardened --simulator` on `manzanero-research-phone` (iOS 27.2, 24B8117) | Failed three times at the tree: "Foreground application AX process changed during observation", `stage=selection-recheck`. A tree 2 s after `launch --relaunch` of Settings failed and one 4 s after it read; the task's fixed 2 s pause was replaced with `launch --wait-front`, and it then passed twice (tree, tap, a two-second recording) |
+| The same simulator, in Settings | `press --label General`, `wait --id`, `back` (`went-back`) and `swipe` as before |
+| `manzanero-research-phone-27-3` (iOS 27.3), right after its first boot | `tree` and `press` refused with accessibility error 18 at `stage=select-process`, and `launch --wait-front` said `front-unknown`; about 20 s later `tree` and `hit` answered |
+| The same, in Settings | `press` by label and by identifier, `wait --id`, `back` three times (`went-back`), `swipe`, `web pages` (`webinspectord-simulator`), and `check:hardened --simulator` passed |
+| `manzanero-research-duo-27-3` (iOS 27.3), Home Screen | No tree: folded, 30 s after the first boot, error 18 at `stage=select-process`; unfolded, "the simulator returned no snapshot data for this application, at full depth and at depth 10 for 12.0 seconds", as on iOS 27.2 |
+| The same, in Settings | `unfold` and `fold` (displays `LCD` and `LCD-1`; the tree's display 951 × 669 unfolded and 466 × 678 folded), a compact tree of 192 nodes, `press --label General` refused for five matches, `press --id` accepted, `back` unfolded and folded returned a result, `tap` dispatched |
+
+**Not run:** a physical device under Xcode 27.3; the tvOS and watchOS simulators (their runtimes are still 27.2); the probe app built with Xcode 27.3; CI, whose workflows select Xcode 27.2 on the runner.
