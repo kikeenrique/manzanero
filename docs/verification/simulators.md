@@ -1806,3 +1806,20 @@ A fifth fault showed when a drag by a script undocked the keyboard over a window
 A tile's place is not remembered because its region is not the window's own height there (a rule of the place memory), so every command measures it from nothing, about 100 requests. At the 0.3 s a request costs on a device that is the 28 s a `tree --pid` took in the iPad mini's right tile. On a simulator the same read takes 0.4 to 1.3 s. The second pass was first made whenever the first gave no reading; it is made only when no element answered, so a window whose elements answer and do not agree costs what it did.
 
 **Not run:** the device. Whether its tile's place is kept (its region read the tile's whole height) was not seen.
+
+## Zoom's menu in landscape, and a tile beside another app, 2026-12-09
+
+`manzanero-research-ipad-mini6` (iOS 27.3, 24C64) turned to landscape with `rotate landscape-left`, 1133 x 744 points, Xcode 27.3 (27C47), manzanero built from `main`. The probe's SwiftUI form in a window with Settings behind it; each place read by SpringBoard's card and by hit tests (`MANZANERO_WINDOW_PLACE=hits`).
+
+| Command | Observed |
+| --- | --- |
+| `window fill` from a window of 375 x 486 at (379, 91) | Accepted, 16 hit tests, item "Fill"; the probe full screen |
+| `window slide-over`, before the fix | Failed: "the wide item under its two rows (Enter Slide Over) was not found", and the menu stayed open. A hit on the item gave its live frame as 38 wide and 224 tall: in landscape the menu's live frames are in the panel's portrait points, and the item was looked for by width |
+| `window slide-over`, after the fix | Accepted, 19 hit tests, item "Enter Slide Over": 375 x 680 at (738, 44), card and hits alike. Again: "Exit Slide Over", back at 457 x 486 at (338, 72) |
+| `window halves` | Accepted, "Left and Right": card 561.5 x 744 at (0, 0); by hits not placed, "read: 544.5 x 711.9 at (0.0, 32.1)" |
+| `window quarters` | Accepted, "Quarters": 561.5 x 486 at (0, 0), card and hits alike |
+| `window thirds` | Accepted, "Arrange thirds": card 375 x 744 at (-2, 0); by hits not placed, "read: 354.1 x 744.0 at (0.0, 0.0)" |
+
+**A tile beside another app is not placed by hit tests.** Between two tiled windows SpringBoard puts a divider, an element of its own (`splitview-handle`, "Split View Divider") that answers hits over the whole height of a strip from about 19 points inside the window's edge to about 20 points past it. The window's region therefore reads about 18 points narrower than the window, which matches none of its sizes. The card route places it, so a simulator is not affected; a device, which has only the hit tests, would refuse such a tile. With the quarters arrangement the window was placed, its row read above the divider's reach.
+
+**Not run:** a device; a third app; the row above (left, right, top, bottom) in landscape, which goes the same way as `fill`.
