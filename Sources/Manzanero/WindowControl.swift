@@ -523,6 +523,17 @@ extension WindowControl {
     /// that is at least three items wide and no taller than one. The menu's
     /// panel and its dismiss area, which answer around it, are as tall as
     /// the window and are passed over.
+    /// Whether `found` has the wide item's shape beside a row's item: its
+    /// long side at least three items, its short side no more than one. By
+    /// sides, not by width and height: with the interface in landscape the
+    /// menu's live frames are in the panel's portrait points, so the item
+    /// answered 38 wide and 224 tall on an iPad simulator (2026-12-09) and
+    /// was not found, the menu left open.
+    static func isWide(_ found: MenuItem, beside anchor: MenuItem) -> Bool {
+        let long = max(found.width, found.height), short = min(found.width, found.height)
+        let item = max(anchor.width, anchor.height)
+        return long >= 3 * item && short >= itemMinimum && short <= item
+    }
     static let wideStep = 12.0
     static let wideReach = 96.0
     static func wideItem(under row: [MenuItem], session: any AccessibilityExchange, owner: Int32,
@@ -533,7 +544,7 @@ extension WindowControl {
             let point = (x: anchor.point.x, y: anchor.point.y + anchor.height / 2 + Double(step) * wideStep)
             guard let found = try menuElement(at: point, session: session, owner: owner, bounds: bounds, hits: &hits),
                   !row.contains(where: { $0.token.objectID == found.token.objectID }),
-                  found.width >= 3 * anchor.width, found.height >= itemMinimum, found.height <= anchor.height else { continue }
+                  Self.isWide(found, beside: anchor) else { continue }
             return found
         }
         return nil

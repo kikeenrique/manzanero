@@ -460,6 +460,9 @@ struct BackAndWindowTests {
         var titleY: ClosedRange<Double>? = 283...297
         /// The wide item under the lower row (id 95, 224 x 38 from x 108).
         var wideTop: Double? = 439
+        /// Live frames in the panel's portrait points, as a landscape
+        /// interface gives them: width and height changed over.
+        var turned = false
         /// The window's left edge: the pill answers 41.5 points in from it.
         var originX = 100.0
         /// Whether Zoom answers at its place for a window moved by `originX`.
@@ -501,11 +504,13 @@ struct BackAndWindowTests {
             case 21: return .dictionary(["25": .string(WindowControl.pillIdentifier(BackAndWindowTests.bundle))])
             case 22: return .dictionary(["25": .string("Zoom-button")])
             case 90: return .dictionary(["3": .string("Move & Resize"), "21": Fixture.rect(113, 283, 184, 14.5)])
-            case 95: return .dictionary(["3": .string("Enter Slide Over"), "21": Fixture.rect(108, wideTop ?? 0, 224, 38)])
+            case 95: return .dictionary(["3": .string("Enter Slide Over"),
+                                         "21": turned ? Fixture.rect(wideTop ?? 0, 108, 38, 224) : Fixture.rect(108, wideTop ?? 0, 224, 38)])
             case let id where id >= 100:
                 let row = Int(id - 100) / 10, column = Int(id - 100) % 10
                 return .dictionary(["3": .string(Self.labels[row][column]),
-                                    "21": Fixture.rect(113 + Double(column) * 53.5, rowTops[row], 53.5, 51.5)])
+                                    "21": turned ? Fixture.rect(rowTops[row], 113 + Double(column) * 53.5, 51.5, 53.5)
+                                        : Fixture.rect(113 + Double(column) * 53.5, rowTops[row], 53.5, 51.5)])
             default: return .dictionary([:])
             }
         }
@@ -559,6 +564,12 @@ struct BackAndWindowTests {
         #expect(session.base.actions.map(\.id) == [21, 22, 95])
         let pressed = try #require(result["pressed"] as? [[String: Any]])
         #expect(pressed[2]["section"] as? String == "Slide Over" && pressed[2]["label"] as? String == "Enter Slide Over")
+        // In landscape the menu's live frames are in the panel's portrait
+        // points: the wide item answers 38 x 224 and is still the one pressed.
+        let turned = TileSession()
+        turned.turned = true
+        _ = try Self.tile(turned, "slide-over")
+        #expect(turned.base.actions.map(\.id) == [21, 22, 95])
         // No wide item: an item of a row is never taken for it.
         let none = TileSession()
         none.wideTop = nil
