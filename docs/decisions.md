@@ -344,6 +344,16 @@ Also on 2026-11-29:
 | --- | --- | --- |
 | A command in a split view pane on the iPhone Duo took about 10 s, half of it five calls to Apple's `devicectl`: whether to resolve the device once (1), cut repeated accessibility requests (2), and read the displays and the lock state once per batch, which gives up the per-step display check (3) | "do 1, 2 and 3" | All three built; a batch's result carries `displayChanged` and `passcodeRequired`. Seven steps in the pane then took 28 s ([guide](guides/mcp.md#several-steps-in-one-call-run_batch), [record](verification/iphone-duo.md#where-a-pane-commands-time-went-and-three-cuts-2026-12-08)) |
 
+## Owner decisions, 2026-12-10
+
+Asked with laia-LLM's recommendations for the iPad's windows; the human owner's word for all three was "ok, recomendations seem good".
+
+| Question | Recommended | What was done |
+| --- | --- | --- |
+| Whether a side tile's place may be remembered, although its region is not the window's own height | Yes, confirmed as any other | Remembered with the elements whose edges gave its side and top, and confirmed by the edges' hits and those elements': 13 hit tests where every command made about 100 ([record](verification/simulators.md#a-side-tiles-place-remembered-and-a-tile-under-a-split-views-divider-placed-2026-12-10)) |
+| Whether the measurement may read the identifier of SpringBoard's split view divider, to place a tile beside another app | Yes, the identifier rather than a wider tolerance | One element hit beside a region that matches no window compares the identifier `splitview-handle`; nothing is printed or pressed ([record](verification/simulators.md#a-side-tiles-place-remembered-and-a-tile-under-a-split-views-divider-placed-2026-12-10)) |
+| Whether `window` may drag back, by its top bar, a window whose controls are past the screen's left edge | No: `window zoom` already brings such a window back | Stays refused; `window` sends no touch |
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
@@ -352,5 +362,4 @@ Which hardware comes next and when to release are the human owner's to name, as 
 - Whether `back` should ask once more after a pause when a screen that is still arriving answers that nothing went back; today it repeats nothing.
 - What the iPhone Duo showed after the two edge touches sent without a read: the `drag` up under a pane, unfolded, and the `swipe` on the folded display.
 - The skill's trigger tuning, on a clean machine or account.
-- Whether `window` may drag back, by its top bar, a window whose controls are past the screen's left edge: it would be the command's first touch.
 - Whether a device's Apple app may be read in a split view pane, to see if its root reports the display's size as the simulator's does.

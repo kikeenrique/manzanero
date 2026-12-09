@@ -1823,3 +1823,30 @@ A tile's place is not remembered because its region is not the window's own heig
 **A tile beside another app is not placed by hit tests.** Between two tiled windows SpringBoard puts a divider, an element of its own (`splitview-handle`, "Split View Divider") that answers hits over the whole height of a strip from about 19 points inside the window's edge to about 20 points past it. The window's region therefore reads about 18 points narrower than the window, which matches none of its sizes. The card route places it, so a simulator is not affected; a device, which has only the hit tests, would refuse such a tile. With the quarters arrangement the window was placed, its row read above the divider's reach.
 
 **Not run:** a device; a third app; the row above (left, right, top, bottom) in landscape, which goes the same way as `fill`.
+
+## A side tile's place remembered, and a tile under a split view's divider placed, 2026-12-10
+
+`manzanero-research-ipad-mini6` (iOS 27.3, 24C64, 744 x 1133 points), Xcode 27.3 (27C47), manzanero built from `main`; booted for this run and shut down after it. The probe's SwiftUI form and Settings; places read by SpringBoard's card and by hit tests (`MANZANERO_WINDOW_PLACE=hits`), hit tests counted by a temporary counter, not kept. Both changes are the human owner's decisions of the day ([decisions](../decisions.md#owner-decisions-2026-12-10)).
+
+**A remembered side tile.** A place the region's edges do not give alone is kept with the elements whose edges gave its side and its top, and the next command asks the edges' hits and those elements' again.
+
+| Window, in portrait | First read by hits | The next read, and a `press` |
+| --- | --- | --- |
+| Left tile, 375 x 1012.5 at (-4, 0) | 41 container hits, 59 element hits, one divider question; the card's place | 7 container hits and 6 element hits; the same place, `press` accepted |
+| Right tile, at (373, 0) | 43, 59 and one | 7 and 6; the same place, `press` accepted |
+
+**A tile beside another app, in landscape (1133 x 744).** One element hit two points outside a region that matches no window asks whether SpringBoard's divider (`splitview-handle`) is there; the window is then placed by an element of the application with both side edges showing, hidden no further than 24 points under a divider.
+
+| Arrangement | By the card | By hit tests |
+| --- | --- | --- |
+| `window halves`: the probe | 561.5 x 744 at (0, 0) | The same; 52 container hits, 34 element hits and one divider question, then 7 and 6 |
+| `window halves`: Settings | 561.5 x 744 at (572, 0) | The same; 55, 78 and one, then 8 and 6 |
+| `window thirds`: the probe | 375 x 744 at (-2, 0), and at (0, 0) on a later run | The same each time |
+| `window thirds`: Settings in the middle | 375 x 744 at (379, 0) | The same, with two divider questions answered yes |
+| `window quarters`: the probe | 561.5 x 486 at (0, 0) | The same |
+
+`press --id probe.swiftui.slider --pid` and `slider … 60 --pid` by hits in the half were `accepted` and `reached`.
+
+**Not placed:** Settings in the middle tile while the probe's keyboard covered its lower part: "read: 375.0 x 316.0 at (379.0, 0.0)". Another application's keyboard over a window is a covered window, and it stays refused.
+
+**Not run:** a device.
