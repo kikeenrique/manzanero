@@ -162,7 +162,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | A plain version tag published as a release and a suffixed one as a prerelease, with the installing guide and the skill in the archive ([releasing](contributing/releasing.md#publish-a-release)) | Each plain tag from v0.2.0 on, published as a release |
 | One-command release with the identifier and secrets scans, Developer ID signing and notarization on the human owner's Mac ([releasing](contributing/releasing.md#publish-a-release)) | Every release since v0.1.0-beta.3 |
 | The build checked under the hardened runtime on every commit and before publishing ([releasing](contributing/releasing.md#the-hardened-runtime)) | CI and the release |
-| The tool built, tested and checked under the hardened runtime with Xcode 27.3, with no source change | The Mac with the release candidate (27C47), and iPhone and iPhone Duo simulators on iOS 27.3 ([record](verification/simulators.md#xcode-273-release-candidate-the-ci-tasks-and-ios-273-simulators-2026-12-09)) |
+| The tool built, tested and checked under the hardened runtime with Xcode 27.3, with no source change | The Mac with the release candidate (27C47), iPhone and iPhone Duo simulators on iOS 27.3 ([record](verification/simulators.md#xcode-273-release-candidate-the-ci-tasks-and-ios-273-simulators-2026-12-09)), and the iPhone 13 mini with the probe built by it ([record](verification/iphone.md#the-iphone-13-mini-under-xcode-273-release-candidate-2026-12-09)) |
 
 ## Pending
 
@@ -182,7 +182,8 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
    - A `tree --pid` in a right tile on the iPad mini took about 28 s over the network, timed once and its requests not counted ([record](verification/iphone.md#the-ipad-mini-in-portrait-side-tiles-placed-the-rest-of-zooms-menu-and-a-keyboard-under-a-window-2026-12-09)): count them on a simulator before reading it as anything.
 4. **Waiting for something outside this repository.**
    - The iPhone Duo simulator's Home Screen tree, which comes back empty: recheck on the next iOS runtime. Tried again on 2026-11-28 on the same runtime, with the same result ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-tree-tried-again-2026-11-28)), and on 2026-12-09 on iOS 27.3, where the simulator returned no snapshot for it ([record](verification/simulators.md#xcode-273-release-candidate-the-ci-tasks-and-ios-273-simulators-2026-12-09)).
-   - CI and the release workflow select Xcode 27.2 on the runner; move them to 27.3 when the runner image has it.
+   - CI and the release workflow select Xcode 27.2 on the runner, whose image lists nothing newer; move them to 27.3 when the image has it.
+   - The tvOS and watchOS simulators under Xcode 27.3, once their 27.3 runtimes are installed.
 
 ### Hardware runs owed
 

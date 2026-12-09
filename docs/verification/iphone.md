@@ -1866,3 +1866,25 @@ Two things found:
 **A free window with its keyboard.** With the window at (185, 293) the keyboard (from y 793) is 14 points under it: `tree --pid` placed it 375 × 486 at (185, 293) with the keyboard up. Dragged down by its top bar, with the keyboard over its last 69 points, it read 375 × 486 at (185, 376), `placed: true`. A hit at (0.5, 0.9) answered the probe's process with an element 66 × 64.5 at y 984: a key, in screen points, as on the simulator.
 
 **Not run:** landscape; `halves`, `thirds` and `quarters` with three apps; the places of Settings' windows.
+
+## The iPhone 13 mini under Xcode 27.3 release candidate, 2026-12-09
+
+The iPhone 13 mini on its cable, Xcode 27.3 (27C47, a release candidate, Swift 6.4.4), macOS 27.2.1, manzanero 0.3.0 built from `main` with that Xcode and no source change. The human owner named the phone for this check. The probe, already installed, was built again with Xcode 27.3 and installed by `build-run` (`outcome: success`), launched on its SwiftUI form (`-ProbeSwiftUI YES`), and left installed. `readiness` first: connected, display on, no passcode required.
+
+| Command | Observed |
+| --- | --- |
+| `tree --compact` | 12 nodes, the form's five identifiers; `serviceDirectory: own-tunnel`, `ownTunnelLink: cable` |
+| `fill --id probe.swiftui.field 'Hola 27.3'` | `filled`; the field's value and the bound readout read "Hola 27.3" in the next tree |
+| `slider --id probe.swiftui.slider 70` | `reached`; the screenshot showed Level: 72 |
+| `tap 0.5 0.9` | `dispatched`; it landed on the keyboard's space bar, and the screenshot showed the bound text with a space added |
+| `screenshot` | 1125 × 2436, `blankImage: false`; the form, the keyboard and both readouts as above |
+| `record --backend coredevice`, 3 s | `recorded`, 1136 × 2464, no restart |
+| `frames --count 2` | `captured`, stopped by the count |
+| `logs --seconds 4 --bundle <probe>` | Returned over the tool's own tunnel |
+| `battery`, `storage`, `diagnostics battery` | `read`, each |
+| `key escape` | `dispatched` |
+| `hit 0.5 0.5` | The probe's process, no element at the point |
+| `back` at the form's root | "Nothing went back", as a root screen answers |
+| `doctor` | Every entry available |
+
+**Not run:** an Apple TV, an Apple Watch, an iPad or the iPhone Duo under Xcode 27.3; sound in a recording; the tool's tunnel over the network.

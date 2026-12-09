@@ -1755,4 +1755,6 @@ Xcode 27.3 (27C47, Swift 6.4.4), a release candidate, on macOS 27.2.1, manzanero
 
 Later the same day, at the human owner's request, the project's three simulators on iOS 27.2 (`manzanero-research-phone`, `-ipad` and `-duo`) were deleted, the two created here took the names `manzanero-research-phone` and `manzanero-research-duo`, and a new `manzanero-research-ipad` (iPad mini (A20 Pro)) was created on iOS 27.3 and not booted. The Apple TV and Apple Watch simulators stay on their 27.2 runtimes, the only ones installed. Records before this date that name those three simulators mean the ones on iOS 27.2.
 
-**Not run:** a physical device under Xcode 27.3; the tvOS and watchOS simulators (their runtimes are still 27.2); the probe app built with Xcode 27.3; CI, whose workflows select Xcode 27.2 on the runner.
+The iPhone 13 mini ran under it later that day, with the probe built by it ([record](iphone.md#the-iphone-13-mini-under-xcode-273-release-candidate-2026-12-09)).
+
+**Not run:** the tvOS and watchOS simulators (their runtimes are still 27.2); CI, whose workflows select Xcode 27.2 on the runner.
