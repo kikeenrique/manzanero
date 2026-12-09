@@ -1824,3 +1824,45 @@ So the `edge` field of a device's Indigo event does what the reports' swipe flag
 
 **Not run:** `drag --from-edge` (the same call with a longer duration), the slow form for the app switcher, the other edges, an edge step refused inside a `hold` (a unit-tested refusal), a device with a touchscreen per display, another device.
 
+
+## The iPad mini in portrait: side tiles placed, the rest of Zoom's menu, and a keyboard under a window, 2026-12-09
+
+The iPad mini (6th generation), iPadOS 27.2.1 (24B156), over the network on the tool's own tunnel (`ownTunnelLink: network`), Xcode 27.2 (27B52), macOS 27.2.1, manzanero 0.3.0 built from `main`. The human owner approved the run inside the probe, in portrait (744 × 1133, `rot180`), and named Settings as the second app for `halves`, `thirds` and `quarters`, for laia-LLM to handle. The probe was installed by `build-run`, launched on its SwiftUI form (`-ProbeSwiftUI YES`) and uninstalled afterwards (`outcome: success`). No screenshot was taken. Every tree was the probe's (`tree --pid <probe>`); Settings was launched by bundle identifier, and nothing of it was read but which process answered one hit test at its top bar. One `details` read, for the system's version, was made without asking first, which the rule for this iPad does not allow; only the version was read from it.
+
+The probe was made a window each time by a corner drag from 21 points inside the bottom-right corner to (0.70, 0.62): 375 × 486 at (185, 293), once 447 × 593 at (149, 240) and twice 380 × 486 at (182, 293).
+
+**Side tiles, placed since 2026-12-04, on the device.**
+
+| Command | Observed |
+| --- | --- |
+| `window left --pid` | `accepted`, 16 hit tests, item "Left"; after a `launch`, `tree --pid` placed the probe 375 × 1064 at (−4, 0), `placedBy: hit-tests` |
+| `press --id probe.swiftui.field --pid` in that tile | `accepted`, `explicit-pid+frontmost`; the keyboard came up |
+| `tree --pid` with the keyboard up under the left tile | `placed: false`: "hit tests found no region of the application with the size of one of its windows (read: 370.9 x 1133.0 at (0.0, 0.0); 744.0 x 340.0 at (0.0, 793.0))" |
+| `window zoom --pid` on that unplaced window | `accepted`, 26 hit tests, `controlsFoundBy: element-origin`; the probe's root read 744 × 1133 afterwards |
+| `window right --pid`, from a new window | `accepted`, 16 hit tests, item "Right"; the probe 375 × 1064 at (373, 0), 4 points past the right edge |
+| `press --id probe.swiftui.slider --pid` in that tile | `accepted`; the tile read the same place afterwards |
+| `window zoom --pid` from the right tile | `accepted`, 3 hit tests; root 744 × 1133 |
+
+Two things found:
+
+- **A side tile with the docked keyboard under it is not placed.** The tile is 1064 points tall and the keyboard's region, which answers with the application's process, reaches from y 793 to the screen's bottom, so the region reads as tall as the screen and 370.9 points wide: a region past a side edge and taller than its window at once. `window zoom` still reached it.
+- **A `tree --pid` in the right tile took about 28 s** (timed once), and the one after the press longer; the requests were not counted. The reads in the left tile and in a free window were not timed and did not stand out.
+
+**The rest of Zoom's menu.**
+
+| Command | Observed |
+| --- | --- |
+| `window fill --pid` on a 380 × 486 window | `accepted`, 16 hit tests, "Fill"; root 744 × 1133 |
+| `window slide-over --pid` on a 375 × 486 window at (185, 293) | `accepted`, 19 hit tests, "Enter Slide Over"; the probe 375 × 1008 at (349, 44) |
+| `window slide-over --pid` again | `accepted`, 19 hit tests, "Exit Slide Over"; back at 375 × 486 at (185, 293) |
+| The window dragged by its top bar to (525, 293), then `window left`, `thirds` and `slide-over` | Each refused with nothing sent: "its rows of items would span x 538.0 to 752.0 on a screen 744.0 points wide"; the window read the same place afterwards, and `window zoom --pid` was accepted in 2 hit tests |
+| `window halves --pid` on the only window, then `launch com.apple.Preferences` | `accepted`, 16 hit tests, "Left and Right"; after the launch the probe read 375 × 1064 at (−4, 0). The launch by bundle identifier answered the system's choice of the other app, so the Home Screen was neither read nor touched |
+| `window quarters --pid` with Settings beside it | `accepted`, 15 hit tests, "Quarters"; the probe 375 × 561.5 at (−4, 0) |
+| `window thirds --pid` | `accepted`, 15 hit tests, "Arrange thirds"; the probe `placed: false` ("read: 251.2 x 1129.1 at (308.1, 2.0)); another window may cover part of it"), as the covered windows were on the simulator |
+| `launch` of the probe, then `window zoom --pid` | The launch brought the probe in front, where it was placed; `accepted`, 3 hit tests; root 744 × 1133 |
+
+**Settings after `thirds`** was left at (−67, 0) with its controls past the left edge, and `window zoom --pid <Settings>` was refused with nothing sent ("The controls of com.apple.Preferences's window at (-67.0, 0.0) are past the screen's side edge … at x -25.5"). A hit test at (0.269, 0.047) answered Settings' process; one drag from there to (0.43, 0.047) moved the window, and `window zoom --pid <Settings>` was then `accepted` in 57 hit tests, `placed: false`, `controlsFoundBy: element-origin`. Its effect was not read. This is the drag by the top bar that `window` itself does not make.
+
+**A free window with its keyboard.** With the window at (185, 293) the keyboard (from y 793) is 14 points under it: `tree --pid` placed it 375 × 486 at (185, 293) with the keyboard up. Dragged down by its top bar, with the keyboard over its last 69 points, it read 375 × 486 at (185, 376), `placed: true`. A hit at (0.5, 0.9) answered the probe's process with an element 66 × 64.5 at y 984: a key, in screen points, as on the simulator.
+
+**Not run:** landscape; `halves`, `thirds` and `quarters` with three apps; the places of Settings' windows.
