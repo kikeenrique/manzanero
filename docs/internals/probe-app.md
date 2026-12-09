@@ -489,7 +489,7 @@ Built for and launched on an iPhone 17 simulator (iOS 27.2) on 2026-11-30: a tre
 
 ## Back probe
 
-Launched with `-ProbeBack uikit` (or `YES`) or `-ProbeBack swiftui`, the iOS probe shows a navigation stack in place of the touch surface (`App/ProbeBack.swift`), made the toolkit's standard way: a `UINavigationController` with a `.pageSheet` sheet and a `UIAlertController`, or a SwiftUI `NavigationStack` with `.sheet` and `.alert`. Its root offers a pushed detail screen, an ordinary sheet (dismissable, unlike the [sheet probe](#sheet-probe)'s) and an alert with a cancel button, so what "go back" does on each can be read from a tree. It was made for the accessibility escape action ([record](../verification/simulators.md#escape-and-the-window-controls-repeated-on-six-simulators-2026-12-02)).
+Launched with `-ProbeBack uikit` (or `YES`) or `-ProbeBack swiftui`, the iOS probe shows a navigation stack in place of the touch surface (`App/ProbeBack.swift`), made the toolkit's standard way: a `UINavigationController` with a `.pageSheet` sheet and a `UIAlertController`, or a SwiftUI `NavigationStack` with `.sheet` and `.alert`. Its root offers a pushed detail screen, an ordinary sheet (dismissable, unlike the [sheet probe](#sheet-probe)'s) and an alert with a cancel button, so what "go back" does on each can be read from a tree. With `-ProbeAllowRotation NO` it stays portrait, as the touch surface does (since 2026-12-09), which letterboxes it on an iPhone Duo simulator's inner display. It was made for the accessibility escape action ([record](../verification/simulators.md#escape-and-the-window-controls-repeated-on-six-simulators-2026-12-02)).
 
 | Identifier | Element | Notes |
 | --- | --- | --- |

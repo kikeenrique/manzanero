@@ -318,3 +318,17 @@ The same Duo, folded by the human owner, the probe's back screen (`-ProbeBack ui
 
 **`swipe 0.5 1 0.5 0.45 0.3 --from-edge bottom`** was `dispatched` with `digitizerEdge: 3`, the outer display's own bottom edge. The screen was not read afterwards, by this device's rule.
 
+
+## back in a letterbox on the simulator, 2026-12-09
+
+`manzanero-research-duo` (iPhone Duo simulator, iOS 27.3, 24C64), Xcode 27.3 (27C47), manzanero built from `main`; booted for this run and shut down after it. The probe installed by `build-run`, the simulator unfolded with `hinge 180`, the inner display 951 x 669 points.
+
+The probe's back screens ignored `-ProbeAllowRotation NO` until this run, so the back probe filled the inner display where the touch surface was letterboxed; their two root controllers now keep the probe's rule for turning. Launched with `-ProbeAllowRotation NO -ProbeBack uikit` and then `swiftui`, the probe was a 469 x 669 window at (241, 0), placed.
+
+| Step, in UIKit and in SwiftUI alike | Observed |
+| --- | --- |
+| `press --id probe.back.push`, then `back` two seconds later | `accepted`; `went-back`, `screenChanged` true; the readout `State: popped` |
+| `press --id probe.back.sheet`, then `back` | `State: sheet`; `went-back`; `State: sheet-dismissed` |
+| `press --id probe.back.alert`, then `back` | `State: alert`; refused, "An alert is in front", nothing sent; still `State: alert`; `press --label Cancel` accepted |
+
+**Not run:** the device in a letterbox, which needs it turned by hand.

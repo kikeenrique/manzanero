@@ -28,7 +28,18 @@ enum ProbeBack {
     static let sheetButtonIdentifier = "probe.back.sheet.button"
 
     @MainActor static func controller(_ kind: String) -> UIViewController {
-        kind == "swiftui" ? UIHostingController(rootView: RootView()) : UINavigationController(rootViewController: UIKitRoot())
+        kind == "swiftui" ? Hosting(rootView: RootView()) : Navigation(rootViewController: UIKitRoot())
+    }
+
+    /// The two root controllers keep the probe's own rule for turning
+    /// (`-ProbeAllowRotation NO`: portrait only), so the back probe can be
+    /// letterboxed on an iPhone Duo's inner display as the touch surface is.
+    final class Hosting: UIHostingController<RootView> {
+        override var supportedInterfaceOrientations: UIInterfaceOrientationMask { ProbeViewController.allowsRotation ? .all : .portrait }
+    }
+
+    final class Navigation: UINavigationController {
+        override var supportedInterfaceOrientations: UIInterfaceOrientationMask { ProbeViewController.allowsRotation ? .all : .portrait }
     }
 
     // MARK: SwiftUI
