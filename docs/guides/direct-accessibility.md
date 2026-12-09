@@ -309,6 +309,8 @@ manzanero window slide-over --simulator <UUID>        # into Slide Over, or out 
 - `thirds` and `quarters` arrange the windows that are open. With three apps, `quarters` gave three quarters of 375 × 574 points. On a 756-point screen `thirds` gave three windows of 375 points that overlap, the one in front with its controls past the screen's left edge, where `window` cannot reach them: drag it back by its top bar, or `window zoom --pid` another.
 - `slide-over` put the window at the screen's side over the others (375 × 1094 at (361, 44)); the same command again pressed the same item, then labelled Exit Slide Over, and the window went back to where it had been. The label in the receipt says which of the two was pressed.
 
+In a landscape interface the menu's live frames are in the panel's portrait points, so an item is told by its long and short sides; until 2026-12-09 `slide-over` did not find its item there and left the menu open. On an iPad simulator in landscape the lower row and Slide Over, in and out, were accepted since ([record](../verification/simulators.md#zooms-menu-in-landscape-and-a-tile-beside-another-app-2026-12-09)).
+
 On the iPad mini in portrait, with the probe and Settings, each item was accepted in 15 to 19 hit tests with the same labels: `fill` gave a full-screen root, `slide-over` 375 × 1008 at (349, 44) and back, `halves` and then `quarters` the left half and the top-left quarter, and after `thirds` the probe's window was partly covered and not placed until a `launch` brought it in front ([record](../verification/iphone.md#the-ipad-mini-in-portrait-side-tiles-placed-the-rest-of-zooms-menu-and-a-keyboard-under-a-window-2026-12-09)).
 
 ### A window the tool cannot place

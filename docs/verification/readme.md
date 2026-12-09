@@ -8,7 +8,7 @@ What has actually been observed on a device or a simulator, and the material fai
 | [Apple TV](apple-tv.md) | The Apple TV 4K and tvOS simulators: the remote, focus, sleep and wake, seeking, protected pictures |
 | [Apple Watch](apple-watch.md) | One physical watch inside the watchOS probe, and watchOS simulators |
 | [iPhone Duo](iphone-duo.md) | One physical Duo inside the iOS probe, and the Duo simulator: displays and the fold, split view panes, `back`, edge gestures, and where a pane command's time goes |
-| [iPhone and iPad simulators](simulators.md) | Simulator input and accessibility, and the runs across several simulator families |
+| [iPhone and iPad simulators](simulators.md) | Simulator input and accessibility, the runs across several simulator families, iPad windows and tiles against SpringBoard's card, and the toolchain and runtimes the simulators are on |
 | [Tunnels, pairing and the accessibility routes](transport.md) | Apple's tunnel, the tool's own tunnel and pairing, the Inspector's shim |
 | [Recording, frames and sound](media.md) | The video and sound streams, `record`, `frames`, recovery |
 | [Human handoff](handoff.md) | `handoff` runs with the human owner at the device |
