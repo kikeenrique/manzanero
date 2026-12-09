@@ -408,6 +408,14 @@ final class AccessibilitySession {
                 measuringFrames += Self.framesPerMeasuringHit
                 guard case .element(let answer) = try pointHit(x: x, y: y, container: false), answer.pid == token.pid else { return nil }
                 return elementFrames[answer.objectID]
+            }, divider: { [self] x, y in
+                // Whether a split view's divider, another process's, answers
+                // beside the region: its one identifier, compared only.
+                guard x >= bounds.x, x < bounds.x + bounds.width, y >= bounds.y, y < bounds.y + bounds.height else { return false }
+                measuringFrames += Self.framesPerMeasuringHit
+                guard case .element(let answer) = try pointHit(x: x, y: y, container: false), answer.pid != token.pid,
+                      case .dictionary(let live) = try self.attributes([25], of: answer) else { return false }
+                return live["25"].flatMap(AccessibilityArchiveValue.plainText) == WindowPlace.dividerIdentifier
             })
             window = read.window
             if read.confirmed { confirmedWindows.insert(token.pid) } else { confirmedWindows.remove(token.pid) }

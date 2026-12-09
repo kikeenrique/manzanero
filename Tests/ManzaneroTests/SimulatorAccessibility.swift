@@ -809,8 +809,14 @@ struct SimulatorAccessibilityTests {
         #expect(failure.inputSent == .none && failure.code == .targetUnresolved)
         #expect(failure.description.contains("The application is in a window whose place on the screen was not read"))
         #expect(failure.description.contains("a tap there would land elsewhere"))
-        // Only the corners' container hits that looked for SpringBoard.
-        #expect(fixture.hitClientTypes.allSatisfy { $0 == 2 })
+        // Container hits (the corners' that looked for SpringBoard, the
+        // window's measurement), and the measurement's element hits just
+        // outside the region it read, which ask whether a split view's
+        // divider is beside it: none at the target, in the window's
+        // coordinates or on the screen.
+        let target = [NSRect(x: 20, y: 30, width: 80, height: 40), NSRect(x: 120, y: 430, width: 80, height: 40)]
+        let elementHits = zip(fixture.hitClientTypes, fixture.hitPoints).filter { $0.0 != 2 }.map(\.1)
+        #expect(elementHits.count <= 2 * WindowPlace.maximumRegions && !elementHits.contains { point in target.contains { $0.contains(point) } })
     }
 
     @Test(arguments: [0, 90, 180, 270])

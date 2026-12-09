@@ -20,6 +20,8 @@ struct WindowPlaceTests {
         /// A border inside the window's edges that another process answers
         /// (a split view pane's on the iPhone Duo).
         var border = 0.0
+        /// Strips a split view's divider answers, another process's.
+        var dividers: [AccessibilitySnapshot.Frame] = []
         var hits = 0
 
         func contains(_ frame: AccessibilitySnapshot.Frame, _ x: Double, _ y: Double) -> Bool {
@@ -29,6 +31,7 @@ struct WindowPlaceTests {
         mutating func answer(_ x: Double, _ y: Double) -> Int32? {
             hits += 1
             if let cover, contains(cover, x, y) { return 9 }
+            if dividers.contains(where: { contains($0, x, y) }) { return 7 }
             if let keyboard, contains(keyboard, x, y) { return 42 }
             guard contains(window, x, y) else { return 7 }
             if x < window.x + border || x >= window.x + window.width - border
@@ -329,14 +332,32 @@ struct WindowPlaceTests {
     /// places on the screen.
     static func measureForm(_ screen: inout Screen, bounds: AccessibilityDisplay.Bounds,
                             sizes: [(width: Double, height: Double)]) throws -> ApplicationWindow {
-        let window = screen.window, cover = screen.cover, keyboard = screen.keyboard
+        try placeForm(&screen, bounds: bounds, sizes: sizes, remembered: nil, readsDividers: false).window
+    }
+
+    /// The same form, with a remembered reading and, when `readsDividers`,
+    /// the question whether a divider answers at a point. Element and
+    /// divider hits count in `screen.hits` too.
+    static func placeForm(_ screen: inout Screen, bounds: AccessibilityDisplay.Bounds, sizes: [(width: Double, height: Double)],
+                          remembered: WindowPlace.Reading?, readsDividers: Bool = true)
+        throws -> (window: ApplicationWindow, reading: WindowPlace.Reading?, confirmed: Bool) {
+        let window = screen.window, cover = screen.cover, keyboard = screen.keyboard, dividers = screen.dividers
+        var extra = 0
+        defer { screen.hits += extra }
         let form = [AccessibilitySnapshot.Frame(x: 24, y: 92.5, width: 327, height: 34),
                     AccessibilitySnapshot.Frame(x: 24, y: 262, width: 100, height: 20)]
         func inside(_ frame: AccessibilitySnapshot.Frame, _ x: Double, _ y: Double) -> Bool {
             x >= frame.x && x < frame.x + frame.width && y >= frame.y && y < frame.y + frame.height
         }
-        return try WindowPlace.measure(pid: 42, bounds: bounds, windowSizes: sizes, answers: { x, y in screen.answer(x, y) }, element: { x, y in
-            guard x >= bounds.x, x < bounds.x + bounds.width, cover.map({ !inside($0, x, y) }) ?? true else { return nil }
+        let divider: ((Double, Double) throws -> Bool)? = readsDividers ? { x, y in
+            extra += 1
+            return dividers.contains { inside($0, x, y) }
+        } : nil
+        return try WindowPlace.place(pid: 42, bounds: bounds, windowSizes: sizes, remembered: remembered,
+                                     answers: { x, y in screen.answer(x, y) }, element: { x, y in
+            extra += 1
+            guard x >= bounds.x, x < bounds.x + bounds.width, cover.map({ !inside($0, x, y) }) ?? true,
+                  !dividers.contains(where: { inside($0, x, y) }) else { return nil }
             if let keyboard, inside(keyboard, x, y) {
                 let column = ((x - keyboard.x) / 74).rounded(.down), row = ((y - keyboard.y - 31) / 56).rounded(.down)
                 let key = AccessibilitySnapshot.Frame(x: keyboard.x + column * 74 + 4, y: keyboard.y + 31 + row * 56, width: 66, height: 49)
@@ -344,7 +365,98 @@ struct WindowPlaceTests {
             }
             guard inside(window, x, y) else { return nil }
             return form.first { inside($0, x - window.x, y - window.y) }
-        })
+        }, divider: divider)
+    }
+
+    /// A side tile was measured from nothing by every command, about 100
+    /// hit tests and 28 s on the iPad mini (2026-12-09), because a region
+    /// that is not the window's own height was not remembered. It is
+    /// remembered with the elements that gave its side and top, and
+    /// confirmed by the edges' hits and those elements' (the human owner's
+    /// decision of 2026-12-10).
+    @Test func aSideTileIsRememberedAndConfirmedByItsEdgesAndItsElements() throws {
+        let portrait = AccessibilityDisplay.Bounds(x: 0, y: 0, width: 744, height: 1133)
+        let sizes: [(width: Double, height: Double)] = [(375, 1010)]
+        let cover = AccessibilitySnapshot.Frame(x: 0, y: 998, width: 744, height: 135)
+        for x in [-4.0, 373] {
+            let tile = AccessibilitySnapshot.Frame(x: x, y: 0, width: 375, height: 1010)
+            var screen = Screen(window: tile, cover: cover)
+            let first = try Self.placeForm(&screen, bounds: portrait, sizes: sizes, remembered: nil)
+            let reading = try #require(first.reading, "x \(x)")
+            #expect(first.window == .placed(tile) && (reading.anchors?.count ?? 0) == 2)
+            let measuring = screen.hits
+            screen.hits = 0
+            let second = try Self.placeForm(&screen, bounds: portrait, sizes: sizes, remembered: reading)
+            #expect(second.window == .placed(tile) && second.confirmed && screen.hits <= 16 && screen.hits < measuring / 4, "x \(x): \(screen.hits) of \(measuring)")
+            // Two points further past the edge: measured again, at its place.
+            let moved = AccessibilitySnapshot.Frame(x: x < 0 ? x - 2 : x + 2, y: 0, width: 375, height: 1010)
+            var other = Screen(window: moved, cover: cover)
+            let read = try Self.placeForm(&other, bounds: portrait, sizes: sizes, remembered: reading)
+            #expect(read.window == .placed(moved) && !read.confirmed, "x \(x)")
+        }
+    }
+
+    /// Where the region's edges do not move with the window (its top under
+    /// the status bar, its keyboard below), only the element that gave the
+    /// top says the window moved: the region is the same, and the remembered
+    /// place must not be taken.
+    @Test func aRememberedPlaceIsNotTakenWhenOnlyItsElementMoved() throws {
+        let sizes: [(width: Double, height: Double)] = [(375, 1035), (756, 1158)]
+        let cover = AccessibilitySnapshot.Frame(x: 0, y: 0, width: 756, height: 75)
+        let keyboard = AccessibilitySnapshot.Frame(x: 0, y: 818, width: 756, height: 340)
+        let tile = AccessibilitySnapshot.Frame(x: -1, y: 0, width: 375, height: 1035)
+        var screen = Screen(window: tile, cover: cover, keyboard: keyboard)
+        let first = try Self.placeForm(&screen, bounds: Self.screen, sizes: sizes, remembered: nil)
+        let reading = try #require(first.reading)
+        #expect(first.window == .placed(tile))
+        #expect(try Self.placeForm(&screen, bounds: Self.screen, sizes: sizes, remembered: reading).confirmed)
+        let lower = AccessibilitySnapshot.Frame(x: -1, y: 10, width: 375, height: 1035)
+        var moved = Screen(window: lower, cover: cover, keyboard: keyboard)
+        let read = try Self.placeForm(&moved, bounds: Self.screen, sizes: sizes, remembered: reading)
+        #expect(!read.confirmed && read.window == .placed(lower))
+        // A reading with anchors is not confirmed without element hits.
+        var same = Screen(window: tile, cover: cover, keyboard: keyboard)
+        #expect(try !WindowPlace.confirms(reading, pid: 42, bounds: Self.screen, windowSizes: sizes) { x, y in same.answer(x, y) })
+    }
+
+    /// A tile beside another application's has its side under the split
+    /// view's divider, which answers a strip about 19 points into it (an
+    /// iPad simulator in landscape, 2026-12-09: 544.5 of a 561.5-point
+    /// half, 354.1 of a 375-point third). Told by the divider's identifier
+    /// just outside the region, it is placed by an element with both side
+    /// edges showing; the same region with anything else beside it is not.
+    @Test func aTileUnderASplitViewsDividerIsPlacedAndACoveredOneIsNot() throws {
+        let landscape = AccessibilityDisplay.Bounds(x: 0, y: 0, width: 1133, height: 744)
+        func strip(_ x: Double) -> AccessibilitySnapshot.Frame { .init(x: x, y: 0, width: 44, height: 744) }
+        let cases: [(AccessibilitySnapshot.Frame, [AccessibilitySnapshot.Frame])] = [
+            (.init(x: 0, y: 0, width: 561.5, height: 744), [strip(544.5)]),
+            (.init(x: 571.5, y: 0, width: 561.5, height: 744), [strip(544.5)]),
+            (.init(x: -2, y: 0, width: 375, height: 744), [strip(354)]),
+            (.init(x: 379, y: 0, width: 375, height: 744), [strip(354), strip(735)]),
+        ]
+        for (tile, dividers) in cases {
+            let sizes: [(width: Double, height: Double)] = [(tile.width, 744)]
+            var screen = Screen(window: tile, topBar: 0, dividers: dividers)
+            let first = try Self.placeForm(&screen, bounds: landscape, sizes: sizes, remembered: nil)
+            #expect(first.window == .placed(tile), "\(tile)")
+            let reading = try #require(first.reading, "\(tile)")
+            #expect(try Self.placeForm(&screen, bounds: landscape, sizes: sizes, remembered: reading).confirmed, "\(tile)")
+            // A session that cannot ask about the divider does not place it.
+            var blind = Screen(window: tile, topBar: 0, dividers: dividers)
+            if case .placed = try Self.placeForm(&blind, bounds: landscape, sizes: sizes, remembered: nil, readsDividers: false).window,
+               tile.x > 0, tile.x + tile.width < 1133 { Issue.record("placed without the divider: \(tile)") }
+        }
+        // Another window over the same strip, and a divider with more of
+        // the window hidden than it reaches: not placed.
+        let half = AccessibilitySnapshot.Frame(x: 571.5, y: 0, width: 561.5, height: 744)
+        var covered = Screen(window: half, topBar: 0, cover: .init(x: 500, y: 0, width: 88.5, height: 744))
+        if case .placed = try Self.placeForm(&covered, bounds: landscape, sizes: [(561.5, 744)], remembered: nil).window {
+            Issue.record("a covered window was placed")
+        }
+        var deep = Screen(window: half, topBar: 0, dividers: [.init(x: 560, y: 0, width: 60, height: 744)])
+        if case .placed = try Self.placeForm(&deep, bounds: landscape, sizes: [(561.5, 744)], remembered: nil).window {
+            Issue.record("a window hidden further than a divider reaches was placed")
+        }
     }
 
     /// A side tile on an iPad mini in portrait with the docked keyboard up

@@ -112,11 +112,38 @@ enum WindowPlace {
         var bounds: [Double]
         /// The application's window sizes, width then height, in order.
         var sizes: [[Double]]
+        /// The elements whose edges gave the place where the region's
+        /// edges did not (a top hidden under the status bar, a side past
+        /// the screen's edge or under a split view's divider). Nil for a
+        /// place the region's edges gave alone.
+        var anchors: [Anchor]?
 
         var frame: AccessibilitySnapshot.Frame? {
             place.count == 4 ? AccessibilitySnapshot.Frame(x: place[0], y: place[1], width: place[2], height: place[3]) : nil
         }
     }
+
+    /// One of the application's own elements whose edge on the screen gave
+    /// a window's top or side: the point it answered at, its frame in the
+    /// window's coordinates, the edge's screen coordinate and which edge it
+    /// is. Numbers only. Asked again by `confirms`: the same frame at the
+    /// point, and that frame half a point inside the edge and not half a
+    /// point outside, so the window is where it was by that element too.
+    struct Anchor: Codable, Equatable, Sendable {
+        var x: Double, y: Double
+        var frame: [Double]
+        var edge: Double
+        /// 0 the element's top, 1 its left, 2 its right.
+        var side: Int
+    }
+
+    /// How far a split view's divider reaches into a window: SpringBoard's
+    /// `splitview-handle` answered a strip from about 19 points inside a
+    /// tile's edge to about 20 past it on an iPad simulator (2026-12-09).
+    static let dividerReach = 24.0
+    /// The one identifier read from what answers beside a region, compared
+    /// and never printed (the human owner's decision of 2026-12-10).
+    static let dividerIdentifier = "splitview-handle"
 
     /// How far inside and outside a remembered edge the confirming hits are.
     static let confirmReach = 0.5
@@ -132,7 +159,8 @@ enum WindowPlace {
     /// sizes, is not confirmed.
     static func confirms(_ reading: Reading, pid: Int32, bounds: AccessibilityDisplay.Bounds,
                          windowSizes: [(width: Double, height: Double)],
-                         answers: (Double, Double) throws -> Int32?) throws -> Bool {
+                         answers: (Double, Double) throws -> Int32?,
+                         element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)? = nil) throws -> Bool {
         guard reading.bounds == [bounds.x, bounds.y, bounds.width, bounds.height],
               reading.sizes == windowSizes.map({ [$0.width, $0.height] }), reading.frame != nil,
               reading.left < reading.right, reading.top < reading.bottom,
@@ -147,10 +175,25 @@ enum WindowPlace {
             if abs(value - limit) <= precision { return try probe(limit - outward * confirmReach) }
             return try probe(value - outward * confirmReach) && !probe(value + outward * confirmReach)
         }
-        return try holds(reading.top, limit: bounds.y, outward: -1) { try own(reading.column, $0) }
-            && holds(reading.left, limit: bounds.x, outward: -1) { try own($0, reading.row) }
-            && holds(reading.right, limit: bounds.x + bounds.width, outward: 1) { try own($0, reading.row) }
-            && holds(reading.bottom, limit: bounds.y + bounds.height, outward: 1) { try own(reading.column, $0) }
+        guard try holds(reading.top, limit: bounds.y, outward: -1, probe: { try own(reading.column, $0) })
+            && holds(reading.left, limit: bounds.x, outward: -1, probe: { try own($0, reading.row) })
+            && holds(reading.right, limit: bounds.x + bounds.width, outward: 1, probe: { try own($0, reading.row) })
+            && holds(reading.bottom, limit: bounds.y + bounds.height, outward: 1, probe: { try own(reading.column, $0) }) else { return false }
+        for anchor in reading.anchors ?? [] {
+            guard let element, anchor.frame.count == 4 else { return false }
+            let frame = AccessibilitySnapshot.Frame(x: anchor.frame[0], y: anchor.frame[1], width: anchor.frame[2], height: anchor.frame[3])
+            func same(_ x: Double, _ y: Double) throws -> Bool { try element(x, y) == frame }
+            guard try same(anchor.x, anchor.y) else { return false }
+            let inside: Bool, outside: Bool
+            switch anchor.side {
+            case 0: (inside, outside) = try (same(anchor.x, anchor.edge + confirmReach), same(anchor.x, anchor.edge - confirmReach))
+            case 1: (inside, outside) = try (same(anchor.edge + confirmReach, anchor.y), same(anchor.edge - confirmReach, anchor.y))
+            case 2: (inside, outside) = try (same(anchor.edge - confirmReach, anchor.y), same(anchor.edge + confirmReach, anchor.y))
+            default: return false
+            }
+            guard inside, !outside else { return false }
+        }
+        return true
     }
 
     /// The application's window, by a remembered reading the hits confirm
@@ -159,27 +202,32 @@ enum WindowPlace {
     static func place(pid: Int32, bounds: AccessibilityDisplay.Bounds, windowSizes: [(width: Double, height: Double)],
                       remembered: Reading?,
                       answers: (Double, Double) throws -> Int32?,
-                      element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)? = nil)
+                      element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)? = nil,
+                      divider: ((Double, Double) throws -> Bool)? = nil)
         throws -> (window: ApplicationWindow, reading: Reading?, confirmed: Bool) {
         if let remembered, let frame = remembered.frame,
-           try confirms(remembered, pid: pid, bounds: bounds, windowSizes: windowSizes, answers: answers) {
+           try confirms(remembered, pid: pid, bounds: bounds, windowSizes: windowSizes, answers: answers, element: element) {
             return (.placed(frame), remembered, true)
         }
         var reading: Reading?
-        let window = try measure(pid: pid, bounds: bounds, windowSizes: windowSizes, answers: answers, element: element, reading: &reading)
+        let window = try measure(pid: pid, bounds: bounds, windowSizes: windowSizes, answers: answers, element: element, divider: divider,
+                                 reading: &reading)
         return (window, reading, false)
     }
 
     static func measure(pid: Int32, bounds: AccessibilityDisplay.Bounds, windowSizes: [(width: Double, height: Double)],
                         answers: (Double, Double) throws -> Int32?,
-                        element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)? = nil) throws -> ApplicationWindow {
+                        element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)? = nil,
+                        divider: ((Double, Double) throws -> Bool)? = nil) throws -> ApplicationWindow {
         var reading: Reading?
-        return try measure(pid: pid, bounds: bounds, windowSizes: windowSizes, answers: answers, element: element, reading: &reading)
+        return try measure(pid: pid, bounds: bounds, windowSizes: windowSizes, answers: answers, element: element, divider: divider,
+                           reading: &reading)
     }
 
     private static func measure(pid: Int32, bounds: AccessibilityDisplay.Bounds, windowSizes: [(width: Double, height: Double)],
                                 answers: (Double, Double) throws -> Int32?,
                                 element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)?,
+                                divider: ((Double, Double) throws -> Bool)?,
                                 reading: inout Reading?) throws -> ApplicationWindow {
         guard !windowSizes.isEmpty else { return .unplaced("the application's root lists no window at its origin") }
         let maxX = bounds.x + bounds.width, maxY = bounds.y + bounds.height
@@ -218,13 +266,14 @@ enum WindowPlace {
                   try answers(px, py) == pid else { continue }
             found = true
             switch try region(from: (px, py), bounds: bounds, maxX: maxX, maxY: maxY, windowSizes: windowSizes, own: own, edge: edge,
-                              element: element) {
+                              element: element, divider: divider) {
             case .window(let frame, let edges):
                 if let edges {
                     reading = Reading(left: edges.x, right: edges.x + edges.width, top: edges.y, bottom: edges.y + edges.height,
                                       column: px, row: edges.row, place: [frame.x, frame.y, frame.width, frame.height],
                                       bounds: [bounds.x, bounds.y, bounds.width, bounds.height],
-                                      sizes: windowSizes.map { [$0.width, $0.height] })
+                                      sizes: windowSizes.map { [$0.width, $0.height] },
+                                      anchors: edges.anchors.isEmpty ? nil : edges.anchors)
                 }
                 return .placed(frame)
             case .other(let frame): regions.append(frame)
@@ -236,9 +285,10 @@ enum WindowPlace {
     }
 
     private enum Region {
-        /// The window, and for a region of the window's own height the
-        /// region read and the row its sides were read on (`Reading`).
-        case window(AccessibilitySnapshot.Frame, (x: Double, y: Double, width: Double, height: Double, row: Double)?)
+        /// The window, and for a place to remember the region read, the row
+        /// its sides were read on and the elements that gave what the
+        /// region's edges did not (`Reading`).
+        case window(AccessibilitySnapshot.Frame, (x: Double, y: Double, width: Double, height: Double, row: Double, anchors: [Anchor])?)
         case other(AccessibilitySnapshot.Frame)
     }
 
@@ -253,7 +303,8 @@ enum WindowPlace {
     private static func region(from point: (Double, Double), bounds: AccessibilityDisplay.Bounds, maxX: Double, maxY: Double,
                                windowSizes: [(width: Double, height: Double)], own: (Double, Double) throws -> Bool,
                                edge: (Double, Double, Double, Bool) throws -> Double,
-                               element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)?) throws -> Region {
+                               element: ((Double, Double) throws -> AccessibilitySnapshot.Frame?)?,
+                               divider: ((Double, Double) throws -> Bool)?) throws -> Region {
         let (px, py) = point
         let top = try edge(py, bounds.y, px, false)
         let narrowest = windowSizes.map(\.width).min() ?? 0
@@ -314,14 +365,30 @@ enum WindowPlace {
         // application is wider, and one of the application's own elements
         // says where the window is (`readSide`): a window covered by another
         // up to the screen's edge reads the same region and is not there.
+        //
+        // A side of a tile beside another application's is under the split
+        // view's divider instead, SpringBoard's, which answers a strip up to
+        // `dividerReach` into the window over its whole height (an iPad
+        // simulator, 2026-12-09: a tile read about 18 points narrower than
+        // any of its sizes and was not placed). Such a side is told by one
+        // element hit just outside it that answers the divider's identifier
+        // (`divider`), and the window is placed by an element's reading as a
+        // cut one is, hidden no further than the divider reaches.
         var cut = false
+        var dividers = (left: false, right: false)
         if sides == nil, element != nil, let lowest {
             let atLeft = lowest.left <= bounds.x + precision
-            let right = try lowest.right ?? (atLeft ? edge(px, maxX, lowest.row, true) : (own(maxX - 0.5, lowest.row) ? maxX : nil))
-            if let right, atLeft != (right >= maxX - precision),
-               windowSizes.contains(where: { $0.width > right - lowest.left + sizeTolerance }) {
-                sides = (lowest.left, right, lowest.row)
-                cut = true
+            let right = try lowest.right
+                ?? (atLeft || divider != nil ? edge(px, maxX, lowest.row, true) : (own(maxX - 0.5, lowest.row) ? maxX : nil))
+            if let right, windowSizes.contains(where: { $0.width > right - lowest.left + sizeTolerance }) {
+                let atRight = right >= maxX - precision
+                if let divider {
+                    dividers = try (!atLeft && divider(lowest.left - 2, lowest.row), !atRight && divider(right + 2, lowest.row))
+                }
+                if atLeft != atRight || dividers.left || dividers.right {
+                    sides = (lowest.left, right, lowest.row)
+                    cut = true
+                }
             }
         }
         guard let (left, right, row) = sides else {
@@ -364,12 +431,31 @@ enum WindowPlace {
         // SpringBoard's card, 2026-12-04): an element's reading within the
         // tolerance of the window's visible side is then taken as it is. A
         // cut window is placed only by such a reading.
+        // Under a divider only an element with both side edges showing is
+        // taken, and the window it gives must hold the region with no more
+        // hidden at a side than that side allows: anything past the screen's
+        // edge, `dividerReach` under a divider, the tolerance elsewhere.
+        var anchors: [Anchor] = []
         func placeX(_ size: (width: Double, height: Double)) throws -> Double? {
             let centred = min(max(quarter(left - (size.width - width) / 2), bounds.x), maxX - size.width)
             let atLeft = left <= bounds.x + precision, atRight = right >= maxX - precision
             guard cut || (atLeft != atRight && size.width - width > precision) else { return centred }
+            if dividers.left || dividers.right {
+                guard let element, let (read, anchor) = try readSide(region: sampled, expected: .nan, element: element) else { return nil }
+                func allowed(_ hidden: Double, atEdge: Bool, divided: Bool) -> Bool {
+                    hidden >= -sizeTolerance && (atEdge || hidden <= (divided ? dividerReach : sizeTolerance))
+                }
+                guard allowed(left - read, atEdge: atLeft, divided: dividers.left),
+                      allowed(read + size.width - right, atEdge: atRight, divided: dividers.right) else { return nil }
+                anchors.append(anchor)
+                return read
+            }
             let expected = atLeft ? right - size.width : left
-            if let element, let read = try readSide(region: sampled, expected: expected, element: element), abs(read - expected) <= sizeTolerance { return read }
+            if let element, let (read, anchor) = try readSide(region: sampled, expected: expected, element: element),
+               abs(read - expected) <= sizeTolerance {
+                anchors.append(anchor)
+                return read
+            }
             return cut ? nil : centred
         }
         // A cut window is the narrowest of the application's windows wider
@@ -397,10 +483,13 @@ enum WindowPlace {
                 narrower && abs(size.width - bounds.width) <= sizeTolerance && abs(size.height - bounds.height) <= sizeTolerance
             }
             if let element, let size = sameWidth.filter({ $0.height > height && !keyboards($0) }).min(by: { $0.height < $1.height }),
-               let windowTop = try readTop(x: left + width / 2, width: width, top: top, sampleBottom: bottom,
-                                           lowest: bottom - size.height - sizeTolerance, highest: top + sizeTolerance, element: element),
+               let (windowTop, anchor) = try readTop(x: left + width / 2, width: width, top: top, sampleBottom: bottom,
+                                                     lowest: bottom - size.height - sizeTolerance, highest: top + sizeTolerance, element: element),
                let x = try placeX(size) {
-                return .window(AccessibilitySnapshot.Frame(x: x, y: windowTop, width: size.width, height: size.height), nil)
+                // Remembered by the region's edges with the element that
+                // gave the top (and the side's, for a cut window).
+                return .window(AccessibilitySnapshot.Frame(x: x + 0, y: windowTop, width: size.width, height: size.height),
+                               row > top && row < bottom ? (left, top, width, height, row, anchors + [anchor]) : nil)
             }
             return .other(region)
         }
@@ -413,13 +502,16 @@ enum WindowPlace {
         // a window at y 0 was placed at y 32, and a slider's drags went 32
         // points below the slider. Its top is read from the application's
         // elements there, or the window is not placed.
+        var topAnchor: Anchor?
         if height > size.height + sizeTolerance, top - bounds.y <= hiddenTopReach {
             guard let element,
-                  let read = try readTop(x: left + width / 2, width: width, top: top, sampleBottom: min(widensAt ?? bottom, top + size.height),
-                                         lowest: bounds.y - sizeTolerance, highest: top + sizeTolerance, element: element) else {
+                  let (read, anchor) = try readTop(x: left + width / 2, width: width, top: top,
+                                                   sampleBottom: min(widensAt ?? bottom, top + size.height),
+                                                   lowest: bounds.y - sizeTolerance, highest: top + sizeTolerance, element: element) else {
                 return .other(region)
             }
             centredTop = read
+            topAnchor = anchor
         } else if height > size.height + sizeTolerance, let element,
                   try anotherTop(x: left + width / 2, width: width, top: top, bottom: bottom, windowHeight: size.height, screenTop: bounds.y, element: element) {
             // Lower on the screen a region taller than the window may be two
@@ -435,8 +527,11 @@ enum WindowPlace {
         let sameHeight = abs(height - size.height) <= sizeTolerance && row > top && row < bottom
         // Plus zero: a top read a fraction above the screen rounds to -0.0,
         // which a receipt printed as "-0".
+        // A place to remember: a region of the window's own height, or one
+        // whose top an element gave (asked again with the edges).
+        let kept = row > top && row < bottom && (sameHeight || topAnchor != nil)
         return .window(AccessibilitySnapshot.Frame(x: x + 0, y: y + 0, width: size.width, height: size.height),
-                       sameHeight ? (left, top, width, height, row) : nil)
+                       kept ? (left, top, width, height, row, anchors + (topAnchor.map { [$0] } ?? [])) : nil)
     }
 
     /// The left edge of the window that holds `region`, from one of the
@@ -453,7 +548,7 @@ enum WindowPlace {
     /// simulator, 2026-12-04) counts only when its reading is within the
     /// tolerance of `expected`. Nil when no element gives one.
     private static func readSide(region: AccessibilitySnapshot.Frame, expected: Double,
-                                 element: (Double, Double) throws -> AccessibilitySnapshot.Frame?) throws -> Double? {
+                                 element: (Double, Double) throws -> AccessibilitySnapshot.Frame?) throws -> (Double, Anchor)? {
         let left = region.x, right = region.x + region.width
         // To half a point: an edge is found to within an eighth, and a right
         // tile at x 382 by SpringBoard's card read 382.25 to a quarter
@@ -468,6 +563,9 @@ enum WindowPlace {
             let y = region.y + region.height * (Double(index % samples) + 0.5) / Double(samples)
             guard let frame = try element(x, y), frame.width > 0 else { continue }
             answered = true
+            func anchor(_ edge: Double, _ side: Int) -> Anchor {
+                Anchor(x: x, y: y, frame: [frame.x, frame.y, frame.width, frame.height], edge: edge, side: side)
+            }
             // The element's edge between the point and `limit`, a point
             // beyond it wherever the window is, or the region's edge.
             func edge(toward limit: Double) throws -> Double {
@@ -483,10 +581,12 @@ enum WindowPlace {
             let rightInside = elementRight + 2 * precision < right, leftInside = elementLeft - 2 * precision > left
             if rightInside, leftInside {
                 guard abs(elementRight - elementLeft - frame.width) <= 2 * precision else { continue }
-                return half(elementLeft - frame.x)
+                return (half(elementLeft - frame.x), anchor(elementLeft, 1))
             }
             let reading = rightInside ? elementRight - frame.width - frame.x : leftInside ? elementLeft - frame.x : nil
-            if let reading, abs(reading - expected) <= sizeTolerance { return half(reading) }
+            if let reading, abs(reading - expected) <= sizeTolerance {
+                return (half(reading), rightInside ? anchor(elementRight, 2) : anchor(elementLeft, 1))
+            }
         }
         return nil
     }
@@ -503,7 +603,7 @@ enum WindowPlace {
     /// higher than its bottom less the window's height; for one taller, at
     /// the screen's top or the region's.
     private static func readTop(x: Double, width: Double, top: Double, sampleBottom: Double, lowest: Double, highest: Double,
-                                element: (Double, Double) throws -> AccessibilitySnapshot.Frame?) throws -> Double? {
+                                element: (Double, Double) throws -> AccessibilitySnapshot.Frame?) throws -> (Double, Anchor)? {
         guard lowest <= highest else { return nil }
         // Down the middle, then down a column near the left, where a form's
         // labels are (the probe's on the iPad mini, 2026-12-01, did not reach
@@ -532,9 +632,11 @@ enum WindowPlace {
                 let middle = (inner + outer) / 2
                 if try same(middle) { inner = middle } else { outer = middle }
             }
-            let windowTop = (((inner + outer) / 2 - frame.y) * 4).rounded() / 4
+            let edge = (inner + outer) / 2
+            let windowTop = ((edge - frame.y) * 4).rounded() / 4
             guard windowTop >= lowest, windowTop <= highest else { return nil }
-            return windowTop + 0  // never -0.0, which a receipt printed as "-0"
+            // Plus zero: never -0.0, which a receipt printed as "-0".
+            return (windowTop + 0, Anchor(x: x, y: y, frame: [frame.x, frame.y, frame.width, frame.height], edge: edge, side: 0))
         }
         return nil
     }
