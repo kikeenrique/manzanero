@@ -1757,4 +1757,52 @@ Later the same day, at the human owner's request, the project's three simulators
 
 The iPhone 13 mini ran under it later that day, with the probe built by it ([record](iphone.md#the-iphone-13-mini-under-xcode-273-release-candidate-2026-12-09)).
 
-**Not run:** the tvOS and watchOS simulators (their runtimes are still 27.2); CI, whose workflows select Xcode 27.2 on the runner.
+The Apple TV and Apple Watch simulators moved to their 27.3 runtimes the same evening ([record](#the-apple-tv-apple-watch-and-ipad-simulators-on-the-273-runtimes-2026-12-09)).
+
+**Not run:** CI, whose workflows select Xcode 27.2 on the runner.
+
+## The Apple TV, Apple Watch and iPad simulators on the 27.3 runtimes, 2026-12-09
+
+Xcode 27.3 (27C47), macOS 27.2.1, manzanero 0.3.0 built from `main`. Once tvOS 27.3 (24K310) and watchOS 27.3 (24S308) were installed, laia-LLM deleted `manzanero-research-tv-4k` and `manzanero-research-watch-ultra` on their 27.2 runtimes and created them again under the same names on the new ones, booted each for this run and shut it down at the end. `manzanero-research-ipad` (iPad mini (A20 Pro), iOS 27.3, 756 x 1158 points) was booted for the first time, and a fourth iPad simulator was created, `manzanero-research-ipad-mini6` (iPad mini (6th generation), iOS 27.3), whose screen is the paired iPad mini's 744 x 1133 points, so that a side tile runs 4 points past the edge there as on the device.
+
+| Simulator | Observed |
+| --- | --- |
+| `manzanero-research-tv-4k`, tvOS 27.3, in Settings | `launch --wait-front` in front; a compact tree of 186 nodes; `remote down --report-focus` named the focused row; `remote select` opened it and the next tree showed its screen; `remote menu`, `remote swipe-down` and a screenshot without an error |
+| `manzanero-research-watch-ultra`, watchOS 27.3, in Settings | `launch --wait-front` in front; a compact tree of 25 nodes; `crown 100` dispatched; `press --label General` accepted; `back` `went-back`; `tap` and `button side` dispatched |
+| `manzanero-research-ipad`, iOS 27.3 | Settings made a window by a corner drag, placed by SpringBoard's card at 375 x 492 at (191, 276); `window left` and `window zoom` accepted; the probe built with Xcode 27.3 and installed by `build-run` |
+| `manzanero-research-ipad-mini6`, iOS 27.3 | The probe installed by `build-run`; its window and tiles as in the next section |
+
+## A side tile with the keyboard under it placed, and what a tile costs, 2026-12-09
+
+`manzanero-research-ipad-mini6` (744 x 1133 points) and `manzanero-research-ipad` (756 x 1158), both iOS 27.3 (24C64), Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main`. The probe's SwiftUI form (`-ProbeSwiftUI YES`) in a window; each place read twice with `tree --pid`, from SpringBoard's card and by hit tests (`MANZANERO_WINDOW_PLACE=hits`). The simulator's keyboard was hidden and shown with `settings --hardware-keyboard on|off` and a press on the form's field. The fault was the iPad mini's of the same day ([record](iphone.md#the-ipad-mini-in-portrait-side-tiles-placed-the-rest-of-zooms-menu-and-a-keyboard-under-a-window-2026-12-09)); the 744-point simulator gave the device's own sentence.
+
+**Before the change, by hit tests:**
+
+| Arrangement | Observed |
+| --- | --- |
+| 744 points, left tile with the keyboard under it | Not placed: "read: 370.9 x 1133.0 at (0.0, 0.0); 744.0 x 340.0 at (0.0, 793.0)", the device's sentence; the card said 375 x 1010 at (-4, 0) |
+| 744 points, left tile without the keyboard | Not placed: "read: 370.9 x 998.1 at (0.0, 0.0)". The simulator's tile is 1010 points tall and its last 12 answer another process, where the device's tile, 1064 points, read whole |
+| 756 points, left tile with the keyboard | Placed at (0, 75), where the card said (-1, 0): a wrong place, not a refusal |
+| 756 points, right tile with the keyboard | Not placed: "read: 374.0 x 1083.0 at (382.0, 75.0); 756.0 x 340.0 at (0.0, 818.0)" |
+
+**Four causes, each with a unit test that fails without its fix:**
+
+- With the keyboard up the application lists a window of the screen's width beside the tile's, and a cut region took the first window wider than itself, so an element's reading was compared with a place 373 points off the screen. A cut window is now the narrowest of the wider ones.
+- The keyboard's keys answer as the application's own elements with frames in screen points, and one under a tile read the window's left edge as the screen's. Elements are now sampled only above the row where the application's area widens to the far side of the screen.
+- A region taller than its window was given its own top unless it started within 40 points of the screen's; the 756-point simulator's tile starts 75 points down with its top at 0. The top is now read from an element within 80 points.
+- The probe's form is 230 points at the top of a tile about 1000 points tall and lay between the six samples a column; the top and side readings now make a second pass four times finer when no element answered the first.
+
+A fifth fault showed when a drag by a script undocked the keyboard over a window: the keyboard's region alone, as wide as the screen and short of it, was placed as a 744 x 1133 window at (0, -7) from a key's reading. A window of the display's size is no longer read from such a region when the application has a narrower window.
+
+**After the change,** hits and card agreed in every arrangement: on 744 points the left tile at (-4, 0) and the right at (373, 0), 375 x 1010, with and without the keyboard (once the left tile with the keyboard read y 0.5 by hits); on 756 points the left tile at (-1, 0) and the right at (382, 0), 375 x 1035, with and without it, a free window at 375 x 492 at (191, 276), and the same window lower with the keyboard over its lower part at (191, 392). `slider --id probe.swiftui.slider --pid` by hits with the keyboard up was `reached` in a tile and in the lowered window, and `window zoom` by hits was accepted from each.
+
+**What a tile costs.** Counted on the 744-point simulator by a temporary counter, not kept:
+
+| Window | First `tree --pid` | The next one |
+| --- | --- | --- |
+| Free, 375 x 486 | 58 hit tests, place kept | 9, the remembered place confirmed |
+| Left or right tile | 41 to 55 container hit tests and 59 element hit tests, place not kept | The same again; a `press` in the tile the same |
+
+A tile's place is not remembered because its region is not the window's own height there (a rule of the place memory), so every command measures it from nothing, about 100 requests. At the 0.3 s a request costs on a device that is the 28 s a `tree --pid` took in the iPad mini's right tile. On a simulator the same read takes 0.4 to 1.3 s. The second pass was first made whenever the first gave no reading; it is made only when no element answered, so a window whose elements answer and do not agree costs what it did.
+
+**Not run:** the device. Whether its tile's place is kept (its region read the tile's whole height) was not seen.
