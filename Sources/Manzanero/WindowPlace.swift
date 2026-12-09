@@ -43,7 +43,17 @@ enum WindowPlace {
     /// answers, nil when the device refuses the point.
     /// Points down a region short of a window's height at which the
     /// application's own element is asked for, to read the window's top.
+    /// How far below the screen's top a region taller than its window may
+    /// start with the window's top still hidden above it: on an iPad mini
+    /// (A20 Pro) simulator the top 75 points of a left tile at y 0 answered
+    /// another process, and with the keyboard under the tile it was placed
+    /// at y 75 (2026-12-09). Within this reach the top is read from the
+    /// application's elements or the window is not placed.
+    static let hiddenTopReach = 80.0
     static let offsetSamples = 6
+    /// How many times finer the second pass of `readTop` and `readSide` is,
+    /// made only when no element answered the first.
+    static let fineSampleFactor = 4
     /// How far below the screen's top a region's top may be and still be
     /// the status bar's bottom rather than the window's (32 points on the
     /// iPad mini).
@@ -326,6 +336,24 @@ enum WindowPlace {
         let bottom = try edge(row, maxY, px, false)
         let width = right - left, height = bottom - top
         let region = AccessibilitySnapshot.Frame(x: left, y: top, width: width, height: height)
+        // Where the application's area widens to the far side of the screen
+        // under the rows read: the top of its docked keyboard, whose keys
+        // answer as the application's own elements with frames in screen
+        // points. Elements are sampled only above it: under a left tile on an
+        // iPad simulator a key read the window's left edge as the screen's
+        // (2026-12-09). Nil when the region reaches both side edges or does
+        // not widen.
+        let farX: Double? = right < maxX - 1 ? maxX - 0.5 : left > bounds.x + 1 ? bounds.x + 0.5 : nil
+        var widensAt: Double?
+        if let farX, bottom - row > 1, try !own(farX, row), try own(farX, bottom - 0.5) {
+            var inner = row, outer = bottom - 0.5
+            while outer - inner > precision {
+                let middle = (inner + outer) / 2
+                if try own(farX, middle) { outer = middle } else { inner = middle }
+            }
+            widensAt = (inner + outer) / 2
+        }
+        let sampled = AccessibilitySnapshot.Frame(x: left, y: top, width: width, height: (widensAt ?? bottom) - top)
         func quarter(_ value: Double) -> Double { (value * 4).rounded() / 4 }
         // The window's left edge. Its size is its own; it is centred on the
         // region read, so an even border another process answers on each
@@ -341,17 +369,34 @@ enum WindowPlace {
             let atLeft = left <= bounds.x + precision, atRight = right >= maxX - precision
             guard cut || (atLeft != atRight && size.width - width > precision) else { return centred }
             let expected = atLeft ? right - size.width : left
-            if let element, let read = try readSide(region: region, expected: expected, element: element), abs(read - expected) <= sizeTolerance { return read }
+            if let element, let read = try readSide(region: sampled, expected: expected, element: element), abs(read - expected) <= sizeTolerance { return read }
             return cut ? nil : centred
         }
-        let sameWidth = cut ? windowSizes.filter { $0.width > width + sizeTolerance }
+        // A cut window is the narrowest of the application's windows wider
+        // than the region: with the keyboard up the application also lists a
+        // window of the screen's width, which a left tile on an iPad mini
+        // with the keyboard under it was taken for (2026-12-09), so the
+        // element's reading was compared with a place 373 points off the
+        // screen and the tile was not placed.
+        let wider = windowSizes.filter { $0.width > width + sizeTolerance }
+        let narrowestWider = wider.map(\.width).min() ?? 0
+        let sameWidth = cut ? wider.filter { $0.width - narrowestWider <= sizeTolerance }
             : windowSizes.filter { abs($0.width - width) <= sizeTolerance }
         guard let size = sameWidth.first(where: { abs($0.height - height) <= sizeTolerance })
                 ?? sameWidth.filter({ height > $0.height + sizeTolerance }).max(by: { $0.height < $1.height }) else {
             // A window's width but short of its height: part of it is hidden
             // (under the status bar, or another window). Its top is read from
             // the application's own elements, or it is not placed.
-            if let element, let size = sameWidth.filter({ $0.height > height }).min(by: { $0.height < $1.height }),
+            // Not a window of the display's size when the application has a
+            // narrower one: that is its keyboard's, whose region, as wide as
+            // the screen and short of it, reads the screen's top from a key
+            // (an undocked keyboard over a window on an iPad simulator was
+            // placed as a 744 x 1133 window, 2026-12-09).
+            let narrower = windowSizes.contains { $0.width < bounds.width - sizeTolerance }
+            func keyboards(_ size: (width: Double, height: Double)) -> Bool {
+                narrower && abs(size.width - bounds.width) <= sizeTolerance && abs(size.height - bounds.height) <= sizeTolerance
+            }
+            if let element, let size = sameWidth.filter({ $0.height > height && !keyboards($0) }).min(by: { $0.height < $1.height }),
                let windowTop = try readTop(x: left + width / 2, width: width, top: top, sampleBottom: bottom,
                                            lowest: bottom - size.height - sizeTolerance, highest: top + sizeTolerance, element: element),
                let x = try placeX(size) {
@@ -368,9 +413,9 @@ enum WindowPlace {
         // a window at y 0 was placed at y 32, and a slider's drags went 32
         // points below the slider. Its top is read from the application's
         // elements there, or the window is not placed.
-        if height > size.height + sizeTolerance, top - bounds.y <= hiddenTopBand {
+        if height > size.height + sizeTolerance, top - bounds.y <= hiddenTopReach {
             guard let element,
-                  let read = try readTop(x: left + width / 2, width: width, top: top, sampleBottom: min(bottom, top + size.height),
+                  let read = try readTop(x: left + width / 2, width: width, top: top, sampleBottom: min(widensAt ?? bottom, top + size.height),
                                          lowest: bounds.y - sizeTolerance, highest: top + sizeTolerance, element: element) else {
                 return .other(region)
             }
@@ -388,7 +433,9 @@ enum WindowPlace {
         guard let x = try placeX(size) else { return .other(region) }
         let y = min(max(quarter(centredTop), bounds.y), maxY - size.height)
         let sameHeight = abs(height - size.height) <= sizeTolerance && row > top && row < bottom
-        return .window(AccessibilitySnapshot.Frame(x: x, y: y, width: size.width, height: size.height),
+        // Plus zero: a top read a fraction above the screen rounds to -0.0,
+        // which a receipt printed as "-0".
+        return .window(AccessibilitySnapshot.Frame(x: x + 0, y: y + 0, width: size.width, height: size.height),
                        sameHeight ? (left, top, width, height, row) : nil)
     }
 
@@ -413,10 +460,14 @@ enum WindowPlace {
         // (an iPad simulator, 2026-12-04).
         func half(_ value: Double) -> Double { (value * 2).rounded() / 2 }
         let columns = [left + region.width / 2, left + region.width * (0.5 - offsetLeftShare)]
-        for index in 0..<offsetSamples * columns.count {
-            let x = columns[index / offsetSamples]
-            let y = region.y + region.height * (Double(index % offsetSamples) + 0.5) / Double(offsetSamples)
+        // A finer second pass only when no element answered the first, as in `readTop`.
+        var answered = false
+        for (samples, index) in Self.samplePasses(columns: columns.count) {
+            if samples != offsetSamples, answered { break }
+            let x = columns[index / samples]
+            let y = region.y + region.height * (Double(index % samples) + 0.5) / Double(samples)
             guard let frame = try element(x, y), frame.width > 0 else { continue }
+            answered = true
             // The element's edge between the point and `limit`, a point
             // beyond it wherever the window is, or the region's edge.
             func edge(toward limit: Double) throws -> Double {
@@ -458,10 +509,19 @@ enum WindowPlace {
         // labels are (the probe's on the iPad mini, 2026-12-01, did not reach
         // the middle above another window over the rest).
         let columns = [x, x - width * offsetLeftShare]
-        for index in 0..<offsetSamples * columns.count {
-            let x = columns[index / offsetSamples]
-            let y = top + (sampleBottom - top) * (Double(index % offsetSamples) + 0.5) / Double(offsetSamples)
+        // A second, finer pass only when no element answered the first: a
+        // short form at the top of a tall tile (the probe's, 230 points of a
+        // 1010-point left tile on an iPad mini simulator, 2026-12-09) lies
+        // between six samples a column, and the tile was not placed. Not
+        // when elements answered and gave no reading: each sample is a
+        // request, about 0.3 s on a device.
+        var answered = false
+        for (samples, index) in Self.samplePasses(columns: columns.count) {
+            if samples != offsetSamples, answered { break }
+            let x = columns[index / samples]
+            let y = top + (sampleBottom - top) * (Double(index % samples) + 0.5) / Double(samples)
             guard let frame = try element(x, y), frame.height > 0, frame.height < sampleBottom - top else { continue }
+            answered = true
             func same(_ value: Double) throws -> Bool { try element(x, value) == frame }
             // Above the element's top wherever the window is; an element cut
             // by the region's top (its edge hidden) is passed over.
@@ -474,7 +534,7 @@ enum WindowPlace {
             }
             let windowTop = (((inner + outer) / 2 - frame.y) * 4).rounded() / 4
             guard windowTop >= lowest, windowTop <= highest else { return nil }
-            return windowTop
+            return windowTop + 0  // never -0.0, which a receipt printed as "-0"
         }
         return nil
     }
@@ -531,6 +591,13 @@ enum WindowPlace {
             if abs(reading - top) > sizeTolerance { return true }
         }
         return false
+    }
+
+    /// The samples of `readTop` and `readSide`: `offsetSamples` a column,
+    /// then the finer pass, each as the pass's count a column and an index
+    /// across the columns.
+    private static func samplePasses(columns: Int) -> [(samples: Int, index: Int)] {
+        [offsetSamples, offsetSamples * fineSampleFactor].flatMap { samples in (0..<samples * columns).map { (samples, $0) } }
     }
 
     private static func round(_ value: Double) -> Double { (value * 10).rounded() / 10 }

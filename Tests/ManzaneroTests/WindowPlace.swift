@@ -323,6 +323,82 @@ struct WindowPlaceTests {
                 == .placed(AccessibilitySnapshot.Frame(x: 0, y: 0, width: 375, height: 1035)))
     }
 
+    /// A window with a short form at its top and nothing else, as the probe's
+    /// SwiftUI form is: a field and a label in the window's own coordinates.
+    /// The application's keyboard answers with keys whose frames are their
+    /// places on the screen.
+    static func measureForm(_ screen: inout Screen, bounds: AccessibilityDisplay.Bounds,
+                            sizes: [(width: Double, height: Double)]) throws -> ApplicationWindow {
+        let window = screen.window, cover = screen.cover, keyboard = screen.keyboard
+        let form = [AccessibilitySnapshot.Frame(x: 24, y: 92.5, width: 327, height: 34),
+                    AccessibilitySnapshot.Frame(x: 24, y: 262, width: 100, height: 20)]
+        func inside(_ frame: AccessibilitySnapshot.Frame, _ x: Double, _ y: Double) -> Bool {
+            x >= frame.x && x < frame.x + frame.width && y >= frame.y && y < frame.y + frame.height
+        }
+        return try WindowPlace.measure(pid: 42, bounds: bounds, windowSizes: sizes, answers: { x, y in screen.answer(x, y) }, element: { x, y in
+            guard x >= bounds.x, x < bounds.x + bounds.width, cover.map({ !inside($0, x, y) }) ?? true else { return nil }
+            if let keyboard, inside(keyboard, x, y) {
+                let column = ((x - keyboard.x) / 74).rounded(.down), row = ((y - keyboard.y - 31) / 56).rounded(.down)
+                let key = AccessibilitySnapshot.Frame(x: keyboard.x + column * 74 + 4, y: keyboard.y + 31 + row * 56, width: 66, height: 49)
+                return inside(key, x, y) ? key : nil
+            }
+            guard inside(window, x, y) else { return nil }
+            return form.first { inside($0, x - window.x, y - window.y) }
+        })
+    }
+
+    /// A side tile on an iPad mini in portrait with the docked keyboard up
+    /// under it (the device and a simulator of it, 2026-12-09): the region
+    /// reads as tall as the screen and narrower than the tile, and the
+    /// application lists a window of the screen's width beside the tile's.
+    /// That window was taken for the tile, so the tile was not placed; and a
+    /// key under the tile, whose frame is its place on the screen, must not
+    /// say where the tile is.
+    @Test func aSideTileWithTheKeyboardUnderItIsPlaced() throws {
+        let portrait = AccessibilityDisplay.Bounds(x: 0, y: 0, width: 744, height: 1133)
+        for x in [-4.0, 373] {
+            let tile = AccessibilitySnapshot.Frame(x: x, y: 0, width: 375, height: 1010)
+            var screen = Screen(window: tile, keyboard: AccessibilitySnapshot.Frame(x: 0, y: 793, width: 744, height: 340))
+            #expect(try Self.measureForm(&screen, bounds: portrait, sizes: [(375, 1010), (744, 1133)]) == .placed(tile), "x \(x)")
+        }
+    }
+
+    /// The same tile without the keyboard, its last 12 points answered by
+    /// another process (an iPad mini simulator, 2026-12-09): the region is
+    /// short of the tile, and the form's 230 points lie between six samples
+    /// a column of a 998-point region, so a finer pass finds them.
+    @Test func aTallTileWithAShortFormIsPlacedByAFinerPass() throws {
+        let portrait = AccessibilityDisplay.Bounds(x: 0, y: 0, width: 744, height: 1133)
+        let tile = AccessibilitySnapshot.Frame(x: -4, y: 0, width: 375, height: 1010)
+        var screen = Screen(window: tile, cover: AccessibilitySnapshot.Frame(x: 0, y: 998, width: 744, height: 135))
+        #expect(try Self.measureForm(&screen, bounds: portrait, sizes: [(375, 1010)]) == .placed(tile))
+    }
+
+    /// A left tile at y 0 whose top 75 points another process answers, with
+    /// the keyboard under it (an iPad mini (A20 Pro) simulator, 2026-12-09):
+    /// the region starts 75 points down and is taller than the tile, and it
+    /// was placed at (0, 75) where SpringBoard's card said (-1, 0).
+    @Test func aTileWithItsTopHiddenAndTheKeyboardUnderItIsPlacedAtItsOwnTop() throws {
+        let tile = AccessibilitySnapshot.Frame(x: -1, y: 0, width: 375, height: 1035)
+        var screen = Screen(window: tile, cover: AccessibilitySnapshot.Frame(x: 0, y: 0, width: 756, height: 75),
+                            keyboard: AccessibilitySnapshot.Frame(x: 0, y: 818, width: 756, height: 340))
+        #expect(try Self.measureForm(&screen, bounds: Self.screen, sizes: [(375, 1035), (756, 1158)]) == .placed(tile))
+    }
+
+    /// A window that cannot be placed (another window over its right side)
+    /// with the application's keyboard on the screen: the keyboard's region
+    /// is as wide as the screen, and its keys read the screen's top, so it
+    /// was taken for the application's window of the display's size
+    /// (2026-12-09). Nothing is placed.
+    @Test func theKeyboardsRegionIsNotTakenForAWindowOfTheDisplaysSize() throws {
+        var screen = Screen(window: AccessibilitySnapshot.Frame(x: 191, y: 279, width: 375, height: 486),
+                            cover: AccessibilitySnapshot.Frame(x: 400, y: 200, width: 300, height: 600),
+                            keyboard: AccessibilitySnapshot.Frame(x: 0, y: 818, width: 756, height: 340))
+        guard case .unplaced = try Self.measureForm(&screen, bounds: Self.screen, sizes: [(375, 486), (756, 1158)]) else {
+            Issue.record("placed"); return
+        }
+    }
+
     @Test func anApplicationThatNoPointAnswersIsNotPlaced() throws {
         var screen = Screen(window: AccessibilitySnapshot.Frame(x: 0, y: 0, width: 4, height: 4))
         guard case .unplaced(let reason) = try Self.measure(&screen, sizes: [(4, 4)]) else { Issue.record("placed"); return }
