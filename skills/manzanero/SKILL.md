@@ -141,6 +141,8 @@ manzanero clipboard --set <text>        # put text on the clipboard (or --text-f
 manzanero record <path>.mp4             # no seconds: until SIGINT/SIGTERM (kill -INT <pid>), at most 300 s; not in a batch
 ```
 
+A locked iPhone or iPad takes `build-run`'s install and refuses its launch, and a sleeping Apple TV refuses a launch too: unlock the device (or `wake` it) and send `launch <bundle-id>`; when the install succeeded, there is no need to build again.
+
 Their operands differ between hardware and simulators; read `--help`.
 
 Two things about `launch` that bite:

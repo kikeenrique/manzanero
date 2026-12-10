@@ -52,7 +52,7 @@ While xcodebuild runs, a progress line goes to stderr every 10 seconds, read fro
 
 Success returns JSON with `status: launched`, bundle identifier, app path, build directory and backend launch result. `verified: false` means app UI/continued health has not been checked. Follow with a screenshot, tree or app-specific assertion.
 
-A failed build or product validation stops before install. Failed install stops before launch. Failed launch can leave an already-installed app. No rollback is promised.
+A failed build or product validation stops before install. Failed install stops before launch. Failed launch can leave an already-installed app. No rollback is promised. A locked iPhone or iPad installs the app and refuses the launch (`FBSOpenApplicationErrorDomain` 7, "the device was not, or could not be, unlocked"), and a sleeping Apple TV refuses a launch too (CoreDevice error 10002): unlock or wake the device and `launch` the app, with no second build. `build-run` always launches, by the human owner's decision; `install` alone installs without launching.
 
 When a physical build fails, Build & Run scans the raw log for known signing messages and appends the likely cause to the error, after the original message and raw log path: no development team, no Xcode account for the team, no development certificate, the device not registered or not in the profile, no matching profile, or a bundle identifier owned by another team. Where an option would help it names it, for example `rerun with --allow-provisioning-updates`. A log that matches none of these is reported unchanged. The hints are pattern matches on Xcode's wording and may miss reworded messages.
 
