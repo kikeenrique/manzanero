@@ -715,3 +715,17 @@ The Apple TV 4K (tvOS 27.2.1), by the human owner's word, with the tvOS probe (`
 | `wake` | `status: awake` (one Home press) |
 | The same launch unpaired, awake | exit 1, `status: front-unknown`, `inFront: false`, one poll in 0.473 s; the probe was launched ("Launched application with com.lemambo.manzanero.probetv bundle identifier."); `reason`: the foreground application could not be read, an Apple TV's accessibility runs only on the tool's own tunnel, which was not available ("Apple's MobileDevice framework does not list the device; nothing was contacted"), Apple's tunnel is not used for an Apple TV, and pairing (`manzanero pair`, with the television's PIN) gives the route |
 | The pairing file restored, the same launch | exit 0, `status: in-front`, `inFront: true` in 2.232 s |
+
+## What wakes a sleeping Apple TV: a details read and an install, 2026-12-10
+
+The Apple TV 4K (3rd generation, tvOS 27.2.1, 24K157), paired, over the network, about 23:00 local time; macOS 27.2.1, Xcode 27.3 (`devicectl` 699.4), manzanero built from `main`. The human owner watched the television and answered after each step; nothing played sound. Asked by another project's session, whose `devicectl device install app` woke two Apple TVs at every install although it never launches.
+
+| Step, the Apple TV asleep | Observed |
+| --- | --- |
+| `xcrun devicectl list devices` (the Mac's own list) | Lists it `available (paired)`. Nothing came on |
+| `xcrun devicectl device info details --device <UDID>` alone | Answered in about 2 s, `tunnelState: connected`. **The Apple TV and the television came on** |
+| `remote sleep` | `status: asleep`, `verified: true`; the screen went dark |
+| About 30 s later, `install <ProbeTV.app>` alone, no launch | "App installed" in about 3 s. **The Apple TV and the television came on** |
+| `remote sleep` | `status: asleep`, `verified: true`, the Apple TV left as it was found |
+
+What it shows: the wake comes with the Mac's request to the device, not with the install, since a details read that installs nothing woke it the same way; an install alone is taken, and it wakes the Apple TV, so no install route through CoreDevice leaves it asleep. Whether the install would also be taken with the device kept asleep cannot be told, since the request wakes it first. The sleep before the install was about half a minute long; a longer one was not tried. Not looked into: which request inside `devicectl` wakes it, and whether the television stays off with HDMI-CEC off on the Apple TV.

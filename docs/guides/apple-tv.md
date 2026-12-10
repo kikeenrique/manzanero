@@ -38,7 +38,7 @@ Run on one Apple TV 4K (3rd generation, tvOS 27.2) between 2026-11-18 and 2026-1
 
 **Pair the tool with it once.** `manzanero pair --device <UDID>`, with Settings › Remotes and Devices › Remote App and Devices open on the television, which then shows a PIN ([how it works](../internals/transport.md#a-pairing-of-the-tools-own)). After that `tree`, `wait`, `press`, `scroll` and `set-value` run on a tunnel of the tool's own (`serviceDirectory: own-tunnel`, `ownTunnelLink: paired`) and the stale connection described below does not come up. Without the pairing they are refused since 2026-11-21, and only `press` still goes, by the Inspector's cursor ([below](#press-by-the-inspectors-cursor)). Much of what follows was first measured over Apple's tunnel, before that.
 
-**Any command may switch it on.** A first pass of commands that only observe (`readiness`, `apps`, `media-status`, `screenshot`) switched a sleeping Apple TV on, and the television connected to it. Which command did it is not known. Tell whoever is in the room first.
+**Any command may switch it on.** A first pass of commands that only observe (`readiness`, `apps`, `media-status`, `screenshot`) switched a sleeping Apple TV on, and the television connected to it. Which command did it is not known. A plain `devicectl device info details` switches it on, and so does an `install` with no launch (the device takes the install, and the television comes on): the wake comes with the Mac's request, so nothing installs to a sleeping Apple TV without waking it ([record](../verification/apple-tv.md#what-wakes-a-sleeping-apple-tv-a-details-read-and-an-install-2026-12-10)). Tell whoever is in the room first.
 
 ```sh
 manzanero remote <select|menu|home|play-pause|up|down|left|right> --device <UDID>
