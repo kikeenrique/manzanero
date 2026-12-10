@@ -466,15 +466,118 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         .object(className: "NSValue", fields: ["NS.rectval": .string("{{\(frame.x), \(frame.y)}, {\(frame.width), \(frame.height)}}")])
     }
 
+    /// An empty snapshot that took at least this long to come back ran into
+    /// the simulator's time budget (about three seconds); one that came back
+    /// sooner is the application still busy with a snapshot it abandoned.
+    static let budgetAnswer: Duration = .seconds(1)
+    /// Processes whose snapshot is read without the visibility attribute in
+    /// this session, each element's visibility read live instead.
+    private(set) var liveVisibilityPIDs: Set<Int32> = []
+    /// Processes whose snapshot exceeded the budget without the visibility
+    /// attribute too: they are read shallower.
+    private var visibilityOverBudget: Set<Int32> = []
+    /// Live visibility reads made to complete such snapshots.
+    private(set) var liveVisibilityReads = 0
+
+    /// A snapshot read without the visibility attribute, with each
+    /// element's live visibility (attribute 32, which the press guards
+    /// already compare with the snapshot's) written where the snapshot
+    /// would have carried it. An element that refuses the read keeps no
+    /// visibility, which every reader takes as unknown.
+    private func completingVisibility(_ value: AccessibilityArchiveValue, pid: Int32) throws -> AccessibilityArchiveValue {
+        guard case .dictionary(var record) = value else { return value }
+        if let element = record["UIAccessibilitySnapshotKeyElement"], let token = try? AccessibilityResponse.token(element), token.pid == pid,
+           case .dictionary(var attributes) = record["UIAccessibilitySnapshotKeyAttributes"] {
+            do {
+                liveVisibilityReads += 1
+                let live = try exchange(AccessibilityRequest.attributes([32], of: token), expected: .attributes(token), keepRefusal: true)
+                if case .dictionary(let fields) = live, let visible = fields["32"].flatMap(AccessibilityResponse.booleanResult) {
+                    attributes[String(AccessibilityRequest.visibilityAttribute)] = .boolean(visible)
+                    record["UIAccessibilitySnapshotKeyAttributes"] = .dictionary(attributes)
+                }
+            } catch RefusedRequest.code {}
+        }
+        if case .array(let children) = record["UIAccessibilitySnapshotKeyChildren"] {
+            record["UIAccessibilitySnapshotKeyChildren"] = .array(try children.map { try completingVisibility($0, pid: pid) })
+        }
+        return .dictionary(record)
+    }
+
+    /// Processes of a simulator whose snapshot answered only without the
+    /// visibility attribute, kept for the life of this process: a batch or
+    /// an MCP session opens a session per step, and each would otherwise
+    /// ask at full depth first, wait out the budget and then wait for the
+    /// application to finish the snapshot it abandoned (about 9 s on the
+    /// iPhone Duo simulator's Home Screen). Nothing is written to disk, and
+    /// a process that answers empty without the attribute is forgotten.
+    final class VisibilityMemory: @unchecked Sendable {
+        static let shared = VisibilityMemory()
+        private let lock = NSLock()
+        private var slow: Set<String> = []
+        func contains(device: String, pid: Int32) -> Bool { lock.withLock { slow.contains("\(device):\(pid)") } }
+        func set(_ isSlow: Bool, device: String, pid: Int32) {
+            lock.withLock { if isSlow { slow.insert("\(device):\(pid)") } else { slow.remove("\(device):\(pid)") } }
+        }
+    }
+    /// Set by the production factory alone, as `windowMemory` is.
+    var visibilityMemory: (processes: VisibilityMemory, device: String)?
+
     private func rawSnapshot(_ token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
-        if !shallowPIDs.contains(token.pid) {
+        if let visibilityMemory, visibilityMemory.processes.contains(device: visibilityMemory.device, pid: token.pid),
+           !visibilityOverBudget.contains(token.pid) {
+            liveVisibilityPIDs.insert(token.pid)
+        }
+        if liveVisibilityPIDs.contains(token.pid) {
+            do {
+                return try completingVisibility(exchange(AccessibilityRequest.snapshot(token, visibility: false), expected: .snapshot(token),
+                                                         keepOpenOnEmptySnapshot: true), pid: token.pid)
+            } catch SnapshotEmpty.empty {
+                // Answered before without the attribute and not now: wait
+                // for it as after any empty answer.
+            }
+        } else if !shallowPIDs.contains(token.pid) {
             do {
                 return try exchange(AccessibilityRequest.snapshot(token), expected: .snapshot(token), keepOpenOnEmptySnapshot: true)
             } catch SnapshotEmpty.empty {
                 shallowPIDs.insert(token.pid)
             }
         }
-        let started = now()
+        var started = now()
+        // First the whole tree without the visibility attribute, which is
+        // what took the iPhone Duo simulator's SpringBoard past the budget
+        // (a folded Home Screen: over 3 s with it at depth 3, 0.09 s without
+        // it at full depth, 2026-12-10); each element's is then read live.
+        // An empty answer at once is the application still building the
+        // abandoned snapshot; one that took its time is the budget again,
+        // and only then is the tree asked for shallower.
+        var withoutVisibility = !visibilityOverBudget.contains(token.pid)
+        while withoutVisibility {
+            let asked = now()
+            do {
+                let result = try exchange(AccessibilityRequest.snapshot(token, visibility: false), expected: .snapshot(token),
+                                          keepOpenOnEmptySnapshot: true)
+                shallowWait += started.duration(to: now())
+                shallowPIDs.remove(token.pid)
+                liveVisibilityPIDs.insert(token.pid)
+                visibilityMemory?.processes.set(true, device: visibilityMemory!.device, pid: token.pid)
+                return try completingVisibility(result, pid: token.pid)
+            } catch SnapshotEmpty.empty {
+                if asked.duration(to: now()) >= Self.budgetAnswer {
+                    visibilityOverBudget.insert(token.pid)
+                    liveVisibilityPIDs.remove(token.pid)
+                    visibilityMemory?.processes.set(false, device: visibilityMemory!.device, pid: token.pid)
+                    withoutVisibility = false
+                    shallowWait += started.duration(to: now())
+                    started = now()
+                } else {
+                    guard started.duration(to: now()) < Self.shallowRetryWindow else {
+                        _ = close()
+                        throw invalid("the simulator returned no snapshot data for this application, with or without the visibility attribute, for \(Self.shallowRetryWindow): every answer came back empty at once, as from an application that is suspended in the background or still building a snapshot it abandoned")
+                    }
+                    try pause(.seconds(1))
+                }
+            }
+        }
         while true {
             do {
                 let result = try exchange(AccessibilityRequest.snapshot(token, maxDepth: Self.shallowDepth), expected: .snapshot(token),
@@ -665,6 +768,7 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         }
         let session = SimulatorAccessibilitySession(carrier: carrier, lifetime: lifetime)
         session.windowMemory = (.shared, uuid)
+        session.visibilityMemory = (.shared, uuid)
         return session
     }
 }

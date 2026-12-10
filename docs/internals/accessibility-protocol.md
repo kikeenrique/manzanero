@@ -27,7 +27,7 @@ After attempting `clientNeedsAccessibility: true`, requests are keyed archives p
 
 On an Apple TV, simulated or physical, the tree also reads attribute 19 (focused UI element) on the application to mark the focused node ([other families](../guides/apple-tv.md#focus-in-the-tree-and-in-waits)). The same requests go to a simulator through CoreSimulator instead of DTX ([simulator input](../guides/simulator-input.md#how-it-works)).
 
-Snapshot options request attributes `[2001,2002,2003,2004,5019,2006,2025,5003,5004,3003]`, parent-to-child traversal, depth 48 and child/array caps 512. Host normalization separately bounds the tree at 32 levels and at 2048 nodes for a whole read; `tree` returns at most `--max-nodes` of them (default 512) and marks a larger tree `truncated` ([how large a tree can be](../guides/direct-accessibility.md#how-large-a-tree-can-be)).
+Snapshot options request attributes `[2001,2002,2003,2004,5019,2006,2025,5003,5004,3003]`, parent-to-child traversal, depth 48 and child/array caps 512. A simulator session leaves 2025 (visibility) out after a full-depth snapshot came back empty, and reads each element's live attribute 32 instead ([simulator input](../guides/simulator-input.md#how-it-works)). Host normalization separately bounds the tree at 32 levels and at 2048 nodes for a whole read; `tree` returns at most `--max-nodes` of them (default 512) and marks a larger tree `truncated` ([how large a tree can be](../guides/direct-accessibility.md#how-large-a-tree-can-be)).
 
 Outgoing token encoding preserves unsigned 64-bit object identity, bounded opaque data and Apple's wire spelling `didPopuldateAppInfo`. Tokens are not exposed as public reusable handles.
 

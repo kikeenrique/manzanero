@@ -65,14 +65,23 @@ enum AccessibilityRequest {
 
     /// The snapshot depth every physical request uses.
     static let snapshotDepth = 48
+    /// The attributes every snapshot asks for, in the order sent.
+    static let snapshotAttributes = [2001, 2002, 2003, 2004, 5019, 2006, 2025, 5003, 5004, 3003]
+    /// A snapshot record's visibility.
+    static let visibilityAttribute = 2025
 
     /// `maxDepth` other than 48 is used only by the simulator route's
     /// shallower retry (see `SimulatorAccessibilitySession.snapshot`) and by
     /// the foreground selection's one-level root checks
     /// (`AccessibilitySession.rootCheckDepth`).
-    static func snapshot(_ token: Token, maxDepth: Int = snapshotDepth) throws -> Data {
+    ///
+    /// `visibility: false` leaves attribute 2025 out, for the simulator
+    /// route alone (`SimulatorAccessibilitySession.completingVisibility`):
+    /// it is what took a simulator's SpringBoard past its snapshot time
+    /// budget, and each element's is then read live.
+    static func snapshot(_ token: Token, maxDepth: Int = snapshotDepth, visibility: Bool = true) throws -> Data {
         try archive(kind: 2, parameters: ["parameter": [
-            "attributes": [2001, 2002, 2003, 2004, 5019, 2006, 2025, 5003, 5004, 3003],
+            "attributes": snapshotAttributes.filter { visibility || $0 != visibilityAttribute },
             "maxDepth": maxDepth, "maxChildren": 512, "maxArrayCount": 512,
             "traverseFromParentsToChildren": true, "snapshotKeyHonorModalViews": false
         ]], token: token)

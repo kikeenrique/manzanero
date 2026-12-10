@@ -11,6 +11,8 @@ final class VirtualClock: @unchecked Sendable {
     private(set) var slept: Duration = .zero
     var now: () -> ContinuousClock.Instant { { [unowned self] in instant } }
     var sleep: (Duration) -> Void { { [unowned self] in instant = instant.advanced(by: $0); slept += $0 } }
+    /// Time a request took, which is not a sleep of the code under test.
+    func elapse(_ duration: Duration) { instant = instant.advanced(by: duration) }
 }
 
 final class SimulatorAXFixture: @unchecked Sendable {
@@ -81,6 +83,15 @@ final class SimulatorAXFixture: @unchecked Sendable {
     var cutAtShallowDepth = true
     /// Depths requested by snapshots, in order.
     private(set) var snapshotDepths: [UInt64] = []
+    /// Whether each of those snapshots asked for the visibility attribute.
+    private(set) var snapshotVisibility: [Bool] = []
+    /// A snapshot that asks for the visibility attribute runs into the
+    /// simulator's time budget at any depth, and one without it answers
+    /// whole: the iPhone Duo simulator's SpringBoard.
+    var visibilityOverBudget = false
+    /// Snapshots answered empty at once after the first one, while the
+    /// application is still building the snapshot it abandoned.
+    var busyAnswers = 0
     /// The frontmost request answers without an application.
     var noFrontmost = false
     var frontmostPIDs: [Int32] = []
@@ -188,10 +199,24 @@ final class SimulatorAXFixture: @unchecked Sendable {
             var empty = emptySnapshot || (emptyAtFullDepth && depth == 48)
             if depth < 48, emptyShallowAnswers > 0 { emptyShallowAnswers -= 1; empty = true }
             if depth == 48, emptyFullDepthAnswers > 0 { emptyFullDepthAnswers -= 1; empty = true }
+            var asksVisibility = false
+            if case .array(let asked) = parameter["attributes"] ?? .null { asksVisibility = asked.contains { $0.unsignedInteger == 2025 } }
+            snapshotVisibility.append(asksVisibility)
+            if snapshotDepths.count > 1, busyAnswers > 0 {
+                // Still building the abandoned snapshot: empty, at once.
+                busyAnswers -= 1
+                response = Response(kind: 2, translation: root, result: nil)
+                break
+            }
+            if visibilityOverBudget, asksVisibility { empty = true }
+            // A snapshot past the budget comes back empty after the budget's
+            // three seconds, not at once.
+            if (emptyAtFullDepth && depth == 48) || (visibilityOverBudget && asksVisibility) { clock.elapse(.seconds(3)) }
             let shift = hostPID != nil && hostedReads > 0 ? hostOffset : .zero
             if hostPID != nil { hostedReads += 1 }
             var children = elements.map { record(Token($0.id, pid: pid), label: $0.label, identifier: $0.identifier,
-                                                 value: $0.value, visible: $0.visible, frame: $0.frame.offsetBy(dx: shift.x, dy: shift.y)) }
+                                                 value: $0.value, visible: asksVisibility ? $0.visible : nil,
+                                                 frame: $0.frame.offsetBy(dx: shift.x, dy: shift.y)) }
             if let hostPID {
                 // A page: rooted at the host's remote element.
                 response = Response(kind: 2, translation: root, result: record(Token(77, pid: hostPID), label: nil, identifier: nil, visible: true,
@@ -231,6 +256,14 @@ final class SimulatorAXFixture: @unchecked Sendable {
             attributeQueries.append(queried)
             if queried == [19] {
                 response = Response(kind: 5, result: (focusedElement.map { [19: Token($0, pid: pid)] } ?? [:]) as NSDictionary)
+                break
+            }
+            if queried == [32], case .object(_, let translation) = fields["translation"] ?? .null,
+               let asked = translation["objectID"]?.unsignedInteger {
+                // The read that completes a snapshot taken without the
+                // visibility attribute: each element's own answer.
+                let visible = elements.first { UInt64($0.id) == asked }.map(\.visible) ?? true
+                response = Response(kind: 5, result: (visible.map { [32: NSNumber(value: $0)] } ?? [:]) as NSDictionary)
                 break
             }
             let element = liveElement.map { elements[$0] } ?? elements.first ?? Element()
@@ -897,11 +930,14 @@ struct SimulatorAccessibilityTests {
         fixture.emptyAtFullDepth = true
         fixture.emptyShallowAnswers = 2
         let tree = try Self.json(await Self.service(fixture).run(["tree", "--simulator", Self.uuid]))
-        // Full depth empty, then depth 10 once a second until it answers.
-        #expect(fixture.snapshotDepths == [48, 10, 10, 10] && fixture.clock.slept == .seconds(2))
+        // Full depth empty, full depth without the visibility attribute empty
+        // after the budget too, then depth 10 once a second until it answers.
+        #expect(fixture.snapshotDepths == [48, 48, 10, 10, 10] && fixture.snapshotVisibility == [true, false, true, true, true])
+        #expect(fixture.clock.slept == .seconds(2) && tree["liveVisibility"] == nil)
         let shallow = try #require(tree["shallowSnapshot"] as? [String: Any])
         #expect(shallow["maxDepth"] as? Int == 10 && shallow["pids"] as? [Int] == [42] && shallow["truncatedRecords"] as? Int == 1)
-        #expect(shallow["waitedMilliseconds"] as? Int == 2000)
+        // Three seconds of the request without visibility, two of pauses.
+        #expect(shallow["waitedMilliseconds"] as? Int == 5000)
         let nodes = try #require(tree["nodes"] as? [[String: Any]])
         #expect(nodes.contains { $0["label"] as? String == "Settings" } && nodes.contains { $0["label"] as? String == "Cut" })
         // Later snapshots of the same process in the session go shallow at once.
@@ -910,7 +946,7 @@ struct SimulatorAccessibilityTests {
         press.emptyAtFullDepth = true
         press.cutAtShallowDepth = false
         let receipt = try Self.json(await Self.service(press, leases: Self.usableLeases()).run(["press", "--label", "Settings", "--simulator", Self.uuid]))
-        #expect(receipt["status"] as? String == "accepted" && press.snapshotDepths == [48, 10, 10])
+        #expect(receipt["status"] as? String == "accepted" && press.snapshotDepths == [48, 48, 10, 10])
         // A process with a full answer is never read shallower.
         let normal = SimulatorAXFixture()
         let plain = try Self.json(await Self.service(normal).run(["tree", "--simulator", Self.uuid]))
@@ -932,20 +968,67 @@ struct SimulatorAccessibilityTests {
         })
         #expect(failure.code == .targetUnresolved && failure.inputSent == .none)
         #expect(failure.description.contains("only to depth 10") && failure.description.contains("never looked for in part of a tree"))
-        // Full depth, the shallow read, full depth once more, and no action or value.
-        #expect(fixture.snapshotDepths == [48, 10, 48] && fixture.setValues.isEmpty)
+        // Full depth, full depth without visibility, the shallow read, full
+        // depth once more, and no action or value.
+        #expect(fixture.snapshotDepths == [48, 48, 10, 48] && fixture.setValues.isEmpty)
         #expect(!fixture.requests.contains { $0.action != 0 })
     }
 
     /// A full-depth snapshot that comes back empty once answers on the next
-    /// read: the lookup runs in that whole tree and the result names no
-    /// shallow snapshot.
+    /// read, which is the one without the visibility attribute: the lookup
+    /// runs in that whole tree and the result names no shallow snapshot.
     @Test func aLookupAsksAtFullDepthAgainBeforeRefusing() async throws {
         let fixture = SimulatorAXFixture()
         fixture.elements = [.init(identifier: "fixture.target", label: "Settings")]
         fixture.emptyFullDepthAnswers = 1
         let met = try Self.json(await Self.service(fixture).run(["wait", "--label", "Settings", "--timeout", "5", "--simulator", Self.uuid]))
-        #expect(met["status"] as? String == "condition-met" && fixture.snapshotDepths == [48, 10, 48] && met["shallowSnapshot"] == nil)
+        #expect(met["status"] as? String == "condition-met" && fixture.snapshotDepths == [48, 48] && met["shallowSnapshot"] == nil)
+    }
+
+    /// The iPhone Duo simulator's Home Screen, 2026-12-10: SpringBoard's
+    /// snapshot ran past the budget with the visibility attribute at any
+    /// depth and answered whole without it. The tree is read without it,
+    /// after the application has finished the snapshot it abandoned, and
+    /// each element's visibility is its live attribute.
+    @Test func aSnapshotOverBudgetForItsVisibilityIsReadWithoutItAndCompletedLive() async throws {
+        let fixture = SimulatorAXFixture()
+        fixture.elements = [.init(identifier: "fixture.target", label: "Settings"),
+                            .init(id: 3, identifier: "fixture.hidden", label: "Hidden", visible: false)]
+        fixture.visibilityOverBudget = true
+        fixture.busyAnswers = 2
+        let tree = try Self.json(await Self.service(fixture).run(["tree", "--simulator", Self.uuid]))
+        // With visibility (three seconds, empty), twice empty at once, then whole.
+        #expect(fixture.snapshotDepths == [48, 48, 48, 48] && fixture.snapshotVisibility == [true, false, false, false])
+        #expect(fixture.clock.slept == .seconds(2) && tree["shallowSnapshot"] == nil && tree["truncated"] as? Bool == false)
+        let live = try #require(tree["liveVisibility"] as? [String: Any])
+        #expect(live["pids"] as? [Int] == [42] && live["reads"] as? Int == 3 && live["waitedMilliseconds"] as? Int == 2000)
+        let nodes = try #require(tree["nodes"] as? [[String: Any]])
+        #expect(nodes.first { $0["label"] as? String == "Settings" }?["visible"] as? Bool == true)
+        #expect(nodes.first { $0["label"] as? String == "Hidden" }?["visible"] as? Bool == false)
+        // A lookup runs in that tree, and its later reads ask without the
+        // attribute at once: the press guards compare like with like.
+        let press = SimulatorAXFixture()
+        press.elements = [.init(identifier: "fixture.target", label: "Settings")]
+        press.visibilityOverBudget = true
+        let receipt = try Self.json(await Self.service(press, leases: Self.usableLeases()).run(["press", "--label", "Settings", "--simulator", Self.uuid]))
+        #expect(receipt["status"] as? String == "accepted" && press.snapshotVisibility == [true, false, false])
+        // An element accessibility reports hidden is still refused.
+        let hidden = SimulatorAXFixture()
+        hidden.elements = [.init(identifier: "fixture.hidden", label: "Hidden", visible: false)]
+        hidden.visibilityOverBudget = true
+        let failure = try #require(await #expect(throws: CommandFailure.self) {
+            _ = try await Self.service(hidden, leases: Self.usableLeases()).run(["press", "--label", "Hidden", "--simulator", Self.uuid])
+        })
+        #expect(failure.description.contains("not visible") && failure.inputSent == .none)
+    }
+
+    /// The attribute is asked for by every other snapshot: only an empty
+    /// answer leaves it out.
+    @Test func aSnapshotThatAnswersKeepsItsVisibilityAttribute() async throws {
+        let fixture = SimulatorAXFixture()
+        let tree = try Self.json(await Self.service(fixture).run(["tree", "--simulator", Self.uuid]))
+        #expect(fixture.snapshotVisibility == [true] && tree["liveVisibility"] == nil)
+        #expect(AccessibilityRequest.snapshotAttributes == [2001, 2002, 2003, 2004, 5019, 2006, 2025, 5003, 5004, 3003])
     }
 
     /// A shallow snapshot with nothing cut is the whole tree, and a lookup runs in it.
@@ -955,7 +1038,7 @@ struct SimulatorAccessibilityTests {
         fixture.emptyAtFullDepth = true
         fixture.cutAtShallowDepth = false
         let met = try Self.json(await Self.service(fixture).run(["wait", "--label", "Settings", "--timeout", "5", "--simulator", Self.uuid]))
-        #expect(met["status"] as? String == "condition-met" && fixture.snapshotDepths == [48, 10])
+        #expect(met["status"] as? String == "condition-met" && fixture.snapshotDepths == [48, 48, 10])
     }
 
     /// The probe's inset web view on an iOS 27.2 simulator, 2026-11-22: the
@@ -1019,7 +1102,9 @@ struct SimulatorAccessibilityTests {
         try session.start()
         let root = try #require(try session.frontmost())
         let failure = try #require(throws: CommandFailure.self) { try session.snapshot(root) }
-        #expect(failure.description.contains("at full depth and at depth 10"))
+        // Every answer comes back empty at once: the application never
+        // finishes the snapshot it abandoned.
+        #expect(failure.description.contains("with or without the visibility attribute"))
         #expect(session.requests == 1 + 1 + 13 && clock.slept == .seconds(12))
         // Any failure closes the session.
         #expect(throws: CommandFailure.self) { try session.frontmost() }

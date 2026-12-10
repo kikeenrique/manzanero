@@ -1850,3 +1850,38 @@ A tile's place is not remembered because its region is not the window's own heig
 **Not placed:** Settings in the middle tile while the probe's keyboard covered its lower part: "read: 375.0 x 316.0 at (379.0, 0.0)". Another application's keyboard over a window is a covered window, and it stays refused.
 
 **Not run:** a device.
+
+## A Home Screen tree read whole: the visibility attribute, 2026-12-10
+
+Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main` after 0.4.0. `manzanero-research-duo` and `manzanero-research-phone` (both iOS 27.3) were booted for this run, one after the other, and shut down after it. The human owner asked for the iPhone Duo simulator's empty Home Screen tree to be looked at now rather than on a later runtime.
+
+**What takes SpringBoard past the budget.** Each snapshot request was timed with a temporary trace that was not kept.
+
+| Request to SpringBoard, Duo folded, Home Screen | Answer |
+| --- | --- |
+| Full depth, the ten attributes the tool asks for | Empty after 3.0 s; every request for about 6 s after it empty at once |
+| Depth 10, and depth 3, the same attributes | Empty after 3.0 s each |
+| Full depth, one attribute alone: 2001, 2002, 2003, 2004, 5019, 2006, 5004, 3003 | 48 to 62 ms, 120 to 163 KB, each |
+| Full depth, attribute 2025 (visibility) alone | Empty after 3.0 s |
+| Full depth, all but 2025 | 90 ms, 213 KB: the whole tree |
+
+Unfolded, the full-depth request was empty after 3.0 s too, and once SpringBoard had finished the abandoned snapshot (about 6 s) depth 10 answered in 2.4 s and depth 3 in 0.7 s; the 12-second retry was just long enough in two reads of three. SpringBoard's own log has a fault per element on those requests ("Invalid UIScreen coordinate space conversion", from one of the Duo's screens to the other; 48 in a folded request and 184 in an unfolded one), with and without an answer.
+
+A live read of one element's visibility (attribute 32) took 0 to 11 ms for most elements and 20 to 56 ms for about 160 of 534, 157 of them not visible: 9.2 s for the unfolded Home Screen's 534 elements and 11.0 s for the folded one's 453. Twelve visible elements were under an ancestor that is not visible, so an ancestor's answer cannot stand for its descendants'.
+
+**The change.** When a full-depth snapshot comes back empty, the session asks for the whole tree without attribute 2025, once a second while the answers come back empty at once, and reads each element's live visibility into it; an empty answer that took a second or more is the budget again, and only then is the tree asked for at depth 10 as before. A tree read this way says so in `liveVisibility` (`pids`, `reads`, `waitedMilliseconds`). Within one process the simulator's process is remembered, so a later step of a batch asks without the attribute at once.
+
+| Run, Home Screen | Before (0.4.0) | With the change |
+| --- | --- | --- |
+| Duo folded, `tree` | No snapshot data, after 15 s | 453 nodes, whole, 43 visible; 22.7 and 23.4 s |
+| Duo folded, `press --label Settings` | Failed | `accepted`, 36 s; Settings opened |
+| Duo folded, a batch: `wait --label Settings`, `wait --label Wallet`, the press, `wait --id com.apple.settings.general --until present` | Failed | Completed in 62 s: the first wait 23.0 s with 8.1 s waited, the second 12.2 s with none |
+| Duo unfolded, `tree` | No snapshot data in one read of three; depth 10 only in the others | Whole, 534 live reads, 18.9 s |
+| `manzanero-research-phone`, `tree` | No snapshot data, after 15.7 s | 254 nodes, whole, 252 live reads; 16.9 and 17.1 s, 6.1 s of them waiting |
+| `manzanero-research-phone`, `press --label Settings` | Failed after 14.4 s | `accepted`, 24.6 s; Settings' General row present |
+
+**Not working, and not looked into.** On the Duo's unfolded Home Screen `wait --label Settings` timed out as not visible: the icon's live visibility is false, its frame is 86.667 × 68 at (516, 288.667), sides swapped as in the panel's portrait points, and the hit test at its centre answers the Photos icon. The tree is listed there, but an icon cannot be pressed by label.
+
+**Cost.** The live reads are most of the time: a lookup on a Home Screen takes 17 to 36 s.
+
+**Not run:** an iPad simulator's Home Screen, a tvOS or watchOS simulator, and a device, whose route is unchanged.

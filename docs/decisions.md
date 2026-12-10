@@ -354,12 +354,16 @@ Asked with laia-LLM's recommendations for the iPad's windows; the human owner's 
 | Whether the measurement may read the identifier of SpringBoard's split view divider, to place a tile beside another app | Yes, the identifier rather than a wider tolerance | One element hit beside a region that matches no window compares the identifier `splitview-handle`; nothing is printed or pressed ([record](verification/simulators.md#a-side-tiles-place-remembered-and-a-tile-under-a-split-views-divider-placed-2026-12-10)) |
 | Whether `window` may drag back, by its top bar, a window whose controls are past the screen's left edge | No: `window zoom` already brings such a window back | Stays refused; `window` sends no touch. The reason given was wrong, as the iPad mini showed the same day: `window zoom` is refused there too, and what brings the window back is a drag from its top edge, sent by the caller ([record](verification/iphone.md#the-ipad-mini-zooms-menu-in-landscape-and-thirds-and-quarters-with-three-apps-2026-12-10)). The decision stands until the human owner says otherwise |
 
+Later the same day, after the release of 0.4.0:
+
+- **`back` does not ask again.** Whether `back` should repeat itself after a pause when a screen that is still arriving answers that nothing went back: the human owner's word was "not to do". A command repeats nothing; the caller waits for an element of the new screen before `back`.
+- **The iPhone Duo simulator's Home Screen tree was to be looked at now**, not on a later runtime ("this is time to do it"). The cause was found the same day, the visibility attribute of the snapshot request, and a simulator's Home Screen tree is read whole without it ([record](verification/simulators.md#a-home-screen-tree-read-whole-the-visibility-attribute-2026-12-10)).
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
 
 - `mirror`: whether and when.
-- Whether `back` should ask once more after a pause when a screen that is still arriving answers that nothing went back; today it repeats nothing.
 - What the iPhone Duo showed after the two edge touches sent without a read: the `drag` up under a pane, unfolded, and the `swipe` on the folded display.
 - The skill's trigger tuning, on a clean machine or account.
 - Whether a device's Apple app may be read in a split view pane, to see if its root reports the display's size as the simulator's does.
