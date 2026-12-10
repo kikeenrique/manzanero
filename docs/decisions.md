@@ -359,6 +359,7 @@ Later the same day, after the release of 0.4.0:
 - **`back` does not ask again.** Whether `back` should repeat itself after a pause when a screen that is still arriving answers that nothing went back: the human owner's word was "not to do". A command repeats nothing; the caller waits for an element of the new screen before `back`.
 - **The iPhone Duo simulator's Home Screen tree was to be looked at now**, not on a later runtime ("this is time to do it"). The cause was found the same day, the visibility attribute of the snapshot request, and a simulator's Home Screen tree is read whole without it ([record](verification/simulators.md#a-home-screen-tree-read-whole-the-visibility-attribute-2026-12-10)).
 - **`build-run` always launches.** Asked whether it should take an option that stops after the install, so that an agent installing to a sleeping Apple TV meets no refused launch and does not wake it: the human owner's word was "not ever, build-run must run". `install` alone is the way to install without launching.
+- **Only Xcode 27.3.** The human owner's word, after laia-LLM built the tvOS probe with Xcode 27.2 for one command because the probe project accepted no other: "we must only use xcode 27.3". The probe project now requires 27.3. CI and the release workflow cannot follow yet: GitHub's `xcode-27` image lists 27.2 and 27.1 only (read on 2026-12-10).
 
 ## Waiting for the human owner
 

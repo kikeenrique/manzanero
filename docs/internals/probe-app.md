@@ -53,11 +53,11 @@ The tracked files hold no team identifier. The default bundle identifier is the 
 
 ```sh
 DEVELOPMENT_TEAM=<team-id>
-DEVELOPER_DIR=/path/to/Xcode-27.2.app/Contents/Developer
+DEVELOPER_DIR=/path/to/Xcode-27.3.app/Contents/Developer
 # PROBE_APP_BUNDLE_ID=<your.bundle.id>   only if you cannot sign the default
 ```
 
-`DEVELOPER_DIR` selects Xcode 27.2 for the tasks without changing the system-wide `xcode-select` choice; `Tuist.swift` refuses to generate with any other Xcode version. Then run `mise run probe-app:generate`. Alternatively, pass the variables on the command line, or write the untracked `tmp/probe-app/Signing.xcconfig` yourself:
+`DEVELOPER_DIR` selects Xcode 27.3 (the only Xcode the project uses, by the human owner's decision of 2026-12-10) for the tasks without changing the system-wide `xcode-select` choice; `Tuist.swift` refuses to generate with any other Xcode version. Then run `mise run probe-app:generate`. Alternatively, pass the variables on the command line, or write the untracked `tmp/probe-app/Signing.xcconfig` yourself:
 
 ```
 DEVELOPMENT_TEAM = <team-id>
