@@ -181,7 +181,7 @@ struct WindowControl: Sendable, Equatable {
     static func noPillRefusal(_ bundle: String, window: AccessibilitySnapshot.Frame, bounds: AccessibilityDisplay.Bounds) -> String {
         let column = window.x + pillOffset
         if column < bounds.x || column > bounds.x + bounds.width {
-            return "The controls of \(bundle)'s window at (\(window.x), \(window.y)) are past the screen's side edge: they are \(pillOffset) points in from the window's left edge, at x \(column) on a screen \(bounds.width) points wide. Nothing was sent. Drag the window by its top bar until its top-left corner is on the screen, and repeat."
+            return "The controls of \(bundle)'s window at (\(window.x), \(window.y)) are past the screen's side edge: they are \(pillOffset) points in from the window's left edge, at x \(column) on a screen \(bounds.width) points wide. Nothing was sent. window zoom is refused the same way. Drag the window by its top edge, from a point about 12 points below the window's top, until its top-left corner is on the screen, and repeat."
         }
         return "No window controls answered for \(bundle)'s window at (\(window.x), \(window.y)): no hit test down its top-left corner answered \(pillIdentifier(bundle)). An application that hides the status bar or the home indicator shows no window controls, and a window covered at its corner cannot be reached. Nothing was sent."
     }
