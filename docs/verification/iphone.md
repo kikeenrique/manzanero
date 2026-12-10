@@ -1960,3 +1960,18 @@ What the three-window run shows: each arrangement is made, and the window the co
 **At the end** Settings and the App Store were each brought forward and made full screen with `window zoom --pid` (each root then 744 x 1133, no window entry), and the probe was uninstalled.
 
 **Not run:** three windows in landscape.
+
+## The iPad mini: thirds and quarters with three windows in landscape, 2026-12-10
+
+The same iPad mini (6th generation), iPadOS 27.2.1, over the network on the tool's own tunnel; Xcode 27.3 (27C47), manzanero built from `main`. The human owner asked for every run still owed on the iPad; Settings and the App Store as before, inside the probe only (`-ProbeSwiftUI YES`), and of the two Apple apps only the root's size and the window's place were read (`tree --pid --max-nodes 1`). No capture was taken. The iPad was in landscape, 1133 x 744.
+
+Settings and the App Store were each launched, read as full screen and in front, and made a window by a drag from the bottom-right corner (558 x 486 at (288, 84) and 579 x 486 at (277, 84), both placed); the probe was a window of 380 x 486 at (230, 0).
+
+| Command | The probe | Settings | The App Store |
+| --- | --- | --- | --- |
+| `window thirds --pid`, accepted, 18 hit tests, "Arrange thirds" | 375 x 744 at (-2, 0), 17.3 s | 375 x 744 at (760, 0), 28.1 s | 375 x 744 at (379, 0), 18.9 s |
+| `window quarters --pid`, accepted, 15 hit tests, "Quarters" | 561.5 x 486 at (0, 0), 19.7 s | 561.5 x 486 at (572, 0), 40.8 s | 561.5 x 486 at (572, 318), 60.0 s |
+
+Every window was placed in both arrangements. `press --id probe.swiftui.level --pid` in the probe's quarter was `accepted`.
+
+**At the end** Settings and the App Store were made full screen with `window zoom --pid` (each root 1133 x 744, no window entry) and the probe was uninstalled. Nothing is owed on this iPad for `window` after this run.
