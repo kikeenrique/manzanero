@@ -1885,3 +1885,25 @@ A live read of one element's visibility (attribute 32) took 0 to 11 ms for most 
 **Cost.** The live reads are most of the time: a lookup on a Home Screen takes 17 to 36 s.
 
 **Not run:** an iPad simulator's Home Screen, a tvOS or watchOS simulator, and a device, whose route is unchanged.
+
+## Overlapping windows on the iPad mini-sized simulator: what a cut window's refusal costs, 2026-12-10
+
+`manzanero-research-ipad-mini6` (iOS 27.3, 744 x 1133 points), Xcode 27.3 (27C47), manzanero built from `main` after 0.4.0; booted for this run and shut down after it. Files, Settings and the probe's SwiftUI form, each in a window, arranged with `window thirds` in portrait, as on the iPad mini on the same day. The requests were counted with a temporary counter that was not kept.
+
+**Where the refusal's time went.** Files' window ran past the right edge, under the middle window on its left: the hits read "184.7 x 1133.0 at (559.3, 0.0)", as on the device. Its elements say the window is at x 436 (two different elements, each from its one edge that shows), which is not where a region at the right edge could be, so it is refused. Eight of the eleven elements sampled were one element, the application's background, and each was measured again by halving: 292 requests for the refusal by the card route and the hits route alike. The probe's window, under Files' on its left, took 114 to 122.
+
+**The change.** A sample that answers an element already measured is passed over, and two elements that agree on a place the region cannot be at end the search: the window is refused at once.
+
+| Read | Before | After |
+| --- | --- | --- |
+| Files, cut and covered, refused | 292 requests | 148 requests |
+| The probe, covered, refused | 114 by hits, 122 by the card | The same |
+| Settings, placed at (-67, 0) | 12 by hits, 18 by the card | The same |
+
+In a test with the same shape, 222 element hits before and 102 after. On the iPad mini, at about 0.3 s a hit, the 91.9 s refusal should take about half; not run there.
+
+**Not reproduced: a window under another application's in the same column.** The iPad mini's case is `window quarters` with three windows in portrait. Here the portrait arrangement stayed the thirds one with Settings' controls at x -25.5, where `window` is refused. The drag that freed the iPad mini's window, from 12 points below the window's top edge to the right and a little down, did not move it here, and quarters made in landscape (all three placed there) went back to thirds when the simulator was turned to portrait. Settings relaunched into the same window.
+
+**Also seen.** Settings relaunched into the middle third in landscape was not placed, "read: 356.0 x 744.0 at (379.1, 0.0)", the strips of the two dividers off a 375-point window; the same with the measurement as committed before this change. On 2026-12-10 earlier the middle third was placed through the dividers; a Settings just relaunched may have had no element with both side edges showing.
+
+**Not run:** a device.

@@ -557,12 +557,19 @@ enum WindowPlace {
         let columns = [left + region.width / 2, left + region.width * (0.5 - offsetLeftShare)]
         // A finer second pass only when no element answered the first, as in `readTop`.
         var answered = false
+        var measured: [AccessibilitySnapshot.Frame] = [], elsewhere: [Double] = []
         for (samples, index) in Self.samplePasses(columns: columns.count) {
             if samples != offsetSamples, answered { break }
             let x = columns[index / samples]
             let y = region.y + region.height * (Double(index % samples) + 0.5) / Double(samples)
             guard let frame = try element(x, y), frame.width > 0 else { continue }
             answered = true
+            // An element already measured gives the same answer: the
+            // application's background answered eight of eleven samples in
+            // a strip of Files' window on an iPad simulator (2026-12-10),
+            // each measured again with some eighteen hit tests.
+            guard !measured.contains(where: { $0 == frame }) else { continue }
+            measured.append(frame)
             func anchor(_ edge: Double, _ side: Int) -> Anchor {
                 Anchor(x: x, y: y, frame: [frame.x, frame.y, frame.width, frame.height], edge: edge, side: side)
             }
@@ -586,6 +593,14 @@ enum WindowPlace {
             let reading = rightInside ? elementRight - frame.width - frame.x : leftInside ? elementLeft - frame.x : nil
             if let reading, abs(reading - expected) <= sizeTolerance {
                 return (half(reading), rightInside ? anchor(elementRight, 2) : anchor(elementLeft, 1))
+            }
+            // Two elements that agree on a place the region cannot be at:
+            // the window is where they say, with part of it under another
+            // window, and no further element will say otherwise. Not when
+            // the caller takes only an element with both edges showing.
+            if let reading, !expected.isNaN {
+                if elsewhere.contains(where: { abs($0 - reading) <= sizeTolerance }) { return nil }
+                elsewhere.append(reading)
             }
         }
         return nil

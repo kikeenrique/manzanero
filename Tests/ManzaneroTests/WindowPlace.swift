@@ -313,6 +313,36 @@ struct WindowPlaceTests {
         #expect(reason.contains("found no region of the application with the size of one of its windows"))
     }
 
+    /// Files after `window thirds` with three windows on an iPad mini
+    /// simulator in portrait (2026-12-10): its window runs 67 points past
+    /// the right edge and another covers its left part, so the hits read a
+    /// strip at the right edge. Its elements agree on where it is, which is
+    /// not where the strip could be. It is refused as before, and the
+    /// elements that say so are measured once each: the same element
+    /// answered eight of eleven samples, measured again each time, and the
+    /// refusal took 292 requests on the simulator and 91.9 s on the iPad mini.
+    @Test func aCutWindowItsElementsPutElsewhereIsRefusedWithoutMeasuringThemAgain() throws {
+        let portrait = AccessibilityDisplay.Bounds(x: 0, y: 0, width: 744, height: 1133)
+        var screen = Screen(window: AccessibilitySnapshot.Frame(x: 436, y: 0, width: 375, height: 1133),
+                            cover: AccessibilitySnapshot.Frame(x: 300, y: 0, width: 259.25, height: 1133))
+        var elementHits = 0
+        let window = screen.window, cover = screen.cover!
+        let frames = Self.rows((window.width, window.height))
+        func inside(_ frame: AccessibilitySnapshot.Frame, _ x: Double, _ y: Double) -> Bool {
+            x >= frame.x && x < frame.x + frame.width && y >= frame.y && y < frame.y + frame.height
+        }
+        let result = try WindowPlace.measure(pid: 42, bounds: portrait, windowSizes: [(window.width, window.height)],
+                                             answers: { x, y in screen.answer(x, y) }, element: { x, y in
+            elementHits += 1
+            guard x < portrait.width, inside(window, x, y), !inside(cover, x, y) else { return nil }
+            return frames.first { inside($0, x - window.x, y - window.y) }
+        })
+        guard case .unplaced(let reason) = result else { Issue.record("placed: \(result)"); return }
+        #expect(reason.contains("found no region of the application with the size of one of its windows"))
+        // 222 element hits before, 102 since.
+        #expect(elementHits <= 120, "\(elementHits) element hits")
+    }
+
     /// A left tile on an iPad mini simulator (756 points wide, 2026-12-04)
     /// is at x -1 by SpringBoard's card and reads 374 points at x 0, within
     /// the tolerance: its elements put it at -1, and without them it is
