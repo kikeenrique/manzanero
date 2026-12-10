@@ -20,9 +20,16 @@ if [ "$release" = "true" ]; then
   git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null || { echo "No tag $tag here." >&2; exit 1; }
   [ "$(git rev-parse "refs/tags/$tag^{commit}")" = "$(git rev-parse HEAD)" ] || { echo "HEAD is not the commit tagged $tag." >&2; exit 1; }
   repository="${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
-  if gh release view "$tag" --repo "$repository" >/dev/null 2>&1; then
-    echo "Release $tag exists already; nothing to do."
-    exit 0
+  # A draft is the release under way: leave it for release:notarize. A
+  # published release is never built again, so a run for it (a tag pushed
+  # again) fails and says why instead of passing as if it had released.
+  if draft=$(gh release view "$tag" --repo "$repository" --json isDraft --jq .isDraft 2>/dev/null); then
+    if [ "$draft" = "true" ]; then
+      echo "The draft release $tag exists already; it is left as it is for release:notarize."
+      exit 0
+    fi
+    echo "Release $tag is published already, and a published release is never built again: nothing was built or uploaded. Publish a change as a new version." >&2
+    exit 1
   fi
 fi
 

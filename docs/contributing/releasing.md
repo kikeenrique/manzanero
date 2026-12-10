@@ -73,7 +73,7 @@ It runs, in order, and stops at the first failure; running it again continues fr
 
 1. `check:secrets` and `check:identifiers` on everything since the previous release tag; a finding stops the release, and nothing is written;
 2. sets `Sources/Manzanero/Version.swift` to the version and commits it ("Set the version to <version>") unless it is set already, creates the tag (or reuses it at HEAD; a tag is never moved), and pushes `main` and the tag together in one atomic push;
-3. waits for the release workflow the tag started (`release:ci` in CI) and its draft release; when no run comes within three minutes, runs `release:ci` here; a release that exists already is not waited for;
+3. waits for the release workflow the tag started (`release:ci` in CI) and its draft release; when no run comes within three minutes, runs `release:ci` here; a release that exists already is not waited for (`release:ci` leaves an existing draft as it is, and fails with that reason for a release that is published, so a tag pushed again shows a failed run that says why instead of a green one);
 4. `release:notarize`: Developer ID signing, notarization, the hardened-runtime check of the signed binary, and publication ([notarization](#notarization), [the hardened runtime](#the-hardened-runtime)).
 
 The Homebrew tap, [kikeenrique/homebrew-tap](https://github.com/kikeenrique/homebrew-tap), is another repository and follows a published release by its own means; no tap code lives here.
