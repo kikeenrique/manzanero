@@ -1888,3 +1888,36 @@ The iPhone 13 mini on its cable, Xcode 27.3 (27C47, a release candidate, Swift 6
 | `doctor` | Every entry available |
 
 **Not run:** an Apple TV, an Apple Watch, an iPad or the iPhone Duo under Xcode 27.3; sound in a recording; the tool's tunnel over the network.
+
+## The iPad mini: tiles remembered, under a divider, and with the keyboard under them, 2026-12-10
+
+One iPad mini (6th generation), iPadOS 27.2.1, over the network on the tool's own tunnel (`ownTunnelLink: network`); Xcode 27.3 (27C47), manzanero built from `main` with the changes of the day ([simulator record](simulators.md#a-side-tiles-place-remembered-and-a-tile-under-a-split-views-divider-placed-2026-12-10)). The human owner said to start and named Settings as the second app; inside the probe only (`-ProbeSwiftUI YES`, installed by `build-run`), and of Settings only its window's size and place were read, by `tree --pid --max-nodes 2`. No capture was taken. Hit tests and requests were counted by a temporary counter that printed numbers only, not kept. The iPad was in landscape at the start and was turned to portrait by the human owner halfway.
+
+**In landscape (1133 x 744):**
+
+| Step | Observed |
+| --- | --- |
+| `window halves --pid` with the probe full screen | Refused, "it fills the screen", nothing sent |
+| `drag` from the bottom-right corner inward, then `tree --pid` twice | A window of 558 x 486 at (288, 84), placed; 25.1 s, then 7.0 s |
+| Settings launched, the probe launched again, `window halves --pid` | Accepted, 16 hit tests, "Left and Right" |
+| The probe's place, read three times | 561.5 x 744 at (0, 0), under the split view's divider: 23.2 s measured; then confirmed by 7 container and 3 element hits, in 21.4, 17.2 and 8.3 s. In the 8.3 s read the 13 accessibility requests took 3.6 s together, so the rest of those times is not the measurement's |
+| Settings' place | 561.5 x 744 at (572, 0) on the second read; the first printed no window entry and was not looked into |
+| `slider --id probe.swiftui.slider 70 --pid` in the half | `reached`; the readout `Level: 70` |
+| `window thirds --pid` | Accepted, "Arrange thirds". The probe 375 x 744 at (-2, 0): 51 requests and 17.6 s, then 12 requests and 5.7 s. Settings in the middle 375 x 744 at (379, 0): 53 requests and 19.2 s, then 10 and 6.1 s. No divider answered beside either |
+
+**In portrait (744 x 1133):**
+
+| Step | Observed |
+| --- | --- |
+| `tree --pid` after the turn | The probe 375 x 1133 at (185, 0), placed |
+| `window left --pid`, `tree --pid` twice | Accepted; 375 x 1133 at (-4, 0): 56 requests (30 container hits, 21 element hits, one divider question) and 19.1 s, then 12 requests (6 and 3) and 6.3 s |
+| `press --id probe.swiftui.level --pid` in the left tile | `accepted`, 12.6 s, the place confirmed |
+| `window right --pid`, `tree --pid` twice | Accepted; 375 x 1133 at (373, 0): 58 requests and 19.9 s, then 12 and 6.0 s; the same `press` accepted in 9.2 s |
+| `press --id probe.swiftui.field --pid`, the keyboard up under the right tile (its keys visible in the tree from y 855), `tree --pid` twice | Placed at (373, 0): measured again once, 73 requests and 24.3 s, then 12 requests and 6.3 s |
+| `slider … 40 --pid` with the keyboard up | `reached`, the readout `Level: 41`, 28.2 s |
+
+So on the device a side tile's next command costs 12 requests where the measurement costs 56 to 73, a half under the divider and a middle third are placed, and a side tile with the keyboard under it is placed and acted in.
+
+**At the end** Settings was made full screen with `window zoom --pid` (its root then read 744 x 1133, no window entry) and the probe was uninstalled.
+
+**Not run:** `thirds` and `quarters` with three apps; Slide Over and the rest of Zoom's lower row in landscape, run on the simulator only.
