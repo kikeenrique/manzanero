@@ -1921,3 +1921,42 @@ So on the device a side tile's next command costs 12 requests where the measurem
 **At the end** Settings was made full screen with `window zoom --pid` (its root then read 744 x 1133, no window entry) and the probe was uninstalled.
 
 **Not run:** `thirds` and `quarters` with three apps; Slide Over and the rest of Zoom's lower row in landscape, run on the simulator only.
+
+## The iPad mini: Zoom's menu in landscape, and thirds and quarters with three apps, 2026-12-10
+
+The same iPad mini (6th generation), iPadOS 27.2.1, over the network on the tool's own tunnel; Xcode 27.3 (27C47), manzanero built from `main`. The human owner said to start and named the App Store as the third app beside Settings; inside the probe only (`-ProbeSwiftUI YES`, installed by `build-run`), and of Settings and the App Store only the root's size and the window's place were read, by `tree --pid --max-nodes 1` or `2`. No capture was taken. The iPad was in landscape at the start, with the probe still the left half from the run before, and the human owner turned it to portrait halfway.
+
+**Zoom's menu in landscape (1133 x 744), the probe and nothing else in a window:**
+
+| Command | Observed |
+| --- | --- |
+| `window slide-over --pid` | Accepted, 18 hit tests, "Enter Slide Over": 375 x 680 at (738, 44), placed |
+| `window slide-over --pid` again | Accepted, 19 hit tests, "Exit Slide Over": back at 561.5 x 744 at (0, 0) |
+| `window quarters --pid` | Accepted, 16 hit tests, "Quarters": 561.5 x 486 at (0, 0) |
+| `window fill --pid` | Accepted, 16 hit tests, "Fill": the root the display's size, no window entry |
+
+**Two windows and a full-screen app.** Settings and the App Store were launched and the probe launched again. Settings was full screen under the others, which was only seen at the end: while it was behind, every `tree --pid` of it failed with "request returned no data" at `stage=snapshot`, and `window zoom --pid` on it later said it fills the screen.
+
+| Step | Observed |
+| --- | --- |
+| Landscape, `window thirds --pid` | Accepted. The probe 375 x 744 at (-2, 0); the App Store 375 x 744 at (379, 0), placed |
+| Landscape, `window quarters --pid` | Accepted. The probe 561.5 x 486 at (0, 0); the App Store 561.5 x 486 at (572, 318), placed, read in 60.5 s |
+| Portrait, `window thirds --pid` | Accepted. The probe 375 x 1133 at (-67, 0), placed; the App Store not placed, "read: 251.2 x 1129.1 at (308.1, 2.0)", the probe over its left part |
+| Portrait, `window quarters --pid` and `window zoom --pid` on the probe at (-67, 0) | Both refused with nothing sent: the controls are 41.5 points in from the window's left edge, at x -25.5 |
+| `drag` along the probe's top, 36 points down, 120 points to the right | `dispatched`; the window did not move |
+| `drag` from 12 points down, 140 points right and 48 down, over 1.2 s | The window came free: 380 x 486 at (57, 55), placed |
+| `window quarters --pid` then | Accepted. The probe 375 x 561.5 at (-4, 0); the App Store 375 x 561.5 at (373, 571.5), placed |
+
+**Three windows, in portrait.** Settings and the App Store were each made a window by a drag from the bottom-right corner while in front (Settings 434 x 566 at (155, 253), placed; the App Store's root 375 x 486 and not placed, "read: 374.9 x 524.0 at (185.1, 255.0)").
+
+| Step | Observed |
+| --- | --- |
+| `window thirds --pid` | Accepted, "Arrange thirds". The probe 375 x 1133 at (-67, 0), placed in 22.7 s. The App Store not placed, "read: 251.2 x 1129.1 at (308.1, 2.0)", 37.3 s. Settings not placed, "read: 184.7 x 1133.0 at (559.3, 0.0)", the part of it left on the screen at the right edge, and that refusal took 91.9 s |
+| The same drag from the probe's top edge, after a tree read its place | 380 x 486 at (57, 55) again |
+| `window quarters --pid` | Accepted, "Quarters". The probe 375 x 561.5 at (-4, 0) and Settings 375 x 561.5 at (373, 0), both placed. The App Store, a 375 x 561.5 window, not placed: "read: 370.9 x 1133.0 at (373.1, 0.0)", a region as tall as the screen in the right column, where Settings is above it |
+
+What the three-window run shows: each arrangement is made, and the window the command names is placed every time; a window partly under another is refused, as it should be; a cut window with too little showing for an element to say where it is can take a minute and a half to be refused; and a window under another application's in the same column read as one region with it. The last two are not faults of the arrangement and were not looked into.
+
+**At the end** Settings and the App Store were each brought forward and made full screen with `window zoom --pid` (each root then 744 x 1133, no window entry), and the probe was uninstalled.
+
+**Not run:** three windows in landscape.

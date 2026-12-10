@@ -352,7 +352,7 @@ Asked with laia-LLM's recommendations for the iPad's windows; the human owner's 
 | --- | --- | --- |
 | Whether a side tile's place may be remembered, although its region is not the window's own height | Yes, confirmed as any other | Remembered with the elements whose edges gave its side and top, and confirmed by the edges' hits and those elements': 13 hit tests where every command made about 100 ([record](verification/simulators.md#a-side-tiles-place-remembered-and-a-tile-under-a-split-views-divider-placed-2026-12-10)) |
 | Whether the measurement may read the identifier of SpringBoard's split view divider, to place a tile beside another app | Yes, the identifier rather than a wider tolerance | One element hit beside a region that matches no window compares the identifier `splitview-handle`; nothing is printed or pressed ([record](verification/simulators.md#a-side-tiles-place-remembered-and-a-tile-under-a-split-views-divider-placed-2026-12-10)) |
-| Whether `window` may drag back, by its top bar, a window whose controls are past the screen's left edge | No: `window zoom` already brings such a window back | Stays refused; `window` sends no touch |
+| Whether `window` may drag back, by its top bar, a window whose controls are past the screen's left edge | No: `window zoom` already brings such a window back | Stays refused; `window` sends no touch. The reason given was wrong, as the iPad mini showed the same day: `window zoom` is refused there too, and what brings the window back is a drag from its top edge, sent by the caller ([record](verification/iphone.md#the-ipad-mini-zooms-menu-in-landscape-and-thirds-and-quarters-with-three-apps-2026-12-10)). The decision stands until the human owner says otherwise |
 
 ## Waiting for the human owner
 
