@@ -84,7 +84,7 @@ Finding and preparing:
 
 - The physical inventory may include simulators. `readiness` reports the display and the passcode state; it does not verify UI Automation or that the interface is unlocked now.
 - `wake` on a phone with a passcode stops at the lock screen (`awake-locked`) without pressing Home. Input is gated on the display being on, not on the lock: an awake lock screen takes input, and the receipt says so (`passcodeRequired`, `lockNote`).
-- Any command can switch a sleeping Apple TV and its television on.
+- Any command can switch a sleeping Apple TV and its television on. A plain `devicectl` details read and an `install` without a launch both did on 2026-12-10, so nothing installs to a sleeping Apple TV without waking it; a sleeping Apple TV refuses a launch ([Apple TV](guides/apple-tv.md#a-physical-apple-tv)).
 
 Input and text:
 
