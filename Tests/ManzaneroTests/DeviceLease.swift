@@ -31,6 +31,16 @@ struct DeviceLeaseTests {
         _ = close(other)
     }
 
+    /// Only a capture's refusal says how to act while it runs: input or an
+    /// unknown holder gets no such sentence.
+    @Test func onlyACapturesRefusalPointsAtOneProcess() {
+        #expect(DeviceLeaseRegistry.captureHint("pid 4242, record").contains("A recording refuses input only from other processes"))
+        #expect(DeviceLeaseRegistry.captureHint("pid 4242, frames").contains("A frames capture"))
+        #expect(DeviceLeaseRegistry.captureHint("pid 4242, tap") == "")
+        #expect(DeviceLeaseRegistry.captureHint("pid 4242, detect-layout") == "")
+        #expect(DeviceLeaseRegistry.captureHint(nil) == "")
+    }
+
     @Test func foreignOwnerIsRefusedImmediatelyAndNamed() throws {
         let (registry, directory) = try registry()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -48,6 +58,8 @@ struct DeviceLeaseTests {
             #expect(text.contains("another manzanero process"))
             #expect(text.contains("pid 4242, record"))
             #expect(text.contains("no input sent"))
+            #expect(text.contains("A recording refuses input only from other processes"))
+            #expect(text.contains("one MCP session"))
         }
         // The refused attempt must not have disturbed the owner's note.
         var buffer = [UInt8](repeating: 0, count: 64)

@@ -222,7 +222,7 @@ final class DeviceLeaseRegistry: Sendable {
                 guard code == EWOULDBLOCK else {
                     throw CommandFailure(.hostRequirement, "Cannot take device ownership (\(String(cString: strerror(code)))). No input sent.", inputSent: .none)
                 }
-                throw CommandFailure(.deviceBusy, "Device is controlled by another manzanero process\(holder.map { " (\($0))" } ?? ""). Wait for it to finish or stop it; no input sent.", inputSent: .none)
+                throw CommandFailure(.deviceBusy, "Device is controlled by another manzanero process\(holder.map { " (\($0))" } ?? ""). Wait for it to finish or stop it; no input sent.\(Self.captureHint(holder))", inputSent: .none)
             }
             var held = stat(), current = stat()
             if fstat(descriptor, &held) == 0, stat(path, &current) == 0,
@@ -250,6 +250,17 @@ final class DeviceLeaseRegistry: Sendable {
 
     /// Diagnostic only: the note can be stale or mid-write, and is sanitized
     /// because it is echoed into an error message.
+    /// What to do instead when the holder is a capture: a recording or a
+    /// frames stream refuses input only from other processes, so an agent that
+    /// started one as a background command and pressed from another was refused
+    /// and concluded that recording and input cannot go together (2026-12-11).
+    static func captureHint(_ holder: String?) -> String {
+        guard let holder, let operation = holder.split(separator: ",").last?.trimmingCharacters(in: .whitespaces),
+              operation == "record" || operation == "frames" else { return "" }
+        let capture = operation == "record" ? "A recording" : "A frames capture"
+        return " \(capture) refuses input only from other processes: to act on the device while it runs, send the capture and the input from one process, such as one MCP session (record_screen or capture_frames, then the input tools)."
+    }
+
     private static func readHolder(_ descriptor: Int32) -> String? {
         var buffer = [UInt8](repeating: 0, count: 128)
         let count = pread(descriptor, &buffer, buffer.count, 0)
