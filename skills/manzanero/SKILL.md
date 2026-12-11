@@ -177,3 +177,11 @@ Do not repeat an input automatically after a failure. The tool never does, becau
 ## As an MCP server
 
 `manzanero mcp` serves the same operations as tools over stdio (for example `get_ui_tree`, `press_element`, `wait_for_element`, `run_batch`, `screenshot`). If the session already has those tools and the user has not asked for the command line, prefer them: the rules above apply unchanged. The server gives every connected agent a short form of these rules in its own instructions.
+
+To register it, give the host the executable's absolute path (`command -v manzanero`) and the one argument `mcp`, as a stdio server. Many hosts take this JSON:
+
+```json
+{"mcpServers": {"manzanero": {"command": "/absolute/path/to/manzanero", "args": ["mcp"]}}}
+```
+
+In Claude Code: `claude mcp add --scope user manzanero -- "$(command -v manzanero)" mcp`. Registering changes the user's host configuration, so do it only when asked. A host keeps running the binary it started: after manzanero is upgraded or rebuilt, the server must be reconnected or restarted in the host before its tools change (in Claude Code, `/mcp`).

@@ -1578,7 +1578,17 @@ extension ManzaneroCLI {
 
     struct MCPServe: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "mcp", abstract: "Serve the MCP tools over stdio.",
-            discussion: "End of input, SIGINT or SIGTERM cancels running tools and waits for their cleanup; a forced exit cannot guarantee release.")
+            discussion: """
+            End of input, SIGINT or SIGTERM cancels running tools and waits for their cleanup; a forced exit cannot guarantee release.
+
+            Register it in an MCP host as a stdio server: the executable's absolute path (`command -v manzanero`) with the one argument mcp. Many hosts take this JSON:
+              {"mcpServers": {"manzanero": {
+                "command": "/absolute/path/to/manzanero",
+                "args": ["mcp"]}}}
+            In Claude Code:
+              claude mcp add --scope user manzanero -- "$(command -v manzanero)" mcp
+            Relative paths in tool arguments are resolved against the server's working directory, which the host sets. A host keeps running the binary it started: after upgrading or rebuilding manzanero, reconnect or restart the server in the host.
+            """)
         @OptionGroup var common: CommonOptions
     }
 }
