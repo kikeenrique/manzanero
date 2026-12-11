@@ -50,7 +50,7 @@ SIGINT/SIGTERM and MCP EOF attempt owned cleanup. Crashes, forced exits and disc
 
 ## MCP setup
 
-Launch the installed executable with argument `mcp` from your host configuration. Use an absolute executable path and a suitable working directory. Stdout is the protocol channel; diagnostics go to stderr. The host controls approvals. See [MCP](mcp.md).
+Launch the installed executable with argument `mcp` from your host configuration. Use an absolute executable path and a suitable working directory. Stdout is the protocol channel; diagnostics go to stderr. The host controls approvals. `manzanero mcp --help` shows the registration, for Claude Code too; after an upgrade, reconnect or restart the server in the host. See [MCP](mcp.md).
 
 ## A skill for agents
 

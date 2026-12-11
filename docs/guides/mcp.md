@@ -19,7 +19,7 @@ Use the executable's absolute path and `args: ["mcp"]`. A common configuration s
 }
 ```
 
-Host formats vary; this is not an installation into a particular application. Set a suitable working directory and PATH for Apple developer tools and xcsift when needed. Relative files and private `tmp/` artifacts use the server's working directory.
+Host formats vary; this is not an installation into a particular application. In Claude Code the same registration is `claude mcp add --scope user manzanero -- "$(command -v manzanero)" mcp`; `manzanero mcp --help` and the skill give both forms. A host keeps running the binary it started: after an upgrade or a rebuild, reconnect or restart the server in the host (`/mcp` in Claude Code). Set a suitable working directory and PATH for Apple developer tools and xcsift when needed. Relative files and private `tmp/` artifacts use the server's working directory.
 
 Stdout contains newline-delimited JSON-RPC only. Diagnostics go to stderr. The host controls tool approvals; the server has no approval UI or policy of its own.
 
