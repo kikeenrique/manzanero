@@ -1974,3 +1974,47 @@ The same simulator, booted again for this session (shut down at its start), rebo
 So the display is not the one first read: in both boots the first tree that answered was read unfolded and still listed the outer display. Both boots of this session started folded (a `reboot` also left the hinge at 0 degrees), and both listed the outer display, so "the display the Home Screen was laid out on at the boot" still fits this session's two boots; it does not explain the earlier boot of the same day, which listed the inner display's icons, and how that boot started is not known. Still open.
 
 **The refusals.** This session had no burst of `select-process` errors after a boot: every folded read, from 36 s to 11 min after the boot and after either fold, was refused with no snapshot data, and every unfolded read answered, at 11.5 min and at 30 s after a reboot. So the folded failure here did not wear off with time and was not only "right after a fold". In those refusals the session asked without the visibility attribute and then went to depth 10, which it does only when an empty answer took a second or more (`budgetAnswer`); whether the first request without the attribute waited for the abandoned snapshot, and so looked like the budget, was not timed.
+
+## Folded Home Screen reads: the first request without the visibility attribute waits behind the abandoned snapshot, 2026-12-11
+
+Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main`. `manzanero-research-duo` (iOS 27.3) was booted for this run, to time the folded Home Screen reads that the sections above saw refused, and shut down after it. It booted folded (hinge 0 degrees, closed). Each snapshot request was timed with a temporary trace that was not kept.
+
+**After the boot.** A `tree` 5 s after the boot was refused at `AX tree stage=select-process` with error 8, and one 20 s later with error 17. From 47 s after the boot on, every read reached SpringBoard.
+
+**A folded `tree` before the change, request by request** (one read; the others in this section have the same shape):
+
+| Request to SpringBoard, folded Home Screen | Took | Answer |
+| --- | --- | --- |
+| Full depth, with the visibility attribute (2025) | 3.01 s | Empty |
+| Full depth without 2025, six times, a second apart | 1 to 3 ms each | Empty |
+| Full depth without 2025, the seventh | 3.01 s | Empty: taken for the budget |
+| Depth 10 with 2025, six times, a second apart | 2 to 4 ms each | Empty |
+| Depth 10 with 2025 | 3.01 s | Empty |
+| Depth 10 with 2025, three more | 2 to 3 ms each | Empty; refused at 12 s, "no snapshot data … at full depth and at depth 10", 25 s in all |
+
+**What the request after the answers at once is waiting for.** Read with only requests without 2025 after the first one, a second apart:
+
+| Sequence | Result |
+| --- | --- |
+| Without 2025 first, nothing before it | Whole in 0.32 s, 213 KB |
+| With 2025 (3.0 s, empty), then without 2025, twice in two processes | Five answers empty at once; one empty after 3.01 s; five more at once; then whole in 0.19 and 0.17 s (18.4 s from the first request, both times) |
+| With 2025 (3.0 s, empty), 12 s with no request, then without 2025 | Whole in 0.19 s |
+| With 2025 (3.0 s, empty), 8 s with no request, then without 2025 | Empty after 3.01 s; 8 s later whole in 0.17 s |
+
+So the request without the attribute is not over the budget folded: the answers at once stop before SpringBoard has finished the snapshot it abandoned, and the first request after them waits behind the rest of it and comes back empty when the budget runs out. The session took that answer for the budget (`budgetAnswer`) and went to depth 10, whose requests SpringBoard answers the same way. Unfolded the first request after the answers at once was whole (in 1.05 s), which is why every unfolded read answered.
+
+**The change.** The first empty answer without the attribute that takes a second or more is asked again, after the same one-second pauses; only a second one is the budget, when the tree is read at depth 10 as before (`SimulatorAccessibilitySession.staleBudgetAnswers`). Nothing else in the route changed: a snapshot with the attribute is still asked for first, each element's visibility is still its live attribute 32, an element that refuses the read keeps none, and the device route is unchanged.
+
+| Run, with the change | Result |
+| --- | --- |
+| Folded `tree`, two reads, with the trace | Whole, 454 nodes, 452 live reads; 33 and 32 s, 15.3 s of them waiting; the empty answer after 3.01 s asked again, the next whole in 0.18 and 0.17 s |
+| Folded `tree`, two reads, the final build (after a `hinge 90` and a `fold`: two `fold`s from the inner display had left `LCD-1` awake with the hinge at 0 degrees) | Whole, 455 nodes, 453 live reads; 24 and 28 s, 8.5 and 9.1 s waiting |
+| Folded `wait --label Settings` | Met in 35.9 s, 15.3 s waiting |
+| Unfolded `tree`, with the trace and with the final build | 540 nodes (512 listed by the default bound), 546 and 570 live reads; 21 and 24 s, 7.4 and 8.6 s waiting, no answer asked again |
+| Unfolded `wait --label Settings` | Timed out as "present but not visible", with the new sentence on SpringBoard listing one display's icons |
+| Unfolded `press --label Settings` | Refused as not visible, nothing sent, with the same sentence |
+| Settings opened by `launch`, unfolded, `tree` twice | 192 nodes, no live reads; 5 and 2 s |
+
+In this boot SpringBoard listed the outer display's icons, as in the second session above: folded, Settings' icon was 68 × 86.667 at (288.667, 348.333) and visible; unfolded the same element read 86.667 × 68 at (516, 288.667) and not visible. Two `tree`s sent while the `launch` of Settings was still arriving failed, one with "no snapshot data … at full depth and at depth 10" and one with the foreground process changed during the read; once a screenshot showed Settings in front, both reads answered.
+
+**Not run:** an iPhone or iPad simulator's Home Screen with the change, and a device, whose route is unchanged.

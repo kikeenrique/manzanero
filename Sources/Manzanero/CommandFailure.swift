@@ -223,6 +223,13 @@ struct CommandFailure: Error, CustomStringConvertible {
         inputSent == .none ? self : Self(code, description, inputSent: .none)
     }
 
+    /// The same failure with a sentence added to its description.
+    func adding(_ sentence: String) -> Self {
+        var failure = Self(code, description + (description.hasSuffix(".") ? " " : ". ") + sentence, inputSent: inputSent, retry: retry, action: action)
+        failure.displayKnownOff = displayKnownOff
+        return failure
+    }
+
     /// The same failure after the caller has already sent input to the
     /// device, so a retry needs inspection whatever the inner stage was.
     func inputPossiblySent() -> Self {

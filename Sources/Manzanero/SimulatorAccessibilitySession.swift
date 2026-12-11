@@ -158,10 +158,29 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     func snapshot(_ token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
         var snapshot = try hostedSnapshot(token)
         lastSnapshotPID = token.pid
+        if !readHomeScreen { readHomeScreen = Self.showsHomeScreen(snapshot) }
         // A window in the panel's portrait points under a turned interface
         // (a system alert on an iPad in landscape), as on a device.
         if let hitMapping { snapshot = TurnedWindows.turning(snapshot, display: hitMapping, moved: &turnedElements) }
         return readsWindowPlaces ? try placingWindow(snapshot, root: token) : snapshot
+    }
+
+    /// Whether a snapshot this session read was SpringBoard's with its Home
+    /// Screen window in it.
+    private(set) var readHomeScreen = false
+
+    /// A SpringBoard snapshot (bundle attribute 3003 on its root) with a
+    /// record of class `SBHomeScreenWindow` (attribute 5003) in it.
+    static func showsHomeScreen(_ snapshot: AccessibilityArchiveValue) -> Bool {
+        guard case .dictionary(let root) = snapshot, case .dictionary(let attributes)? = root["UIAccessibilitySnapshotKeyAttributes"],
+              attributes["3003"] == .string("com.apple.springboard") else { return false }
+        func holdsWindow(_ value: AccessibilityArchiveValue) -> Bool {
+            guard case .dictionary(let record) = value else { return false }
+            if case .dictionary(let fields)? = record["UIAccessibilitySnapshotKeyAttributes"], fields["5003"] == .string("SBHomeScreenWindow") { return true }
+            guard case .array(let children)? = record["UIAccessibilitySnapshotKeyChildren"] else { return false }
+            return children.contains { holdsWindow($0) }
+        }
+        return holdsWindow(snapshot)
     }
 
     /// Elements whose frames `TurnedWindows` moved, by process.
@@ -470,6 +489,10 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     /// the simulator's time budget (about three seconds); one that came back
     /// sooner is the application still busy with a snapshot it abandoned.
     static let budgetAnswer: Duration = .seconds(1)
+    /// Answers without the visibility attribute that took the budget and
+    /// are asked again, per read: the first one waited behind the snapshot
+    /// the application abandoned (`rawSnapshot`).
+    static let staleBudgetAnswers = 1
     /// Processes whose snapshot is read without the visibility attribute in
     /// this session, each element's visibility read live instead.
     private(set) var liveVisibilityPIDs: Set<Int32> = []
@@ -548,9 +571,16 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         // (a folded Home Screen: over 3 s with it at depth 3, 0.09 s without
         // it at full depth, 2026-12-10); each element's is then read live.
         // An empty answer at once is the application still building the
-        // abandoned snapshot; one that took its time is the budget again,
-        // and only then is the tree asked for shallower.
+        // abandoned snapshot. The answers at once stop before it is done: the
+        // first request after them waited behind the rest of it and came back
+        // empty after the budget, and the next request answered whole
+        // (SpringBoard of the iPhone Duo simulator folded, 2026-12-11: 3.0 s
+        // empty, then 0.17 to 0.19 s whole, three times of three; asked 12 s
+        // after the abandoned snapshot instead, it answered at once). So the
+        // first such answer is asked again, and only a second one is the
+        // budget again, when the tree is asked for shallower.
         var withoutVisibility = !visibilityOverBudget.contains(token.pid)
+        var budgetAnswers = 0
         while withoutVisibility {
             let asked = now()
             do {
@@ -562,7 +592,14 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
                 visibilityMemory?.processes.set(true, device: visibilityMemory!.device, pid: token.pid)
                 return try completingVisibility(result, pid: token.pid)
             } catch SnapshotEmpty.empty {
-                if asked.duration(to: now()) >= Self.budgetAnswer {
+                if asked.duration(to: now()) >= Self.budgetAnswer, budgetAnswers < Self.staleBudgetAnswers {
+                    // Behind the abandoned snapshot: wait for the application
+                    // as after any empty answer, from now.
+                    budgetAnswers += 1
+                    shallowWait += started.duration(to: now())
+                    started = now()
+                    try pause(.seconds(1))
+                } else if asked.duration(to: now()) >= Self.budgetAnswer {
                     visibilityOverBudget.insert(token.pid)
                     liveVisibilityPIDs.remove(token.pid)
                     visibilityMemory?.processes.set(false, device: visibilityMemory!.device, pid: token.pid)

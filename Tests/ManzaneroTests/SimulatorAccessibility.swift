@@ -92,6 +92,12 @@ final class SimulatorAXFixture: @unchecked Sendable {
     /// Snapshots answered empty at once after the first one, while the
     /// application is still building the snapshot it abandoned.
     var busyAnswers = 0
+    /// Snapshots without the visibility attribute that, once the busy
+    /// answers are over, wait behind the abandoned snapshot and come back
+    /// empty after the budget (the iPhone Duo simulator folded, 2026-12-11).
+    var staleAnswers = 0
+    /// The application is SpringBoard, its elements under its Home Screen window.
+    var homeScreen = false
     /// The frontmost request answers without an application.
     var noFrontmost = false
     var frontmostPIDs: [Int32] = []
@@ -208,6 +214,12 @@ final class SimulatorAXFixture: @unchecked Sendable {
                 response = Response(kind: 2, translation: root, result: nil)
                 break
             }
+            if !asksVisibility, staleAnswers > 0 {
+                staleAnswers -= 1
+                clock.elapse(.seconds(3))
+                response = Response(kind: 2, translation: root, result: nil)
+                break
+            }
             if visibilityOverBudget, asksVisibility { empty = true }
             // A snapshot past the budget comes back empty after the budget's
             // three seconds, not at once.
@@ -242,9 +254,13 @@ final class SimulatorAXFixture: @unchecked Sendable {
                                            frame: NSRect(origin: .zero, size: extraWindow)))
                 }
             }
+            if homeScreen {
+                children = [record(Token(51, pid: pid), label: nil, identifier: nil, visible: true, frame: NSRect(x: 0, y: 0, width: 390, height: 844),
+                                   children: children, bundle: "com.apple.springboard", className: "SBHomeScreenWindow")]
+            }
             response = Response(kind: 2, translation: root, result: empty ? nil :
                 record(root, label: "App", identifier: nil, visible: true, frame: rootFrame,
-                       children: children))
+                       children: children, bundle: homeScreen ? "com.apple.springboard" : "com.example.fixture"))
         case 4:
             let current = frontmostPIDs.isEmpty ? pid : frontmostPIDs.removeFirst()
             response = Response(kind: 4, result: noFrontmost ? nil : Token(1, pid: current, application: true))
@@ -342,9 +358,10 @@ final class SimulatorAXFixture: @unchecked Sendable {
 
     private func record(_ token: Token, label: String?, identifier: String?, value: String? = nil, visible: Bool?,
                         frame: NSRect, children: [NSDictionary] = [], reportedChildren: Int? = nil, remote: Bool = false,
-                        bundle: String = "com.example.fixture") -> NSDictionary {
+                        bundle: String = "com.example.fixture", className: String? = nil) -> NSDictionary {
         var attributes: [Int: Any] = [3003: bundle]
         if remote { attributes[5003] = "AXRemoteElement" }
+        if let className { attributes[5003] = className }
         attributes[2001] = label
         attributes[5019] = identifier
         attributes[2006] = value
@@ -931,13 +948,14 @@ struct SimulatorAccessibilityTests {
         fixture.emptyShallowAnswers = 2
         let tree = try Self.json(await Self.service(fixture).run(["tree", "--simulator", Self.uuid]))
         // Full depth empty, full depth without the visibility attribute empty
-        // after the budget too, then depth 10 once a second until it answers.
-        #expect(fixture.snapshotDepths == [48, 48, 10, 10, 10] && fixture.snapshotVisibility == [true, false, true, true, true])
-        #expect(fixture.clock.slept == .seconds(2) && tree["liveVisibility"] == nil)
+        // after the budget twice (the first is asked again), then depth 10
+        // once a second until it answers.
+        #expect(fixture.snapshotDepths == [48, 48, 48, 10, 10, 10] && fixture.snapshotVisibility == [true, false, false, true, true, true])
+        #expect(fixture.clock.slept == .seconds(3) && tree["liveVisibility"] == nil)
         let shallow = try #require(tree["shallowSnapshot"] as? [String: Any])
         #expect(shallow["maxDepth"] as? Int == 10 && shallow["pids"] as? [Int] == [42] && shallow["truncatedRecords"] as? Int == 1)
-        // Three seconds of the request without visibility, two of pauses.
-        #expect(shallow["waitedMilliseconds"] as? Int == 5000)
+        // Six seconds of the two requests without visibility, three of pauses.
+        #expect(shallow["waitedMilliseconds"] as? Int == 9000)
         let nodes = try #require(tree["nodes"] as? [[String: Any]])
         #expect(nodes.contains { $0["label"] as? String == "Settings" } && nodes.contains { $0["label"] as? String == "Cut" })
         // Later snapshots of the same process in the session go shallow at once.
@@ -946,7 +964,7 @@ struct SimulatorAccessibilityTests {
         press.emptyAtFullDepth = true
         press.cutAtShallowDepth = false
         let receipt = try Self.json(await Self.service(press, leases: Self.usableLeases()).run(["press", "--label", "Settings", "--simulator", Self.uuid]))
-        #expect(receipt["status"] as? String == "accepted" && press.snapshotDepths == [48, 48, 10, 10])
+        #expect(receipt["status"] as? String == "accepted" && press.snapshotDepths == [48, 48, 48, 10, 10])
         // A process with a full answer is never read shallower.
         let normal = SimulatorAXFixture()
         let plain = try Self.json(await Self.service(normal).run(["tree", "--simulator", Self.uuid]))
@@ -968,9 +986,9 @@ struct SimulatorAccessibilityTests {
         })
         #expect(failure.code == .targetUnresolved && failure.inputSent == .none)
         #expect(failure.description.contains("only to depth 10") && failure.description.contains("never looked for in part of a tree"))
-        // Full depth, full depth without visibility, the shallow read, full
-        // depth once more, and no action or value.
-        #expect(fixture.snapshotDepths == [48, 48, 10, 48] && fixture.setValues.isEmpty)
+        // Full depth, full depth without visibility twice, the shallow read,
+        // full depth once more, and no action or value.
+        #expect(fixture.snapshotDepths == [48, 48, 48, 10, 48] && fixture.setValues.isEmpty)
         #expect(!fixture.requests.contains { $0.action != 0 })
     }
 
@@ -1022,6 +1040,88 @@ struct SimulatorAccessibilityTests {
         #expect(failure.description.contains("not visible") && failure.inputSent == .none)
     }
 
+    /// The iPhone Duo simulator folded, 2026-12-11: once the answers at once
+    /// stopped, the first request without the attribute waited behind the
+    /// abandoned snapshot and came back empty after the budget, and the next
+    /// one answered whole. That first answer is asked again, not read as the
+    /// budget: the tree is whole, not shallow.
+    @Test func theFirstBudgetAnswerWithoutVisibilityIsAskedAgain() async throws {
+        let fixture = SimulatorAXFixture()
+        fixture.elements = [.init(identifier: "fixture.target", label: "Settings")]
+        fixture.visibilityOverBudget = true
+        fixture.busyAnswers = 2
+        fixture.staleAnswers = 1
+        let tree = try Self.json(await Self.service(fixture).run(["tree", "--simulator", Self.uuid]))
+        // With visibility (the budget), twice at once, once after the budget,
+        // then whole: never shallower.
+        #expect(fixture.snapshotDepths == [48, 48, 48, 48, 48] && fixture.snapshotVisibility == [true, false, false, false, false])
+        #expect(fixture.clock.slept == .seconds(3) && tree["shallowSnapshot"] == nil && tree["truncated"] as? Bool == false)
+        let live = try #require(tree["liveVisibility"] as? [String: Any])
+        // Two pauses, the request that took the budget and the pause after it.
+        #expect(live["pids"] as? [Int] == [42] && live["waitedMilliseconds"] as? Int == 6000)
+        // Busy answers after the second budget answer start the window again.
+        let again = SimulatorAXFixture()
+        again.elements = [.init(identifier: "fixture.target", label: "Settings")]
+        again.visibilityOverBudget = true
+        again.staleAnswers = 1
+        let met = try Self.json(await Self.service(again).run(["wait", "--label", "Settings", "--timeout", "5", "--simulator", Self.uuid]))
+        #expect(met["status"] as? String == "condition-met" && again.snapshotVisibility == [true, false, false])
+    }
+
+    /// Only one such answer is asked again: a second is the budget, and the
+    /// tree is read shallower as before.
+    @Test func aSecondBudgetAnswerWithoutVisibilityReadsShallower() async throws {
+        let fixture = SimulatorAXFixture()
+        fixture.elements = [.init(identifier: "fixture.target", label: "Settings")]
+        // Full depth past the budget with the attribute or without it.
+        fixture.emptyAtFullDepth = true
+        fixture.cutAtShallowDepth = false
+        let tree = try Self.json(await Self.service(fixture).run(["tree", "--simulator", Self.uuid]))
+        #expect(SimulatorAccessibilitySession.staleBudgetAnswers == 1)
+        #expect(fixture.snapshotDepths == [48, 48, 48, 10] && fixture.snapshotVisibility == [true, false, false, true])
+        #expect(tree["shallowSnapshot"] != nil && tree["liveVisibility"] == nil)
+    }
+
+    /// A foldable simulator's Home Screen: the tree's note, a wait that
+    /// timed out on an element not visible, and a press refused as not
+    /// visible say that SpringBoard lists one display's icons.
+    @Test func aFoldableHomeScreenSaysItListsOneDisplay() async throws {
+        func fixture(foldable: Bool = true, homeScreen: Bool = true) -> SimulatorAXFixture {
+            let fixture = SimulatorAXFixture()
+            fixture.elements = [.init(identifier: "Settings", label: "Settings", visible: false)]
+            fixture.homeScreen = homeScreen
+            fixture.displayInfo = foldable ? SimulatorActiveDisplayTests.duo(unfolded: false) : SimulatorInputTests.displayJSON()
+            return fixture
+        }
+        let tree = try Self.json(await Self.service(fixture()).run(["tree", "--simulator", Self.uuid]))
+        #expect(tree["note"] as? String == FoldableHomeScreen.sentence)
+        let wait = try Self.json(await Self.service(fixture()).run(["wait", "--label", "Settings", "--timeout", "1", "--simulator", Self.uuid]))
+        #expect(wait["status"] as? String == "timed-out")
+        #expect((wait["timeoutDetail"] as? String)?.hasSuffix(" " + FoldableHomeScreen.sentence) == true)
+        let failure = try #require(await #expect(throws: CommandFailure.self) {
+            _ = try await Self.service(fixture(), leases: Self.usableLeases()).run(["press", "--label", "Settings", "--simulator", Self.uuid])
+        })
+        #expect(failure.description.contains("not visible") && failure.description.hasSuffix(FoldableHomeScreen.sentence) && failure.inputSent == .none)
+        // Not on a simulator with one display, nor in an application's tree.
+        for other in [fixture(foldable: false), fixture(homeScreen: false)] {
+            let plain = try Self.json(await Self.service(other).run(["tree", "--simulator", Self.uuid]))
+            #expect(plain["note"] == nil)
+        }
+        let unfoldable = try #require(await #expect(throws: CommandFailure.self) {
+            _ = try await Self.service(fixture(foldable: false), leases: Self.usableLeases()).run(["press", "--label", "Settings", "--simulator", Self.uuid])
+        })
+        #expect(!unfoldable.description.contains(FoldableHomeScreen.sentence))
+    }
+
+    @Test func theSentenceIsAddedOnlyWhereItApplies() throws {
+        let failure = CommandFailure(.targetUnresolved, "Refused: not visible", inputSent: .none).adding("Sentence.")
+        #expect(failure.description == "Refused: not visible. Sentence." && failure.code == .targetUnresolved && failure.inputSent == .none)
+        let met = try JSONSerialization.data(withJSONObject: ["status": "condition-met"])
+        #expect(try FoldableHomeScreen.annotate(met, operation: "wait") == met)
+        let other = try JSONSerialization.data(withJSONObject: ["status": "timed-out", "observation": ["reason": "absent"], "timeoutDetail": "x"])
+        #expect(try FoldableHomeScreen.annotate(other, operation: "wait") == other)
+    }
+
     /// The attribute is asked for by every other snapshot: only an empty
     /// answer leaves it out.
     @Test func aSnapshotThatAnswersKeepsItsVisibilityAttribute() async throws {
@@ -1038,7 +1138,7 @@ struct SimulatorAccessibilityTests {
         fixture.emptyAtFullDepth = true
         fixture.cutAtShallowDepth = false
         let met = try Self.json(await Self.service(fixture).run(["wait", "--label", "Settings", "--timeout", "5", "--simulator", Self.uuid]))
-        #expect(met["status"] as? String == "condition-met" && fixture.snapshotDepths == [48, 48, 10])
+        #expect(met["status"] as? String == "condition-met" && fixture.snapshotDepths == [48, 48, 48, 10])
     }
 
     /// The probe's inset web view on an iOS 27.2 simulator, 2026-11-22: the

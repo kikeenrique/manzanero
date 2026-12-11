@@ -314,6 +314,36 @@ struct SimulatorEnvironment: Sendable {
         })
 }
 
+/// SpringBoard's Home Screen on a foldable simulator (iPhone Duo) lists the
+/// icons of one display only (docs/guides/iphone-duo.md#the-inner-display-unfolded).
+enum FoldableHomeScreen {
+    static let sentence = "On a foldable simulator SpringBoard's Home Screen lists the icons of one display only, "
+        + "so an icon on the other display cannot be found by label (an icon listed for the display that is off reads not visible); "
+        + "open an app with launch instead."
+
+    /// Whether the simulator has a foldable's two integrated displays.
+    static func isFoldable(_ device: String, _ environment: SimulatorEnvironment) -> Bool {
+        (try? SimulatorDisplays.read(device, environment: environment)).flatMap(SimulatorDisplays.foldable) != nil
+    }
+
+    /// A tree's note, and a wait that timed out on an element not visible,
+    /// with the sentence added.
+    static func annotate(_ bytes: Data, operation: String) throws -> Data {
+        guard var root = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else {
+            throw CommandFailure(.internal, "Invalid internal simulator AX result.", inputSent: .unknown)
+        }
+        func adding(to text: String?) -> String { text.map { $0 + " " + sentence } ?? sentence }
+        if operation == "tree" {
+            root["note"] = adding(to: root["note"] as? String)
+        } else if root["status"] as? String == "timed-out", (root["observation"] as? [String: Any])?["reason"] as? String == "not-visible" {
+            root["timeoutDetail"] = adding(to: root["timeoutDetail"] as? String)
+        } else {
+            return bytes
+        }
+        return try ReceiptSeconds.data(root)
+    }
+}
+
 enum DirectSimulatorAccessibility {
     /// Trees, selector actions and waits over CoreSimulator. Same guards,
     /// selectors, waits and JSON shape as physical; see `AccessibilityPlatform.simulator`.
@@ -370,6 +400,10 @@ enum DirectSimulatorAccessibility {
             ? try TreeBound.parse(input.operands, subject: "Simulator") : nil
         (session as? SimulatorAccessibilitySession)?.returnsCutSnapshots = bound?.maxNodes != nil
         let bytes: Data
+        // On a foldable simulator's Home Screen, a refusal as not visible
+        // says that SpringBoard lists one display's icons.
+        let homeScreen = { (session as? SimulatorAccessibilitySession)?.readHomeScreen == true && FoldableHomeScreen.isFoldable(input.device, environment) }
+        do {
         if let setValue {
             guard let setter = session as? any AccessibilityValueSetting else {
                 session.close()
@@ -403,13 +437,17 @@ enum DirectSimulatorAccessibility {
                                                             session: session, display: display, readFocus: info.isAppleTV,
                                                             frontOf: TreeBound.frontOf(input.operands))
         }
+        } catch let failure as CommandFailure where failure.description.contains("not visible") && homeScreen() {
+            throw failure.adding(FoldableHomeScreen.sentence)
+        }
         let screen = (try? SimulatorDisplay.read(input.device, environment: environment))?.screenJSON(info)
         let simulatorSession = session as? SimulatorAccessibilitySession
-        let annotated = try annotate(bytes, info: info, screen: screen, selections: simulatorSession?.selections ?? [],
+        var annotated = try annotate(bytes, info: info, screen: screen, selections: simulatorSession?.selections ?? [],
                                      shallowPIDs: simulatorSession?.shallowPIDs ?? [], shallowWait: simulatorSession?.shallowWait ?? .zero,
                                      truncatedRecords: simulatorSession?.truncatedRecords ?? 0, windows: simulatorSession?.windowsJSON ?? [:],
                                      liveVisibilityPIDs: simulatorSession?.liveVisibilityPIDs ?? [],
                                      liveVisibilityReads: simulatorSession?.liveVisibilityReads ?? 0)
+        if homeScreen() { annotated = try FoldableHomeScreen.annotate(annotated, operation: input.operation) }
         let frontCheck = try TreeBound.frontOf(input.operands) != nil
         return input.operation == "tree" && info.isAppleTV && !frontCheck ? try annotateFocus(annotated) : annotated
     }
