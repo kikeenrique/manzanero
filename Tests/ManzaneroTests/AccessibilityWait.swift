@@ -192,6 +192,15 @@ struct AccessibilityWaitTests {
     }
 
     /// Runs one wait against a scripted screen sequence on virtual time.
+    ///
+    /// The session's own deadlines (four seconds a request, the lifetime)
+    /// bound a slow device, and they read a wall clock. The fixture's peer
+    /// answers inside `write`, so its encoding of the snapshot and the
+    /// session's decoding of it count against those four seconds: a
+    /// 600-element tree takes a fifth of a second alone, and in a full test
+    /// run on a loaded three-thread pool it once ran past them and the wait
+    /// failed with "deadline exceeded" (2026-12-11). Nothing here is a slow
+    /// peer, so the session's clock is held still.
     func run(_ operands: [String], operation: String = "wait-id", display: @escaping (Int) throws -> Data = { _ in try AccessibilityDisplayTests.data() },
              configure: (Wire) -> Void = { _ in }, screen: @escaping (Int) -> Screen) async throws -> Run {
         let clock = VirtualTestClock()
@@ -200,8 +209,10 @@ struct AccessibilityWaitTests {
         let wait = try Self.wait(operands, operation: operation)
         var displays = 0
         let result: Result<[String: Any], any Error>
+        let sessionStart = ContinuousClock.now
         do {
-            let data = try await wait.execute(device: "fixture", resolved: "resolved", session: AccessibilitySession(transport: wire, limits: wait.sessionLimits),
+            let session = AccessibilitySession(transport: wire, limits: wait.sessionLimits, now: { sessionStart })
+            let data = try await wait.execute(device: "fixture", resolved: "resolved", session: session,
                                               display: { displays += 1; return try AccessibilityDisplay(display(displays)) }, clock: clock)
             result = .success(try #require(JSONSerialization.jsonObject(with: data) as? [String: Any]))
         } catch { result = .failure(error) }
