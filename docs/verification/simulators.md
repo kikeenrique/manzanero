@@ -1936,3 +1936,41 @@ The container hits that find the region (66 for Files) were left as they are.
 **A window under another application's in the same column (the iPad mini's quarters in portrait): not reproduced.** Portrait after `thirds` again kept Settings in front at x -67, where `window` is refused because the controls are past the edge, and quarters were not tried from there. `window top --pid` on Settings in landscape (accepted) put it over the top half with the probe's and Files' tiles under it. Files, the column's lower part showing, was read as a region of 373 x 257.9 at (760.1, 486.1); its top was read from its tab bar's button as 0 and it was placed at (758, 0), its window being at 760 by the earlier screenshot: no element gave its side (the tab buttons answer over each other's frames, and the background's and tab bar's left edges are the region's), so the window was centred and kept on the screen, 2 points from where it is. The probe's tile under Settings was not placed ("373.0 x 257.9 at (0.0, 486.1)"). Nothing read Files and Settings as one region.
 
 **Not run:** a device; `window quarters` in portrait.
+
+## The iPhone Duo simulator's Home Screen lists one display's icons, 2026-12-11
+
+`manzanero-research-duo` (iOS 27.3), Xcode 27.3 (27C47), manzanero built from `main`. The simulator was booted for this run, rebooted once (to read the Home Screen again from a fresh boot, after the reads right after a fold kept failing) and shut down after it. Folded is `LCD-0`, the outer display; unfolded the interface is on `LCD-1`, the inner display (951 × 669 points, `rot90`).
+
+**What SpringBoard lists.** Its Home Screen snapshot (under `SBHomeScreenWindow` › `SBHomeScreenView` › `SBIconContentView` › `SBFolderContainerView` › `SBRootFolderView` › `SBIconListModel`) holds the icon views of one display only, and the same element handles are listed folded and unfolded. In this boot it listed the inner display's icons:
+
+| Read, Home Screen | Settings' icon in the tree | Result |
+| --- | --- | --- |
+| Unfolded | 68 × 86.667 at (729.667, 346), visible | `wait --label Settings` met in 22.6 s |
+| Folded | The same element: 86.667 × 68 at (346, 153.333), visible false | `wait --label Settings` timed out, "present but not visible" |
+
+Folded, that frame is the inner icon's in `LCD-1`'s native portrait points, and the outer screen's own Settings icon is not in the tree: `hit` at its drawn place answered another element, 68 × 86.667 at (288.667, 348.333), with `inApplicationTree` false.
+
+The record of 2026-12-10 ([A Home Screen tree read whole](#a-home-screen-tree-read-whole-the-visibility-attribute-2026-12-10), "Not working, and not looked into") is the mirror case. Its unfolded frame, 86.667 × 68 at (516, 288.667), is the outer icon (68 × 86.667 at (288.667, 348.333)) under `LCD-1`'s quarter turn (x = 951 − y, y = x). So that boot listed the outer display's icons: folded worked and unfolded failed. SpringBoard logs "Invalid UIScreen coordinate space conversion" faults from one screen to the other on these requests (same record).
+
+The element listed is on the display that is off, so its visibility false is SpringBoard's correct answer, and the element that could be pressed is not in the tree. The tool's guards stay as they are and no element is taken from a hit test: by the human owner's decision of 2026-12-11 this is recorded as SpringBoard's answer.
+
+**Reads right after a fold.** Right after a `fold`, `tree` and `wait` often failed with "no snapshot data … at full depth and at depth 10", four times in a row for `wait` folded. Likely cause, not confirmed: the empty answers took a second or more, so the session took them for the budget (`budgetAnswer`, `SimulatorAccessibilitySession.swift`) and went on to depth 10 instead of asking without the visibility attribute. After the reboot, for about 8 minutes, eleven `tree` attempts failed with error 8, 17 or 18 at `AX tree stage=select-process`, or with no snapshot data, while a screenshot showed the Home Screen.
+
+**Also seen.** Both unfolded `tree` reads reported SpringBoard as a placed window under `applicationWindows` (951 × 669 at (0, 0), `source: hit-tests`). It changes nothing, but a root of the screen's size is not expected there.
+
+### What chooses the display: a second session the same day
+
+The same simulator, booted again for this session (shut down at its start), rebooted once in it to read the Home Screen unfolded first after a fresh boot, and shut down after it. The hypothesis tested: SpringBoard lists the display the Home Screen was first laid out, or first read, on after the boot. A screenshot was taken before each read.
+
+| Step, time after the boot | Read | Settings' icon in the tree |
+| --- | --- | --- |
+| Booted (the hinge read 0 degrees, closed, at once); `fold`; one `tree` at 36 s, then one a minute, seven in all, to 11 min | Folded, every `tree` refused: "no snapshot data … at full depth and at depth 10", about 25 s each | None read |
+| `unfold`; `tree` at 11.5 min | Unfolded, whole, 538 live reads, 25 s | 86.667 × 68 at (516, 288.667), visible false: the outer display's icon, as on 2026-12-10 |
+| Unfolded, `hit` at the drawn Settings icon (761.8, 376) | Another element `Settings`, 86.667 × 68 at (346, 153.333), visible, `inApplicationTree` false: the inner icon, in `LCD-1`'s native points | |
+| `fold`; `tree`; `hit` at the outer Settings icon | Both refused, no snapshot data | None read |
+| `unfold`, `reboot`: the hinge read 0 degrees, closed, again after it; `unfold` at once, before any read; `tree` 30 s after the reboot | Unfolded, whole, 23 s | 86.667 × 68 at (516, 288.667), visible false: the outer display's icon again |
+| `fold`; `tree` | Refused, no snapshot data | None read |
+
+So the display is not the one first read: in both boots the first tree that answered was read unfolded and still listed the outer display. Both boots of this session started folded (a `reboot` also left the hinge at 0 degrees), and both listed the outer display, so "the display the Home Screen was laid out on at the boot" still fits this session's two boots; it does not explain the earlier boot of the same day, which listed the inner display's icons, and how that boot started is not known. Still open.
+
+**The refusals.** This session had no burst of `select-process` errors after a boot: every folded read, from 36 s to 11 min after the boot and after either fold, was refused with no snapshot data, and every unfolded read answered, at 11.5 min and at 30 s after a reboot. So the folded failure here did not wear off with time and was not only "right after a fold". In those refusals the session asked without the visibility attribute and then went to depth 10, which it does only when an empty answer took a second or more (`budgetAnswer`); whether the first request without the attribute waited for the abandoned snapshot, and so looked like the budget, was not timed.
