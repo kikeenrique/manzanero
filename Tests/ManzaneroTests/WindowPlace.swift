@@ -489,6 +489,55 @@ struct WindowPlaceTests {
         }
     }
 
+    /// Settings relaunched into the middle third in landscape (an iPad mini
+    /// simulator, 2026-12-11): the window at (383, 0), the region read
+    /// 357.9 x 744 at (400.1, 0) between the two dividers. No element has
+    /// both side edges showing: its rows (343 points at x 16) have their left
+    /// edge under the left divider, its background both, and its title
+    /// answers hits well past its frame. Two rows that agree on the place
+    /// place it; one row alone does not, and neither do rows that disagree.
+    @Test func aMiddleThirdWithNoElementWhollyShowingIsPlacedByTwoRowsThatAgree() throws {
+        let landscape = AccessibilityDisplay.Bounds(x: 0, y: 0, width: 1133, height: 744)
+        let tile = AccessibilitySnapshot.Frame(x: 383, y: 0, width: 375, height: 744)
+        let dividers = [AccessibilitySnapshot.Frame(x: 356.1, y: 0, width: 44, height: 744),
+                        AccessibilitySnapshot.Frame(x: 758, y: 0, width: 44, height: 744)]
+        let title = AccessibilitySnapshot.Frame(x: 154, y: 43.5, width: 66.5, height: 21)
+        let background = AccessibilitySnapshot.Frame(x: 0, y: 0, width: 375, height: 744)
+        func inside(_ frame: AccessibilitySnapshot.Frame, _ x: Double, _ y: Double) -> Bool {
+            x >= frame.x && x < frame.x + frame.width && y >= frame.y && y < frame.y + frame.height
+        }
+        func place(rows: [AccessibilitySnapshot.Frame], offsets: [Double] = []) throws -> (ApplicationWindow, Int) {
+            var screen = Screen(window: tile, topBar: 0, dividers: dividers)
+            var requests = 0
+            let window = try WindowPlace.place(pid: 42, bounds: landscape, windowSizes: [(375, 744)], remembered: nil,
+                                               answers: { x, y in screen.answer(x, y) }, element: { x, y in
+                requests += 1
+                guard inside(tile, x, y), !dividers.contains(where: { inside($0, x, y) }) else { return nil }
+                let (wx, wy) = (x - tile.x, y - tile.y)
+                // The title answers 25 points past each side of its frame.
+                if wx >= title.x - 25, wx < title.x + title.width + 25, wy >= title.y, wy < title.y + title.height { return title }
+                for (index, row) in rows.enumerated() {
+                    let shift = index < offsets.count ? offsets[index] : 0
+                    if inside(row, wx - shift, wy) { return row }
+                }
+                return background
+            }, divider: { x, y in
+                requests += 1
+                return dividers.contains { inside($0, x, y) }
+            }).window
+            return (window, requests + screen.hits)
+        }
+        let rows = [140.0, 283.5, 422.5, 526.5, 630.5].map { AccessibilitySnapshot.Frame(x: 16, y: $0, width: 343, height: 52) }
+        let (placed, requests) = try place(rows: rows)
+        #expect(placed == .placed(tile))
+        #expect(requests <= 140, "\(requests) requests")
+        // One row: its edge may be a neighbour's, so nothing is placed.
+        if case .placed = try place(rows: [rows[0]]).0 { Issue.record("placed by one row") }
+        // Rows that each put the window somewhere else, each with only its
+        // right edge showing: not placed.
+        if case .placed = try place(rows: rows, offsets: [0, -6, -12, -18, -24]).0 { Issue.record("placed by rows that disagree") }
+    }
+
     /// A side tile on an iPad mini in portrait with the docked keyboard up
     /// under it (the device and a simulator of it, 2026-12-09): the region
     /// reads as tall as the screen and narrower than the tile, and the

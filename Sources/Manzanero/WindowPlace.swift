@@ -432,7 +432,8 @@ enum WindowPlace {
         // tolerance of the window's visible side is then taken as it is. A
         // cut window is placed only by such a reading.
         // Under a divider only an element with both side edges showing is
-        // taken, and the window it gives must hold the region with no more
+        // taken (or two elements, each with one edge showing, that agree on
+        // the place: `readSide`), and the window it gives must hold the region with no more
         // hidden at a side than that side allows: anything past the screen's
         // edge, `dividerReach` under a divider, the tolerance elsewhere.
         var anchors: [Anchor] = []
@@ -546,7 +547,9 @@ enum WindowPlace {
     /// other. An element with one edge inside (a row wider than what shows
     /// of a window past the screen's edge: Settings' rows on an iPad
     /// simulator, 2026-12-04) counts only when its reading is within the
-    /// tolerance of `expected`. Nil when no element gives one.
+    /// tolerance of `expected`; with no `expected` (NaN, under a split
+    /// view's divider), only when a second, different element with one edge
+    /// showing gives the same place. Nil when no element gives one.
     private static func readSide(region: AccessibilitySnapshot.Frame, expected: Double,
                                  element: (Double, Double) throws -> AccessibilitySnapshot.Frame?) throws -> (Double, Anchor)? {
         let left = region.x, right = region.x + region.width
@@ -558,6 +561,7 @@ enum WindowPlace {
         // A finer second pass only when no element answered the first, as in `readTop`.
         var answered = false
         var measured: [AccessibilitySnapshot.Frame] = [], elsewhere: [Double] = []
+        var oneEdged: [(reading: Double, anchor: Anchor)] = []
         for (samples, index) in Self.samplePasses(columns: columns.count) {
             if samples != offsetSamples, answered { break }
             let x = columns[index / samples]
@@ -575,7 +579,13 @@ enum WindowPlace {
             }
             // The element's edge between the point and `limit`, a point
             // beyond it wherever the window is, or the region's edge.
-            func edge(toward limit: Double) throws -> Double {
+            // An element that still answers just inside the region's edge
+            // has no edge inside it, and one hit says so where a halving
+            // search took nine or ten (the application's background, as wide
+            // as its window, in a strip of Files' window on an iPad
+            // simulator, 2026-12-11).
+            func edge(toward limit: Double, regionEdge: Bool) throws -> Double {
+                if regionEdge, try element(limit + (limit > x ? -2 : 2) * precision, y) == frame { return limit }
                 var inner = x, outer = limit
                 while abs(outer - inner) > precision {
                     let middle = (inner + outer) / 2
@@ -583,9 +593,16 @@ enum WindowPlace {
                 }
                 return (inner + outer) / 2
             }
-            let elementRight = try edge(toward: min(x + frame.width + precision, right))
-            let elementLeft = try edge(toward: max(x - frame.width - precision, left))
-            let rightInside = elementRight + 2 * precision < right, leftInside = elementLeft - 2 * precision > left
+            let rightLimit = min(x + frame.width + precision, right), leftLimit = max(x - frame.width - precision, left)
+            let elementRight = try edge(toward: rightLimit, regionEdge: rightLimit == right)
+            let rightInside = elementRight + 2 * precision < right
+            // A right edge inside the region puts the left one a frame's
+            // width away: at or past the region's left it cannot show, and
+            // is not searched for (a Settings row's under the divider, 17
+            // hits each, on the same simulator).
+            let elementLeft = try rightInside && elementRight - frame.width <= left ? left
+                : edge(toward: leftLimit, regionEdge: leftLimit == left)
+            let leftInside = elementLeft - 2 * precision > left
             if rightInside, leftInside {
                 guard abs(elementRight - elementLeft - frame.width) <= 2 * precision else { continue }
                 return (half(elementLeft - frame.x), anchor(elementLeft, 1))
@@ -593,6 +610,20 @@ enum WindowPlace {
             let reading = rightInside ? elementRight - frame.width - frame.x : leftInside ? elementLeft - frame.x : nil
             if let reading, abs(reading - expected) <= sizeTolerance {
                 return (half(reading), rightInside ? anchor(elementRight, 2) : anchor(elementLeft, 1))
+            }
+            // Under a divider, where nothing is expected, two different
+            // elements with one edge showing that give the same place to a
+            // point stand for one element with both: a Settings relaunched
+            // into the middle third in landscape showed only rows 343 points
+            // wide, each with its left edge under the divider, and its title
+            // answered hits well past its frame (an iPad simulator,
+            // 2026-12-11), so the tile was not placed. One such element alone
+            // still decides nothing, since its edge may be a neighbour's.
+            if let reading, expected.isNaN {
+                if let agreed = oneEdged.first(where: { abs($0.reading - reading) <= 2 * precision }) {
+                    return (half(agreed.reading), agreed.anchor)
+                }
+                oneEdged.append((reading, rightInside ? anchor(elementRight, 2) : anchor(elementLeft, 1)))
             }
             // Two elements that agree on a place the region cannot be at:
             // the window is where they say, with part of it under another

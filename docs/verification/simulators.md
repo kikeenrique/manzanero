@@ -1907,3 +1907,32 @@ In a test with the same shape, 222 element hits before and 102 after. On the iPa
 **Also seen.** Settings relaunched into the middle third in landscape was not placed, "read: 356.0 x 744.0 at (379.1, 0.0)", the strips of the two dividers off a 375-point window; the same with the measurement as committed before this change. On 2026-12-10 earlier the middle third was placed through the dividers; a Settings just relaunched may have had no element with both side edges showing.
 
 **Not run:** a device.
+
+## A middle third with no element wholly showing placed, and fewer requests for a cut window, 2026-12-11
+
+`manzanero-research-ipad-mini6` (iOS 27.3, 744 x 1133 points), Xcode 27.3 (27C47), manzanero built from `main`; booted for this run and shut down after it. Files, Settings and the probe's SwiftUI form (`-ProbeSwiftUI YES`), each in a window, arranged by `window thirds` as on 2026-12-10. Places read by hit tests (`MANZANERO_WINDOW_PLACE=hits`) and by the card route, which here always fell through to hit tests: with three windows over the whole screen no corner answers SpringBoard. The requests were counted with a temporary trace that was not kept; a screenshot before each step.
+
+**Settings relaunched into the middle third, in landscape (1133 x 744).** Reproduced: after `launch --relaunch` Settings' window was at x 383 by the screenshot and was not placed, "read: 357.9 x 744.0 at (400.1, 0.0)", by both routes, 226 requests. Both divider questions answered yes. Why: under a divider only an element with both side edges showing was taken (`readSide` with nothing expected), and Settings had none in the sampled columns. Its rows are 343 points wide at x 16, so their left edge (screen x 399) was under the left divider and only their right edge showed; its background shows neither edge; and its title (66.5 points wide) answered element hits over about 133 points, so its two edges were not its width apart and it was passed over, as it should be.
+
+**The change.** Under a divider, two different elements with one edge showing that give the same place (to half a point) stand for one element with both edges showing; the window must still hold the region with no more hidden at a side than the divider reaches. One such element alone still places nothing, and elements that disagree place nothing.
+
+| Read | Before | After |
+| --- | --- | --- |
+| Settings at x 383 (relaunched), by hits | Not placed, 226 requests | 375 x 744 at (383, 0), 103 requests, then confirmed from memory in 10 |
+| Settings at x 379 (relaunched), by the card route | Not placed on 2026-12-10 | 375 x 744 at (379, 0), 105 requests; `press --label General --pid` `accepted`, General opened (screenshot) |
+
+The window was at 379 after one relaunch and at 383 after another; each place read matched the screenshot.
+
+**Fewer requests for one element.** An element that still answers half a point inside the region's edge has no edge inside the region, and one hit now says so where a halving search took nine or ten (the application's background, as wide as its window). A right edge found inside the region puts the left one a frame's width away; when that is at or past the region's left it is not searched for (a Settings row under the divider, 17 hits each).
+
+| Read, in portrait after `thirds` | Before | After |
+| --- | --- | --- |
+| Files, cut past the right edge and covered on its left, refused ("184.7 x 1133.0 at (559.3, 0.0)") | 145 requests (66 container, 78 element, 1 divider question), both routes | 106 (66, 39, 1), both routes, the same refusal |
+| The probe, covered, refused ("251.2 x 1129.1 at (308.1, 2.0)") | 114 to 122 on 2026-12-10 | 109 |
+| Settings at (-67, 0) | Placed | Placed, confirmed from memory |
+
+The container hits that find the region (66 for Files) were left as they are.
+
+**A window under another application's in the same column (the iPad mini's quarters in portrait): not reproduced.** Portrait after `thirds` again kept Settings in front at x -67, where `window` is refused because the controls are past the edge, and quarters were not tried from there. `window top --pid` on Settings in landscape (accepted) put it over the top half with the probe's and Files' tiles under it. Files, the column's lower part showing, was read as a region of 373 x 257.9 at (760.1, 486.1); its top was read from its tab bar's button as 0 and it was placed at (758, 0), its window being at 760 by the earlier screenshot: no element gave its side (the tab buttons answer over each other's frames, and the background's and tab bar's left edges are the region's), so the window was centred and kept on the screen, 2 points from where it is. The probe's tile under Settings was not placed ("373.0 x 257.9 at (0.0, 486.1)"). Nothing read Files and Settings as one region.
+
+**Not run:** a device; `window quarters` in portrait.

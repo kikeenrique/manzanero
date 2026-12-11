@@ -361,6 +361,12 @@ Later the same day, after the release of 0.4.0:
 - **`build-run` always launches.** Asked whether it should take an option that stops after the install, so that an agent installing to a sleeping Apple TV meets no refused launch and does not wake it: the human owner's word was "not ever, build-run must run". `install` alone is the way to install without launching.
 - **Only Xcode 27.3.** The human owner's word, after laia-LLM built the tvOS probe with Xcode 27.2 for one command because the probe project accepted no other: "we must only use xcode 27.3". The probe project now requires 27.3. CI and the release workflow cannot follow yet: GitHub's `xcode-27` image lists 27.2 and 27.1 only (read on 2026-12-10).
 
+## Owner decisions, 2026-12-11
+
+- **Two elements may place a tile under a split view's divider.** The rule of 2026-12-10 placed a side under the divider only by an element with both side edges showing; Settings relaunched into the middle third in landscape had none, its rows' left edges being under the divider. The human owner accepted that two different elements, each with one edge showing, that agree on the place within half a point stand for one with both; `dividerReach` still bounds what is hidden, and one element alone still places nothing ([record](verification/simulators.md#a-middle-third-with-no-element-wholly-showing-placed-and-fewer-requests-for-a-cut-window-2026-12-11)).
+- **A window about 2 points past the screen's edge that no element places stays centred and kept on the screen**, within the 3-point tolerance; it is noted in the roadmap, not refused.
+- **The iPhone Duo simulator's Home Screen listing one display's icons is recorded as SpringBoard's answer**, with one more look at what chooses the display; the failed reads right after a fold become a roadmap item.
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
