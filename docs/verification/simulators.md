@@ -2018,3 +2018,20 @@ So the request without the attribute is not over the budget folded: the answers 
 In this boot SpringBoard listed the outer display's icons, as in the second session above: folded, Settings' icon was 68 × 86.667 at (288.667, 348.333) and visible; unfolded the same element read 86.667 × 68 at (516, 288.667) and not visible. Two `tree`s sent while the `launch` of Settings was still arriving failed, one with "no snapshot data … at full depth and at depth 10" and one with the foreground process changed during the read; once a screenshot showed Settings in front, both reads answered.
 
 **Not run:** an iPhone or iPad simulator's Home Screen with the change, and a device, whose route is unchanged.
+
+## The first seconds after a boot: no frontmost application and a refused centre hit, 2026-12-12
+
+Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main`. `manzanero-research-duo` (iOS 27.3, 24C64) was booted for this run, shut down and booted once more (two boots, the most this run allowed), and shut down after it. Both boots started folded. From each boot on, a `tree` and a `hit 0.5 0.5` were sent in turn, about 20 s apart, until both answered; a temporary trace, not kept, printed each accessibility request's type, error and time.
+
+| Boot | Sent at, after the boot | Result |
+| --- | --- | --- |
+| First | `tree` at 0 s, `hit` at 3 s | Both refused at `stage=select-process` with error 8: the frontmost request (type 4) answered with no application, and the container hit at the screen centre (type 6, client type 2) was refused with error 8 |
+| First | `tree` at 23 s, `hit` at 54 s | Both answered: frontmost again no application, the centre hit SpringBoard; the Home Screen's tree whole |
+| Second | `tree` at 1 s, `hit` at 3 s | The same two refusals, error 8 from the centre hit |
+| Second | `tree` at 24 s, `hit` at 57 s | Both answered, as in the first boot |
+
+A screenshot in the first minute after the first boot showed the Home Screen, its app icons still blank. The simulator's log puts SpringBoard's accessibility server (`Starting server … com.apple.accessibility.AXSpringBoardServer`) 10 s after the first boot and 8 s after the second, after the refusals and before the answers. The frontmost request named no application in every read of either boot, and never refused. Errors 17 and 18 were not seen, so which request answers them is still not known; the frontmost request still fails a command when it refuses.
+
+So in both boots the refusal was the simulator's accessibility not being up yet, and lasted less than 23 s. The eight minutes of 2026-12-11 ([record](#the-iphone-duo-simulators-home-screen-lists-one-displays-icons-2026-12-11)) were not seen again.
+
+**The change.** A refused centre hit after no frontmost application used to fail with the bare "semantic refusal or notification in request response (error 8)". It now says what was refused and why (`SimulatorAccessibilitySession.notAnswering`): "The simulator named no frontmost application and refused the hit test at the screen centre (error 8), so no process could be selected. A simulator answers so while its accessibility is not up yet, as in the first seconds after a boot, although a screenshot already shows the screen; a later read may answer. Nothing was sent." It is `transport-failed` with nothing sent, still at `stage=select-process`, and nothing is asked again: a wait inside the command would not have covered the eight minutes of 2026-12-11. Unit-tested for `tree`, `wait` and `hit`; not run against a fresh boot, since the second boot was the last one this run allowed.

@@ -122,7 +122,23 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
             return token
         }
         selections.append("centre-hit")
-        return try hit(x: display.center.x, y: display.center.y, container: true)
+        switch try pointHit(x: display.center.x, y: display.center.y, container: true) {
+        case .element(let token): return token
+        case .refused(let code):
+            _ = close()
+            throw Self.notAnswering(code)
+        }
+    }
+
+    /// No frontmost application and a refused container hit at the screen
+    /// centre: what a simulator answers while its accessibility is not up
+    /// yet, in the first seconds after a boot (the iPhone Duo simulator,
+    /// 2026-12-11 and 2026-12-12: error 8 then, while a screenshot showed
+    /// the Home Screen; a read some seconds later answered).
+    static func notAnswering(_ code: Int64) -> CommandFailure {
+        CommandFailure(.transportFailed, "The simulator named no frontmost application and refused the hit test at the screen centre (error \(code)), "
+            + "so no process could be selected. A simulator answers so while its accessibility is not up yet, as in the first seconds after a boot, "
+            + "although a screenshot already shows the screen; a later read may answer. Nothing was sent.", inputSent: .none)
     }
 
     /// The shallower depth retried when a full-depth snapshot comes back empty.

@@ -148,6 +148,10 @@ final class SimulatorAXFixture: @unchecked Sendable {
     /// Element hits that answer no element are refused with a reply whose
     /// error is 8, as the simulator refuses a point over no element.
     var refuseMissedElementHits = false
+    /// Every container hit (client type 2) is refused with this error, as
+    /// the iPhone Duo simulator's centre hit was in the first seconds after
+    /// a boot (error 8, 2026-12-12).
+    var refusedContainerHit: Int?
     /// Hit points as sent (after the interface-to-native mapping).
     private(set) var hitPoints: [NSPoint] = []
     /// The client type of each hit test as archived (the bridge keeps it).
@@ -317,6 +321,10 @@ final class SimulatorAXFixture: @unchecked Sendable {
                 NSPointInRect(asked, nativeFrame(window == nil ? element.frame : element.frame.offsetBy(dx: windowOrigin.x, dy: windowOrigin.y)))
             } ?? screenElement.flatMap { NSPointInRect(asked, nativeFrame($0.frame)) ? $0 : nil }
             let container = fields["clientType"]?.unsignedInteger == 2
+            if container, let refusedContainerHit {
+                response = Response(kind: 6, result: nil, error: refusedContainerHit)
+                break
+            }
             if let coveredBy, NSPointInRect(asked, nativeFrame(coveredBy)) {
                 response = container ? Response(kind: 6, result: Token(80, pid: 55)) : Response(kind: 6, result: nil, error: 8)
                 break
@@ -1186,6 +1194,31 @@ struct SimulatorAccessibilityTests {
         explicit.noFrontmost = true
         let pid = try Self.json(await Self.service(explicit).run(["tree", "--pid", "42", "--simulator", Self.uuid]))
         #expect(explicit.kinds == [1, 2, 1] && pid["foregroundSelection"] == nil)
+    }
+
+    /// Right after a boot the simulator names no frontmost application and
+    /// refuses the centre hit (the iPhone Duo simulator, 2026-12-12): the
+    /// tree and the wait say the accessibility is not answering yet, at
+    /// `select-process`, with nothing sent and nothing asked again.
+    @Test func aRefusedCentreHitWithoutAFrontmostApplicationSaysAccessibilityIsNotUpYet() async throws {
+        for arguments in [["tree"], ["wait", "--label", "Settings", "--timeout", "5"], ["hit", "0.5", "0.5"]] {
+            let fixture = SimulatorAXFixture()
+            fixture.noFrontmost = true
+            fixture.refusedContainerHit = 8
+            let error = await #expect(throws: CommandFailure.self) {
+                _ = try await Self.service(fixture).run(arguments + ["--simulator", Self.uuid])
+            }
+            let text = error?.description ?? ""
+            #expect(text.contains("named no frontmost application and refused the hit test at the screen centre (error 8)"), "\(arguments[0])")
+            #expect(text.contains("a later read may answer") && text.contains("stage=select-process"), "\(arguments[0])")
+            #expect(error?.inputSent == CommandFailure.InputSent.none, "\(arguments[0])")
+            #expect(fixture.kinds == [4, 6], "\(arguments[0])")
+        }
+        // With a frontmost application the centre is not asked.
+        let named = SimulatorAXFixture()
+        named.refusedContainerHit = 8
+        _ = try await Self.service(named).run(["tree", "--simulator", Self.uuid])
+        #expect(named.kinds.prefix(3) == [4, 1, 2])
     }
 
     @Test func capturedSimulatorResponsesDecodeWithThePhysicalDecoder() throws {
