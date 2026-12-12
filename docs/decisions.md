@@ -377,6 +377,9 @@ Later the same day, after the release of 0.4.0:
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
 
 - `mirror`: whether and when.
+- Whether `VisibilityMemory` may be kept across processes, so that a separate command on a simulator's Home Screen does not wait out SpringBoard's abandoned snapshot each time (about 15 s); `AGENTS.md` keeps it in one process.
+- Whether to recreate `manzanero-research-phone`, which was no longer in the Mac's simulator list on 2026-12-12.
+- Whether a simulator's refused frontmost request should fall back to the centre hit, as a phone's or iPad's session does, rather than fail the command.
 - What the iPhone Duo showed after the two edge touches sent without a read: the `drag` up under a pane, unfolded, and the `swipe` on the folded display.
 - The skill's trigger tuning, on a clean machine or account.
 - Whether a device's Apple app may be read in a split view pane, to see if its root reports the display's size as the simulator's does.
