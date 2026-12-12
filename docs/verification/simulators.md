@@ -2069,3 +2069,17 @@ Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main` with the change be
 | `press --label Settings` (accepted) | 57.5 s, 924 reads | 19.5 s | 2, one per snapshot | 15,342 |
 
 A tree read after the press had Settings (`com.apple.Preferences`) in front, 130 nodes and no live reads; `button home` brought the Home Screen back, seen in a screenshot. What is left of each lookup is the wait for the snapshot SpringBoard abandoned, about 15 s, and the first snapshot's 3 s budget, which a process pays once.
+
+## A simulator's visibility memory kept across commands, 2026-12-12
+
+Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main` with the change below. `manzanero-research-duo` (iOS 27.3) was booted for this run (`simctl bootstatus` printed "Data Migration Failed" again, and the simulator answered) and shut down after it; its Home Screen was in front, folded or unfolded not noted. No input was sent.
+
+**The change.** Which simulator process answers a snapshot only without the visibility attribute is kept in `simulator-visibility.json` beside the leases, by simulator, process identifier and the process's start time, read with `sysctl` (the human owner's decision of 2026-12-12). A simulator's processes are the Mac's own: SpringBoard's identifier in `ps` was the one the tree reported. A later command with a matching entry asks without the attribute first and still reads visibility live.
+
+| Separate command, Home Screen | Wall time | `waitedMilliseconds` | Live reads |
+| --- | --- | --- | --- |
+| `wait --label Settings`, first (no file; it wrote one entry) | 19.24 s | 15,239 | 1 (`matchesOnly: true`) |
+| `wait --label Settings`, second | 0.67 s | 0 | 1 (`matchesOnly: true`) |
+| `tree --max-nodes 50` | 13.70 s | 0 | 462 (`matchesOnly: false`) |
+
+The wait for the snapshot SpringBoard abandoned is gone from every command after the first; what is left of a `tree` there is the live read of every element's visibility.

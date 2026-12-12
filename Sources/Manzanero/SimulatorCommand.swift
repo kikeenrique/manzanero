@@ -490,8 +490,8 @@ enum DirectSimulatorAccessibility {
                                       "waitedMilliseconds": shallowWait.components.seconds * 1000 + shallowWait.components.attoseconds / 1_000_000_000_000_000,
                                       "matchesOnly": liveVisibilityMatchesOnly,
                                       "reason": liveVisibilityMatchesOnly
-                                        ? "The snapshot came back empty with the visibility attribute and whole without it, so the live visibility attribute was read one element at a time, for the elements the selector matched only: no other element's visibility is used by this command."
-                                        : "The snapshot came back empty with the visibility attribute and whole without it, so each element's visible is its live visibility attribute, read one element at a time. The tree is whole; reading it takes longer."]
+                                        ? "The snapshot came back empty with the visibility attribute, in this command or an earlier one, and whole without it, so the live visibility attribute was read one element at a time, for the elements the selector matched only: no other element's visibility is used by this command."
+                                        : "The snapshot came back empty with the visibility attribute, in this command or an earlier one, and whole without it, so each element's visible is its live visibility attribute, read one element at a time. The tree is whole; reading it takes longer."]
         }
         // Applications found in a window smaller than the screen, by PID:
         // where the window is, or why its place was not read.

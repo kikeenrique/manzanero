@@ -615,23 +615,10 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         return try walk(snapshot)
     }
 
-    /// Processes of a simulator whose snapshot answered only without the
-    /// visibility attribute, kept for the life of this process: a batch or
-    /// an MCP session opens a session per step, and each would otherwise
-    /// ask at full depth first, wait out the budget and then wait for the
-    /// application to finish the snapshot it abandoned (about 9 s on the
-    /// iPhone Duo simulator's Home Screen). Nothing is written to disk, and
-    /// a process that answers empty without the attribute is forgotten.
-    final class VisibilityMemory: @unchecked Sendable {
-        static let shared = VisibilityMemory()
-        private let lock = NSLock()
-        private var slow: Set<String> = []
-        func contains(device: String, pid: Int32) -> Bool { lock.withLock { slow.contains("\(device):\(pid)") } }
-        func set(_ isSlow: Bool, device: String, pid: Int32) {
-            lock.withLock { if isSlow { slow.insert("\(device):\(pid)") } else { slow.remove("\(device):\(pid)") } }
-        }
-    }
-    /// Set by the production factory alone, as `windowMemory` is.
+    /// Processes whose snapshot answers only without the visibility
+    /// attribute (`VisibilityMemory`, in `SimulatorVisibilityMemory.swift`,
+    /// kept across processes). Set by the production factory alone, as
+    /// `windowMemory` is.
     var visibilityMemory: (processes: VisibilityMemory, device: String)?
 
     private func rawSnapshot(_ token: AccessibilityRequest.Token) throws -> AccessibilityArchiveValue {
