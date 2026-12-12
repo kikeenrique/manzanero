@@ -383,6 +383,9 @@ enum DirectPhysicalAccessibility {
             } else { throw CommandFailure(.internal, "Missing AX selection.", inputSent: .none) }
             let selection = pid != nil ? "explicit-pid" : session.selectionPlatform.selection
             if let launched = frontOf {
+                // The front check reads only the root's process reference,
+                // never a visibility: a simulator leaves every element's unread.
+                session.defersVisibility()
                 return try front(launched: launched, selected: selectedPID, selection: selection, session: session, stage: &stage)
             }
             stage = "application"
@@ -455,7 +458,8 @@ enum DirectPhysicalAccessibility {
             stage = "application"
             let root = try session.application(pid: selected)
             stage = "snapshot"
-            let nodes = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, maxNodes: 1, truncating: true).nodes
+            let nodes = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, maxNodes: 1, truncating: true,
+                                                            unreadVisibility: true).nodes
             if let host = nodes.first, host.externalProcessReference == true, host.processIdentifier == launched { hostedBy = launched }
         }
         try Task.checkCancellation()

@@ -1162,6 +1162,35 @@ struct SimulatorAccessibilityTests {
         #expect(Self.comparable(a) == Self.comparable(b) && Self.visibilityReads(first) == 4 && Self.visibilityReads(flipped) == 4)
     }
 
+    /// `hit` reads the answering element's visibility live with its other
+    /// attributes and no element's from the tree: none is read for the
+    /// tree, and the receipt is a full read's.
+    @Test(arguments: [["0.359", "0.26"], ["0.5", "0.5"]])
+    func aHitReadsNoElementsVisibility(point: [String]) async throws {
+        let matches = [Self.shownSettings, Self.hiddenSettings]
+        let full = Self.manyElements(matches, deferred: false)
+        let reference = try Self.json(await Self.service(full).run(["hit"] + point + ["--simulator", Self.uuid]))
+        let fixture = Self.manyElements(matches, deferred: true)
+        let receipt = try Self.json(await Self.service(fixture).run(["hit"] + point + ["--simulator", Self.uuid]))
+        #expect(Self.comparable(receipt) == Self.comparable(reference))
+        #expect(Self.visibilityReads(fixture) == 0 && (receipt["liveVisibility"] as? [String: Any])?["reads"] as? Int == 0)
+    }
+
+    /// `launch --wait-front`'s look reads the root's process reference only:
+    /// no element's visibility is read.
+    @Test func aFrontCheckReadsNoElementsVisibility() throws {
+        let fixture = Self.manyElements([Self.shownSettings], deferred: true)
+        fixture.noFrontmost = true
+        let session = fixture.session()
+        let display = AccessibilityDisplay(bounds: .init(x: 0, y: 0, width: 390, height: 844), displayId: 1, pointScale: 3, orientation: "rot0")
+        let data = try DirectPhysicalAccessibility.capture(device: "fixture", resolved: UUID().uuidString, pid: nil, session: session,
+                                                           display: { display }, frontOf: 99)
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect((json["front"] as? [String: Any])?["inFront"] as? Bool == false)
+        // The selected process's snapshot was read, without its visibility.
+        #expect(fixture.snapshotVisibility.contains(false) && session.deferredVisibility && Self.visibilityReads(fixture) == 0)
+    }
+
     /// A tree still reads every element's visibility, and is not deferred.
     @Test func aTreeStillReadsEveryElementsVisibility() async throws {
         let fixture = Self.manyElements([Self.shownSettings, Self.hiddenSettings], deferred: true)

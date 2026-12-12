@@ -54,6 +54,11 @@ struct HitTest: Sendable, Equatable {
             if geometry.focusDriven { throw CommandFailure.usage(Self.focusRefusal) }
             stage = "start"
             try session.start()
+            // The answering element's visibility is its live attribute 32,
+            // read with its other attributes; the tree gives only frames,
+            // identifiers, labels and traits, so a simulator leaves every
+            // element's snapshot visibility unread.
+            session.defersVisibility()
             stage = "select-process"
             let foreground = try session.foregroundProcess(geometry).pid
             let selected = pid ?? foreground
@@ -82,7 +87,8 @@ struct HitTest: Sendable, Equatable {
             if case .dictionary(let fields)? = try? session.attributes([AccessibilityRequest.valueAttribute], of: hit) { valueFields = fields } else { valueFields = [:] }
             let liveFrame = try live["21"].flatMap { try AccessibilitySnapshot.rectangle($0) }
             stage = "snapshot"
-            let bounded = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, maxNodes: TreeBound.maximumNodes, truncating: true)
+            let bounded = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, maxNodes: TreeBound.maximumNodes, truncating: true,
+                                                              unreadVisibility: true)
             let window = session.window(pid: root.pid) ?? ApplicationWindow.unnoticed(root: bounded.nodes.first, display: geometry)
             var unplaced: String?
             if case .unplaced(let reason)? = window { unplaced = reason }
@@ -190,7 +196,8 @@ struct HitTest: Sendable, Equatable {
         // frames (the iPad mini on 2026-12-01 answered no element at the
         // centre of a windowed probe, and this answer said nothing of it).
         stage = "snapshot"
-        let rootNode = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, maxNodes: 1, truncating: true).nodes.first
+        let rootNode = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, maxNodes: 1, truncating: true,
+                                                           unreadVisibility: true).nodes.first
         let window = session.window(pid: root.pid) ?? ApplicationWindow.unnoticed(root: rootNode, display: geometry)
         try recheck(session: session, display: display, geometry: geometry, foreground: foreground, selected: selected, root: root, stage: &stage)
         let bounds = geometry.bounds
