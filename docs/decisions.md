@@ -372,14 +372,17 @@ Later the same day, after the release of 0.4.0:
 - **The Claude Code registration line checks that `manzanero` is on the PATH** before it registers, rather than naming the Homebrew path, so it refuses with a message instead of registering an empty command ([MCP](guides/mcp.md)).
 - **No device runs in that session**: only the tasks that need no device.
 
+Later the same day:
+
+- **A simulator's visibility memory is kept across processes.** Which simulator process answers a snapshot only without the visibility attribute is kept in a file beside the leases, by simulator, process and the process's start time, numbers only, so a separate command does not wait out SpringBoard's abandoned snapshot each time (about 18 s of every Home Screen lookup). Visibility is still read live, so a wrong entry can only make a read slower.
+- **A simulator's refused frontmost request falls back to the centre hit**, as a phone's or iPad's session does, and the command fails only when that hit is refused too. The simulator keeps choosing a named frontmost application first: the device's comparison of the two was not taken over.
+- **Hardware runs are owed only for facts a simulator cannot give.** Closed as confirmations of what simulators already showed: the time of a cut window's refusal on the iPad mini, Settings in the middle third there, the iPhone Duo's pane time on its cable, `back` in a Duo letterbox, and `--from-edge` on devices beyond the runs made (the Duo's two edge touches sent without a read included). Kept: the window under another application's in one column on the iPad mini, an Apple app's root in a Duo pane, and whether the Apple TV wakes by itself after a sleep ([roadmap](roadmap.md#hardware-runs-owed)).
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
 
 - `mirror`: whether and when.
-- Whether `VisibilityMemory` may be kept across processes, so that a separate command on a simulator's Home Screen does not wait out SpringBoard's abandoned snapshot each time (about 15 s); `AGENTS.md` keeps it in one process.
 - Whether to recreate `manzanero-research-phone`, which was no longer in the Mac's simulator list on 2026-12-12.
-- Whether a simulator's refused frontmost request should fall back to the centre hit, as a phone's or iPad's session does, rather than fail the command.
-- What the iPhone Duo showed after the two edge touches sent without a read: the `drag` up under a pane, unfolded, and the `swipe` on the folded display.
 - The skill's trigger tuning, on a clean machine or account.
 - Whether a device's Apple app may be read in a split view pane, to see if its root reports the display's size as the simulator's does.
