@@ -367,6 +367,11 @@ Later the same day, after the release of 0.4.0:
 - **A window about 2 points past the screen's edge that no element places stays centred and kept on the screen**, within the 3-point tolerance; it is noted in the roadmap, not refused.
 - **The iPhone Duo simulator's Home Screen listing one display's icons is recorded as SpringBoard's answer**, with one more look at what chooses the display; the failed reads right after a fold become a roadmap item.
 
+## Owner decisions, 2026-12-12
+
+- **The Claude Code registration line checks that `manzanero` is on the PATH** before it registers, rather than naming the Homebrew path, so it refuses with a message instead of registering an empty command ([MCP](guides/mcp.md)).
+- **No device runs in that session**: only the tasks that need no device.
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
