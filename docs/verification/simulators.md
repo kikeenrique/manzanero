@@ -2035,3 +2035,23 @@ A screenshot in the first minute after the first boot showed the Home Screen, it
 So in both boots the refusal was the simulator's accessibility not being up yet, and lasted less than 23 s. The eight minutes of 2026-12-11 ([record](#the-iphone-duo-simulators-home-screen-lists-one-displays-icons-2026-12-11)) were not seen again.
 
 **The change.** A refused centre hit after no frontmost application used to fail with the bare "semantic refusal or notification in request response (error 8)". It now says what was refused and why (`SimulatorAccessibilitySession.notAnswering`): "The simulator named no frontmost application and refused the hit test at the screen centre (error 8), so no process could be selected. A simulator answers so while its accessibility is not up yet, as in the first seconds after a boot, although a screenshot already shows the screen; a later read may answer. Nothing was sent." It is `transport-failed` with nothing sent, still at `stage=select-process`, and nothing is asked again: a wait inside the command would not have covered the eight minutes of 2026-12-11. Unit-tested for `tree`, `wait` and `hit`; not run against a fresh boot, since the second boot was the last one this run allowed.
+
+## What a Home Screen lookup's time is spent on, 2026-12-12
+
+Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main` after 0.4.0. `manzanero-research-duo` (iOS 27.3) was booted for this run (`simctl bootstatus` printed "Data Migration Failed", and the simulator reached Booted and answered) and shut down after it; it was folded, on its Home Screen. `manzanero-research-phone` no longer exists in the Mac's simulator list, so the simplest Home Screen was not measured. Times were taken with a temporary trace around the live visibility reads, which was removed before the final build; nothing in the tool changed.
+
+**Where the time goes.** Each command is a process of its own, so each pays the whole sequence: the full-depth snapshot with the visibility attribute, empty after about 3 s; then about 15 s (`waitedMilliseconds`) until a snapshot without the attribute answers, while SpringBoard finishes the snapshot it abandoned; then one live read of attribute 32 per element of SpringBoard, 462 of them.
+
+| Command, Duo folded, Home Screen | Wall time | Live reads | `waitedMilliseconds` |
+| --- | --- | --- | --- |
+| `tree` | 33.1 s | 462 in 14.0 s | 15,278 |
+| `wait --label Settings` (condition met) | 34.1 s | 462 in 15.1 s | 15,222 |
+| `press --label Settings` (accepted) | 57.5 s | 924, two passes of 18.8 and 17.6 s | 15,288 |
+
+The press reads the tree twice, because it resolves the target in two snapshots and compares their identity; each read completes every element's visibility. A tree read afterwards showed Settings open, and `button home` brought the Home Screen back. A tree of Settings read later made no live reads; the first one, right after Settings launched, made 234 (3.3 s), because Settings' first full-depth snapshot came back empty while it was starting.
+
+**Concurrent live reads do not help.** The same 462 reads sent from several threads through the bridge's one-request exchange, each with its own reply: one in flight took 13.8 s (median 39 ms a request), four in flight 14.3 s (median 141 ms). The simulator serves them one at a time.
+
+**No request reads many elements' visibility at once.** The attribute request the tool sends (`AccessibilityRequest.attributes`, kind 5) names one element. No other form was found in the tool's code, Apple's framework was not read for one in this run, and no guessed request was sent.
+
+**What is left.** Two ways to shorten a lookup there, neither built: a lookup that reads live visibility only for the elements its selector matches (about 15 s of a `wait` and 36 s of a `press` here), and keeping, across processes, which simulator process answers only without the attribute (about 18 s of every command).
