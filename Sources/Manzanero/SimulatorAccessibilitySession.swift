@@ -206,7 +206,8 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         let first = try rawSnapshot(token)
         guard !placedPIDs.contains(token.pid) else { return first }
         placedPIDs.insert(token.pid)
-        guard (try? AccessibilitySnapshot.normalize(first, root: token).first?.externalProcessReference) == true else { return first }
+        // The root's process reference only: no visibility is read here.
+        guard (try? AccessibilitySnapshot.normalize(first, root: token, unreadVisibility: true).first?.externalProcessReference) == true else { return first }
         return try rawSnapshot(token)
     }
 
@@ -523,23 +524,83 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     /// already compare with the snapshot's) written where the snapshot
     /// would have carried it. An element that refuses the read keeps no
     /// visibility, which every reader takes as unknown.
+    ///
+    /// While the session defers visibility (`defersVisibility`), nothing is
+    /// read here: each such element is marked unread instead
+    /// (`AccessibilitySnapshot.unreadVisibilityKey`), and the command reads
+    /// the elements it uses with `readingVisibility`.
     private func completingVisibility(_ value: AccessibilityArchiveValue, pid: Int32) throws -> AccessibilityArchiveValue {
         guard case .dictionary(var record) = value else { return value }
         if let element = record["UIAccessibilitySnapshotKeyElement"], let token = try? AccessibilityResponse.token(element), token.pid == pid,
            case .dictionary(var attributes) = record["UIAccessibilitySnapshotKeyAttributes"] {
-            do {
-                liveVisibilityReads += 1
-                let live = try exchange(AccessibilityRequest.attributes([32], of: token), expected: .attributes(token), keepRefusal: true)
-                if case .dictionary(let fields) = live, let visible = fields["32"].flatMap(AccessibilityResponse.booleanResult) {
-                    attributes[String(AccessibilityRequest.visibilityAttribute)] = .boolean(visible)
-                    record["UIAccessibilitySnapshotKeyAttributes"] = .dictionary(attributes)
-                }
-            } catch RefusedRequest.code {}
+            if deferringVisibility {
+                record[AccessibilitySnapshot.unreadVisibilityKey] = .boolean(true)
+                deferredVisibility = true
+            } else if let visible = try liveVisibility(token) {
+                attributes[String(AccessibilityRequest.visibilityAttribute)] = .boolean(visible)
+                record["UIAccessibilitySnapshotKeyAttributes"] = .dictionary(attributes)
+            }
         }
         if case .array(let children) = record["UIAccessibilitySnapshotKeyChildren"] {
             record["UIAccessibilitySnapshotKeyChildren"] = .array(try children.map { try completingVisibility($0, pid: pid) })
         }
         return .dictionary(record)
+    }
+
+    /// One element's live visibility (attribute 32), counted in
+    /// `liveVisibilityReads`; nil when the element refuses the read or
+    /// answers no Boolean, which leaves it no visibility.
+    private func liveVisibility(_ token: AccessibilityRequest.Token) throws -> Bool? {
+        do {
+            liveVisibilityReads += 1
+            let live = try exchange(AccessibilityRequest.attributes([32], of: token), expected: .attributes(token), keepRefusal: true)
+            guard case .dictionary(let fields) = live else { return nil }
+            return fields["32"].flatMap(AccessibilityResponse.booleanResult)
+        } catch RefusedRequest.code {
+            return nil
+        }
+    }
+
+    /// Set by `defersVisibility`, for the life of the session.
+    private var deferringVisibility = false
+    /// Whether a snapshot of this session had its visibility reads deferred.
+    private(set) var deferredVisibility = false
+
+    func defersVisibility() { deferringVisibility = true }
+
+    /// Reads the live visibility of the named elements of a snapshot whose
+    /// reads were deferred, by the same rule as `completingVisibility`: the
+    /// element's own attribute 32, written where the snapshot would have
+    /// carried it, and no visibility for an element that refuses. Each
+    /// element is read once per call, whatever the number of its paths.
+    /// Every other element stays marked unread.
+    func readingVisibility(of elements: [AccessibilityRequest.Token], in snapshot: AccessibilityArchiveValue) throws -> AccessibilityArchiveValue {
+        struct Key: Hashable { let pid: Int32; let objectID: UInt64 }
+        let wanted = Set(elements.map { Key(pid: $0.pid, objectID: $0.objectID) })
+        var read: [Key: Bool?] = [:]
+        func walk(_ value: AccessibilityArchiveValue) throws -> AccessibilityArchiveValue {
+            guard case .dictionary(var record) = value else { return value }
+            if record[AccessibilitySnapshot.unreadVisibilityKey] != nil, let element = record["UIAccessibilitySnapshotKeyElement"],
+               let token = try? AccessibilityResponse.token(element), wanted.contains(Key(pid: token.pid, objectID: token.objectID)),
+               case .dictionary(var attributes) = record["UIAccessibilitySnapshotKeyAttributes"] {
+                let key = Key(pid: token.pid, objectID: token.objectID)
+                let visible: Bool?
+                if let known = read[key] { visible = known } else {
+                    visible = try liveVisibility(token)
+                    read[key] = .some(visible)
+                }
+                if let visible {
+                    attributes[String(AccessibilityRequest.visibilityAttribute)] = .boolean(visible)
+                    record["UIAccessibilitySnapshotKeyAttributes"] = .dictionary(attributes)
+                }
+                record.removeValue(forKey: AccessibilitySnapshot.unreadVisibilityKey)
+            }
+            if case .array(let children) = record["UIAccessibilitySnapshotKeyChildren"] {
+                record["UIAccessibilitySnapshotKeyChildren"] = .array(try children.map(walk))
+            }
+            return .dictionary(record)
+        }
+        return try walk(snapshot)
     }
 
     /// Processes of a simulator whose snapshot answered only without the

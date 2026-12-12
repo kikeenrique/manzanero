@@ -70,15 +70,17 @@ struct DirectAccessibilitySetValue {
             let geometry = try display()
             stage = "start"
             try session.start()
+            // As a press: only the matches' visibility is consulted.
+            session.defersVisibility()
             stage = "select-process"
             let selected = try session.foregroundProcess(geometry)
             let (process, shown, placedWindow) = try guards.chooseProcess(selected: selected.pid, session: session, focusDriven: geometry.focusDriven)
             stage = "application"
             let root = try session.application(pid: process)
             stage = "first-snapshot"
-            let first = try guards.resolve(session.snapshot(root), root: root)
+            let first = try guards.resolve(session.snapshot(root), root: root, session: session)
             stage = "second-snapshot"
-            let (target, matches) = try guards.resolveCounting(session.snapshot(root), root: root)
+            let (target, matches) = try guards.resolveCounting(session.snapshot(root), root: root, session: session)
             guard guards.sameIdentity(first.token, target.token) else {
                 throw guards.failure("selector identity changed between snapshots", .preconditionChanged)
             }

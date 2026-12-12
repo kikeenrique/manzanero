@@ -2055,3 +2055,17 @@ The press reads the tree twice, because it resolves the target in two snapshots 
 **No request reads many elements' visibility at once.** The attribute request the tool sends (`AccessibilityRequest.attributes`, kind 5) names one element. No other form was found in the tool's code, Apple's framework was not read for one in this run, and no guessed request was sent.
 
 **What is left.** Two ways to shorten a lookup there, neither built: a lookup that reads live visibility only for the elements its selector matches (about 15 s of a `wait` and 36 s of a `press` here), and keeping, across processes, which simulator process answers only without the attribute (about 18 s of every command).
+
+## A Home Screen lookup reads its matches' visibility only, 2026-12-12
+
+Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main` with the change below. `manzanero-research-duo` (iOS 27.3) was booted for this run (`simctl bootstatus` printed "Data Migration Failed" again, and the simulator reached Booted and answered about a minute later) and shut down after it; it was folded, on its Home Screen, and SpringBoard listed the folded display's icons, Settings among them, visible.
+
+**The change.** A `press`, `scroll`, `set-value` and `wait`, and the press's `--tap-if-hidden` and gesture steps, consult no visibility but their selector's matches'. Their session now leaves each element's live visibility unread when a snapshot answers only without the visibility attribute, and reads it for every match of the selector, all of them, before any visibility is used. `tree` and every other reader still read every element's.
+
+| Command, Duo folded, Home Screen | Before (2026-12-12, above) | After | Live reads after | `waitedMilliseconds` after |
+| --- | --- | --- | --- | --- |
+| `tree` | 33.1 s, 462 reads | 35.5 s | 462 (`matchesOnly: false`) | 15,274 |
+| `wait --label Settings` (condition met, one match) | 34.1 s, 462 reads | 19.0 s | 1 | 15,284 |
+| `press --label Settings` (accepted) | 57.5 s, 924 reads | 19.5 s | 2, one per snapshot | 15,342 |
+
+A tree read after the press had Settings (`com.apple.Preferences`) in front, 130 nodes and no live reads; `button home` brought the Home Screen back, seen in a screenshot. What is left of each lookup is the wait for the snapshot SpringBoard abandoned, about 15 s, and the first snapshot's 3 s budget, which a process pays once.

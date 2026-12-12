@@ -116,7 +116,28 @@ enum AccessibilitySnapshot {
         var frame: Frame?
         var frameUnavailable: String?
         var traits: String?
-        var visible: Bool?
+        /// The element's visibility: the snapshot's attribute 2025, or on a
+        /// simulator read without it, the element's live attribute 32; nil
+        /// when neither was given. A node whose visibility was deferred and
+        /// not read (`visibilityUnread`) has none to give: reading it is a
+        /// programming error, which traps in debug and test builds and in a
+        /// release build answers nil, unknown, which every selector guard
+        /// refuses or does not count as visible, so it is never taken for
+        /// visible or hidden and no server session ends on it.
+        var visible: Bool? {
+            get {
+                guard !visibilityUnread else {
+                    assertionFailure("an element's deferred visibility was consumed without being read (SimulatorAccessibilitySession.readingVisibility)")
+                    return nil
+                }
+                return storedVisible
+            }
+            set { storedVisible = newValue; visibilityUnread = false }
+        }
+        fileprivate var storedVisible: Bool?
+        /// The simulator deferred this element's live visibility read and no
+        /// one asked for it (`AccessibilitySnapshot.unreadVisibilityKey`).
+        fileprivate(set) var visibilityUnread = false
         var nativeAttributes: [String: String]?
         var processIdentifier: Int32?
         var externalProcessReference: Bool?
@@ -175,7 +196,11 @@ enum AccessibilitySnapshot {
             try container.encodeIfPresent(frameUnavailable, forKey: .frameUnavailable)
             try container.encodeIfPresent(traits, forKey: .traits)
             try container.encodeIfPresent(traitNames, forKey: .traitNames)
-            try container.encodeIfPresent(visible, forKey: .visible)
+            guard !visibilityUnread else {
+                throw EncodingError.invalidValue(id, .init(codingPath: encoder.codingPath,
+                    debugDescription: "the element's deferred visibility was not read, so the node cannot be written"))
+            }
+            try container.encodeIfPresent(storedVisible, forKey: .visible)
             try container.encodeIfPresent(nativeAttributes, forKey: .nativeAttributes)
             try container.encodeIfPresent(processIdentifier, forKey: .processIdentifier)
             try container.encodeIfPresent(externalProcessReference, forKey: .externalProcessReference)
@@ -210,8 +235,27 @@ enum AccessibilitySnapshot {
     /// `TreeBound.maximumNodes` nodes or sits deeper than
     /// `TreeBound.maximumDepth`: what every selector command reads, so that
     /// no element is found unique or absent in part of a tree.
-    static func normalize(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token) throws -> [Node] {
-        try normalize(snapshot, root: root, maxNodes: TreeBound.maximumNodes, truncating: false).nodes
+    static func normalize(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token,
+                          unreadVisibility: Bool = false) throws -> [Node] {
+        try normalize(snapshot, root: root, maxNodes: TreeBound.maximumNodes, truncating: false, unreadVisibility: unreadVisibility).nodes
+    }
+
+    /// A record key the simulator session writes, in place of the live
+    /// visibility it did not read, on each element of a snapshot read
+    /// without the visibility attribute while it defers those reads
+    /// (`SimulatorAccessibilitySession.defersVisibility`). Only a reader
+    /// that passes `unreadVisibility` accepts such a snapshot, and it reads
+    /// the visibility of the elements it uses
+    /// (`AccessibilityExchange.readingVisibility`) before any visibility is
+    /// consulted; every other reader refuses it.
+    static let unreadVisibilityKey = "ManzaneroVisibilityUnread"
+
+    /// Whether any record of a snapshot carries `unreadVisibilityKey`.
+    static func holdsUnreadVisibility(_ snapshot: AccessibilityArchiveValue) -> Bool {
+        guard case .dictionary(let record) = snapshot else { return false }
+        if record[unreadVisibilityKey] != nil { return true }
+        guard case .array(let children)? = record["UIAccessibilitySnapshotKeyChildren"] else { return false }
+        return children.contains { holdsUnreadVisibility($0) }
     }
 
     /// The nodes in breadth-first order, the tree's own node order. With
@@ -220,7 +264,7 @@ enum AccessibilitySnapshot {
     /// each kept node's parent is kept, and the result says what was left out.
     /// Without it such a tree is refused.
     static func normalize(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token,
-                          maxNodes: Int, truncating: Bool) throws -> Bounded {
+                          maxNodes: Int, truncating: Bool, unreadVisibility: Bool = false) throws -> Bounded {
         guard root.isApplicationElement else { throw invalid("expected root is not an application") }
         let maxNodes = min(max(maxNodes, 1), TreeBound.maximumNodes)
         var pending: [(AccessibilityArchiveValue, Int?, Int)] = [(snapshot, nil, 0)]
@@ -304,6 +348,12 @@ enum AccessibilitySnapshot {
                 if case .boolean(let visible) = value { node.visible = visible }
                 else if let visible = value.unsignedInteger, visible <= 1 { node.visible = visible == 1 }
                 else { throw invalid("visibility is not Boolean or integer 0/1") }
+            }
+            if record[unreadVisibilityKey] != nil {
+                guard unreadVisibility else {
+                    throw invalid("an element's visibility was deferred and not read; this reader needs every element's visibility")
+                }
+                node.visibilityUnread = true
             }
             var metadata: [String: String] = [:]
             for key in ["5003", "5004", "3003"] {

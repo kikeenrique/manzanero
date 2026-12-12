@@ -446,7 +446,8 @@ enum DirectSimulatorAccessibility {
                                      shallowPIDs: simulatorSession?.shallowPIDs ?? [], shallowWait: simulatorSession?.shallowWait ?? .zero,
                                      truncatedRecords: simulatorSession?.truncatedRecords ?? 0, windows: simulatorSession?.windowsJSON ?? [:],
                                      liveVisibilityPIDs: simulatorSession?.liveVisibilityPIDs ?? [],
-                                     liveVisibilityReads: simulatorSession?.liveVisibilityReads ?? 0)
+                                     liveVisibilityReads: simulatorSession?.liveVisibilityReads ?? 0,
+                                     liveVisibilityMatchesOnly: simulatorSession?.deferredVisibility ?? false)
         if homeScreen() { annotated = try FoldableHomeScreen.annotate(annotated, operation: input.operation) }
         let frontCheck = try TreeBound.frontOf(input.operands) != nil
         return input.operation == "tree" && info.isAppleTV && !frontCheck ? try annotateFocus(annotated) : annotated
@@ -466,7 +467,8 @@ enum DirectSimulatorAccessibility {
 
     static func annotate(_ bytes: Data, info: SimulatorDeviceInfo, screen: [String: Any]? = nil, selections: [String] = [],
                          shallowPIDs: Set<Int32> = [], shallowWait: Duration = .zero, truncatedRecords: Int = 0,
-                         windows: [String: Any] = [:], liveVisibilityPIDs: Set<Int32> = [], liveVisibilityReads: Int = 0) throws -> Data {
+                         windows: [String: Any] = [:], liveVisibilityPIDs: Set<Int32> = [], liveVisibilityReads: Int = 0,
+                         liveVisibilityMatchesOnly: Bool = false) throws -> Data {
         guard var root = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else {
             throw CommandFailure(.internal, "Invalid internal simulator AX result.", inputSent: .unknown)
         }
@@ -486,7 +488,10 @@ enum DirectSimulatorAccessibility {
         if !liveVisibilityPIDs.isEmpty {
             root["liveVisibility"] = ["pids": liveVisibilityPIDs.sorted().map(Int.init), "reads": liveVisibilityReads,
                                       "waitedMilliseconds": shallowWait.components.seconds * 1000 + shallowWait.components.attoseconds / 1_000_000_000_000_000,
-                                      "reason": "The snapshot came back empty with the visibility attribute and whole without it, so each element's visible is its live visibility attribute, read one element at a time. The tree is whole; reading it takes longer."]
+                                      "matchesOnly": liveVisibilityMatchesOnly,
+                                      "reason": liveVisibilityMatchesOnly
+                                        ? "The snapshot came back empty with the visibility attribute and whole without it, so the live visibility attribute was read one element at a time, for the elements the selector matched only: no other element's visibility is used by this command."
+                                        : "The snapshot came back empty with the visibility attribute and whole without it, so each element's visible is its live visibility attribute, read one element at a time. The tree is whole; reading it takes longer."]
         }
         // Applications found in a window smaller than the screen, by PID:
         // where the window is, or why its place was not read.

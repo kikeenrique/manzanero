@@ -47,6 +47,18 @@ protocol AccessibilityExchange: AnyObject {
     /// (a device session with a touch display, an iPad simulator's), so a
     /// `--pid` naming another application's placed window can be checked.
     var placesWindows: Bool { get }
+    /// Asks the session to leave each element's live visibility unread when
+    /// a snapshot comes back only without the visibility attribute (a
+    /// simulator's Home Screen), marking it instead
+    /// (`AccessibilitySnapshot.unreadVisibilityKey`). For a command whose
+    /// every visibility it consults is that of elements it names after
+    /// selection; it reads those with `readingVisibility`. A no-op on every
+    /// route that never reads visibility live (a device's).
+    func defersVisibility()
+    /// The snapshot with the live visibility of the given elements read and
+    /// written where the snapshot would have carried it, the others still
+    /// marked unread; unchanged where nothing was deferred.
+    func readingVisibility(of elements: [AccessibilityRequest.Token], in snapshot: AccessibilityArchiveValue) throws -> AccessibilityArchiveValue
 }
 
 /// What a hit test answered: an element, or the device's refusal of the
@@ -76,6 +88,12 @@ extension AccessibilityExchange {
     func adoptDisplay(_ display: AccessibilityDisplay) {}
 
     var placesWindows: Bool { false }
+
+    func defersVisibility() {}
+
+    func readingVisibility(of elements: [AccessibilityRequest.Token], in snapshot: AccessibilityArchiveValue) throws -> AccessibilityArchiveValue {
+        snapshot
+    }
 
     /// `platform` with its selection name set to how the latest foreground
     /// selection was made, for `application.selection` in a result.

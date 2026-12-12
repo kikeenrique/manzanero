@@ -150,16 +150,27 @@ struct DirectAccessibilityAction {
 
     var selector: AccessibilitySelector { AccessibilitySelector(by: by, text: text, index: index, match: match, traits: traits) }
 
-    func resolve(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token) throws -> AccessibilitySnapshot.Node {
-        try resolveCounting(snapshot, root: root).node
+    /// With `session`, a snapshot whose visibility the session deferred has
+    /// the visibility of every match read (`AccessibilitySelector.matches`);
+    /// only the matches' visibility is consulted below.
+    func resolve(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token,
+                 session: (any AccessibilityExchange)? = nil) throws -> AccessibilitySnapshot.Node {
+        try resolveCounting(snapshot, root: root, session: session).node
     }
 
     /// `resolve`, and how many distinct elements matched the selector, for
     /// refusals that say so.
-    func resolveCounting(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token) throws -> (node: AccessibilitySnapshot.Node, matches: Int) {
+    func resolveCounting(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token,
+                         session: (any AccessibilityExchange)? = nil) throws -> (node: AccessibilitySnapshot.Node, matches: Int) {
         // One entry per distinct element; repeated paths must agree.
         var distinct: [AccessibilitySelector.Match] = []
-        for match in try selector.matches(snapshot, root: root, failure: { failure($0, .transportFailed) }) {
+        let found: [AccessibilitySelector.Match]
+        if let session {
+            found = try selector.matches(snapshot, root: root, session: session, failure: { failure($0, .transportFailed) })
+        } else {
+            found = try selector.matches(snapshot, root: root, failure: { failure($0, .transportFailed) })
+        }
+        for match in found {
             guard match.node.token.pid == root.pid else { throw failure("target belongs to another process", .targetUnresolved) }
             if let first = distinct.first(where: { sameIdentity($0.node.token, match.node.token) }) {
                 guard first.attributes == match.attributes else {
@@ -236,11 +247,13 @@ struct DirectAccessibilityAction {
         /// The tree once it has stopped changing. A scroll is animated, and a
         /// list loads its next rows after it: read at once, the probe's list
         /// still had the old row as its lowest. Bounded: at most six reads.
+        // The search reads frames, labels and identifiers, never a
+        // visibility: a simulator's deferred visibility stays unread here.
         func settled() throws -> [AccessibilitySnapshot.Node] {
-            var current = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root)
+            var current = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, unreadVisibility: true)
             for _ in 0..<5 {
                 pause()
-                let next = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root)
+                let next = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, unreadVisibility: true)
                 if layout(next) == layout(current) { return next }
                 current = next
             }
@@ -254,12 +267,12 @@ struct DirectAccessibilityAction {
         while true {
             try Task.checkCancellation()
             let snapshot = try session.snapshot(root)
-            if try !selector.matches(snapshot, root: root, failure: { failure($0, .transportFailed) }).isEmpty { return steps }
+            if try !selector.matches(snapshot, root: root, unreadVisibility: true, failure: { failure($0, .transportFailed) }).isEmpty { return steps }
             let sent: CommandFailure.InputSent = steps > 0 ? .possible : .none
             guard steps < maximum else {
                 throw failure("selector not found after \(steps) search step(s); the list was moved and not moved back", .targetUnresolved, inputSent: sent)
             }
-            let nodes = try AccessibilitySnapshot.normalize(snapshot, root: root)
+            let nodes = try AccessibilitySnapshot.normalize(snapshot, root: root, unreadVisibility: true)
             // Not the list itself: a container taller than the display is the
             // lowest element of all once its content has grown, and scrolling
             // to it put the tvOS probe's list back at its top.
@@ -371,6 +384,10 @@ struct DirectAccessibilityAction {
             if locatesForGesture, geometry.focusDriven { throw failure(ElementGestureCommand.locateFocusRefusal, .unsupportedOperation) }
             stage = "start"
             try session.start()
+            // Every visibility this command consults is a match's: a
+            // simulator snapshot that needs live visibility reads only those
+            // (`AccessibilitySelector.matches(_:root:session:failure:)`).
+            session.defersVisibility()
             stage = "select-process"
             let selected = try session.foregroundProcess(geometry)
             let (process, shown, placedWindow) = try chooseProcess(selected: selected.pid, session: session, focusDriven: geometry.focusDriven)
@@ -382,9 +399,9 @@ struct DirectAccessibilityAction {
                 searchSteps = try searchForward(maximum: search, root: root, session: session, displayHeight: geometry.bounds.height, displayWidth: geometry.bounds.width, onSubmission: { state = "search-submitted" })
             }
             stage = "first-snapshot"
-            let first = try resolve(session.snapshot(root), root: root)
+            let first = try resolve(session.snapshot(root), root: root, session: session)
             stage = "second-snapshot"
-            let (target, matches) = try resolveCounting(session.snapshot(root), root: root)
+            let (target, matches) = try resolveCounting(session.snapshot(root), root: root, session: session)
             guard sameIdentity(first.token, target.token) else { throw failure("selector identity changed between snapshots", .preconditionChanged) }
             stage = "live-attributes"
             if locatesForTap {
@@ -440,10 +457,10 @@ struct DirectAccessibilityAction {
                     // and shown by its live attributes (iOS 27.2 simulator,
                     // 2026-11-22). Read until the target's frame stops moving,
                     // at most six reads, then check.
-                    var afterTarget = try resolve(session.snapshot(root), root: root)
+                    var afterTarget = try resolve(session.snapshot(root), root: root, session: session)
                     for _ in 0..<5 {
                         settlePause()
-                        let next = try resolve(session.snapshot(root), root: root)
+                        let next = try resolve(session.snapshot(root), root: root, session: session)
                         defer { afterTarget = next }
                         if next.frame == afterTarget.frame && next.visible == afterTarget.visible { break }
                     }
@@ -639,7 +656,8 @@ struct DirectAccessibilityAction {
     func deviceWindow(geometry: AccessibilityDisplay, session: any AccessibilityExchange,
                       root: AccessibilityRequest.Token?) throws -> ApplicationWindow? {
         guard geometry.windowedApps, let root, session.window(pid: root.pid) == nil else { return nil }
-        return ApplicationWindow.unnoticed(root: try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, maxNodes: 1, truncating: true).nodes.first,
+        return ApplicationWindow.unnoticed(root: try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, maxNodes: 1, truncating: true,
+                                                                                     unreadVisibility: true).nodes.first,
                                            display: geometry)
     }
 
@@ -670,7 +688,7 @@ struct DirectAccessibilityAction {
         // (323.5, 174.5), 2026-11-28).
         var offset = (dx: 0.0, dy: 0.0)
         if bounds.width > bounds.height, !geometry.windowedApps, let root,
-           let window = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root).first?.frame,
+           let window = try AccessibilitySnapshot.normalize(session.snapshot(root), root: root, unreadVisibility: true).first?.frame,
            session.window(pid: root.pid) == nil,
            window.x == 0, window.y == 0, window.width > 0, window.height > 0,
            window.width <= bounds.width + 0.5, window.height <= bounds.height + 0.5,
@@ -831,7 +849,7 @@ struct DirectAccessibilityAction {
         // first nodes, and evidence in the part left out is not found; the
         // request then goes on to the placed-window check or is refused.
         let nodes = try AccessibilitySnapshot.normalize(session.snapshot(page), root: page,
-                                                        maxNodes: TreeBound.maximumNodes, truncating: true).nodes
+                                                        maxNodes: TreeBound.maximumNodes, truncating: true, unreadVisibility: true).nodes
         if let host = nodes.first, host.externalProcessReference == true, host.processIdentifier == pid { return (pid, false, false) }
         let acceptsShown = platform.acceptsShownProcess && !focusDriven
         if acceptsShown, nodes.contains(where: {
@@ -1060,12 +1078,29 @@ struct AccessibilitySelector: Sendable, Equatable {
         return index
     }
 
+    /// `matches`, for a command that defers visibility
+    /// (`AccessibilityExchange.defersVisibility`): when the snapshot's
+    /// elements' visibility was left unread, the matches are found first,
+    /// then the live visibility of every one of them is read (all of them,
+    /// so ties, `--index` counting and refusals see what a full read gives),
+    /// and the matches are taken again from that snapshot. Every element
+    /// that does not match stays unread, and nothing returned is.
+    func matches(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token, session: any AccessibilityExchange,
+                 failure: (String) -> CommandFailure) throws -> [Match] {
+        guard AccessibilitySnapshot.holdsUnreadVisibility(snapshot) else { return try matches(snapshot, root: root, failure: failure) }
+        let found = try matches(snapshot, root: root, unreadVisibility: true, failure: failure)
+        guard !found.isEmpty else { return found }
+        let read = try session.readingVisibility(of: found.map(\.node.token), in: snapshot)
+        return try matches(read, root: root, unreadVisibility: true, failure: failure)
+    }
+
     /// Normalizes the snapshot (its node/depth bounds apply) and returns every
     /// matching node in traversal order, including repeated paths and foreign
-    /// process references. Callers decide what ambiguity means.
-    func matches(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token,
+    /// process references. Callers decide what ambiguity means. A snapshot
+    /// with unread visibility is refused unless `unreadVisibility` is set.
+    func matches(_ snapshot: AccessibilityArchiveValue, root: AccessibilityRequest.Token, unreadVisibility: Bool = false,
                  failure: (String) -> CommandFailure) throws -> [Match] {
-        let nodes = try AccessibilitySnapshot.normalize(snapshot, root: root)
+        let nodes = try AccessibilitySnapshot.normalize(snapshot, root: root, unreadVisibility: unreadVisibility)
         var records = [snapshot]
         var found: [Match] = []
         let expression = match == .regex ? try? NSRegularExpression(pattern: text) : nil

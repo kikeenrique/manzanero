@@ -1048,6 +1048,160 @@ struct SimulatorAccessibilityTests {
         #expect(failure.description.contains("not visible") && failure.inputSent == .none)
     }
 
+    // MARK: Visibility read for the matches only (2026-12-12)
+
+    /// The matches given, then eight elements that match no selector below,
+    /// half of them hidden. `deferred` makes the snapshot answer only
+    /// without the visibility attribute, as the iPhone Duo simulator's Home
+    /// Screen does; otherwise the snapshot carries every visibility, the
+    /// reference a full read must equal.
+    static func manyElements(_ matches: [SimulatorAXFixture.Element], deferred: Bool) -> SimulatorAXFixture {
+        let fixture = SimulatorAXFixture()
+        let others = (0..<8).map { SimulatorAXFixture.Element(id: 20 + $0, identifier: "other.\($0)", label: "Other \($0)",
+                                                               visible: $0 % 2 == 0, frame: NSRect(x: 10, y: 500 + Double($0) * 30, width: 50, height: 20)) }
+        fixture.elements = matches + others
+        fixture.visibilityOverBudget = deferred
+        return fixture
+    }
+
+    /// Live visibility reads (attribute 32 alone), as the session sends them.
+    static func visibilityReads(_ fixture: SimulatorAXFixture) -> Int { fixture.attributeQueries.filter { $0 == [32] }.count }
+
+    /// A receipt without what only the route or the clock changes.
+    static func comparable(_ json: [String: Any]) -> NSDictionary {
+        var json = json
+        for key in ["liveVisibility", "elapsedSeconds"] { json.removeValue(forKey: key) }
+        return json as NSDictionary
+    }
+
+    static let shownSettings = SimulatorAXFixture.Element(id: 2, identifier: "app.settings", label: "Settings", visible: true)
+    static let hiddenSettings = SimulatorAXFixture.Element(id: 3, identifier: "app.settings.text", label: "Settings", visible: false,
+                                                           frame: NSRect(x: 100, y: 300, width: 80, height: 40))
+
+    /// A press reads the live visibility of its matches only, once per
+    /// snapshot, and its receipt is a full read's.
+    @Test(arguments: [[shownSettings], [shownSettings, hiddenSettings]])
+    func aPressReadsOnlyItsMatchesVisibility(matches: [SimulatorAXFixture.Element]) async throws {
+        let full = Self.manyElements(matches, deferred: false)
+        let reference = try Self.json(await Self.service(full, leases: Self.usableLeases()).run(["press", "--label", "Settings", "--simulator", Self.uuid]))
+        let fixture = Self.manyElements(matches, deferred: true)
+        let receipt = try Self.json(await Self.service(fixture, leases: Self.usableLeases()).run(["press", "--label", "Settings", "--simulator", Self.uuid]))
+        #expect(receipt["status"] as? String == "accepted" && Self.comparable(receipt) == Self.comparable(reference))
+        // Two snapshots, each read for every match and nothing else.
+        #expect(Self.visibilityReads(fixture) == 2 * matches.count && Self.visibilityReads(full) == 0)
+        let live = try #require(receipt["liveVisibility"] as? [String: Any])
+        #expect(live["reads"] as? Int == 2 * matches.count && live["matchesOnly"] as? Bool == true)
+    }
+
+    /// Refusals are a full read's, word for word: a tie of two visible
+    /// matches, an index on a hidden one, a match whose visibility read is
+    /// refused (no visibility, so a tie stays ambiguous), and no match.
+    @Test(arguments: [
+        ([shownSettings, SimulatorAXFixture.Element(id: 3, identifier: "app.settings.text", label: "Settings", visible: true,
+                                                    frame: NSRect(x: 100, y: 300, width: 80, height: 40))], ["--label", "Settings"], 2),
+        ([shownSettings, hiddenSettings], ["--label", "Settings", "--index", "2"], 4),
+        ([shownSettings, SimulatorAXFixture.Element(id: 3, identifier: "app.settings.text", label: "Settings", visible: nil,
+                                                    frame: NSRect(x: 100, y: 300, width: 80, height: 40))], ["--label", "Settings"], 2),
+        ([shownSettings], ["--label", "Absent"], 0),
+    ])
+    func aPressRefusalIsAFullReadsRefusal(matches: [SimulatorAXFixture.Element], selector: [String], reads: Int) async throws {
+        func refusal(_ fixture: SimulatorAXFixture) async throws -> CommandFailure {
+            try #require(await #expect(throws: CommandFailure.self) {
+                _ = try await Self.service(fixture, leases: Self.usableLeases()).run(["press"] + selector + ["--simulator", Self.uuid])
+            })
+        }
+        let reference = try await refusal(Self.manyElements(matches, deferred: false))
+        let fixture = Self.manyElements(matches, deferred: true)
+        let failure = try await refusal(fixture)
+        #expect(failure.description == reference.description && failure.code == reference.code && failure.inputSent == .none)
+        #expect(Self.visibilityReads(fixture) == reads)
+    }
+
+    /// A wait evaluates its condition on the matches alone: met, gone and a
+    /// timeout give a full read's observation, with only the matches read.
+    @Test(arguments: [
+        (["--label", "Settings"], "condition-met"),
+        (["--id", "app.settings.text", "--until", "gone"], "condition-met"),
+        (["--id", "app.settings.text", "--timeout", "0"], "timed-out"),
+    ])
+    func aWaitReadsOnlyItsMatchesVisibility(selector: [String], status: String) async throws {
+        let matches = [Self.shownSettings, Self.hiddenSettings]
+        func receipt(_ fixture: SimulatorAXFixture) async throws -> [String: Any] {
+            var arguments = ["wait"] + selector
+            if !selector.contains("--timeout") { arguments += ["--timeout", "5"] }
+            return try Self.json(await Self.service(fixture).run(arguments + ["--simulator", Self.uuid]))
+        }
+        let reference = try await receipt(Self.manyElements(matches, deferred: false))
+        let fixture = Self.manyElements(matches, deferred: true)
+        let result = try await receipt(fixture)
+        #expect(result["status"] as? String == status && Self.comparable(result) == Self.comparable(reference))
+        let selected = selector.contains("--label") ? 2 : 1
+        #expect(Self.visibilityReads(fixture) == selected * (result["polls"] as? Int ?? 0))
+    }
+
+    /// A set-value reads its matches' visibility only, as a press does.
+    @Test func aSetValueReadsOnlyItsMatchesVisibility() async throws {
+        let field = SimulatorAXFixture.Element(id: 2, identifier: "app.field", label: "Field", visible: true)
+        let full = Self.manyElements([field], deferred: false)
+        let reference = try Self.json(await Self.service(full, leases: Self.usableLeases()).run(["set-value", "--id", "app.field", "x", "--simulator", Self.uuid]))
+        let fixture = Self.manyElements([field], deferred: true)
+        let receipt = try Self.json(await Self.service(fixture, leases: Self.usableLeases()).run(["set-value", "--id", "app.field", "x", "--simulator", Self.uuid]))
+        #expect(receipt["status"] as? String == "acknowledged" && Self.comparable(receipt) == Self.comparable(reference))
+        #expect(Self.visibilityReads(fixture) == 2 && fixture.setValues == ["x"])
+    }
+
+    /// No other element's visibility changes what a selector command does:
+    /// every element that matches nothing turned the other way gives the
+    /// same receipt and the same reads.
+    @Test func anotherElementsVisibilityChangesNothing() async throws {
+        let first = Self.manyElements([Self.shownSettings, Self.hiddenSettings], deferred: true)
+        let flipped = Self.manyElements([Self.shownSettings, Self.hiddenSettings], deferred: true)
+        for index in 2..<flipped.elements.count { flipped.elements[index].visible = !(flipped.elements[index].visible ?? false) }
+        let a = try Self.json(await Self.service(first, leases: Self.usableLeases()).run(["press", "--label", "Settings", "--simulator", Self.uuid]))
+        let b = try Self.json(await Self.service(flipped, leases: Self.usableLeases()).run(["press", "--label", "Settings", "--simulator", Self.uuid]))
+        #expect(Self.comparable(a) == Self.comparable(b) && Self.visibilityReads(first) == 4 && Self.visibilityReads(flipped) == 4)
+    }
+
+    /// A tree still reads every element's visibility, and is not deferred.
+    @Test func aTreeStillReadsEveryElementsVisibility() async throws {
+        let fixture = Self.manyElements([Self.shownSettings, Self.hiddenSettings], deferred: true)
+        let tree = try Self.json(await Self.service(fixture).run(["tree", "--simulator", Self.uuid]))
+        // The application's root and its ten elements.
+        let live = try #require(tree["liveVisibility"] as? [String: Any])
+        #expect(Self.visibilityReads(fixture) == 11 && live["reads"] as? Int == 11 && live["matchesOnly"] as? Bool == false)
+        let nodes = try #require(tree["nodes"] as? [[String: Any]])
+        #expect(nodes.allSatisfy { $0["visible"] is Bool })
+    }
+
+    /// An unread visibility cannot be taken for known or unknown: a reader
+    /// that did not ask for it refuses the snapshot, a node that holds one
+    /// cannot be written, and only the elements named are read, a refused
+    /// read leaving no visibility.
+    @Test func anUnreadVisibilityIsNeverConsumed() throws {
+        let fixture = SimulatorAXFixture()
+        fixture.elements = [Self.shownSettings, .init(id: 4, identifier: "refuses", label: "Refuses", visible: nil)]
+        fixture.visibilityOverBudget = true
+        let session = fixture.session()
+        session.defersVisibility()
+        try session.start()
+        let root = try session.application(pid: fixture.pid)
+        let snapshot = try session.snapshot(root)
+        #expect(Self.visibilityReads(fixture) == 0 && session.deferredVisibility && AccessibilitySnapshot.holdsUnreadVisibility(snapshot))
+        #expect(throws: CommandFailure.self) { try AccessibilitySnapshot.normalize(snapshot, root: root) }
+        let unread = try AccessibilitySnapshot.normalize(snapshot, root: root, unreadVisibility: true)
+        #expect(throws: EncodingError.self) { try JSONEncoder().encode(unread[1]) }
+        let tokens = unread.filter { $0.identifier == .string("refuses") || $0.identifier == .string("app.settings") }.map(\.token)
+        let read = try session.readingVisibility(of: tokens, in: snapshot)
+        #expect(Self.visibilityReads(fixture) == 2)
+        let nodes = try AccessibilitySnapshot.normalize(read, root: root, unreadVisibility: true)
+        let settings = try #require(nodes.first { $0.identifier == .string("app.settings") })
+        let refuses = try #require(nodes.first { $0.identifier == .string("refuses") })
+        #expect(settings.visible == true && refuses.visible == nil)
+        // The root was not named: still unread, so a whole read still refuses.
+        #expect(throws: CommandFailure.self) { try AccessibilitySnapshot.normalize(read, root: root) }
+        session.close()
+    }
+
     /// The iPhone Duo simulator folded, 2026-12-11: once the answers at once
     /// stopped, the first request without the attribute waited behind the
     /// abandoned snapshot and came back empty after the budget, and the next

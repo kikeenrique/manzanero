@@ -246,6 +246,10 @@ struct AccessibilityWait {
             }
             stage = "start"
             try session.start()
+            // Every condition is evaluated on the selector's matches alone:
+            // a simulator snapshot that needs live visibility reads only
+            // theirs (`AccessibilitySelector.matches(_:root:session:failure:)`).
+            session.defersVisibility()
             let deadline = start.advanced(by: timeout)
             while true {
                 try Task.checkCancellation()
@@ -354,7 +358,7 @@ struct AccessibilityWait {
         stage = "application"
         let root = try session.application(pid: selected)
         stage = "snapshot"
-        let matches = try selector.matches(session.snapshot(root), root: root, failure: { failure($0, .transportFailed) })
+        let matches = try selector.matches(session.snapshot(root), root: root, session: session, failure: { failure($0, .transportFailed) })
         var observation = try evaluate(matches, root: root, session: session, stage: &stage)
         if observation.met {
             // A met condition counts only if the poll's selection held.
