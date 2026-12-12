@@ -123,7 +123,9 @@ struct AccessibilityResponse: Sendable {
 
     /// A frontmost reply that names no application: no result, or a
     /// refusal (an error with no notification). A simulator answers the
-    /// first for minutes after a boot; what an iPad answers is unmeasured.
+    /// first for minutes after a boot, and the second (errors 17 and 18) in
+    /// its first seconds; what an iPad answers is unmeasured. Both sessions
+    /// read a frontmost reply by this rule.
     func namesNoFrontmost(for expected: Expected) -> Bool {
         guard case .frontmost = expected, requestType == expected.requestType, notification == 0 else { return false }
         return error != 0 || (attribute == 0 && result == .null)

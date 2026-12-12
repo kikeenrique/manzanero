@@ -10,6 +10,8 @@ import Foundation
 ///   `notApplicable`;
 /// - the foreground process is the frontmost application (request type 4),
 ///   because a display-centre hit over an empty area fails on the simulator;
+///   when the simulator names none (no result, or a refused request) the
+///   process under the display centre, as on a phone;
 /// - as on a phone, the centre hit that selects a process asks with client
 ///   type 2 (container) and element hits with type 0: type 2 at a row's
 ///   centre answered with an outer container on iPhone Duo and Apple TV.
@@ -104,18 +106,27 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
     /// landscape). Set from the latest display read; nil sends them unchanged.
     var hitMapping: SimulatorHitMapping?
 
-    /// The frontmost application, or nil when the simulator reports none.
+    /// The frontmost application, or nil when the simulator names none: a
+    /// reply with no result, or a whole reply refusing the request (an error
+    /// with no notification; errors 17 and 18 in the first seconds after a
+    /// boot of the iPhone Duo simulator), read by
+    /// `AccessibilityResponse.namesNoFrontmost` as the device session reads
+    /// it. Either leaves the session usable; any other failure closes it.
     func frontmost() throws -> AccessibilityRequest.Token? {
-        let result = try exchange(AccessibilityRequest.frontmost(displayId: hitMapping?.displayId ?? 0), expected: .frontmost, allowEmpty: true)
+        let result = try exchange(AccessibilityRequest.frontmost(displayId: hitMapping?.displayId ?? 0), expected: .frontmost,
+                                  keepsFrontmostAbsence: true)
         return result == .null ? nil : try AccessibilityResponse.token(result)
     }
 
     /// How each foreground selection was made, in order.
     private(set) var selections: [String] = []
 
-    /// The frontmost application; when the simulator reports none (observed
-    /// for minutes after a fresh boot, on the Home Screen and in apps alike),
-    /// the element under the display centre, hit-tested with client type 2.
+    /// The frontmost application; when the simulator names none (no result
+    /// for minutes after a fresh boot, on the Home Screen and in apps alike,
+    /// or a refused frontmost request in its first seconds), the element
+    /// under the display centre, hit-tested with client type 2. A named
+    /// frontmost application is taken first; the selection fails only when
+    /// the centre hit is refused too (`notAnswering`).
     func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token {
         if let token = try frontmost() {
             selections.append("frontmost")
@@ -130,11 +141,12 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         }
     }
 
-    /// No frontmost application and a refused container hit at the screen
-    /// centre: what a simulator answers while its accessibility is not up
-    /// yet, in the first seconds after a boot (the iPhone Duo simulator,
-    /// 2026-12-11 and 2026-12-12: error 8 then, while a screenshot showed
-    /// the Home Screen; a read some seconds later answered).
+    /// No frontmost application (no result, or a refused frontmost request)
+    /// and a refused container hit at the screen centre: what a simulator
+    /// answers while its accessibility is not up yet, in the first seconds
+    /// after a boot (the iPhone Duo simulator, 2026-12-11 and 2026-12-12:
+    /// error 8 then, while a screenshot showed the Home Screen; a read some
+    /// seconds later answered). The code is the centre hit's.
     static func notAnswering(_ code: Int64) -> CommandFailure {
         CommandFailure(.transportFailed, "The simulator named no frontmost application and refused the hit test at the screen centre (error \(code)), "
             + "so no process could be selected. A simulator answers so while its accessibility is not up yet, as in the first seconds after a boot, "
@@ -803,7 +815,7 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
         return .notApplicable
     }
 
-    private func exchange(_ archive: Data, expected: AccessibilityResponse.Expected, allowEmpty: Bool = false,
+    private func exchange(_ archive: Data, expected: AccessibilityResponse.Expected, keepsFrontmostAbsence: Bool = false,
                           keepOpenOnEmptySnapshot: Bool = false, keepRefusedHit: Bool = false,
                           keepRefusal: Bool = false, onSubmission: () -> Void = {}) throws -> AccessibilityArchiveValue {
         guard state == .active, !busy else { throw invalid("session unavailable or request already active") }
@@ -821,8 +833,9 @@ final class SimulatorAccessibilitySession: AccessibilityValueSetting {
                 throw invalid("response is for another request type")
             }
             let response = try AccessibilityResponse(archive: bytes)
-            if allowEmpty, response.requestType == expected.requestType, response.error == 0, response.notification == 0,
-               response.attribute == 0, response.result == .null {
+            if keepsFrontmostAbsence, response.namesNoFrontmost(for: expected) {
+                // No application named: no result, or a whole reply refusing
+                // the request (the device session's rule); the session stays usable.
                 return .null
             }
             if case .snapshot = expected, response.error == 0, response.result == .null {

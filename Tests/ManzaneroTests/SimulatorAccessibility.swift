@@ -100,6 +100,9 @@ final class SimulatorAXFixture: @unchecked Sendable {
     var homeScreen = false
     /// The frontmost request answers without an application.
     var noFrontmost = false
+    /// The frontmost request is refused with this error, as the iPhone Duo
+    /// simulator's was in the first seconds after a boot (17 and 18).
+    var refusedFrontmost: Int?
     var frontmostPIDs: [Int32] = []
     var failKind: UInt64?
     /// Answer to the settable query (type 3).
@@ -267,7 +270,11 @@ final class SimulatorAXFixture: @unchecked Sendable {
                        children: children, bundle: homeScreen ? "com.apple.springboard" : "com.example.fixture"))
         case 4:
             let current = frontmostPIDs.isEmpty ? pid : frontmostPIDs.removeFirst()
-            response = Response(kind: 4, result: noFrontmost ? nil : Token(1, pid: current, application: true))
+            if let refusedFrontmost {
+                response = Response(kind: 4, result: nil, error: refusedFrontmost)
+            } else {
+                response = Response(kind: 4, result: noFrontmost ? nil : Token(1, pid: current, application: true))
+            }
         case 5:
             var queried: [UInt64] = []
             if case .dictionary(let parameters) = fields["parameters"], case .array(let list) = parameters["attributes"] ?? .null {
@@ -1402,6 +1409,44 @@ struct SimulatorAccessibilityTests {
         named.refusedContainerHit = 8
         _ = try await Self.service(named).run(["tree", "--simulator", Self.uuid])
         #expect(named.kinds.prefix(3) == [4, 1, 2])
+    }
+
+    /// A refused frontmost request (errors 17 and 18 in the first seconds
+    /// after a boot of the iPhone Duo simulator) names no application, as on
+    /// a phone: the process under the screen centre is selected.
+    @Test func aRefusedFrontmostRequestFallsBackToTheCentreHit() async throws {
+        let fixture = SimulatorAXFixture()
+        fixture.refusedFrontmost = 17
+        let tree = try Self.json(await Self.service(fixture).run(["tree", "--simulator", Self.uuid]))
+        // frontmost (refused), centre hit, application, snapshot, application,
+        // frontmost (refused) and centre hit again for the recheck.
+        #expect(fixture.kinds == [4, 6, 1, 2, 1, 4, 6])
+        #expect(tree["foregroundSelection"] as? [String: Int] == ["frontmost": 0, "centre-hit": 2])
+        #expect((tree["application"] as? [String: Any])?["pid"] as? Int == 42)
+        // The session stays usable after the refusal.
+        let direct = SimulatorAXFixture()
+        direct.refusedFrontmost = 18
+        let session = direct.session()
+        try session.start()
+        #expect(try session.frontmost() == nil)
+        #expect(try session.frontmost() == nil)
+        #expect(direct.kinds == [4, 4])
+    }
+
+    /// A refused frontmost request and a refused centre hit: the
+    /// accessibility is not up yet, with nothing sent.
+    @Test func aRefusedFrontmostRequestAndARefusedCentreHitSayAccessibilityIsNotUpYet() async throws {
+        let fixture = SimulatorAXFixture()
+        fixture.refusedFrontmost = 18
+        fixture.refusedContainerHit = 8
+        let error = await #expect(throws: CommandFailure.self) {
+            _ = try await Self.service(fixture).run(["tree", "--simulator", Self.uuid])
+        }
+        let text = error?.description ?? ""
+        #expect(text.contains("named no frontmost application and refused the hit test at the screen centre (error 8)"))
+        #expect(text.contains("stage=select-process"))
+        #expect(error?.inputSent == CommandFailure.InputSent.none)
+        #expect(fixture.kinds == [4, 6])
     }
 
     @Test func capturedSimulatorResponsesDecodeWithThePhysicalDecoder() throws {
