@@ -88,6 +88,8 @@ extension NativeVideoEncoder: NativeRecordingSink {}
         do {
             let inventory = try runner.run(["devicectl", "list", "devices", "--timeout", "15", "--json-output", "-", "--quiet"])
             var endpoint = try NativeMediaEndpoint.resolve(details: details, inventory: inventory, requested: udid)
+            // No assumed display here (`AssumedDisplay`): the stream is
+            // started for the display's own identifier, which only this read gives.
             let display = try DirectTouchDisplay(
                 runner.run(AccessibilityDisplay.plan(device: identity.uuid).arguments, timeout: 15), capture: true)
             let link = NativeRecordingLink(

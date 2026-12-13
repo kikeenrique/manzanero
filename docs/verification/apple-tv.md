@@ -753,3 +753,16 @@ Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main`. The Apple TV HD (
 | `tree` on the tool's own tunnel | refused at `AX tree stage=display`: the same display information request; the accessibility service was not reached |
 
 So on tvOS 26.6.1 every input route of the remote and every `devicectl` read tried work, and three commands stop at a capability the device lacks: `screenshot` at CoreDevice's own, `frames` and `tree` at the tool's request for the display information, which an Apple TV's tree uses only to take the display as 1920 points wide.
+
+**Later the same day, with an assumed display.** With the tool changed so that a physical Apple TV whose display read is refused with that capability error is taken as one external display of 1920 x 1080 points (`AssumedDisplay`; receipts say `displayInformation: assumed`):
+
+| Command | Result |
+| --- | --- |
+| `tree` on the tool's own paired tunnel | works: the screen saver's PineBoard tree (30 nodes), then after `remote home` the Home Screen's HeadBoard grid (47 and 39 nodes) with the focused cell marked |
+| `press --label Settings` | accepted; Settings opened |
+| `tree` and `wait` on Settings > Remotes and Devices > Remote App and Devices, the screen that lists the paired devices | refused twice each at `AX tree stage=start` / `AX wait stage=start`: "Accessibility socket deadline exceeded", on a new connection the second time; `last-crash --process axauditd` found no crash; after `remote home` the tree answered again |
+| `tree` on Settings > Remotes and Devices | works (97 nodes, focus marked) |
+| `wait --label Bluetooth` there | condition met at the first poll |
+| `frames` | still refused at the display read: the stream names a display by its identifier, which only the device's own display read gives |
+
+While Settings showed the screen that lists the paired devices, CoreDevice listed two devices with the television's name again, and a command naming the device by name was refused; by identifier it ran.

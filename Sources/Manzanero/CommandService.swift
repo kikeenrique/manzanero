@@ -1002,6 +1002,9 @@ actor CommandService {
                 throw failure.noInputSent()
             }
             defer { lease?.release() }
+            // An Apple TV that does not report its display gets the assumed
+            // one (`AssumedDisplay`); its receipt says so.
+            let assumedDisplay = AssumedDisplay.Use()
             // Only read-only devicectl queries (details, displays, lock state)
             // run through this closure, so its failures cannot have sent input.
             let query: (DeviceCommand) throws -> Data = { plan in
@@ -1015,12 +1018,11 @@ actor CommandService {
                         details = read
                         return read
                     }
-                    // In a batch the displays are read once (`BatchReads`).
-                    if let reads = BatchReads.current, BatchReads.isDisplays(plan) {
-                        if let kept = reads.displays(plan) { return kept }
-                        let read = try self.runner.run(plan.arguments, executable: plan.executable, timeout: 40)
-                        reads.keep(displays: read, for: plan)
-                        return read
+                    if BatchReads.isDisplays(plan) {
+                        // In a batch the displays are read once (`BatchReads`).
+                        return try AssumedDisplay.read(plan, details: details, reads: BatchReads.current, use: assumedDisplay) {
+                            try self.runner.run(plan.arguments, executable: plan.executable, timeout: 40)
+                        }
                     }
                     return try self.runner.run(plan.arguments, executable: plan.executable, timeout: 40)
                 } catch let failure as CommandFailure {
@@ -1046,7 +1048,7 @@ actor CommandService {
                 return try DirectPhysicalWake.output(await AppleTVPower.execute(power, details: details,
                     environment: AppleTVPower.live(power, details: details, directory: directory, query: query), operation: operation))
             }
-            do {
+            func body() async throws -> CommandOutput {
             if native.operation == DirectPhysicalWake.operation {
                 // An Apple TV has no side button: its wake is remote wake's.
                 let details = try query(identity)
@@ -1122,6 +1124,9 @@ actor CommandService {
                 return sent(try DirectPhysicalTouch.execute(native, query: query))
             }
             return sent(try DirectPhysicalInput.execute(native, query: query))
+            }
+            do {
+                return assumedDisplay.annotate(try await body())
             } catch {
                 // An input whose end is unknown quarantines the device.
                 DeviceQuarantine.note(error, device: leased, operation: native.operation, leases: leases)

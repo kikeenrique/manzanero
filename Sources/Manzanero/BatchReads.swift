@@ -76,8 +76,14 @@ final class BatchReads: @unchecked Sendable {
         let (first, device) = lock.withLock { (firstDisplays, inputDevice) }
         var fields: [String: Any] = [:]
         if let first {
-            let again = (try? query(first.plan)).flatMap(Self.displayFacts)
             let before = Self.displayFacts(first.data)
+            let again: NSObject?
+            do { again = Self.displayFacts(try query(first.plan)) }
+            // An Apple TV that does not report its display (`AssumedDisplay`)
+            // refuses the second read as it refused the first: the same
+            // assumed display, so nothing changed that could be read.
+            catch where AssumedDisplay.isAssumed(first.data) && AssumedDisplay.isCapabilityRefusal(error) { again = before }
+            catch { again = nil }
             fields["displayChanged"] = again.flatMap { after in before.map { $0 != after as NSObject } } .map { $0 as Any } ?? NSNull()
             fields["displayNote"] = "The displays were read once, by the first step that needed them, and every step used that read; displayChanged compares it with a read made when the batch ended (orientation, size, power). When it is true, look at the screen before trusting the steps after the change."
         }
