@@ -381,6 +381,7 @@ Later the same day:
 ## Owner decisions, 2026-12-13
 
 - **Crash analysis moves from armador into manzanero**, as `crashes` with a `--mac` target beside `--device` and `--simulator`: every crash of the named apps in a window, grouped by signature, with `--fail-on-crash` exiting 2 for a CI step; `last-crash` stays as it is. Only the named app's processes are reported, never every crashed process. A physical device's window is not built, because it would download every report on the device ([guide](guides/app-logs.md#crashes)).
+- **The Apple TV HD is used again, to see what runs on a device older than 27** ("try on appletv hd"), setting aside the decision of 2026-11-18 for that check; the tool was paired with it ([record](verification/apple-tv.md#the-apple-tv-hd-on-tvos-2661-what-runs-on-a-device-older-than-27-2026-12-13)).
 
 ## Waiting for the human owner
 

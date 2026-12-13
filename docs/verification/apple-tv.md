@@ -731,3 +731,25 @@ The Apple TV 4K (3rd generation, tvOS 27.2.1, 24K157), paired, over the network,
 What it shows: the wake comes with the Mac's request to the device, not with the install, since a details read that installs nothing woke it the same way; an install alone is taken, and it wakes the Apple TV, so no install route through CoreDevice leaves it asleep. Whether the install would also be taken with the device kept asleep cannot be told, since the request wakes it first. The sleep before the install was about half a minute long; a longer one was not tried. Not looked into: which request inside `devicectl` wakes it, and whether the television stays off with HDMI-CEC off on the Apple TV.
 
 Afterwards, some minutes after the last `remote sleep` answered asleep, the human owner found the Apple TV awake; when it woke is not known. Nothing was sent to it by this run after that sleep, and the Mac's `CoreDeviceService` log showed no client request from any process between 23:06:16 and about 23:08. Two causes remain open: the last sleep did not hold (its check is a screenshot request, and a request wakes the device, although the first sleep held), or something outside this Mac's device service woke it.
+
+## The Apple TV HD on tvOS 26.6.1: what runs on a device older than 27, 2026-12-13
+
+Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main`. The Apple TV HD (AppleTV5,3, tvOS 26.6.1, 23L781), on the network, used again for this check by the human owner's word of 2026-12-13, which sets aside for it the decision of 2026-11-18. The human owner watched the television. No sound was played and no volume key was sent.
+
+**CoreDevice's capability list** (`devicectl list devices`, read with the device connected) names `UniversalHIDService`, `Universal HID Service Pool`, `HID Button`, `HID Keyboard`, `HID Scroll`, `Start Media Stream`, `View Device Screen`, `Launch Application` and the file and process capabilities, and lacks `Capture Screenshot` and `Get Display Information`, which the tvOS 27.3 Apple TV the Mac also lists has.
+
+| Command | Result |
+| --- | --- |
+| `readiness` | connected, paired, developer disk image services available; `displayPower: unknown`, the display query failed |
+| `details`, `apps`, `launch com.apple.TVSettings` | work |
+| `battery`, `storage` | work: `no-battery`; capacity and free space read |
+| `screenshot` | refused by CoreDevice: the device does not support "Capture Screenshot" (error 1001) |
+| `frames` | refused before any stream: the tool asks for the display information first, and the device does not support "Get Display Information" (error 1001) |
+| `remote home` | works: the television went to the Home Screen (the first press, sent to a sleeping device, showed nothing the human owner saw; the second did) |
+| `remote right`, `remote left` (HID keyboard service) | work: the focus moved one item and back |
+| `remote swipe-right`, `remote swipe-left` (a touch-pad service created through `UniversalHIDService`) | work: the focus moved one item and back |
+| `logs --process PineBoard --process backboardd --seconds 12` over Apple's tunnel, before the pairing | nothing received (0 bytes) |
+| `pair` | works, with Settings > Remotes and Devices open on the television (on tvOS 26 that screen lists the paired devices itself) and the PIN read out by the human owner; while it was open CoreDevice listed two devices with the television's name for a moment, so `pair` by name was refused and was run by identifier |
+| `tree` on the tool's own tunnel | refused at `AX tree stage=display`: the same display information request; the accessibility service was not reached |
+
+So on tvOS 26.6.1 every input route of the remote and every `devicectl` read tried work, and three commands stop at a capability the device lacks: `screenshot` at CoreDevice's own, `frames` and `tree` at the tool's request for the display information, which an Apple TV's tree uses only to take the display as 1920 points wide.
