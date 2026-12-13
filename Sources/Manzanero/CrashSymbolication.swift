@@ -81,9 +81,21 @@ enum CrashSymbolication {
     /// when the report had none.
     static func apply(_ summary: [String: Any], report: IPSReport, symbols path: String,
                       maxFrames: Int = LastCrashQuery.maxFrames, run: (DeviceCommand) throws -> Data) throws -> [String: Any] {
+        try apply(summary, report: report, symbols: path, binaries: binaries(path, run: run), maxFrames: maxFrames, run: run)
+    }
+
+    /// The UUIDs and architectures of the Mach-O files `path` offers, read
+    /// once with `dwarfdump --uuid`; `crashes` reads them once for all its
+    /// reports.
+    static func binaries(_ path: String, run: (DeviceCommand) throws -> Data) throws -> [Binary] {
         let files = files(path)
         guard !files.isEmpty else { throw CommandFailure.usage("--symbols found no Mach-O file in \(path): give a .dSYM, an .app or a binary.") }
-        let binaries = parseUUIDs(String(decoding: try run(DeviceCommand(arguments: ["dwarfdump", "--uuid"] + files, jsonOutput: false)), as: UTF8.self))
+        return parseUUIDs(String(decoding: try run(DeviceCommand(arguments: ["dwarfdump", "--uuid"] + files, jsonOutput: false)), as: UTF8.self))
+    }
+
+    /// The same, with the binaries already read.
+    static func apply(_ summary: [String: Any], report: IPSReport, symbols path: String, binaries: [Binary],
+                      maxFrames: Int = LastCrashQuery.maxFrames, run: (DeviceCommand) throws -> Data) throws -> [String: Any] {
         let images = report.body["usedImages"] as? [[String: Any]] ?? []
         // Each report image whose UUID and architecture one of the binaries has.
         var matched: [Int: Binary] = [:]

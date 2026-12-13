@@ -107,6 +107,15 @@ func summary(_ request: CommandRequest) -> [String] {
         return [platform(query.physical), query.device, "last-crash"]
             + option("--bundle", query.bundle) + option("--process", query.process)
             + option("--since", query.since.map { DiagnosticTime.iso8601($0) }) + option("--download", query.download)
+    case .crashes(let crashes):
+        let target: [String] = switch crashes.source {
+        case .mac: ["mac"]
+        case .simulator(let device): ["simulator", device]
+        }
+        return target + [CrashesCommand.operation] + crashes.bundles.flatMap { ["--bundle", $0] } + crashes.processes.flatMap { ["--process", $0] }
+            + option("--since", crashes.since.text == CrashesCommand.defaultSince ? nil : crashes.since.text)
+            + option("--limit", crashes.limit == CrashesCommand.defaultLimit ? nil : String(crashes.limit))
+            + option("--symbols", crashes.symbols) + flag("--fail-on-crash", crashes.failOnCrash)
     case .tool(let tool):
         return [tool.platform.rawValue, tool.device, tool.operation]
     case .clipboardWrite(let write):

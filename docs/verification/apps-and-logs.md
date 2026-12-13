@@ -311,3 +311,17 @@ The human owner downloaded the container with Xcode 27's Device Hub (the app's c
 | `files push com.lemambo.manzanero.probeapp <a folder with a file and a subfolder> Documents/manzanero-push-test` | `outcome: success`; `files list` of the new directory showed the file and the subfolder |
 
 So `files pull` and `files push` copy directories with everything under them, and a pull of `.` is the export Device Hub makes. The help and the MCP tool's description said "a file" and "not .xcappdata export" until this day. Nothing in a container can be deleted with the tool, so the pushed test folder stays in the probe's Documents until the probe is reinstalled.
+
+## `crashes` on this Mac's reports and a tvOS simulator's, 2026-12-13
+
+Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main` with the command. Read only; no device was contacted, and no simulator was booted for it (three were already booted).
+
+| Run | Result |
+| --- | --- |
+| `crashes --mac --process Finder --since 7d` | exit 0; about 870 `.ips` headers read in the window, 0 crashes, none unread, the 2,000-header cap not reached |
+| `crashes --mac --bundle com.apple.Safari --since 30d`, with and without `--fail-on-crash` | exit 0; 0 crashes |
+| An Apple macOS agent with crashes in the last 30 days, `--fail-on-crash` | exit 2; 3 crashes in one group, `location: mac`, 5 frames; neither the home folder nor a simulator UUID in the output |
+| `--simulator` on a booted tvOS simulator, an Apple system service, 30 days | first 91 reports kept, from the iOS, tvOS and visionOS simulators alike, because a system process's `procPath` names no simulator; with the simulator's platform read from the simulator listing, 35 crashes (all tvOS, all `simulatorUnverified`) and 56 counted as `otherSimulator` |
+| `crashes --device <UDID> --process X` | exit 64, refused with the pointer to `last-crash --device` and `reports` |
+
+So a simulator's system process cannot be told from the same process on another simulator of the same platform: such reports are kept and marked `simulatorUnverified`.

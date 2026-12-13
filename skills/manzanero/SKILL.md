@@ -136,6 +136,7 @@ manzanero build-run <project.xcworkspace> <scheme>    # build, install, launch
 manzanero logs ...            # an app's unified log
 manzanero console ...         # relaunch an app and return its stdout and stderr
 manzanero last-crash ...      # the newest crash report, symbolicated
+manzanero crashes --mac --bundle <bundle-id> --since 24h   # an app's crashes in a window, grouped; --simulator <UUID> instead of --mac; --fail-on-crash exits 2 on a crash
 manzanero record <path>.mp4 <seconds>   # on hardware use --backend coredevice
 manzanero clipboard --set <text>        # put text on the clipboard (or --text-file <path>); clipboard alone reads it
 manzanero record <path>.mp4             # no seconds: until SIGINT/SIGTERM (kill -INT <pid>), at most 300 s; not in a batch

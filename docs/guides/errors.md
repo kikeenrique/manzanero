@@ -33,6 +33,7 @@ Tools declare no output schema, so the MCP specification places no constraint on
 | --- | --- |
 | 0 | Success, or an answer that reports its own status (see below); also `--help` and `--version` |
 | 1 | Failure; the category is in the JSON, not in the exit code |
+| 2 | `crashes --fail-on-crash` found a crash of a named process in the window (an answer, JSON on stdout; [app logs](app-logs.md#crashes)) |
 | 64 | Usage error (`code: usage`, BSD `EX_USAGE`): the call itself is wrong, whether the argument parser or the operation's own validation said so |
 | 124 | `wait` timed out (an answer, JSON on stdout) |
 | 130 / 143 | Interrupted by SIGINT / SIGTERM; release was attempted and is unverified |
@@ -53,7 +54,7 @@ Some commands report an unsuccessful outcome as a JSON answer on stdout with its
 | `possible` | Something was sent or attempted; its effect is unknown |
 | `unknown` | The failure site cannot tell (every unclassified failure, and an Apple tool that may or may not have acted) |
 
-A read-only command (`tree`, `wait`, `screen`, `screenshot`, `details`, `apps`, `processes`, `files list`, `files pull`, `reports list`, `reports get`, `logs`, `last-crash`, `readiness`, `media-status`, `displays`, `hinge` without an angle, `devices`, `doctor`, `keyboard-layouts`, `ocr`, `decode-ax-archive`) and every `--dry-run` report `none` for any failure, because they send nothing whatever stage failed. Recording sends no input either. `console` launches an app: a failed `simctl`/`devicectl` launch reports `unknown`, and a failure after the launch `possible` ([app logs](app-logs.md)).
+A read-only command (`tree`, `wait`, `screen`, `screenshot`, `details`, `apps`, `processes`, `files list`, `files pull`, `reports list`, `reports get`, `logs`, `last-crash`, `crashes`, `readiness`, `media-status`, `displays`, `hinge` without an angle, `devices`, `doctor`, `keyboard-layouts`, `ocr`, `decode-ax-archive`) and every `--dry-run` report `none` for any failure, because they send nothing whatever stage failed. Recording sends no input either. `console` launches an app: a failed `simctl`/`devicectl` launch reports `unknown`, and a failure after the launch `possible` ([app logs](app-logs.md)).
 
 **`retry`**
 

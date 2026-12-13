@@ -22,7 +22,7 @@ Start with [status](status.md): what works on which device, and the limits that 
 | [Device settings](guides/device-settings.md) | `rotate`, `settings`, `location`, `status-bar`, `clipboard` (read, and write with `--set` or `--text-file`) |
 | [Recording](guides/recording.md) | `record` (for a set time or until a signal), `frames`, sound |
 | [Build & Run](guides/build-run.md) | `build-run` |
-| [App logs](guides/app-logs.md) | `logs`, `console`, `last-crash` |
+| [App logs](guides/app-logs.md) | `logs`, `console`, `last-crash`, `crashes` |
 | [Battery](guides/battery.md) | `battery`: level and charging state from a device's battery lockdown domain, or that it has no battery |
 | [Diagnostics](guides/diagnostics.md) | `diagnostics battery`: a device's battery health (cycle count, capacities, voltage) from the one fixed read its diagnostics relay is sent |
 | [Storage](guides/storage.md) | `storage`: capacity and free space from a device's disk-usage lockdown domain |

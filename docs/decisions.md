@@ -378,6 +378,10 @@ Later the same day:
 - **A simulator's refused frontmost request falls back to the centre hit**, as a phone's or iPad's session does, and the command fails only when that hit is refused too. The simulator keeps choosing a named frontmost application first: the device's comparison of the two was not taken over.
 - **Hardware runs are owed only for facts a simulator cannot give.** Closed as confirmations of what simulators already showed: the time of a cut window's refusal on the iPad mini, Settings in the middle third there, the iPhone Duo's pane time on its cable, `back` in a Duo letterbox, and `--from-edge` on devices beyond the runs made (the Duo's two edge touches sent without a read included). Kept: the window under another application's in one column on the iPad mini, an Apple app's root in a Duo pane, and whether the Apple TV wakes by itself after a sleep ([roadmap](roadmap.md#hardware-runs-owed)).
 
+## Owner decisions, 2026-12-13
+
+- **Crash analysis moves from armador into manzanero**, as `crashes` with a `--mac` target beside `--device` and `--simulator`: every crash of the named apps in a window, grouped by signature, with `--fail-on-crash` exiting 2 for a CI step; `last-crash` stays as it is. Only the named app's processes are reported, never every crashed process. A physical device's window is not built, because it would download every report on the device ([guide](guides/app-logs.md#crashes)).
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):

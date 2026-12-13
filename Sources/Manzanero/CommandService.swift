@@ -355,6 +355,15 @@ actor CommandService {
         case .diagnostics(let diagnostics):
             if !dryRun { try checkHandoffPause(request) }
             return try await executeDiagnostics(diagnostics, dryRun: dryRun)
+        case .crashes(let command):
+            // Files on the Mac only: no device, lease, quarantine or handoff pause.
+            if dryRun { return try json(command.plan()) }
+            let runner = self.runner
+            // The simulator's platform, from the listing (it sends nothing to
+            // any simulator), tells another platform's reports apart.
+            var platform: Int?
+            if case .simulator(let uuid) = command.source { platform = CrashesCommand.listedPlatform(uuid) }
+            return try command.execute(simulatorPlatform: platform) { try runner.run($0.arguments, executable: $0.executable, timeout: 120) }
         case .clipboardWrite(let write):
             // A change of the target's state, as a setting is: no input
             // lease, and the handoff pause holds it.
@@ -1360,6 +1369,9 @@ actor CommandService {
     /// Device operations that only read: not paused by a pending handoff.
     static let observationOperations = ["readiness", BatteryCommand.operation, StorageCommand.operation, BatteryDiagnosticsCommand.operation, WebPagesCommand.operation, WebReadCommand.operation, "details", "apps", "processes", "screen", "screenshot", "files", "pull", "reports", "report", ProfileCommand.listOperation, "clipboard", DeviceSettings.readOperation, DeviceSettings.biometricsReadOperation]
         + nativeObservations + AppDiagnosticsCommand.observations + ["displays", SimulatorHinge.angleOperation]
+        // It addresses no device (its request's `addressed` is nil), so it
+        // is read-only by that rule too; named here as the observation it is.
+        + [CrashesCommand.operation]
 
     /// `logs`, `console` and `last-crash` (docs/guides/app-logs.md). The handoff
     /// pause has already applied to `console`; none of them takes a lease.

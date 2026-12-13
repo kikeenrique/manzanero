@@ -35,6 +35,10 @@ enum CommandRequest: Sendable, Equatable {
     case pair(PairCommand)
     case buildRun(BuildRunCommand)
     case diagnostics(AppDiagnosticsCommand)
+    /// `crashes`: the Mac's crash reports of named processes in a window,
+    /// grouped (`CrashesCommand`). It reads files on the Mac only, so it
+    /// addresses no device, even with a simulator target.
+    case crashes(CrashesCommand)
     /// A `devicectl` or `simctl` wrapper.
     case tool(DeviceOperation)
     /// `clipboard --set` or `--text-file`: text put on the clipboard (`ClipboardWriteCommand`).
@@ -170,7 +174,7 @@ extension CommandRequest {
         case .tapIfHidden(let tap): (tap.target.platform.rawValue, tap.target.identifier, "press")
         case .elementGesture(let gesture): (gesture.target.platform.rawValue, gesture.target.identifier, gesture.operation)
         case .hardwareKeyboard(let keyboard): (keyboard.target.platform.rawValue, keyboard.target.identifier, HardwareKeyboardCommand.operation)
-        case .decodeArchive, .ocr, .devices, .createSimulator, .doctor, .keyboardLayouts: nil
+        case .decodeArchive, .ocr, .devices, .createSimulator, .doctor, .keyboardLayouts, .crashes: nil
         }
     }
 

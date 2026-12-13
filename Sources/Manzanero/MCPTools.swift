@@ -504,6 +504,23 @@ enum MCPTools {
             arguments.command(["last-crash"], options: arguments.options([("bundle_id", "--bundle"), ("process", "--process"), ("since", "--since"),
                                                                          ("download", "--download"), ("symbols", "--symbols")]))
         },
+        .init(name: "list_crashes", description: "The crash reports (bug type 309) of named apps in a window of time, grouped by process and signature (exception type, signal and the crashed thread's top frame), read from the Mac's own report folders (~/Library/Logs/DiagnosticReports and Retired). target mac: the Mac's own processes; target simulator (device: its UUID or exact name, booted or not): that simulator's processes on any simulator platform, without another simulator's reports. Give at least one of bundle_ids or processes (an app and its extensions); no other process is reported. since: a duration (90m, 24h, 7d) or an ISO-8601 date, default 24h. Each group has count, first and last, location and platform, osVersions, and the newest report's file name and top limit frames (default 5, at most 50). totals counts crashes, groups, notRead (.crash text reports and unreadable files), headersRead and whether the read limit was reached. symbols, a .dSYM, .app or binary on the Mac, resolves the matching images' frames with atos. fail_on_crash: exit status 2 when a crash is found, which is not an error. Home folder as ~, a simulator's UUID as <device>, other UUIDs as <id>. A physical device is refused (use latest_crash or list_reports). Contacts no device.", fields: [
+            .init(name: "target", description: "mac or simulator.", choices: ["mac", "simulator"]),
+            .init(name: "device", description: "With target simulator: the simulator's UUID or exact name.", required: false),
+            .init(name: "bundle_ids", kind: .stringArray, description: "Bundle identifiers of the processes to report.", required: false),
+            .init(name: "processes", kind: .stringArray, description: "Process names to report.", required: false),
+            .init(name: "since", description: "A duration (30s, 90m, 24h, 7d) or an ISO-8601 date; default 24h.", required: false),
+            .init(name: "limit", kind: .integer, description: "Frames shown per group, 0...\(CrashesCommand.maximumLimit); default \(CrashesCommand.defaultLimit).", required: false),
+            .init(name: "symbols", description: "A .dSYM, .app or Mach-O file on the Mac to resolve the app's frames with.", required: false),
+            .init(name: "fail_on_crash", kind: .boolean, description: "Exit status 2 when a crash of a named process is in the window.", required: false)],
+            readOnly: true, answerExitCodes: [0, CrashesCommand.crashFoundExitCode]) { arguments in
+            // A device with target mac reaches the parser, which refuses two targets.
+            let target = arguments.text("target") == "simulator" ? ["--simulator=\(arguments.text("device"))"]
+                : ["--mac"] + (arguments["device"] == nil ? [] : ["--simulator=\(arguments.text("device"))"])
+            return ["crashes"] + target + arguments.repeated([("bundle_ids", "--bundle"), ("processes", "--process")])
+                + arguments.options([("since", "--since"), ("symbols", "--symbols")]) + arguments.options([("limit", "--limit")], numeric: true)
+                + (arguments["fail_on_crash"]?.boolValue == true ? ["--fail-on-crash"] : [])
+        },
     ]
 
     /// Per-request control of the inline image on tools that return one. The

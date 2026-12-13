@@ -1249,6 +1249,38 @@ extension ManzaneroCLI {
         }
     }
 
+    struct Crashes: CLICommand {
+        static let configuration = CommandConfiguration(commandName: "crashes", abstract: "Group the crash reports of named apps in a window of time, on the Mac or a simulator.",
+            discussion: """
+            Reads the Mac's own crash reports (bug type 309) in ~/Library/Logs/DiagnosticReports and its Retired folder: \
+            with --mac the Mac's own processes, with --simulator that simulator's (iOS, tvOS, watchOS or visionOS), without \
+            another simulator's reports. Give at least one --bundle or --process, each repeatable (an app and its \
+            extensions); no other process is reported. --since takes a duration (90m, 24h, 7d) or an ISO-8601 date \
+            (default 24h). Crashes are grouped by process and signature (exception type, signal and the top frame of the \
+            crashed thread), each with its count, first and last time, where it ran, the OS versions, and the top --limit \
+            frames (default 5) of the newest report with its file name. The home folder is shown as ~, a simulator's UUID \
+            as <device> and any other UUID as <id>. .crash text reports and unreadable reports are counted as not read. \
+            A report carries no simulator runtime version: its OS version is the Mac's.
+
+            Exit status: 0 with or without crashes; with --fail-on-crash, 2 when a crash of a named process is in the \
+            window (the receipt is still printed). A physical device's window is not built: use last-crash --device or \
+            reports. Contacts no device.
+            """)
+        @OptionGroup var targets: CrashesTargetOptions
+        @OptionGroup var common: CommonOptions
+        @Option(help: ArgumentHelp("Bundle identifier of a process to report; repeat it for several.", valueName: "bundle-id")) var bundle: [String] = []
+        @Option(help: ArgumentHelp("Process name to report; repeat it for several.", valueName: "name")) var process: [String] = []
+        @Option(help: ArgumentHelp("The window: a duration back from now (30s, 90m, 24h, 7d) or an ISO-8601 date (default 24h).", valueName: "duration|date")) var since: String?
+        @Option(help: ArgumentHelp("Frames of the newest report shown per group, 0...\(CrashesCommand.maximumLimit) (default \(CrashesCommand.defaultLimit)).", valueName: "n")) var limit: String?
+        @Option(help: ArgumentHelp("Resolve the frames of the images whose UUID this .dSYM, .app or binary has, with atos.", valueName: "path"), completion: .file()) var symbols: String?
+        @Flag(help: "Exit 2 when a crash of a named process is in the window.") var failOnCrash = false
+        func request(environment: [String: String]) throws -> CommandRequest {
+            let source = try targets.resolve(environment)
+            return .crashes(try CrashesCommand(source: source, bundles: bundle, processes: process, since: since, limit: limit,
+                                               symbols: symbols, failOnCrash: failOnCrash))
+        }
+    }
+
     // MARK: Device state
 
     struct Devices: CLICommand {

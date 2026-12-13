@@ -50,6 +50,7 @@ enum CLI {
             }
         }
         let given = (operation as? any TargetedCommand)?.target.simulatorValue(environment)
+            ?? (operation as? ManzaneroCLI.Crashes)?.targets.simulatorValue(environment)
         return .run(CLIInvocation(request: request, dryRun: dryRun, errorFormat: operation.common.errorFormat,
                                   simulatorName: given.flatMap { SimulatorTarget.isName($0) ? $0 : nil }, concealsText: usage.fromFile))
     }
@@ -193,6 +194,57 @@ struct TargetOptions: ParsableArguments {
     }
 }
 
+/// `crashes`' targets: `--mac` (this command's alone; every other command
+/// has no such option, so the parser refuses it there as a usage error),
+/// `--simulator` or `--device`, which is refused because a device's window
+/// is not built. An explicit option wins over `MANZANERO_DEVICE` and
+/// `MANZANERO_SIMULATOR`, which supply the target only when none is given.
+struct CrashesTargetOptions: ParsableArguments {
+    @Flag(help: "This Mac's own processes.")
+    var mac = false
+
+    @Option(help: ArgumentHelp("A physical device: refused, a device's window is not built (default: $\(Target.deviceVariable)).", valueName: "UDID"))
+    var device: String?
+
+    @Option(help: ArgumentHelp("A simulator, booted or not: UUID, or exact name when exactly one available simulator has it (default: $\(Target.simulatorVariable)).", valueName: "UUID|name"))
+    var simulator: String?
+
+    private enum Given { case mac, device(String), simulator(String) }
+
+    private func given(_ environment: [String: String]) throws -> Given {
+        let explicit = (mac ? 1 : 0) + (device == nil ? 0 : 1) + (simulator == nil ? 0 : 1)
+        guard explicit <= 1 else { throw CommandFailure.usage("Give exactly one of --mac, --device or --simulator.") }
+        if mac { return .mac }
+        if let device { return .device(device) }
+        if let simulator { return .simulator(simulator) }
+        let device = environment[Target.deviceVariable].flatMap { $0.isEmpty ? nil : $0 }
+        let simulator = environment[Target.simulatorVariable].flatMap { $0.isEmpty ? nil : $0 }
+        switch (device, simulator) {
+        case (let device?, nil): return .device(device)
+        case (nil, let simulator?): return .simulator(simulator)
+        case (.some, .some):
+            throw CommandFailure.usage("Both \(Target.deviceVariable) and \(Target.simulatorVariable) are set; pass --mac or --simulator to choose.")
+        case (nil, nil):
+            throw CommandFailure.usage("Name a target: --mac or --simulator <UUID|name> (or set \(Target.simulatorVariable)).")
+        }
+    }
+
+    func resolve(_ environment: [String: String]) throws -> CrashesCommand.Source {
+        switch try given(environment) {
+        case .mac: return .mac
+        case .device: throw CommandFailure.usage(CrashesCommand.deviceRefusal)
+        case .simulator(let value):
+            return .simulator(try SimulatorDevice.requireUUID(try SimulatorTarget.identifier(value), operation: CrashesCommand.operation))
+        }
+    }
+
+    /// The simulator value as given, before any resolution; nil otherwise.
+    func simulatorValue(_ environment: [String: String]) -> String? {
+        guard case .simulator(let value)? = try? given(environment) else { return nil }
+        return value
+    }
+}
+
 /// Whether a command needs its selector: every selector command does, and
 /// the point gestures (`long-press`, `double-tap`, `multi-tap`, `swipe`,
 /// `drag`) take one as an alternative to their coordinates.
@@ -311,7 +363,8 @@ struct ManzaneroCLI: ParsableCommand {
         it when neither option is given. Coordinates are normalized 0...1 from the top left of the \
         current interface. A receipt reports what was sent, not what the app did: inspect afterward.
 
-        Exit status: 0 success, 1 failure, 64 usage error, 124 wait timeout, 130/143 interrupted. \
+        Exit status: 0 success, 1 failure, 2 a crash found by crashes --fail-on-crash, 64 usage error, \
+        124 wait timeout, 130/143 interrupted. \
         --error-format json (or MANZANERO_ERROR_FORMAT=json) prints a failure as one JSON object on \
         stderr. See docs/guides/errors.md.
         """,
@@ -327,7 +380,7 @@ struct ManzaneroCLI: ParsableCommand {
             CommandGroup(name: "Apps and files", subcommands: [
                 Apps.self, Launch.self, Terminate.self, Install.self, Uninstall.self, OpenURL.self,
                 Files.self, Reports.self, Web.self, BuildRun.self]),
-            CommandGroup(name: "Diagnostics", subcommands: [Logs.self, Console.self, LastCrash.self, Diagnostics.self]),
+            CommandGroup(name: "Diagnostics", subcommands: [Logs.self, Console.self, LastCrash.self, Crashes.self, Diagnostics.self]),
             CommandGroup(name: "Device state", subcommands: [
                 Devices.self, CreateSimulator.self, Details.self, Processes.self, Readiness.self, Battery.self, Storage.self,MediaStatus.self, Boot.self, Shutdown.self, Reboot.self, Profile.self, Handoff.self, ClearQuarantine.self, Pair.self,
                 Batch.self]),
