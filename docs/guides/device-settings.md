@@ -94,4 +94,4 @@ The same route put text on the simulator's clipboard, which `simctl pbcopy` neve
 - It takes no input lease (a lock of its own, `DeviceLeaseRegistry.exclusive`, refuses a second holder), sends no key through the service, and does not touch quarantine.
 - The device lists a created service only on the connection that created it, so the Mac cannot read a release back: receipts say `releaseVerified: false`, and the screen is the check (`docs/guides/device-settings.md#a-hardware-keyboard-on-a-device`).
 - There is no `hide-keyboard`: no dependable way to dismiss an iPhone's software keyboard is known (`docs/verification/simulators.md#dismissing-the-software-keyboard-on-a-simulator`).
-- A simulator reboot resets `settings --hardware-keyboard`.
+- A simulator reboot resets `settings --hardware-keyboard` ([simulators](simulator-input.md#rules-for-changing-this)).

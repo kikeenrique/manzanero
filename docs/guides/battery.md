@@ -93,5 +93,5 @@ These hold for `battery` and `storage` alike.
 - Both are observations (in `CommandService.observationOperations`): no lease, no input, no quarantine, no handoff pause, `batch` steps.
 - `LockdownFields` lists a missing key in `notReturned` and never guesses it, and refuses a key of the wrong type; `storage`'s `availableBytes` is `TotalDataAvailable`, the free space Settings › General › iPhone Storage shows, and the smaller `AmountDataAvailable` is `amountDataAvailableBytes`, a name that does not suggest the figure a person sees.
 - A simulator is refused as a usage error; an Apple TV and an Apple Watch are not refused in code.
-- **The lockdown reads need the Mac's connection to the device, which lapses over the network**: `battery`, `storage` and `diagnostics battery` can be refused about a minute after the last `devicectl`-backed command and answer after a `readiness`. Send a `readiness` first before reading a refusal there as a fault; the refusal says so (`LockdownValues.remoteIdentifier`).
+- Over the network, send a `readiness` before reading a lockdown refusal as a fault ([limits](#limits)); the refusal says so (`LockdownValues.remoteIdentifier`).
 - `battery` reports the level and charging state only, and points at `diagnostics battery` in its `more` field ([diagnostics](diagnostics.md#rules-for-changing-this)).
