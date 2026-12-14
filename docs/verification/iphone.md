@@ -1982,7 +1982,7 @@ Inside the probe, under the phone's privacy rule, on the human owner's word, ove
 
 **The Allow Paste prompt timed, the same day.** The probe installed again for this and uninstalled after; field focused, `paste` sent, then `wait --label "Allow Paste" --until visible` (0.25 s polls) and `--until gone`, nothing pressed. Three pastes in a row: the prompt was there at the first poll, 3.4 to 3.6 s after each paste returned, and still there when the 60 s wait for it to go ended; a plain `press --label "Allow Paste"` then pressed it (so the earlier refused press had come after the prompt had gone, not too soon). A fourth: there at 6 s, gone 135 s later, the phone unlocked with its display on. A fifth raised no prompt within 15 s. The human owner explained the closes: the prompt has no timeout and stays until something else is copied. So the sentence above, that it "went away by itself", was wrong: something had been copied meanwhile.
 
-## The iPad Pro 11 on iPadOS 26.6: what runs on a device older than 27, 2026-12-14
+## The iPad Pro (11-inch) on iPadOS 26.6: what runs on a device older than 27, 2026-12-14
 
 Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main`. The iPad Pro (11-inch, 1st generation) on iPadOS 26.6 (23G71), on its cable (`transportType: wired`, the tool's own tunnel `cable`), Developer Mode turned on by the human owner after the cable connection, and registered with the development team the same evening. Inside the probe only (installed by `build-run --configuration Release`, launched, uninstalled after); the recording was deleted after its facts were read.
 

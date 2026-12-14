@@ -771,7 +771,7 @@ While Settings showed the screen that lists the paired devices, CoreDevice liste
 
 | Command | Result |
 | --- | --- |
-| `readiness`, `tree` by the name `Apple HD` | resolved and ran |
+| `readiness`, `tree` by the device's name (`--device <name>`) | resolved and ran |
 | `frames --count 1`, the device asleep | refused by Apple's pairing daemon: it "did not select the exact hardware endpoint within the bounded browse"; no stream requested |
 | `tree` before any input | PineBoard frontmost (30 nodes), windows `PBWorkspaceHostingWindow`, `PBControlCenterWindow`, `PBScreenSaverWindow`, `PBRootSceneWindow`; no `PBHotBlackWindow`; whether the television was on, on its screen saver or asleep was not seen |
 | `remote home`, then `tree` | the Home Screen's HeadBoard tree (39 nodes) |
