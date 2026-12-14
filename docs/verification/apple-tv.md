@@ -781,3 +781,13 @@ While Settings showed the screen that lists the paired devices, CoreDevice liste
 | `logs --process HeadBoard --process backboardd --seconds 10` and `logs --process backboardd --seconds 8`, on the tool's own paired tunnel, with two focus moves sent meanwhile | the relay's `PidList` answered (the process was found), and the stream received 0 bytes both times |
 
 So below tvOS 27 CoreDevice refuses the video stream outright, Control Centre has no element an accessibility press can find, and the log relay accepts a stream and sends nothing.
+
+**Later on 2026-12-14: Control Centre and a held Home on the Apple TV HD.** Nobody was watching the television; each step was read back with a tree.
+
+| Step | Result |
+| --- | --- |
+| `button lock` from the Home Screen, a tree at once | PineBoard frontmost with the Home Screen's scene (`PBApplicationSceneView`) visible and `PBControlCenterWindow` not visible: the power button did not open Control Centre |
+| Settings opened at its top level (`launch --relaunch`), a tree | twelve rows (Developer, System, Network, Apps, Accessibility, Remotes and Devices, AirPlay and Apple Home, Notifications, Screen Saver, Video and Audio, Profiles and Accounts, General); no row to sleep |
+| `remote home --hold 1.5` in a scratch build with the bridge's 0.4 s limit and the refusal lifted (reverted after the run, never committed) | exit 1 during the hold, "Input stopped after cancellation or transport failure", as on the Apple TV 4K on 2026-11-20; a tree right after showed Settings, with no Control Centre; the device was quarantined and cleared after the look |
+
+A `remote home` sent just before the hold, with Settings in front, left Settings in front as well.
