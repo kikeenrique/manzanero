@@ -11,7 +11,7 @@ struct RecordingCommandTests {
     @Test func nativeDurationAndTimeoutCoverWholePhysicalRecording() throws {
         let recording = try RecordingCommand(physical: true, device: "phone", output: "tmp/My Video.mp4", seconds: "300", codec: "hevc", backend: nil)
         let plan = try recording.command(staging: URL(fileURLWithPath: "/project/tmp/capture.mp4"))
-        #expect(plan.arguments == ["devicectl", "device", "capture", "screen-record", "--device", "phone", "--destination", "/project/tmp/capture.mp4", "--duration", "300.0", "--codec", "hevc", "--timeout", "360", "--json-output", "-"])
+        #expect(plan.arguments == ["devicectl", "device", "capture", "screenrecording", "--device", "phone", "--destination", "/project/tmp/capture.mp4", "--duration", "300.0", "--codec", "hevc", "--timeout", "360", "--json-output", "-"])
         #expect(plan.jsonOutput)
     }
 

@@ -89,7 +89,7 @@ struct RecordingCommand: Sendable, Equatable {
     func command(staging: URL) throws -> DeviceCommand {
         guard !native else { throw CommandFailure(.internal, "Native recording runs in process through Apple media frameworks.", inputSent: .none) }
         if physical {
-            return DeviceCommand(arguments: ["devicectl", "device", "capture", "screen-record", "--device", device,
+            return DeviceCommand(arguments: ["devicectl", "device", "capture", "screenrecording", "--device", device,
                 "--destination", staging.path, "--duration", String(seconds), "--codec", codec,
                 "--timeout", String(Int(ceil(seconds)) + 60), "--json-output", "-"], jsonOutput: true)
         }
