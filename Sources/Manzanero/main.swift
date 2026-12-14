@@ -7,13 +7,18 @@ var errorFormat = ErrorFormat.text
 do {
     errorFormat = try ErrorFormat.scan(arguments, environment: environment)
     let invocation: CLIInvocation
-    switch try CLI.parse(arguments, environment: environment, standardInput: true) {
+    // A device's name is resolved against the Mac's device list
+    // (`PhysicalTarget`), here and in every call the MCP server parses.
+    let outcome = try PhysicalTarget.$listing.withValue(PhysicalTarget.live) {
+        try CLI.parse(arguments, environment: environment, standardInput: true)
+    }
+    switch outcome {
     case .output(let text):
         print(text)
         exit(0)
     case .serve:
         let result = try await CLIInputSignals.run(context: "MCP server") {
-            try await AppleMCPServer.run()
+            try await PhysicalTarget.$listing.withValue(PhysicalTarget.live) { try await AppleMCPServer.run() }
             return CommandOutput(data: Data())
         }
         exit(result.exitCode)

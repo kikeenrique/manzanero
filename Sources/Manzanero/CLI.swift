@@ -152,7 +152,7 @@ struct Target: Sendable, Equatable {
 }
 
 struct TargetOptions: ParsableArguments {
-    @Option(help: ArgumentHelp("A physical device: CoreDevice UUID, hardware UDID or name (default: $\(Target.deviceVariable)).",
+    @Option(help: ArgumentHelp("A physical device: CoreDevice UUID, hardware UDID, or exact name when exactly one paired device has it; otherwise refused (default: $\(Target.deviceVariable)).",
                                valueName: "UDID"))
     var device: String?
 
@@ -160,10 +160,13 @@ struct TargetOptions: ParsableArguments {
     var simulator: String?
 
     /// An explicit option wins; otherwise exactly one environment variable.
-    /// A simulator's name is resolved to its UUID (`SimulatorTarget`).
+    /// A simulator's name is resolved to its UUID (`SimulatorTarget`), a
+    /// device's name to its CoreDevice identifier (`PhysicalTarget`).
     func resolve(_ environment: [String: String]) throws -> Target {
         let target = try given(environment)
-        guard target.platform == .simulator else { return target }
+        guard target.platform == .simulator else {
+            return Target(platform: .physical, identifier: try PhysicalTarget.identifier(target.identifier))
+        }
         return Target(platform: .simulator, identifier: try SimulatorTarget.identifier(target.identifier))
     }
 
