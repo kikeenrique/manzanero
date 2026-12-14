@@ -544,36 +544,67 @@ int ADCSimulatorSetHingeAngle(void *owner, double degrees, ADCInputShouldStop sh
 
 // MARK: - Universal HID (three to five contacts, timed sequences)
 
+/// A display's unique identifier, or the literal `nil` an iOS 26
+/// simulator's touchscreen is named with when its display has none.
+static BOOL ADCValidTouchscreenDisplay(const char *display) {
+    if (!display) return NO;
+    if (strcmp(display, ADCUnnamedTouchscreen) == 0) return YES;
+    NSString *text = [NSString stringWithUTF8String:display];
+    return text && [[NSUUID alloc] initWithUUIDString:text] != nil;
+}
+
+int ADCSelectTouchscreen(const char *const *products, const uint64_t *serviceIDs, size_t count, const char *display,
+                         uint64_t *selected) {
+    if (selected) *selected = 0;
+    if (!ADCValidTouchscreenDisplay(display) || !selected || (count && (!products || !serviceIDs)) || count > 128) return 1;
+    char product[128];
+    if (snprintf(product, sizeof product, "CoreDevice touchscreen(%s)", display) >= (int)sizeof product) return 1;
+    size_t matches = 0;
+    uint64_t found = 0;
+    for (size_t i = 0; i < count; i++)
+        if (products[i] && strcmp(products[i], product) == 0 && serviceIDs[i]) { found = serviceIDs[i]; matches++; }
+    if (matches != 1) return 1;
+    *selected = found;
+    return 0;
+}
+
+/// The touchscreen of `display` in a `connectedServices` reply, through
+/// ADCSelectTouchscreen; zero when the listing is missing or not one matches.
+static uint64_t ADCSimulatorTouchscreen(xpc_object_t reply, const char *display) {
+    xpc_object_t services = reply && xpc_get_type(reply) == XPC_TYPE_DICTIONARY && !xpc_dictionary_get_value(reply, "error") &&
+        !xpc_dictionary_get_value(reply, "CoreDevice.error") ? xpc_dictionary_get_array(reply, "connectedServices") : NULL;
+    if (!services || xpc_array_get_count(services) > 128) return 0;
+    size_t count = xpc_array_get_count(services);
+    const char *products[128];
+    uint64_t identifiers[128];
+    for (size_t i = 0; i < count; i++) {
+        xpc_object_t descriptor = xpc_array_get_value(services, i);
+        BOOL dictionary = xpc_get_type(descriptor) == XPC_TYPE_DICTIONARY;
+        xpc_object_t identifier = dictionary ? xpc_dictionary_get_value(descriptor, "_ServiceID") : NULL;
+        products[i] = dictionary ? xpc_dictionary_get_string(descriptor, "Product") : NULL;
+        identifiers[i] = identifier && xpc_get_type(identifier) == XPC_TYPE_UINT64 ? xpc_uint64_get_value(identifier) : 0;
+    }
+    uint64_t selected = 0;
+    return ADCSelectTouchscreen(products, identifiers, count, display, &selected) ? 0 : selected;
+}
+
 int ADCSimulatorPerformDigitizerReports(void *owner, const char *displayUUID, const uint64_t *times, const uint8_t *reports,
                                         size_t count, ADCInputShouldStop shouldCancel, uint64_t *surface,
                                         char *error, size_t capacity) {
     if (surface) *surface = 0;
-    if (!displayUUID || ![[NSUUID alloc] initWithUUIDString:[NSString stringWithUTF8String:displayUUID]])
+    if (!ADCValidTouchscreenDisplay(displayUUID))
         return ADCSimulatorFail(error, capacity, @"Invalid simulator display identifier; no input sent.");
     if (ADCValidateDigitizerSchedule(times, reports, count, error, capacity)) return 1;
     // The simulator offers one touchscreen per display (observed: the primary
     // display and a "Resizable" one; an iPhone Duo also lists LCD-1's). Only
     // the touchscreen of the display the interface is on receives reports
     // that reach the app, so match that display's unique identifier exactly.
-    NSString *product = [NSString stringWithFormat:@"CoreDevice touchscreen(%s)", displayUUID];
     __block uint64_t selected = 0;
     int status = ADCSimulatorPerformInput(owner, @"com.apple.coredevice.feature.remote.universalhidservice", shouldCancel,
         ^int(xpc_connection_t connection, dispatch_queue_t queue, ADCSimulatorReply *state) {
             xpc_object_t reply = ADCSimulatorRequest(connection, queue, ADCUniversalRequest("connectedServices", xpc_dictionary_create_empty()));
-            xpc_object_t services = reply && xpc_get_type(reply) == XPC_TYPE_DICTIONARY && !xpc_dictionary_get_value(reply, "error") &&
-                !xpc_dictionary_get_value(reply, "CoreDevice.error") ? xpc_dictionary_get_array(reply, "connectedServices") : NULL;
-            size_t matches = 0;
-            if (!state.arrived && services && xpc_array_get_count(services) <= 128) {
-                for (size_t i = 0; i < xpc_array_get_count(services); i++) {
-                    xpc_object_t descriptor = xpc_array_get_value(services, i);
-                    if (xpc_get_type(descriptor) != XPC_TYPE_DICTIONARY) continue;
-                    const char *name = xpc_dictionary_get_string(descriptor, "Product");
-                    xpc_object_t identifier = xpc_dictionary_get_value(descriptor, "_ServiceID");
-                    uint64_t value = identifier && xpc_get_type(identifier) == XPC_TYPE_UINT64 ? xpc_uint64_get_value(identifier) : 0;
-                    if (name && strcmp(name, product.UTF8String) == 0 && value) { selected = value; matches++; }
-                }
-            }
-            if (matches == 1) return 0;
+            selected = state.arrived ? 0 : ADCSimulatorTouchscreen(reply, displayUUID);
+            if (selected) return 0;
             ADCSimulatorFail(error, capacity, @"The simulator's Universal HID service did not list exactly one touchscreen for the display; no report sent.");
             return 1;
         },
@@ -590,30 +621,17 @@ int ADCSimulatorPerformLiveDigitizerReports(void *owner, const char *displayUUID
                                             ADCInputShouldStop shouldCancel, uint64_t *surface, char *error, size_t capacity) {
     if (surface) *surface = 0;
     if (!next) return ADCSimulatorFail(error, capacity, @"A live digitizer stream needs a report provider; no input sent.");
-    if (!displayUUID || ![[NSUUID alloc] initWithUUIDString:[NSString stringWithUTF8String:displayUUID]])
+    if (!ADCValidTouchscreenDisplay(displayUUID))
         return ADCSimulatorFail(error, capacity, @"Invalid simulator display identifier; no input sent.");
     // The same touchscreen choice as ADCSimulatorPerformDigitizerReports: the
     // one of the display the interface is on.
-    NSString *product = [NSString stringWithFormat:@"CoreDevice touchscreen(%s)", displayUUID];
     __block uint64_t selected = 0;
     __block int live = 0;
     int status = ADCSimulatorPerformInput(owner, @"com.apple.coredevice.feature.remote.universalhidservice", shouldCancel,
         ^int(xpc_connection_t connection, dispatch_queue_t queue, ADCSimulatorReply *state) {
             xpc_object_t reply = ADCSimulatorRequest(connection, queue, ADCUniversalRequest("connectedServices", xpc_dictionary_create_empty()));
-            xpc_object_t services = reply && xpc_get_type(reply) == XPC_TYPE_DICTIONARY && !xpc_dictionary_get_value(reply, "error") &&
-                !xpc_dictionary_get_value(reply, "CoreDevice.error") ? xpc_dictionary_get_array(reply, "connectedServices") : NULL;
-            size_t matches = 0;
-            if (!state.arrived && services && xpc_array_get_count(services) <= 128) {
-                for (size_t i = 0; i < xpc_array_get_count(services); i++) {
-                    xpc_object_t descriptor = xpc_array_get_value(services, i);
-                    if (xpc_get_type(descriptor) != XPC_TYPE_DICTIONARY) continue;
-                    const char *name = xpc_dictionary_get_string(descriptor, "Product");
-                    xpc_object_t identifier = xpc_dictionary_get_value(descriptor, "_ServiceID");
-                    uint64_t value = identifier && xpc_get_type(identifier) == XPC_TYPE_UINT64 ? xpc_uint64_get_value(identifier) : 0;
-                    if (name && strcmp(name, product.UTF8String) == 0 && value) { selected = value; matches++; }
-                }
-            }
-            if (matches == 1) return 0;
+            selected = state.arrived ? 0 : ADCSimulatorTouchscreen(reply, displayUUID);
+            if (selected) return 0;
             ADCSimulatorFail(error, capacity, @"The simulator's Universal HID service did not list exactly one touchscreen for the display; no report sent.");
             return 1;
         },
@@ -741,6 +759,39 @@ int ADCSimulatorDisplayInfo(void *owner, void (^sink)(const uint8_t *, size_t), 
         NSData *json = [NSJSONSerialization dataWithJSONObject:document options:NSJSONWritingSortedKeys error:&failure];
         if (!json.length || json.length > 1024 * 1024)
             return ADCSimulatorFail(error, capacity, @"Cannot encode the simulator's display information within 1 MiB.");
+        sink(json.bytes, json.length);
+        return 0;
+    }
+}
+
+int ADCSimulatorHIDServices(void *owner, void (^sink)(const uint8_t *, size_t), char *error, size_t capacity) {
+    @autoreleasepool {
+        if (!owner || !sink) return ADCSimulatorFail(error, capacity, @"Simulator device is not open.");
+        if (ADCPrepareCoreSimulator(0, error, capacity)) return 1;
+        ADCSimulatorOwner *lifetime = (__bridge ADCSimulatorOwner *)owner;
+        ADCSimulatorInfo info;
+        if (ADCReadDevice(lifetime.device, &info, error, capacity)) return 1;
+        if (!info.booted) return ADCSimulatorFail(error, capacity, [NSString stringWithFormat:@"The simulator is %s, not Booted; nothing was sent.", info.state]);
+        ADCSimulatorReply *status = [ADCSimulatorReply new];
+        xpc_connection_t connection = ADCSimulatorConnect(lifetime, @"com.apple.coredevice.feature.remote.universalhidservice", status,
+                                                          @"no dtuhidd in this runtime?", error, capacity);
+        if (!connection) return 1;
+        // The same readiness barrier and listing the touch path sends before
+        // it picks a touchscreen; nothing else.
+        if (!ADCSimulatorBarrierAcknowledged(connection, lifetime.queue, status)) {
+            xpc_connection_cancel(connection);
+            return ADCSimulatorFail(error, capacity, @"The simulator's Universal HID service did not become ready; nothing was sent.");
+        }
+        xpc_object_t reply = ADCSimulatorRequest(connection, lifetime.queue, ADCUniversalRequest("connectedServices", xpc_dictionary_create_empty()));
+        xpc_connection_cancel(connection);
+        xpc_object_t services = reply && xpc_get_type(reply) == XPC_TYPE_DICTIONARY && !xpc_dictionary_get_value(reply, "error") &&
+            !xpc_dictionary_get_value(reply, "CoreDevice.error") ? xpc_dictionary_get_array(reply, "connectedServices") : NULL;
+        if (!services || xpc_array_get_count(services) > 128)
+            return ADCSimulatorFail(error, capacity, [NSString stringWithFormat:@"The simulator's Universal HID service did not list its services (%@).", reply ? @"no listing in the reply" : @"no reply within 3 seconds"]);
+        NSError *failure = nil;
+        NSData *json = [NSJSONSerialization dataWithJSONObject:ADCFoundationValue(services, 0) options:NSJSONWritingSortedKeys error:&failure];
+        if (!json.length || json.length > 1024 * 1024)
+            return ADCSimulatorFail(error, capacity, @"Cannot encode the simulator's Universal HID services within 1 MiB.");
         sink(json.bytes, json.length);
         return 0;
     }

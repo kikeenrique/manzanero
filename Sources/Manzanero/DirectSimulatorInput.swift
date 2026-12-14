@@ -305,6 +305,19 @@ enum DirectSimulatorInput {
         return data
     }
 
+    /// The Universal HID service's `connectedServices` listing as a JSON
+    /// array of descriptors (read-only).
+    static func hidServices(_ uuid: String) throws -> Data {
+        let owner = try SimulatorBridgeOwner(uuid: uuid, developerDirectory: SimulatorDevice.developerDirectory(), accessibility: false)
+        var error = [CChar](repeating: 0, count: 1024)
+        var data = Data()
+        let status = ADCSimulatorHIDServices(owner.pointer, { pointer, count in
+            if let pointer { data = Data(bytes: pointer, count: count) }
+        }, &error, error.count)
+        guard status == 0 else { throw CommandFailure(.transportFailed, message(error), inputSent: .none) }
+        return data
+    }
+
     static func twoContactTouch(_ uuid: String, _ samples: [ADCTouchSample], _ second: [ADCTouchPoint]) throws {
         try dispatch(uuid) { owner, error in
             samples.withUnsafeBufferPointer { first in

@@ -2265,3 +2265,32 @@ Run the same evening, after the human owner's decision to let SpringBoard's lock
 | `button home` again, then `tap` | lock state `0`; a screenshot showed the probe with 0 gestures (the refused taps reached nothing); the tap went, gesture 1 at (0.5, 0.45) |
 
 `multi-drag` with two paths and `swipe --from-edge` go by Indigo as `pinch` and `swipe` do, and were not run. On iOS 27.3 one `tap 0.5 0.45` went with `awakeSource: display-backlight`: the display gave its awake state, so the lock state was not read, and the probe counted the contact at (0.5, 0.45).
+
+### The iOS 26.5 simulator's touchscreen: `CoreDevice touchscreen(nil)`, 2026-12-14
+
+Xcode 27.3 (27C47), macOS 27.2.1, the iOS 26.5 runtime (23F77) on `manzanero-research-phone-26` and the iOS 27.3 runtime (24C64) on `manzanero-research-phone`, both iPhone 17. Both simulators were booted with `simctl boot` for this run, the probe installed with `build-run` (the 27.3 one only for the last row), uninstalled with `simctl uninstall` at the end and both simulators shut down. No other simulator was touched; no physical device was.
+
+**What the Universal HID service lists.** `displays --simulator` now gives `touchscreens`, read with the readiness barrier and the one `connectedServices` request the touch path sends before it picks a touchscreen. The full descriptors were dumped once, every key:
+
+| | iOS 26.5 | iOS 27.3 |
+| --- | --- | --- |
+| Touchscreens (page 13, usage 4, `DeviceTypeHint` `Digitizer`, `Built-In`) | one: `CoreDevice touchscreen(nil)`, `_ServiceID` 257, no `displayUUID` key | two: `CoreDevice touchscreen(<LCD's uniqueId>)`, 257, and `CoreDevice touchscreen(<Resizable's uniqueId>)`, 260, each with a `displayUUID` key equal to the identifier in its Product |
+| Other services | `CoreDevice keyboard` (512), `CoreDevice mainScreenButtons` (1026, page 11), `CoreDevice avpCustom` (1280, page 0xFF61) | the same three and `CoreDevice touchscreenGesture` (1281, page 1 usage 2, `Trackpad`) |
+| Displays (`displays`) | LCD (`PurpleMain`, primary, 1206 × 2622), TVOut and Wireless (both 0 × 0); no `uniqueId` on any | LCD (`primary`), TVOut, Wireless, Resizable (all but LCD 0 × 0); LCD's and Resizable's `uniqueId` are the ones the two touchscreens name (`display` 1 and 4 in `touchscreens`) |
+
+Besides `Product`, `_ServiceID`, the usages and `displayUUID`, a descriptor carries `DeviceUsagePairs`, `Transport` (`CoreDevice`), `UniversalControlVirtualService`, `UniversalControlBuiltIn` and a `_CoreDevice_codablePropertyStorage` copy of the same keys; no key names a display by name, device name or screen ID. On 27.3 the touchscreen's Product equals `CoreDevice touchscreen(<uniqueId>)` of the LCD, as the bridge has matched it. On 26.5 the one touchscreen's Product is the same name with `nil` where the identifier goes, and the descriptor has no `displayUUID`: it reads as the name given to a display with no identifier, which is what the display information says of its one display with a framebuffer. Nothing in it names `PurpleMain`. That the service's code formats a missing identifier as `nil` was not read in its code; the tie rests on the listing and the display information above.
+
+**Decision.** Where the display information gives no `uniqueId` (accepted only on a runtime older than 27), a touch sent as reports goes to the touchscreen named `CoreDevice touchscreen(nil)` when the interface is on the primary display and that display is the only one with a framebuffer, and the service is still chosen only when exactly one has that exact name. With a second display with a framebuffer and no identifier, or no such service, or two, it is refused with nothing sent. iOS 27 is unchanged.
+
+**Live on iOS 26.5**, each checked against the probe's `probe.touch.last-gesture` readout by `tree`; every receipt gave `surfaceID` 257 and `awakeSource: springboard-lockstate`:
+
+| Command | Result |
+| --- | --- |
+| `double-tap 0.5 0.6` | the summary went from 0 to 2 gestures, 2 began and 2 ended |
+| `multi-tap 0.3 0.6 0.7 0.6` | one gesture, two contacts at (0.30, 0.60) and (0.70, 0.60), `maxActive` 2, 0.08 s |
+| `multi-tap 0.3 0.55 0.5 0.65 0.7 0.55` | one gesture, three contacts at the three points, `maxActive` 3 |
+| `gesture` (one contact, (0.3, 0.6) to (0.7, 0.7) in 150 ms, up at 250 ms) | one contact from (0.30, 0.60) to (0.70, 0.70), 1 move, 0.25 s |
+| `batch [["hold","0.4","0.6"],["tap","0.6","0.6"],["release"]]` | `holding`, `dispatched`, `released`; one gesture: the held contact at (0.40, 0.60) for 0.88 s and the tap's at (0.60, 0.60) inside it, `maxActive` 2 |
+| `slider 70 --id probe.swiftui.slider` (`-ProbeSwiftUI YES`) | `reached`, observed 71 %; the app's level read 71.2 (25 before) |
+
+**Live on iOS 27.3**: `multi-tap 0.3 0.6 0.7 0.6` went to `surfaceID` 257, the LCD's touchscreen named by its UUID, with `awakeSource: display-backlight`; the probe counted two contacts at the two points.

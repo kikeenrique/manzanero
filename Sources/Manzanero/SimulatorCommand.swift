@@ -280,6 +280,9 @@ struct SimulatorEnvironment: Sendable {
     var remoteTouch: @Sendable (String, [UInt64], [UInt8]) throws -> Void = DirectSimulatorInput.remoteTouch
     /// The simulator's display information as devicectl-shaped JSON.
     var displayInfo: @Sendable (String) throws -> Data = DirectSimulatorInput.displayInfo
+    /// The Universal HID service's touchscreen listing (`connectedServices`)
+    /// as a JSON array of descriptors, read-only.
+    var hidServices: @Sendable (String) throws -> Data = DirectSimulatorInput.hidServices
     /// The simulator's readable runtime (`iOS 26.5`) from simctl's list,
     /// read only when its display information names no display identifier.
     var runtime: @Sendable (String) throws -> String? = { try SimulatorListing.runtime(of: $0) }

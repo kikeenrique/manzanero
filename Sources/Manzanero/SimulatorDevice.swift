@@ -236,7 +236,7 @@ struct SimulatorDisplay: Equatable {
     /// none, which is accepted only on a runtime older than 27 (simctl's
     /// list names it): an iOS 26.5 simulator's dtdeviceinfod (Xcode 27.3)
     /// gives no `uniqueId`, which trees, hit tests and Indigo touch do not
-    /// need; a Universal HID touch asks `touchscreen()`, which refuses then.
+    /// need; a Universal HID touch asks `touchscreen()` for the name.
     let displayUUID: String?
     let backlight: String
     /// The interface display, when it is not the primary one: an unfolded
@@ -327,21 +327,36 @@ struct SimulatorDisplay: Equatable {
         }
         rotation = (native + current) % 360
         displayUUID = identifier?.uuidString
+        // Without an identifier (a runtime older than 27), the unnamed
+        // touchscreen is the primary display's only when that display is the
+        // interface's and the only one with a framebuffer.
+        soleUnnamedDisplay = identifier == nil && active == nil && displays.filter(framebuffer).count == 1 && framebuffer(primary)
         backlight = chosen["backlightState"] as? String ?? "unknown"
         self.data = data
     }
 
-    /// The identifier that names the interface display's Universal HID
-    /// touchscreen, for a touch sent as reports to it (`gesture`,
-    /// `multi-tap`, a `hold`, every touch on an unfolded iPhone Duo's inner
-    /// display). Refused, with nothing sent, when the display information
-    /// gives none, as an iOS 26.5 simulator's does: the touchscreen is
-    /// never picked without its name.
+    /// Whether the display information gives no identifier, the interface is
+    /// on the primary display, and that display is the only one with a
+    /// framebuffer: an iOS 26 simulator's single screen.
+    private let soleUnnamedDisplay: Bool
+
+    /// The name of the interface display's Universal HID touchscreen, for a
+    /// touch sent as reports to it (`gesture`, `multi-tap`, a `hold`, every
+    /// touch on an unfolded iPhone Duo's inner display): the display's unique
+    /// identifier, which the touchscreen's Product names. Where the display
+    /// information gives none (accepted only on a runtime older than 27), an
+    /// iOS 26.5 simulator's universalhidservice names its one touchscreen
+    /// with the same missing identifier, `CoreDevice touchscreen(nil)`; that
+    /// name (`ADCUnnamedTouchscreen`) is used only when the primary display
+    /// is the interface's and the only one with a framebuffer, and the bridge
+    /// still requires exactly one service of that name. Otherwise refused,
+    /// with nothing sent.
     func touchscreen() throws -> String {
-        guard let displayUUID else {
-            throw CommandFailure.unsupported("The simulator's display information names no identifier for its display (an iOS 26 simulator's gives none), so the touchscreen this touch is sent to cannot be chosen; nothing was sent.")
+        if let displayUUID { return displayUUID }
+        guard soleUnnamedDisplay else {
+            throw CommandFailure.unsupported("The simulator's display information names no identifier for its display, and the display is not its only one with a framebuffer, so the touchscreen this touch is sent to cannot be chosen; nothing was sent.")
         }
-        return displayUUID
+        return ADCUnnamedTouchscreen
     }
 
     /// SpringBoard's lock state, read for touch only when the display

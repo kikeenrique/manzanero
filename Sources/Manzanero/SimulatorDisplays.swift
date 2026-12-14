@@ -192,6 +192,35 @@ enum SimulatorDisplays {
     static let resolution = "Read the simulator's display information (dtdeviceinfod) first; with one capturable display the arguments stay as shown, with several --display=<screen ID> of the requested display (else the one the interface is on: the primary one, or the one awake integrated display when that is another) goes before the path. An unknown or uncapturable display is refused before capture."
 }
 
+/// The touchscreens a simulator's Universal HID service lists
+/// (`connectedServices`), as `displays` shows them: the services with the
+/// touchscreen usage (digitizer page 13, usage 4). A touch sent as reports
+/// goes to the one whose Product is `CoreDevice touchscreen(<display>)` for
+/// the interface display (`SimulatorDisplay.touchscreen()`).
+enum SimulatorTouchscreens {
+    static let prefix = "CoreDevice touchscreen("
+
+    /// One entry per touchscreen: its Product, service ID, the identifier in
+    /// its name and the screen ID of the listed display with that unique
+    /// identifier (null when none has it: an iOS 26 simulator names its one
+    /// touchscreen `CoreDevice touchscreen(nil)`).
+    static func parse(_ data: Data, displays: [SimulatorDisplayEntry]) throws -> [[String: Any]] {
+        guard data.count <= 1_048_576, let services = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+              services.count <= 128 else {
+            throw CommandFailure(.transportFailed, "Cannot read the simulator's Universal HID services.", inputSent: .none)
+        }
+        return services.compactMap { service in
+            guard (service["PrimaryUsagePage"] as? NSNumber)?.intValue == 13, (service["PrimaryUsage"] as? NSNumber)?.intValue == 4,
+                  let product = service["Product"] as? String else { return nil }
+            let named = product.hasPrefix(prefix) && product.hasSuffix(")")
+                ? String(product.dropFirst(prefix.count).dropLast()) : nil
+            let display = named.flatMap { name in displays.first { !$0.uniqueId.isEmpty && $0.uniqueId == name } }
+            return ["product": product, "serviceID": (service["_ServiceID"] as? NSNumber)?.uint64Value as Any? ?? NSNull(),
+                    "displayName": named as Any? ?? NSNull(), "display": display.map { $0.id as Any } ?? NSNull()]
+        }
+    }
+}
+
 /// `displays` and simulator `screenshot`: simctl capture with a display choice.
 enum SimulatorDisplayRequest: Sendable, Equatable {
     case list(device: String)
@@ -228,7 +257,7 @@ enum SimulatorDisplayRequest: Sendable, Equatable {
         switch self {
         case .list(let device):
             return ["platform": "simulator", "device": device, "operation": "displays", "readOnly": true,
-                    "execution": "One read-only display-information request to the simulator's dtdeviceinfod (com.apple.coredevice.feature.getdisplayinfo) over host XPC; on a foldable simulator (two integrated displays) also one hinge-angle sample (monitormotion streamhingeangle, closed after the first sample) and the posture derived from it. No input, no simctl."]
+                    "execution": "One read-only display-information request to the simulator's dtdeviceinfod (com.apple.coredevice.feature.getdisplayinfo) over host XPC; one listing of the Universal HID service's touchscreens (com.apple.coredevice.feature.remote.universalhidservice: its readiness barrier and connectedServices, as touch sends before it picks one); on a foldable simulator (two integrated displays) also one hinge-angle sample (monitormotion streamhingeangle, closed after the first sample) and the posture derived from it. No input, no simctl."]
         case .screenshot(let device, let output, let display):
             let command = try DeviceCommand.plan(physical: false, device: device, operation: "screenshot", operands: [output])
             return ["executable": command.executable, "arguments": command.arguments,
@@ -246,6 +275,13 @@ enum SimulatorDisplayRequest: Sendable, Equatable {
                 "defaultCaptureDisplay": selection.map { $0.display.id as Any } ?? NSNull(),
                 "interfaceDisplay": SimulatorDisplays.interface(displays).map { $0.id as Any } ?? NSNull(),
                 "note": "id is the screen ID that --display accepts. Trees, waits, actions, touch and default captures follow interfaceDisplay: the display marked primary, or, when it is off and exactly one other integrated display with a framebuffer is awake, that one (an unfolded iPhone Duo's LCD-1)."]
+            // The touchscreens touch can address; a failed read is reported,
+            // not fatal.
+            do {
+                result["touchscreens"] = try SimulatorTouchscreens.parse(environment.hidServices(device), displays: displays)
+            } catch let failure as CommandFailure {
+                result["touchscreens"] = ["error": failure.description]
+            }
             // A foldable simulator also gets one hinge sample and the posture
             // derived from it; a failed read is reported, not fatal.
             if SimulatorDisplays.foldable(displays) != nil {

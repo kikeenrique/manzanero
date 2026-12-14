@@ -419,10 +419,23 @@ int ADCSimulatorPerformKeyboard(void *owner, const ADCKeyboardSample *samples, s
                                 ADCInputShouldStop shouldCancel, char *error, size_t errorCapacity);
 int ADCSimulatorPressKeyboardKey(void *owner, uint64_t usage, ADCInputShouldStop shouldCancel,
                                  char *error, size_t errorCapacity);
+/// The display operand of an iOS 26 simulator's touchscreen: its display
+/// information gives no uniqueId, and its universalhidservice lists the one
+/// touchscreen as `CoreDevice touchscreen(nil)` (iOS 26.5, Xcode 27.3).
+#define ADCUnnamedTouchscreen "nil"
+/// The touchscreen a simulator touch goes to, from a `connectedServices`
+/// listing given as parallel arrays (Product, or NULL; _ServiceID, or 0):
+/// the one service whose Product is exactly `CoreDevice touchscreen(<display>)`,
+/// where display is a UUID or ADCUnnamedTouchscreen. Zero with *selected set
+/// when exactly one service with a service ID matches; non-zero otherwise
+/// (none, several, an invalid display, more than 128 services). Pure.
+int ADCSelectTouchscreen(const char *const *products, const uint64_t *serviceIDs, size_t count, const char *display,
+                         uint64_t *selected);
 /// Complete-state Universal HID reports (58 bytes each), validated and
 /// scheduled as by ADCPerformCancellableDigitizerReports, sent to the touchscreen
-/// that the simulator's universalhidservice lists for displayUUID (the primary
-/// display's uniqueId from ADCSimulatorDisplayInfo); exactly one must match.
+/// that the simulator's universalhidservice lists for displayUUID (the
+/// interface display's uniqueId from ADCSimulatorDisplayInfo, or
+/// ADCUnnamedTouchscreen on an iOS 26 simulator), chosen by ADCSelectTouchscreen.
 int ADCSimulatorPerformDigitizerReports(void *owner, const char *displayUUID, const uint64_t *nanoseconds,
                                         const uint8_t *reports, size_t count, ADCInputShouldStop shouldCancel,
                                         uint64_t *surface, char *error, size_t errorCapacity);
@@ -446,6 +459,12 @@ int ADCSimulatorPerformRemoteTouch(void *owner, const uint64_t *nanoseconds, con
 /// {"info":{"outcome":"success"},"result":{displays, orientation, …}}, borrowed
 /// for the call. Returns zero. Sends no input.
 int ADCSimulatorDisplayInfo(void *owner, void (^sink)(const uint8_t *, size_t), char *error, size_t errorCapacity);
+/// The simulator's Universal HID services as its universalhidservice lists
+/// them: the readiness barrier and one `connectedServices` request, the
+/// listing the touch path reads before it picks a touchscreen. The sink
+/// receives a JSON array of the descriptors (every key), borrowed for the
+/// call. Returns zero. Sends no input.
+int ADCSimulatorHIDServices(void *owner, void (^sink)(const uint8_t *, size_t), char *error, size_t errorCapacity);
 /// Home (64), lock/side (48), volume up (233) and volume down (234).
 int ADCSimulatorPressButton(void *owner, uint64_t usage, unsigned holdMicroseconds,
                             ADCInputShouldStop shouldCancel, char *error, size_t errorCapacity);

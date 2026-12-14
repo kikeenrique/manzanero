@@ -745,7 +745,7 @@ extension ManzaneroCLI {
 
     struct Displays: TargetedCommand {
         static let configuration = CommandConfiguration(commandName: "displays", abstract: "List a simulator's displays (simulators).",
-            discussion: "Name, screen ID, size, backlight and active state, and which display is primary, read from the simulator's display information. Sends no input.")
+            discussion: "Name, screen ID, size, backlight and active state, and which display is primary, read from the simulator's display information; and the touchscreens its Universal HID service lists (product, service ID, the display their name points to), where a touch sent as reports goes. Sends no input.")
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         func request(_ target: Target) throws -> CommandRequest { .simulatorDisplay(try .list(target)) }
