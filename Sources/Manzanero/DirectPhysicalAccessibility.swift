@@ -436,7 +436,7 @@ enum DirectPhysicalAccessibility {
             if error is CancellationError { throw error }
             // A tree only reads, so nothing was sent whatever failed.
             let at = stage.map { " AX tree stage=\($0)." } ?? ""
-            throw CommandFailure("\(platform.failurePrefix) tree failed: \(error).\(at) Subscription cleanup: \(cleanup.subscriptionStop); confirmed=\(cleanup.confirmed).", wrapping: error).noInputSent()
+            throw CommandFailure("\(platform.failurePrefix) tree failed: \(CommandFailure.sentence("\(error)"))\(at) Subscription cleanup: \(cleanup.subscriptionStop); confirmed=\(cleanup.confirmed).", wrapping: error).noInputSent()
         }
     }
 

@@ -64,7 +64,7 @@ struct ScreenCommand: Sendable, Equatable {
                 return try result(image: image, geometry: geometry, capturedAt: capturedAt, method: "accessibility", hierarchy: data, diagnostics: diagnostics)
             } catch {
                 if error is CancellationError || Task.isCancelled { throw CancellationError() }
-                if mode == .tree { throw CommandFailure("Hierarchy unavailable: \(error). Screenshot saved at \(image.path)", wrapping: error) }
+                if mode == .tree { throw CommandFailure("Hierarchy unavailable: \(CommandFailure.sentence("\(error)")) Screenshot saved at \(image.path)", wrapping: error) }
                 diagnostics.append("Accessibility unavailable: \(String(String(describing: error).prefix(2000)))")
             }
         }
@@ -76,7 +76,7 @@ struct ScreenCommand: Sendable, Equatable {
             return try result(image: image, geometry: geometry, capturedAt: capturedAt, method: "ocr", text: text, diagnostics: diagnostics)
         } catch {
             if error is CancellationError || Task.isCancelled { throw CancellationError() }
-            if mode == .ocr { throw CommandFailure("OCR unavailable: \(error). Screenshot saved at \(image.path)", wrapping: error) }
+            if mode == .ocr { throw CommandFailure("OCR unavailable: \(CommandFailure.sentence("\(error)")) Screenshot saved at \(image.path)", wrapping: error) }
             diagnostics.append("OCR unavailable: \(String(String(describing: error).prefix(2000)))")
             return try result(image: image, geometry: geometry, capturedAt: capturedAt, method: "image-only", diagnostics: diagnostics)
         }

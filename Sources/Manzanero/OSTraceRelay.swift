@@ -159,7 +159,7 @@ enum OSTraceRelay {
         let checkin = try stream.plist(), started = try stream.plist()
         guard checkin["Request"] as? String == "RSDCheckin", started["Request"] as? String == "StartService" else {
             let error = started["Error"] ?? checkin["Error"] ?? "unexpected check-in replies"
-            throw CommandFailure(.transportFailed, "The log relay refused the check-in: \(error).", inputSent: .none)
+            throw CommandFailure(.transportFailed, "The log relay refused the check-in: \(CommandFailure.sentence("\(error)"))", inputSent: .none)
         }
     }
 

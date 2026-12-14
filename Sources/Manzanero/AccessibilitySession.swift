@@ -77,6 +77,12 @@ final class AccessibilitySession {
     private var lastRootFailure: String?
     /// Whether the grid's hits reached each frontmost application asked about.
     private var reachedFrontmost: [Int32: Bool] = [:]
+    /// The `--pid` whose placed window made this session's selections the
+    /// frontmost-and-centre answer (`foregroundProcess(_:besidePlacedWindowOf:)`),
+    /// and the frontmost application the first of them was given (an
+    /// optional inside: the device may name none).
+    private(set) var besidePlacedWindow: Int32?
+    private var besideFrontmost: Int32??
 
     init(transport: any AccessibilitySessionTransport, limits: Limits = .standard,
          now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
@@ -203,6 +209,20 @@ final class AccessibilitySession {
         }
         let frontmost = named == .null ? nil : try AccessibilityResponse.token(named)
         lastFrontmostPid = frontmost?.pid
+        // Beside a placed window the answer below leaves the frontmost
+        // application out whenever another process answers the centre, so
+        // the application the device names frontmost is compared itself: a
+        // recheck that finds another refuses as a changed selection would.
+        if besidePlacedWindow != nil {
+            if let expected = besideFrontmost {
+                guard expected == frontmost?.pid else {
+                    throw CommandFailure(.preconditionChanged, "the application the device names frontmost changed "
+                        + "(pid \(expected.map(String.init) ?? "none"), now \(frontmost.map { String($0.pid) } ?? "none"))", inputSent: .none)
+                }
+            } else {
+                besideFrontmost = .some(frontmost?.pid)
+            }
+        }
         let centre: AccessibilityRequest.Token
         switch try pointHit(x: display.center.x, y: display.center.y, container: true) {
         case .element(let token): centre = token
@@ -216,6 +236,16 @@ final class AccessibilitySession {
             return centre
         }
         if centre.pid != frontmost.pid {
+            // Beside a placed window (`besidePlacedWindow`) the centre
+            // process, read no further: the selection's only use is the
+            // receipt's `foregroundPid` and the recheck, which compares it
+            // with an answer of the same kind, and the window's own place
+            // already showed its application on the display. Every outcome
+            // below but a reached grid is the centre process too.
+            if besidePlacedWindow != nil {
+                lastForegroundSelection = "centre-hit-test"
+                return centre
+            }
             // A frontmost root that cannot be read counts as filling the
             // display: the centre process is then chosen, as it always was.
             let frontRoot = try top(of: frontmost.pid)
@@ -240,6 +270,14 @@ final class AccessibilitySession {
                 reached = known
             } else if BatchReads.current?.frontmostOffDisplay(frontmost.pid) == true {
                 reached = false
+            } else if let pid = placedCandidate, pid != frontmost.pid, try placesWindow(of: pid, display: display) {
+                // The grid's question is left unasked beside a placed
+                // window (`foregroundProcess(_:besidePlacedWindowOf:)`): the
+                // centre process, as when the grid reaches nothing.
+                besidePlacedWindow = pid
+                besideFrontmost = .some(frontmost.pid)
+                lastForegroundSelection = "centre-hit-test"
+                return centre
             } else {
                 reached = try WindowPlace.reaches(pid: frontmost.pid, bounds: display.bounds) { x, y in
                     measuringFrames += Self.framesPerMeasuringHit
@@ -257,6 +295,45 @@ final class AccessibilitySession {
         }
         lastForegroundSelection = "frontmost"
         return frontmost
+    }
+
+    /// The `--pid` of the selection under way, while
+    /// `foregroundProcess(_:besidePlacedWindowOf:)` runs.
+    private var placedCandidate: Int32?
+
+    /// A command whose `--pid` names an application in a placed window
+    /// (`DirectAccessibilityAction.chooseProcess`, `explicit-pid-placed-window`)
+    /// uses its foreground selection only for the receipt's `foregroundPid`
+    /// and for the recheck before (and after) its action; the window's
+    /// place, measured or confirmed by hits on the display, already shows
+    /// the application there. So where the selection would ask the grid
+    /// whether a frontmost application off the centre is on the display
+    /// (48 hits when nothing reaches it, about 3 s on the iPhone Duo beside
+    /// a split view pane, 2026-12-14), and `pid` is not that application,
+    /// `pid`'s window is placed first (its root one level deep and, when it
+    /// does not fill the display, its tree, as `chooseProcess` reads it);
+    /// when it is placed the grid is not asked and the centre process is
+    /// selected, as when the grid reaches nothing. Every later selection in
+    /// the session then answers the same way, from the frontmost request and
+    /// the centre hit alone: the centre process, or the frontmost
+    /// application when it answers the centre or the centre hit is refused,
+    /// refusing when the device names another frontmost application than
+    /// the first answer's. Anywhere else, and for an unplaced window, the
+    /// plain selection.
+    func foregroundProcess(_ display: AccessibilityDisplay, besidePlacedWindowOf pid: Int32) throws -> AccessibilityRequest.Token {
+        guard besidePlacedWindow == nil else { return try foregroundProcess(display) }
+        placedCandidate = pid
+        defer { placedCandidate = nil }
+        return try foregroundProcess(display)
+    }
+
+    /// Whether `pid`'s window is placed on `display`, read as
+    /// `chooseProcess` reads it; false for an application that fills it.
+    private func placesWindow(of pid: Int32, display: AccessibilityDisplay) throws -> Bool {
+        guard let root = try top(of: pid), !Self.fills(root, display: display) else { return false }
+        _ = try snapshot(application(pid: pid))
+        if case .placed? = window(pid: pid) { return true }
+        return false
     }
 
     /// The root of `pid`'s application snapshot, read one level deep (the

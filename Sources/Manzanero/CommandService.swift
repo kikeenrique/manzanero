@@ -88,7 +88,7 @@ actor CommandService {
         do { report = try readiness(device) }
         catch {
             // Not fatal: the Apple tool that runs next enforces its own prerequisites.
-            FileHandle.standardError.write(Data("Unable to determine CoreDevice readiness: \(error). The selected backend will enforce its own prerequisites.\n".utf8))
+            FileHandle.standardError.write(Data("Unable to determine CoreDevice readiness: \(CommandFailure.sentence("\(error)")) The selected backend will enforce its own prerequisites.\n".utf8))
             return
         }
         try report.requireDeveloperMode(operation: operation)

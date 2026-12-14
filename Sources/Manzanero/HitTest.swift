@@ -152,7 +152,7 @@ struct HitTest: Sendable, Equatable {
             let cleanup = DirectPhysicalAccessibility.Cleanup(session.close())
             if error is CancellationError || Task.isCancelled { throw CancellationError() }
             if let failure = error as? CommandFailure, failure.code == .usage { throw failure }
-            let reason = "\(error)".hasSuffix(".") ? "\(error)" : "\(error)."
+            let reason = CommandFailure.sentence("\(error)")
             throw CommandFailure("\(platform.failurePrefix) hit failed: \(reason) AX hit stage=\(stage). Nothing was sent. Subscription cleanup: \(cleanup.subscriptionStop); confirmed=\(cleanup.confirmed).", wrapping: error).noInputSent()
         }
     }

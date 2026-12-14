@@ -390,6 +390,9 @@ Later the same day:
 - **`remote sleep` on tvOS 26** ("yes, build it and try on the HD"): Control Centre opened by one held Home and Power Off pressed by accessibility, chosen by place, never by label or a remote select ([guide](guides/apple-tv.md#sleep-and-wake)).
 - **`AGENTS.md` holds general instructions only** (the human owner: the long version was "a disaster full of details"): each area's rules at the end of its page under "Rules for changing this", each test device's handling in [test devices](contributing/test-devices.md), the stories in [lessons](contributing/lessons.md).
 - **`manzanero-research-phone` is recreated** ("do it"): an iPhone 17 simulator on iOS 27.3, under the same name, shut down until a task needs it ([test devices](contributing/test-devices.md)).
+- **A simulator `simctl` command that prints nothing answers with a receipt of what was sent** ("go"), never an empty result ([MCP](guides/mcp.md#a-simulators-simctl-receipt)).
+- **A command that acts with `--pid` on an application in a placed window skips the off-display frontmost grid on a device** ("go with option 1", of two laia-LLM proposed; the other, remembering across commands that the frontmost application is off the display, was not taken): the selection is the frontmost request and the centre hit, and the recheck refuses when the device names another frontmost application ([guide](guides/direct-accessibility.md#foreground-selection-on-a-device)). Its device run is owed on the iPhone Duo, where the pane item moved from the small items to the hardware runs owed ([roadmap](roadmap.md#hardware-runs-owed)).
+- **iOS 26 is tested on a simulator**, as tvOS 26 was on the Apple TV HD, on the latest iOS 26 runtime the human owner downloaded.
 
 ## Waiting for the human owner
 

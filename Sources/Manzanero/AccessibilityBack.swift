@@ -92,8 +92,8 @@ struct AccessibilityBack: Sendable, Equatable {
             stage = "start"
             try session.start()
             stage = "select-process"
-            let foreground = try session.foregroundProcess(geometry).pid
             let guards = DirectAccessibilityAction(guardsFor: Self.operation, by: "identifier", text: "-", pid: pid)
+            let foreground = try guards.selectForeground(session: session, geometry: geometry).pid
             let chosen = try guards.chooseProcess(selected: foreground, session: session, focusDriven: geometry.focusDriven)
             stage = "application"
             let root = try session.application(pid: chosen.pid)

@@ -269,7 +269,7 @@ struct RecordingCommand: Sendable, Equatable {
                 throw CancellationError()
             }
             // A recording sends no input, so nothing was sent whatever failed.
-            throw CommandFailure("Recording failed: \(error). Investigation artifacts: \(directory.path)", wrapping: error).noInputSent()
+            throw CommandFailure("Recording failed: \(CommandFailure.sentence("\(error)")) Investigation artifacts: \(directory.path)", wrapping: error).noInputSent()
         }
     }
 }

@@ -21,6 +21,17 @@ protocol AccessibilityExchange: AnyObject {
     /// Physical devices take the display-centre process, or a frontmost
     /// application that does not fill the display (`AccessibilitySession`).
     func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token
+    /// The foreground process for a command whose `--pid` names `pid`:
+    /// where a device session would ask whether a frontmost application off
+    /// the centre is on the display and `pid`'s window is placed, it answers
+    /// the centre process without asking, and every later
+    /// `foregroundProcess` in the session answers from the frontmost request
+    /// and the centre hit alone (`besidePlacedWindow`). Elsewhere the plain
+    /// selection.
+    func foregroundProcess(_ display: AccessibilityDisplay, besidePlacedWindowOf pid: Int32) throws -> AccessibilityRequest.Token
+    /// The `--pid` whose placed window made this session's foreground
+    /// selections the frontmost-and-centre answer; nil otherwise.
+    var besidePlacedWindow: Int32? { get }
     @discardableResult func close() -> AccessibilitySession.Cleanup
     /// Whether the application `pid` runs in a window smaller than the
     /// screen, as this session's latest snapshot of it found, and where that
@@ -73,6 +84,12 @@ extension AccessibilityExchange {
     func foregroundProcess(_ display: AccessibilityDisplay) throws -> AccessibilityRequest.Token {
         try hit(x: display.center.x, y: display.center.y)
     }
+
+    func foregroundProcess(_ display: AccessibilityDisplay, besidePlacedWindowOf pid: Int32) throws -> AccessibilityRequest.Token {
+        try foregroundProcess(display)
+    }
+
+    var besidePlacedWindow: Int32? { nil }
 
     /// For routes that cannot keep a refusal (test fakes): an element, or
     /// the failure itself.

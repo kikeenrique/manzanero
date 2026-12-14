@@ -208,7 +208,7 @@ struct InspectorPress {
         try Task.checkCancellation()
         do { _ = try session.ask("deviceElement:performAction:withValue:", [located.element.object, located.activate, NSNull()]) }
         catch {
-            throw CommandFailure(.inputOutcomeUnknown, "The Activate request was sent through the Inspector's route and not confirmed: \(error). Inspect before retrying.", inputSent: .possible)
+            throw CommandFailure(.inputOutcomeUnknown, "The Activate request was sent through the Inspector's route and not confirmed: \(CommandFailure.sentence("\(error)")) Inspect before retrying.", inputSent: .possible)
         }
         var target: [String: Any] = ["caption": located.element.caption]
         if let identifier = located.element.identifier { target["identifier"] = identifier }

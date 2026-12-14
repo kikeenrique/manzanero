@@ -27,6 +27,13 @@ struct CommandFailureTests {
 
     // MARK: Model
 
+    /// A wrapped reason gets one closing period, never a second.
+    @Test func aWrappedReasonEndsWithOnePeriod() {
+        #expect(CommandFailure.sentence("no tree returned.") == "no tree returned.")
+        #expect(CommandFailure.sentence("no tree returned") == "no tree returned.")
+        #expect(CommandFailure.sentence("") == ".")
+    }
+
     /// devicectl's answer from a phone that had not been unlocked recently
     /// (a reboot refused on 2026-11-25), and what is not that answer.
     @Test func aLockedDeviceIsNotReadyWithNothingSent() throws {

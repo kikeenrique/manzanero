@@ -223,6 +223,14 @@ struct CommandFailure: Error, CustomStringConvertible {
         inputSent == .none ? self : Self(code, description, inputSent: .none)
     }
 
+    /// `text` as a sentence for a wrapped message: its own closing period
+    /// kept, one added only when it has none, so a failure that already
+    /// ends in "." is not printed with ".." (a simulator tree's "Display
+    /// geometry/orientation changed during observation; no tree returned.").
+    static func sentence(_ text: some StringProtocol) -> String {
+        text.hasSuffix(".") ? String(text) : text + "."
+    }
+
     /// The same failure with a sentence added to its description.
     func adding(_ sentence: String) -> Self {
         var failure = Self(code, description + (description.hasSuffix(".") ? " " : ". ") + sentence, inputSent: inputSent, retry: retry, action: action)

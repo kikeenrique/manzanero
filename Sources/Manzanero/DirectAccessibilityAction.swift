@@ -389,7 +389,7 @@ struct DirectAccessibilityAction {
             // (`AccessibilitySelector.matches(_:root:session:failure:)`).
             session.defersVisibility()
             stage = "select-process"
-            let selected = try session.foregroundProcess(geometry)
+            let selected = try selectForeground(session: session, geometry: geometry)
             let (process, shown, placedWindow) = try chooseProcess(selected: selected.pid, session: session, focusDriven: geometry.focusDriven)
             stage = "application"
             let root = try session.application(pid: process)
@@ -799,6 +799,18 @@ struct DirectAccessibilityAction {
         try chooseProcess(selected: selected, session: session).pid
     }
 
+    /// The foreground selection of a command that acts: with `--pid` (not
+    /// the overlay process, not on a focus-driven display) the session is
+    /// told the PID, so a device session that would ask the off-display grid
+    /// and finds that application's window placed answers without it
+    /// (`AccessibilitySession.foregroundProcess(_:besidePlacedWindowOf:)`),
+    /// and its rechecks answer the same way. Without `--pid`, the plain
+    /// selection.
+    func selectForeground(session: any AccessibilityExchange, geometry: AccessibilityDisplay) throws -> AccessibilityRequest.Token {
+        guard let pid, pid != overlayProcess, !geometry.focusDriven else { return try session.foregroundProcess(geometry) }
+        return try session.foregroundProcess(geometry, besidePlacedWindowOf: pid)
+    }
+
     /// The process the action runs in, and whether it is one the centre
     /// process shows rather than hosts. On a simulator (by the human owner's
     /// word of 2026-11-21) and on a phone or iPad (2026-11-25, for an app's
@@ -838,6 +850,9 @@ struct DirectAccessibilityAction {
         // followed by a second of hit tests measuring SpringBoard as if it
         // were a window (2026-12-08).
         if !focusDriven, session.placesWindows {
+            // Placed by this command's own snapshot, read during its
+            // selection (`selectForeground`): not read again.
+            if session.besidePlacedWindow == pid, case .placed? = session.window(pid: pid) { return (pid, false, true) }
             _ = try session.snapshot(session.application(pid: pid))
             if case .placed? = session.window(pid: pid) { return (pid, false, true) }
         }

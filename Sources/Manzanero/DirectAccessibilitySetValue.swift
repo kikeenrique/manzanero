@@ -73,7 +73,7 @@ struct DirectAccessibilitySetValue {
             // As a press: only the matches' visibility is consulted.
             session.defersVisibility()
             stage = "select-process"
-            let selected = try session.foregroundProcess(geometry)
+            let selected = try guards.selectForeground(session: session, geometry: geometry)
             let (process, shown, placedWindow) = try guards.chooseProcess(selected: selected.pid, session: session, focusDriven: geometry.focusDriven)
             stage = "application"
             let root = try session.application(pid: process)
