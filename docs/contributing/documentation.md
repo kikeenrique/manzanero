@@ -11,6 +11,8 @@
 | What has been achieved, summarised by area; work still open, hardware runs owed | The [roadmap](../roadmap.md): Achieved and Pending. When a pending item is finished and its result is in verification, it moves to Achieved as one line under its area |
 | A decision of the human owner | [Decisions](../decisions.md), under its date |
 | Tasks, CI, releasing, publication checks | The contributing pages |
+| A standing instruction for working in the repository | [AGENTS.md](../../AGENTS.md), as the rule itself, in the present tense |
+| The incident, measurement or history behind such an instruction | [Lessons](lessons.md), under the section of its rule, with its date |
 | Finished research, proposals and reviews | The archive, frozen: its pages describe the day they were written and are not kept current |
 
 The roadmap's Achieved section is the one place that lists what was done, summarised by area, one line per capability, never as a dated log: verification still holds the records and git the history, and no other page keeps such a list. Dated facts stay in verification; a guide says what is true now.

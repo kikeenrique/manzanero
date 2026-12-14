@@ -53,6 +53,7 @@ Start with [status](status.md): what works on which device, and the limits that 
 | [Releasing](contributing/releasing.md) | `mise run release`, signing, notarization, the hardened runtime |
 | [Publication checklist](contributing/public-readiness.md) | License, privacy and the pre-release scans |
 | [Documentation maintenance](contributing/documentation.md) | Where a fact belongs, and what to check in a change |
+| [Lessons](contributing/lessons.md) | The incidents, measurements and history behind the rules in [AGENTS.md](../AGENTS.md) |
 
 ## Verification: what was observed
 
