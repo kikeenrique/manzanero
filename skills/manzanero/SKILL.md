@@ -150,6 +150,10 @@ A locked iPhone or iPad takes `build-run`'s install and refuses its launch, and 
 
 Their operands differ between hardware and simulators; read `--help`.
 
+On a simulator, `boot`, `shutdown`, `reboot`, `terminate`, `install`, `uninstall` and `open-url` answer with a receipt of what was sent to `simctl` (`verified: false`), not with what happened: read the effect afterwards from `devices --simulators --booted`, a tree or a screenshot.
+
+A simulator app's crash report appears only once the Mac has symbolicated it, sometimes tens of seconds after the crash (longest for a freshly built app's first crash). A `last-crash` or `crashes` sent sooner answers `found: false`: wait half a minute and ask again before concluding there is no report.
+
 Two things about `launch` that bite:
 
 - **It returns before the app is in front.** A `tree` sent straight after can still read whatever was there before, the Home Screen included, and the receipt says so in a `note`. Add `--wait-front`: the launch then waits, read-only, until the app is the foreground application (10 s at most, `--wait-front-seconds` up to 60). Its receipt's `status` is `in-front` (exit 0), `timed-out` (exit 124) or `front-unknown` (exit 1, with the reason, where the foreground cannot be read); in a `batch` anything but `in-front` stops the steps after it. The app is launched in every case.
@@ -171,7 +175,7 @@ Add `--error-format json` to get the failure as one JSON object with three facts
 
 Exit status: 0 success, 1 failure, 64 usage error, 124 a `wait` (or `launch --wait-front`) that timed out, 130 or 143 interrupted.
 
-Do not repeat an input automatically after a failure. The tool never does, because a second tap or keystroke on a screen that did change can do real harm. `display-off` means run `manzanero wake` first. `device-quarantined` means an earlier input ended in an unknown state: inspect the device, then `manzanero clear-quarantine`.
+Do not repeat an input automatically after a failure. The tool never does, because a second tap or keystroke on a screen that did change can do real harm. `display-off` means run `manzanero wake` first on a device. A simulator refuses `wake`: an iOS 26 simulator refuses touch as `display-off` while it is locked, and `manzanero button home` sent twice (the first wakes it to the Lock Screen, the second unlocks it) clears that; look at the screen before touching again. `device-quarantined` means an earlier input ended in an unknown state: inspect the device, then `manzanero clear-quarantine`.
 
 ## Trying something safely
 

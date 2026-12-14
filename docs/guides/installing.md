@@ -24,7 +24,7 @@ Since v0.1.0-beta.3 the executable is signed with a Developer ID and notarized b
 
 - An Apple silicon Mac with macOS 26.6 or later. There is no Intel version: the tool works through Xcode 27, which does not run on Intel.
 - Xcode 27 or later, the full application, selected as the active developer directory, license accepted and developer components installed. From v0.1.0-beta.2, `manzanero doctor` reports an older Xcode as an unmet requirement; v0.1.0-beta.1 has no such check.
-- A paired, trusted device with Developer Mode enabled, or a booted simulator addressed by its UUID (`--simulator <UUID>`).
+- A paired, trusted device with Developer Mode enabled, or a booted simulator addressed by its UUID or its exact name (`--simulator <UUID>`).
 - For the verified UI flows: awake/unlocked device and **Settings → Developer → Enable UI Automation** enabled.
 - For native recording with the macOS firewall on: incoming connections allowed for the installed `manzanero` executable, by a rule or by the firewall's setting that allows signed software. `manzanero doctor` reports the state and the path; see [recording](recording.md#the-macos-firewall-can-drop-the-video).
 
@@ -68,6 +68,9 @@ Lasting limits worth knowing before reading a failure:
 - On an iPhone or iPad `settings --hardware-keyboard` lasts only while it is held: with `--hardware-keyboard-seconds`, or between `on` and `off` steps of a `batch` ([device settings](device-settings.md#a-hardware-keyboard-on-a-device)).
 - An Apple TV's accessibility commands need the tool's own pairing (`manzanero pair`, [transport](../internals/transport.md#a-pairing-of-the-tools-own)).
 - An Apple TV on tvOS 26 is supported best effort: it takes no screenshot, recording or `frames` before tvOS 27 ([Apple TV](apple-tv.md#a-tvos-26-apple-tv)).
+- An iPad on iPadOS 26 offers no display information before 27, so every action, touch and screenshot stops before anything is sent; `tree` and `wait` with `--pid`, `files`, `build-run` and `record` run ([status](../status.md#limits-that-matter)).
+- An iOS 26 simulator refuses touch while it is locked, with nothing sent: press `button home` twice (the first wakes it to the Lock Screen, the second unlocks it) and try again ([iOS 26 simulator](simulator-input.md#an-ios-26-simulator)).
+- A simulator's crash report is written on the Mac only after it is symbolicated, sometimes tens of seconds after the crash: a `last-crash` or `crashes` made sooner answers `found: false`; wait and call again ([app logs](app-logs.md#last-crash)).
 - An Apple Watch's `logs` receives nothing unless Apple's watchOS logging profile is installed, for three days at a time ([app logs](app-logs.md#an-apple-watch)).
 - `fold`, `unfold` and `hinge` are for an iPhone Duo simulator; a physical Duo is folded by hand, and every command follows the display in use.
 - A simulator refuses `wake` and `paste`.

@@ -86,6 +86,10 @@ A new lesson goes under its section, with its date and what happened, and the ru
 - **Ancestors' visibility.** Twelve visible elements sat under hidden ancestors, which is why each element's visibility is its own live attribute.
 - The visibility memory is kept across processes since 2026-12-12 (the human owner's decision), and from the same day commands that consult only their matches' visibility read about 19 s instead of 34 to 57 on the Duo simulator folded.
 
+### An iOS 26 simulator's awake state
+
+- **Measure the guard already trusted the same way.** On 2026-12-14 SpringBoard's lock state was measured against a screenshot as a stand-in for an iOS 26.5 simulator's missing awake state, and failed: it turned locked about 1 s after `button lock` returned, after the screen had begun to dim. Measured the same way on iOS 27.3, the display's own `backlightState`, which every iOS 27 touch already trusts, lagged the dimming as much, and the lock state turned 0.08 to 0.16 s before it ([verification](../verification/simulators.md#dtdeviceinfods-display-update-stream-and-the-lock-state-against-the-dimming-2026-12-14)). The human owner accepted the lock state that evening. Hence: judge a replacement against the source already relied on, measured the same way, not against an ideal that source does not meet either.
+
 ### Trees and their bounds
 
 - The tree bound, the decoder's breadth-first cut and the depth-10 parts came on 2026-11-27; `traitNames` and the stage names of a failed `tree` on 2026-11-28.
@@ -99,6 +103,7 @@ A new lesson goes under its section, with its date and what happened, and the ru
 ### Logs
 
 - Physical `logs` was built on 2026-11-20 and checked on the iPhone 13 mini the same evening, on both routes. That day a `grep` of neighbouring lines gave the wrong process, and it was sent `terminate`. Hence: take a PID from a parsed result.
+- **Not found is not "not written".** On 2026-12-14 `last-crash` and `crashes`, sent a few seconds after the probe crashed on an iOS 26.5 simulator, answered `found: false`, and the roadmap recorded that no report is written there, not compared with iOS 27. Read that evening, the Mac's own log showed `ReportCrashService` symbolicating the first crash of the fresh build for 25.6 s before saving it, the second crash waiting behind it, and iOS 27.3 doing the same in 9 s ([verification](../verification/simulators.md#the-ios-265-crash-reports-written-late-not-missing-2026-12-14)). Hence: an answer of nothing right after an event may mean not yet written; read the writer's log, and compare with the platform already known, before calling it a platform difference.
 
 ### Tunnel and pairing
 

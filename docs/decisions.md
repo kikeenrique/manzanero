@@ -402,5 +402,6 @@ Which hardware comes next and when to release are the human owner's to name, as 
 
 - `mirror`: whether and when.
 - Whether to run one `logs --all` on the Apple TV 4K, to tell the empty `logs` stream on tvOS 26 from an Apple TV limit.
+- Whether to add `last-crash --wait <seconds>`, a bounded wait for a simulator crash report the Mac has not written yet (laia-LLM's recommendation of 2026-12-14).
 - The skill's trigger tuning, on a clean machine or account.
 - Whether a device's Apple app may be read in a split view pane, to see if its root reports the display's size as the simulator's does.

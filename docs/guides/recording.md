@@ -163,7 +163,7 @@ The bridge used to have a mode in which Apple's own decoder handed over frames, 
 
 Simulator capture waits up to 30 seconds for the first-frame stderr marker, starts its duration there, sends SIGINT to its owned recorder and waits up to 30 seconds for finalization. An unresponsive child is killed/reaped. SIGINT or SIGTERM to the tool stops the recorder the same way ([open-ended](#open-ended-recording)); SIGKILL bypasses cleanup and leaves the recorder running.
 
-The default physical `devicectl` path advertises finite capture in Xcode help but returned capability error 1001 on the tested phone.
+The default physical `devicectl` path advertises finite capture in Xcode help but returned capability error 1001 on the iPhone 13 mini, which has not been tried with it since. With Xcode 27.3 it recorded on the Apple TV 4K ([record](../verification/media.md#record-through-devicectl-on-xcode-273-the-apple-tv-4k-2026-12-14)) and on an iPad on iPadOS 26.6, where `--backend coredevice` stops at the display information the device does not offer before 27 ([record](../verification/iphone.md#the-ipad-pro-11-inch-on-ipados-266-what-runs-on-a-device-older-than-27-2026-12-14)).
 
 Xcode 27.2's `devicectl` calls the recorder `devicectl device capture screen-record` and Xcode 27.3's `screenrecording`. The `devicectl` backend uses whichever of the two names the selected Xcode's `devicectl` lists under SUBCOMMANDS in `devicectl device capture --help`, read once per process on the Mac (no device is contacted) and preferring `screenrecording` when both are listed. A `--dry-run` plan reads the name the same way and shows the one that would run. When neither is listed the command is refused as `unsupported-operation` before anything reaches the device.
 
