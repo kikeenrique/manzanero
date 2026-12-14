@@ -10,6 +10,17 @@ import Foundation
 /// accessibility: found, seen visible and activated in one session, so no
 /// remote select is sent and nothing depends on where the focus is.
 ///
+/// A device that takes no screenshots (a tvOS older than 27) differs in two
+/// ways. Its power button does not open Control Centre, and a held Home
+/// does (`remote home --hold 1.5` through the consumer-control route), so
+/// there Control Centre is opened by one hold instead of the power button;
+/// each hold toggles Control Centre, so one command sends one. And its grid
+/// has no identifiers, so when the tree has no `sleep` element Power Off is
+/// chosen by place (`powerOffByPlace`): the first cell of Control Centre's
+/// collection, the one square cell larger than every other, never by its
+/// localised label. It is then pressed by its handle, by the same action and
+/// rechecks as by identifier.
+///
 /// It was first built on a remote select, which is how a person does it,
 /// and that is not safe: with an app in front the select, a keyboard usage,
 /// goes to the app although Control Centre is on the screen. On 2026-11-20
@@ -43,9 +54,9 @@ enum AppleTVPower {
         let sleep = input.operands[0] == "sleep"
         return ["backend": "coredevice-direct", "operation": "remote", "remote": input.operands[0],
             "identityArguments": try input.identityPlan().arguments,
-            "maximumPresses": sleep ? ["lock": 1, "power-off": 1] : ["home": 1],
+            "maximumPresses": sleep ? ["lock": 1, "home-hold": 1, "power-off": 1] : ["home": 1],
             "execution": sleep
-                ? "Read the device's details; only if they say it is an Apple TV, take a screenshot. If it fails with a zero-sized display the device is asleep already and nothing is sent. (When the device does not take screenshots at all, CoreDevice error 1001 for Capture Screenshot, asleep is read from its accessibility tree instead, here and below: PineBoard frontmost with a PBHotBlackWindow element; when the tree cannot be read nothing is sent.) Otherwise press the power button once (button lock), which opens Control Centre, find the system UI process among the device's processes, and press Power Off there by accessibility, by its identifier sleep: the element must be in that process's tree and visible, and it is activated once (a connection to the device's service directory, as every accessibility command on an Apple TV). No remote select is sent. Then take screenshots until one fails. No press is repeated."
+                ? "Read the device's details; only if they say it is an Apple TV, take a screenshot. If it fails with a zero-sized display the device is asleep already and nothing is sent. (When the device does not take screenshots at all, CoreDevice error 1001 for Capture Screenshot, asleep is read from its accessibility tree instead, here and below: PineBoard frontmost with a PBHotBlackWindow element; when the tree cannot be read nothing is sent.) Otherwise open Control Centre with one press: the power button (button lock), or on a device that takes no screenshots one held Home of \(Double(controlCentreHoldMicroseconds) / 1_000_000) s on a consumer button service (home-hold), never both and never a second hold. Find the system UI process among the device's processes, and press Power Off there by accessibility, by its identifier sleep; when that process's tree has no element with that identifier, by place: the first cell of the one collection of at least \(placeMinimumCells) cells, when it is visible, square and strictly the largest cell, pressed by its handle. The element must be in that process's tree and visible, and it is activated once (a connection to the device's service directory, as every accessibility command on an Apple TV). No remote select is sent. Then take screenshots (or read the tree) until the device is asleep. No press is repeated."
                 : "Read the device's details; only if they say it is an Apple TV, take a screenshot. If it succeeds the device is awake already and nothing is sent. (When the device does not take screenshots at all, CoreDevice error 1001 for Capture Screenshot, asleep is read from its accessibility tree instead, here and below: PineBoard frontmost with a PBHotBlackWindow element; when the tree cannot be read nothing is sent.) Otherwise (a zero-sized display, or a capture refused with error 25004) press Home once, then take screenshots until one succeeds. While the device's HID service refuses the press before any input (\"did not become ready\"), wait \(hidWaitInterval.components.seconds) s and ask again, at most \(hidWaits) times. The television connected to the device may come on. No press is repeated."]
     }
 
@@ -58,15 +69,143 @@ enum AppleTVPower {
         return Int32(exactly: pid)
     }
 
+    /// What pressing Power Off came to.
+    enum PowerOffPress: Equatable {
+        /// Pressed once, chosen by `identifier` or by `place`.
+        case pressed(chosenBy: String)
+        /// Not found, or refused by the press before anything was sent:
+        /// why, as a sentence. Nothing was pressed.
+        case notFound(String)
+    }
+
+    /// The fewest cells Control Centre's collection must have for a place to
+    /// mean Power Off: nine on tvOS 26.6.1.
+    static let placeMinimumCells = 5
+    /// How far two sides may differ for a cell to count as square, in points.
+    static let squareTolerance = 0.5
+    /// The native class names (attribute 5004, the nearest UIKit class) of
+    /// Control Centre's grid and of its tiles.
+    static let collectionClass = "UICollectionView"
+    static let cellClass = "UICollectionViewCell"
+
+    /// Power Off by place in the system UI process's tree (`tree`'s
+    /// receipt, read whole): the first child, in node order, of a
+    /// `UICollectionView` with at least `placeMinimumCells`
+    /// `UICollectionViewCell` children, when that first child is such a
+    /// cell, visible, square and strictly larger by area than every other
+    /// cell of the collection. Exactly one collection may have that many
+    /// cells. No label, value or identifier is compared. Its `handle`, or
+    /// why there is none.
+    static func powerOffByPlace(_ tree: Data) -> Result<String, PlaceRefusal> {
+        guard tree.count <= 16_777_216, let root = (try? JSONSerialization.jsonObject(with: tree)) as? [String: Any],
+              let nodes = root["nodes"] as? [[String: Any]] else { return .failure(.init("the system UI's tree could not be read")) }
+        guard root["truncation"] == nil else { return .failure(.init("the system UI's tree was not read whole")) }
+        func nativeClass(_ node: [String: Any]) -> String? { (node["nativeAttributes"] as? [String: Any])?["5004"] as? String }
+        var byID: [String: [String: Any]] = [:]
+        for node in nodes { if let id = node["id"] as? String { byID[id] = node } }
+        let grids = nodes.filter { nativeClass($0) == collectionClass }.compactMap { grid -> [[String: Any]]? in
+            let children = ((grid["children"] as? [String]) ?? []).compactMap { byID[$0] }
+            return children.filter { nativeClass($0) == cellClass }.count >= placeMinimumCells ? children : nil
+        }
+        guard grids.count == 1, let children = grids.first else {
+            return .failure(.init(grids.isEmpty
+                ? "no collection with at least \(placeMinimumCells) cells is in the system UI's tree"
+                : "\(grids.count) collections with at least \(placeMinimumCells) cells are in the system UI's tree"))
+        }
+        func area(_ node: [String: Any]) -> (width: Double, height: Double)? {
+            guard let frame = node["frame"] as? [String: Any], let width = (frame["width"] as? NSNumber)?.doubleValue,
+                  let height = (frame["height"] as? NSNumber)?.doubleValue, width > 0, height > 0 else { return nil }
+            return (width, height)
+        }
+        guard let first = children.first, nativeClass(first) == cellClass else {
+            return .failure(.init("the collection's first child is not a cell"))
+        }
+        guard first["visible"] as? Bool == true else { return .failure(.init("the collection's first cell is not visible")) }
+        let cells = children.filter { nativeClass($0) == cellClass }
+        let sizes = cells.map(area)
+        guard let size = sizes[0], !sizes.contains(where: { $0 == nil }) else {
+            return .failure(.init("a cell of the collection has no frame"))
+        }
+        guard abs(size.width - size.height) <= squareTolerance else {
+            return .failure(.init("the collection's first cell is not square (\(size.width) x \(size.height))"))
+        }
+        let largest = size.width * size.height
+        guard sizes.dropFirst().allSatisfy({ $0!.width * $0!.height < largest }) else {
+            return .failure(.init("the collection's first cell is not strictly the largest of its cells"))
+        }
+        guard let handle = first["handle"] as? String else { return .failure(.init("the collection's first cell has no handle")) }
+        return .success(handle)
+    }
+
+    struct PlaceRefusal: Error, Equatable {
+        let reason: String
+        init(_ reason: String) { self.reason = reason }
+    }
+
+    /// The sentence of a Power Off found neither way.
+    static func notFoundText(_ reason: String) -> String {
+        "Power Off was found neither by its identifier \(powerOffIdentifier) nor by place in the system UI's accessibility tree: \(reason)."
+    }
+
+    /// Presses Power Off in the system UI process `pid`: by its identifier
+    /// first, exactly as before; when that press finds no element and sends
+    /// nothing, the process's tree is read, and only when it has no element
+    /// with the identifier is Power Off chosen by place and pressed by its
+    /// handle. A press that sends nothing because its target is missing or
+    /// refused gives `notFound`; any other failure is thrown.
+    static func pressPowerOff(systemUI pid: Int32?,
+                              pressByIdentifier: () async throws -> Void,
+                              readTree: () async throws -> Data,
+                              pressByHandle: (String) async throws -> Void) async throws -> PowerOffPress {
+        guard pid != nil else { return .notFound(notFoundText("the system UI process is not running")) }
+        func unresolved(_ error: any Error) -> CommandFailure? {
+            guard let failure = error as? CommandFailure, failure.code == .targetUnresolved,
+                  failure.inputSent == CommandFailure.InputSent.none else { return nil }
+            return failure
+        }
+        do {
+            try await pressByIdentifier()
+            return .pressed(chosenBy: "identifier")
+        } catch where unresolved(error) != nil {
+            let refusal = unresolved(error)!
+            let tree = try await readTree()
+            guard let root = (try? JSONSerialization.jsonObject(with: tree)) as? [String: Any],
+                  let nodes = root["nodes"] as? [[String: Any]] else {
+                return .notFound(notFoundText("the system UI's tree could not be read"))
+            }
+            // The identifier is there and its press refused it: that
+            // refusal stands, and no place is chosen in its stead.
+            if nodes.contains(where: { $0["identifier"] as? String == powerOffIdentifier }) {
+                return .notFound("Power Off's identifier \(powerOffIdentifier) is in the system UI's tree and its press was refused with nothing sent: \(refusal.description)")
+            }
+            switch powerOffByPlace(tree) {
+            case .failure(let place): return .notFound(notFoundText(place.reason))
+            case .success(let handle):
+                do {
+                    try await pressByHandle(handle)
+                    return .pressed(chosenBy: "place")
+                } catch where unresolved(error) != nil {
+                    return .notFound("Power Off was chosen by place and its press was refused with nothing sent: \(unresolved(error)!.description)")
+                }
+            }
+        }
+    }
+
+    /// The hold that opens Control Centre on a device that takes no
+    /// screenshots: Home, 1.5 s, on the consumer button service.
+    static let controlCentreHoldMicroseconds: UInt32 = 1_500_000
+
     /// How the command reaches the device; tests replace all of it.
     struct Environment {
         /// A screenshot's file, or nil when the device refuses one with a
         /// zero-sized display: asleep.
         var capture: () throws -> URL?
-        /// Presses Power Off in Control Centre by accessibility. False when
-        /// Control Centre does not show it, with nothing pressed.
-        var pressPowerOff: () async throws -> Bool
-        /// One press: `lock` or `home`.
+        /// Presses Power Off in Control Centre by accessibility, by its
+        /// identifier or by place, or says why it was not found, with
+        /// nothing pressed.
+        var pressPowerOff: () async throws -> PowerOffPress
+        /// One press: `lock`, `home`, or `home-hold` (Home held 1.5 s on a
+        /// consumer button service, which opens Control Centre).
         var press: (String) throws -> Void
         var settle: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
         /// Whether the accessibility tree shows the device asleep
@@ -136,20 +275,33 @@ enum AppleTVPower {
             pressPowerOff: {
                 var plan = try DeviceCommand.plan(physical: true, device: input.device, operation: "processes", operands: [])
                 plan.arguments.append("--quiet")
-                guard let pid = systemUIProcess(try query(plan)) else { return false }
-                let press = try CoreDeviceInput.validated(device: input.device, operation: "press-id", operands: [String(pid), powerOffIdentifier])
-                do {
-                    // The one use of `overlayProcess`: Control Centre is on
-                    // the screen and its process is not the frontmost one.
+                let pid = systemUIProcess(try query(plan))
+                let process = String(pid ?? 0)
+                // The one use of `overlayProcess`: Control Centre is on the
+                // screen and its process is not the frontmost one. Both
+                // presses go through it, and nothing a caller gives names
+                // the process, the identifier or the handle.
+                return try await pressPowerOff(systemUI: pid, pressByIdentifier: {
+                    let press = try CoreDeviceInput.validated(device: input.device, operation: "press-id", operands: [process, powerOffIdentifier])
                     _ = try await DirectPhysicalAccessibility.executeNativeRSD(press, overlayProcess: pid, query: query)
-                    return true
-                } catch let failure as CommandFailure where failure.code == .targetUnresolved && failure.inputSent == CommandFailure.InputSent.none {
-                    return false
-                }
+                }, readTree: {
+                    // A whole read of the system UI process's tree.
+                    try await DirectPhysicalAccessibility.executeNativeRSD(
+                        CoreDeviceInput(device: input.device, operation: "tree", operands: [process]), query: query)
+                }, pressByHandle: { handle in
+                    let press = try CoreDeviceInput.validated(device: input.device, operation: "press-handle", operands: [process, handle])
+                    _ = try await DirectPhysicalAccessibility.executeNativeRSD(press, overlayProcess: pid, query: query)
+                })
             },
             press: { name in
                 if name == "lock" {
                     _ = try DirectPhysicalInput.execute(CoreDeviceInput(device: input.device, operation: "button", operands: [name]), query: { _ in details })
+                } else if name == "home-hold" {
+                    // The consumer-control route of `remote home --hold`, with
+                    // its default usage whatever the research switch says.
+                    let seconds = String(Double(controlCentreHoldMicroseconds) / 1_000_000)
+                    _ = try AppleTVRemote.execute(CoreDeviceInput(device: input.device, operation: "remote", operands: ["home", AppleTVRemote.holdOption, seconds]),
+                                                  query: { _ in details }, environment: [:])
                 } else {
                     _ = try AppleTVRemote.execute(CoreDeviceInput(device: input.device, operation: "remote", operands: [name]), query: { _ in details })
                 }
@@ -318,14 +470,26 @@ enum AppleTVPower {
                 : finish("not-awake", action: "Home was pressed once and the device still gives no screenshot. It is not pressed again automatically; an Apple TV asleep for hours can take a minute to answer.", exitCode: 1)
         }
         guard try await awake() else { return try finish("already-asleep") }
-        try await press("lock")
+        // A device that takes no screenshots (a tvOS older than 27) does not
+        // open Control Centre with the power button, and does with a held
+        // Home. Each hold toggles Control Centre, so exactly one is sent.
+        let opener = result["sleepStateFrom"] as? String == "tree" ? "home-hold" : "lock"
+        result["controlCentreOpenedBy"] = opener
+        try await press(opener)
         try await guarded { try await environment.settle(controlCentreSettle) }
-        guard try await guarded({ try await environment.pressPowerOff() }) else {
-            return try finish("control-centre-not-seen", action: "The power button was pressed once and the system UI's accessibility tree does not show Power Off, so nothing more was pressed. Control Centre may not have opened (from a screen saver the button only wakes the device). Look at the screen; if Control Centre is open it closes by itself.", exitCode: 1)
+        switch try await guarded({ try await environment.pressPowerOff() }) {
+        case .notFound(let reason):
+            let what = opener == "lock" ? "The power button was pressed once" : "Home was held once"
+            let hint = opener == "lock"
+                ? "Control Centre may not have opened (from a screen saver the button only wakes the device). Look at the screen; if Control Centre is open it closes by itself."
+                : "Control Centre may not have opened (from a screen saver a press may only wake the device). Look at the screen; another held Home would close Control Centre if it is open, so it is not sent again."
+            return try finish("power-off-not-found", action: "\(what) and nothing more was pressed. \(reason) \(hint)", exitCode: 1)
+        case .pressed(let chosenBy):
+            result["powerOffChosenBy"] = chosenBy
         }
         pressed.append("power-off")
         return try await becomes(asleep: true)
             ? finish("asleep")
-            : finish("not-asleep", action: "Power Off was pressed once by accessibility and the device still gives screenshots. Nothing is pressed again automatically; look at the screen.", exitCode: 1)
+            : finish("not-asleep", action: "Power Off was pressed once by accessibility and the device still shows itself awake (sleepStateFrom says how that was read). Nothing is pressed again automatically; look at the screen.", exitCode: 1)
     }
 }

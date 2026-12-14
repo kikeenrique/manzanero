@@ -30,8 +30,9 @@ struct AppleTVPowerTests {
                     return awake ? URL(fileURLWithPath: "/nonexistent/power.png") : nil
                 },
                 pressPowerOff: {
-                    if controlCentre { self.pressed.append("power-off") }
-                    return controlCentre
+                    guard controlCentre else { return .notFound("Power Off is not in the tree.") }
+                    self.pressed.append("power-off")
+                    return .pressed(chosenBy: "identifier")
                 },
                 press: { self.pressed.append($0) },
                 settle: { _ in })
@@ -52,13 +53,15 @@ struct AppleTVPowerTests {
         #expect(device.pressed == ["lock", "power-off"])
         #expect(result["status"] as? String == "asleep" && result["verified"] as? Bool == true && result["exitCode"] as? Int == 0)
         #expect(result["pressed"] as? [String] == ["lock", "power-off"])
+        #expect(result["controlCentreOpenedBy"] as? String == "lock" && result["powerOffChosenBy"] as? String == "identifier")
     }
 
     @Test func sleepPressesNothingMoreWhenControlCentreDoesNotShowPowerOff() async throws {
         let unseen = Device(awake: [true])
         let result = try await Self.run("sleep", unseen.environment(controlCentre: false))
         #expect(unseen.pressed == ["lock"] && result["pressed"] as? [String] == ["lock"])
-        #expect(result["status"] as? String == "control-centre-not-seen" && result["exitCode"] as? Int == 1)
+        #expect(result["status"] as? String == "power-off-not-found" && result["exitCode"] as? Int == 1)
+        #expect(result["powerOffChosenBy"] == nil && (result["action"] as? String)?.contains("Power Off is not in the tree.") == true)
         // No screenshot is taken to wait for a sleep that was not asked for.
         #expect(unseen.captures == 1)
     }
@@ -212,11 +215,17 @@ struct AppleTVPowerTests {
         var asleep: [Bool?]
         var pressed: [String] = []
         var trees = 0
+        /// How Power Off is chosen, or nil when it is not found.
+        var powerOff: String? = "place"
         init(asleep: [Bool?]) { self.asleep = asleep }
         func environment() -> AppleTVPower.Environment {
             AppleTVPower.Environment(
                 capture: { throw AppleTVPowerTests.noScreenshots },
-                pressPowerOff: { self.pressed.append("power-off"); return true },
+                pressPowerOff: {
+                    guard self.powerOff != nil else { return .notFound("Power Off was found neither way.") }
+                    self.pressed.append("power-off")
+                    return .pressed(chosenBy: self.powerOff!)
+                },
                 press: { self.pressed.append($0) },
                 settle: { _ in },
                 treeShowsSleep: {
@@ -231,8 +240,11 @@ struct AppleTVPowerTests {
     @Test func withoutScreenshotsSleepAndWakeReadTheTree() async throws {
         let sleeper = TreeDevice(asleep: [false, true])
         let slept = try await Self.run("sleep", sleeper.environment())
-        #expect(sleeper.pressed == ["lock", "power-off"] && slept["status"] as? String == "asleep")
-        #expect(slept["sleepStateFrom"] as? String == "tree")
+        // Control Centre opened by one held Home, not the power button; the
+        // sleep is then read from the tree.
+        #expect(sleeper.pressed == ["home-hold", "power-off"] && slept["status"] as? String == "asleep")
+        #expect(slept["sleepStateFrom"] as? String == "tree" && slept["controlCentreOpenedBy"] as? String == "home-hold")
+        #expect(slept["powerOffChosenBy"] as? String == "place" && sleeper.trees == 2)
         let waker = TreeDevice(asleep: [true, false])
         let woke = try await Self.run("wake", waker.environment())
         #expect(waker.pressed == ["home"] && woke["status"] as? String == "awake" && woke["sleepStateFrom"] as? String == "tree")
@@ -241,6 +253,153 @@ struct AppleTVPowerTests {
         #expect(try await Self.run("sleep", asleep.environment())["status"] as? String == "already-asleep" && asleep.pressed.isEmpty)
         let awake = TreeDevice(asleep: [false])
         #expect(try await Self.run("wake", awake.environment())["status"] as? String == "already-awake" && awake.pressed.isEmpty)
+    }
+
+    /// A hold toggles Control Centre: when Power Off is not found after it,
+    /// no second hold (and no power button) is sent.
+    @Test func withoutScreenshotsTheHoldIsSentOnceEvenWhenPowerOffIsNotFound() async throws {
+        let device = TreeDevice(asleep: [false])
+        device.powerOff = nil
+        let result = try await Self.run("sleep", device.environment())
+        #expect(device.pressed == ["home-hold"] && result["pressed"] as? [String] == ["home-hold"])
+        #expect(result["status"] as? String == "power-off-not-found" && result["exitCode"] as? Int == 1)
+        #expect((result["action"] as? String)?.contains("Home was held once") == true)
+        // No tree read waits for a sleep that was not asked for.
+        #expect(device.trees == 1)
+    }
+
+    /// After a press by place the sleep check still runs, on the tree.
+    @Test func withoutScreenshotsAPressByPlaceIsCheckedOnTheTree() async throws {
+        let device = TreeDevice(asleep: [false])
+        let result = try await Self.run("sleep", device.environment())
+        #expect(device.pressed == ["home-hold", "power-off"] && result["status"] as? String == "not-asleep")
+        #expect(result["powerOffChosenBy"] as? String == "place" && device.trees == 1 + AppleTVPower.checks)
+    }
+
+    // MARK: Power Off by place
+
+    private static let systemUIPid = 10040
+
+    /// A system UI tree: a collection (`_TVSPCollectionView`, 5004
+    /// `UICollectionView`) whose children are cells of the given sizes, in
+    /// order, under the application element; an identifier on the first
+    /// cell when `identifier` is given.
+    private static func systemUITree(cells: [(Double, Double)], identifier: String? = nil, firstVisible: Bool = true,
+                                     collections: Int = 1, firstClass: String = "UICollectionViewCell") throws -> Data {
+        var nodes: [[String: Any]] = [["id": "n0", "depth": 0, "children": [], "label": "TVSystemUIService",
+                                       "handle": "ax:\(systemUIPid):1"]]
+        var rootChildren: [String] = []
+        for collection in 0..<collections {
+            let gridID = "n\(nodes.count)"
+            rootChildren.append(gridID)
+            let grid = nodes.count
+            nodes.append(["id": gridID, "parentId": "n0", "depth": 1, "children": [], "visible": true,
+                          "frame": ["x": 1400, "y": 140, "width": 560, "height": 560],
+                          "nativeAttributes": ["5003": "_TVSPCollectionView", "5004": "UICollectionView"],
+                          "handle": "ax:\(systemUIPid):\(String(100 + collection, radix: 16))"])
+            var children: [String] = []
+            for (index, size) in cells.enumerated() {
+                let id = "n\(nodes.count)"
+                children.append(id)
+                var cell: [String: Any] = ["id": id, "parentId": gridID, "depth": 2, "children": [],
+                    "label": "Tile \(index)", "visible": index == 0 ? firstVisible : true,
+                    "frame": ["x": 1418, "y": 155, "width": size.0, "height": size.1],
+                    "nativeAttributes": ["5003": "_TVSPRendererHostingCollectionViewCell",
+                                         "5004": index == 0 ? firstClass : "UICollectionViewCell"],
+                    "handle": "ax:\(systemUIPid):\(String(1000 * (collection + 1) + index, radix: 16))"]
+                if index == 0, let identifier { cell["identifier"] = identifier }
+                nodes.append(cell)
+            }
+            nodes[grid]["children"] = children
+        }
+        nodes[0]["children"] = rootChildren
+        // Status items with identifiers, as tvOS 26.6.1 has around the grid.
+        nodes.append(["id": "n\(nodes.count)", "parentId": "n0", "depth": 1, "children": [], "visible": true,
+                      "identifier": "com.apple.status.clockItem", "handle": "ax:\(systemUIPid):ffff"])
+        return try JSONSerialization.data(withJSONObject: ["application": ["pid": systemUIPid, "selection": "explicit-pid"], "nodes": nodes])
+    }
+
+    /// tvOS 26.6.1's grid: Power Off 208 x 208 first, four 208 x 96 and four 96 x 96.
+    private static let tvOS26Cells: [(Double, Double)] = [(208, 208)] + Array(repeating: (208, 96), count: 4) + Array(repeating: (96, 96), count: 4)
+
+    private static let missing = CommandFailure(.targetUnresolved, "Native AX press failed: selector has no match in the fresh bounded snapshot.", inputSent: .none)
+
+    /// Runs `pressPowerOff` against fakes: the identifier press refused as
+    /// missing unless `identifierPresses`, and `tree` as the system UI's tree.
+    private static func choose(tree: Data, identifierPresses: Bool = false, handleFailure: CommandFailure? = nil,
+                               isolation: isolated (any Actor)? = #isolation) async throws -> (AppleTVPower.PowerOffPress, [String], Int) {
+        var presses: [String] = [], reads = 0
+        let outcome = try await AppleTVPower.pressPowerOff(systemUI: Int32(systemUIPid), pressByIdentifier: {
+            guard identifierPresses else { throw missing }
+            presses.append("identifier")
+        }, readTree: {
+            reads += 1
+            return tree
+        }, pressByHandle: { handle in
+            if let handleFailure { throw handleFailure }
+            presses.append(handle)
+        })
+        return (outcome, presses, reads)
+    }
+
+    @Test func aTvOS26GridWithoutIdentifiersHasPowerOffChosenByPlace() async throws {
+        let (outcome, presses, reads) = try await Self.choose(tree: Self.systemUITree(cells: Self.tvOS26Cells))
+        #expect(outcome == .pressed(chosenBy: "place") && reads == 1)
+        // The first cell's handle, the 208 x 208 square.
+        #expect(presses == ["ax:\(Self.systemUIPid):\(String(1000, radix: 16))"])
+    }
+
+    @Test func anIdentifierIsPressedAsBeforeAndNoTreeIsRead() async throws {
+        let (outcome, presses, reads) = try await Self.choose(tree: Data(), identifierPresses: true)
+        #expect(outcome == .pressed(chosenBy: "identifier") && presses == ["identifier"] && reads == 0)
+    }
+
+    /// The identifier in the tree with its press refused: no place is chosen instead.
+    @Test func aRefusedPressOfThePresentIdentifierChoosesNoPlace() async throws {
+        let tree = try Self.systemUITree(cells: Self.tvOS26Cells, identifier: AppleTVPower.powerOffIdentifier)
+        let (outcome, presses, _) = try await Self.choose(tree: tree)
+        guard case .notFound(let reason) = outcome else { Issue.record("pressed: \(outcome)"); return }
+        #expect(presses.isEmpty && reason.contains("is in the system UI's tree"))
+    }
+
+    @Test func aGridThatDoesNotGivePowerOffByPlaceIsRefusedWithNothingPressed() async throws {
+        let cases: [(String, Data)] = [
+            ("no collection", try JSONSerialization.data(withJSONObject: ["nodes": [["id": "n0", "children": [], "handle": "ax:1:1"]]])),
+            ("tie", try Self.systemUITree(cells: [(208, 208), (208, 208)] + Array(repeating: (96, 96), count: 4))),
+            ("first not the largest", try Self.systemUITree(cells: [(96, 96), (208, 208)] + Array(repeating: (96, 96), count: 4))),
+            ("not square", try Self.systemUITree(cells: [(208, 300)] + Array(repeating: (96, 96), count: 5))),
+            ("fewer than 5 cells", try Self.systemUITree(cells: [(208, 208), (96, 96), (96, 96), (96, 96)])),
+            ("not visible", try Self.systemUITree(cells: Self.tvOS26Cells, firstVisible: false)),
+            ("two collections", try Self.systemUITree(cells: Self.tvOS26Cells, collections: 2)),
+            ("first child not a cell", try Self.systemUITree(cells: Self.tvOS26Cells, firstClass: "UIView")),
+        ]
+        for (name, tree) in cases {
+            let (outcome, presses, _) = try await Self.choose(tree: tree)
+            guard case .notFound(let reason) = outcome else { Issue.record("\(name): pressed"); continue }
+            #expect(presses.isEmpty, "\(name)")
+            #expect(reason.contains("found neither by its identifier sleep nor by place"), "\(name): \(reason)")
+        }
+    }
+
+    /// No label is compared: the same grid in another language gives the same choice.
+    @Test func thePlaceDoesNotDependOnLabels() throws {
+        let tree = try Self.systemUITree(cells: Self.tvOS26Cells)
+        var root = try #require(JSONSerialization.jsonObject(with: tree) as? [String: Any])
+        root["nodes"] = (root["nodes"] as? [[String: Any]])?.map { node in var node = node; node.removeValue(forKey: "label"); return node }
+        let unlabelled = try JSONSerialization.data(withJSONObject: root)
+        #expect(try AppleTVPower.powerOffByPlace(tree).get() == AppleTVPower.powerOffByPlace(unlabelled).get())
+    }
+
+    @Test func aPressByPlaceThatSendsNothingIsNotFoundAndAnyOtherFailureIsThrown() async throws {
+        let tree = try Self.systemUITree(cells: Self.tvOS26Cells)
+        let (outcome, _, _) = try await Self.choose(tree: tree, handleFailure: Self.missing)
+        guard case .notFound(let reason) = outcome else { Issue.record("pressed"); return }
+        #expect(reason.contains("chosen by place"))
+        let sent = CommandFailure(.transportFailed, "The session ended.", inputSent: .unknown)
+        await #expect(throws: CommandFailure.self) { _ = try await Self.choose(tree: tree, handleFailure: sent) }
+        let none = try await AppleTVPower.pressPowerOff(systemUI: nil, pressByIdentifier: { Issue.record("pressed") },
+            readTree: { Issue.record("read"); return Data() }, pressByHandle: { _ in Issue.record("pressed") })
+        guard case .notFound = none else { Issue.record("pressed without a process"); return }
     }
 
     @Test func withoutScreenshotsATreeThatCannotBeReadSendsNothing() async throws {
@@ -280,7 +439,7 @@ struct AppleTVPowerTests {
 
     @Test func theDryRunPlanNamesThePressesAndTheMCPToolTakesTheNames() async throws {
         let service = CommandService(readinessQuery: { _ in Issue.record("Dry run queried the device"); return Data() })
-        for (name, presses) in [("sleep", ["lock": 1, "power-off": 1]), ("wake", ["home": 1])] {
+        for (name, presses) in [("sleep", ["lock": 1, "home-hold": 1, "power-off": 1]), ("wake", ["home": 1])] {
             let output = try await service.run(["remote", name, "--device", Self.uuid], dryRun: true)
             let plan = try #require(JSONSerialization.jsonObject(with: output.data) as? [String: Any])
             #expect(plan["remote"] as? String == name && plan["maximumPresses"] as? [String: Int] == presses)
