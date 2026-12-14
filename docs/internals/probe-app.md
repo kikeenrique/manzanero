@@ -649,5 +649,5 @@ On an iPhone 13 mini (iOS 27.2.1), 2026-11-15/16: signing and installation throu
 - The probe's UIKit field (`probe.text.field`) has an empty input view and never shows a software keyboard.
 - **Both probes take a URL** (`manzanero-probe://…` on iOS, `manzanero-probe-tv://…` on tvOS; `probe.url` and `probe.tv.url` say what arrived), for `open-url`. iOS asks "Open in "Probe"?" the first time, which the tree reads and `press --label Open` answers; tvOS asks nothing.
 - `mise run probe-app:test` runs its tests on macOS, and `test:probe-touch` drives its measurement runner.
-- `manzanero-research-phone` was this project's own iPhone simulator for the web probe and is no longer on the Mac; whether to recreate it is the human owner's decision.
+- `manzanero-research-phone` is this project's own iPhone simulator for the web probe (iPhone 17, iOS 27.3, recreated on 2026-12-14).
 - To make a window on an iPad use the SwiftUI form (`-ProbeSwiftUI YES`), since the default screen defers the system's edge gestures and its window corner cannot be dragged there, and drag the corner back out before any capture.

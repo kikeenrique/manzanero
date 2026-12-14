@@ -386,12 +386,12 @@ Later the same day:
 ## Owner decisions, 2026-12-14
 
 - **tvOS 26 is supported, best effort, with the Apple TV HD as its test device** (the human owner's "yes" to laia-LLM's recommendation), replacing the decision of 2026-11-18 that discarded the HD. What tvOS 26 refuses before 27 (screenshots, recording, `frames`) stays refused with the device's own sentence; what runs is kept running and is checked on the HD ([guide](guides/apple-tv.md#a-tvos-26-apple-tv)). Work for tvOS 26 is taken only where it is cheap; tvOS 27 stays the target.
+- **`manzanero-research-phone` is recreated** ("do it"): an iPhone 17 simulator on iOS 27.3, under the same name, shut down until a task needs it ([test devices](contributing/test-devices.md)).
 
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
 
 - `mirror`: whether and when.
-- Whether to recreate `manzanero-research-phone`, which was no longer in the Mac's simulator list on 2026-12-12.
 - The skill's trigger tuning, on a clean machine or account.
 - Whether a device's Apple app may be read in a split view pane, to see if its root reports the display's size as the simulator's does.
