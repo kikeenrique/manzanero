@@ -66,8 +66,8 @@ The `initialize` answer carries instructions that a host gives the model (`MCPSe
 | `wake_device` | [Guarded wake](native-input.md#waking-a-dark-display) of a dark display: one side-button press only when the display reads off twice |
 | `clear_quarantine` | Lift the [quarantine](native-input.md#quarantine-after-an-uncertain-release) that follows an input whose release is unknown, after inspecting the device; input tools fail with `device-quarantined` until then. Sends the device nothing |
 | `list_profiles`, `remove_profile` | A physical device's installed profiles through `devicectl device profile`: the list is read-only; a removal takes the identifier the list shows, as for Apple's watchOS [logging profile](app-logs.md#an-apple-watch) |
-| `reboot_device` | Restart a device (`devicectl device reboot`) or a simulator (`simctl reboot`); a device's answer comes when it accepts the reboot, not when it is back |
-| `app_action`, `app_data`, `simulator_state` | App lifecycle/URLs (launch takes `app_arguments`, `environment`, `language`, `locale` and `relaunch`; physical terminate takes a bundle identifier too), physical container files (a file or a whole directory, the whole container with `.`), simulator boot/shutdown |
+| `reboot_device` | Restart a device (`devicectl device reboot`) or a simulator (`simctl reboot`); a device's answer comes when it accepts the reboot, not when it is back; a simulator's is a [receipt of what was sent](#a-simulators-simctl-receipt) |
+| `app_action`, `app_data`, `simulator_state` | App lifecycle/URLs (launch takes `app_arguments`, `environment`, `language`, `locale` and `relaunch`; physical terminate takes a bundle identifier too), physical container files (a file or a whole directory, the whole container with `.`), simulator boot/shutdown; on a simulator, what `simctl` prints nothing for answers with a [receipt of what was sent](#a-simulators-simctl-receipt) |
 | `device_settings`, `read_settings`, `read_clipboard`, `write_clipboard` | [Orientation, appearance and text size, VoiceOver, StandBy and biometric enrolment, a simulator's hardware keyboard (`hardware_keyboard`; a device's only as a pair of [`run_batch` steps](#several-steps-in-one-call-run_batch)), a simulated location, status bar overrides](device-settings.md), reading the current settings and the clipboard (both read-only), and putting text on the clipboard (`write_clipboard`: `text` or `text_file`; the result gives its size, never the text), through devicectl on a device or a simulator |
 | `list_reports`, `download_report` | Saved physical report listing/download |
 | `list_crashes` | [Crashes in a window](app-logs.md#crashes): the Mac's crash reports of named processes (`bundle_ids`, `processes`) in a window, grouped by signature, for `target` `mac` or a `simulator` (read-only; `fail_on_crash` gives exit status 2, not an error, when one is found) |
@@ -90,6 +90,26 @@ Unicode text goes through `set_element_value` on both platforms: it names its ta
 ## Results and errors
 
 Tool content includes the CLI output as text. JSON is also returned under `structuredContent.result`; plain simulator output remains text.
+
+### A simulator's simctl receipt
+
+On a simulator, `boot`, `shutdown`, `reboot`, `terminate`, `install`, `uninstall` and `open-url` (MCP `simulator_state`, `reboot_device`, `app_action`) are passed to `simctl`, which prints nothing for them. When it prints nothing and exits 0, the CLI prints, and the tool returns, a receipt of what was sent instead of nothing:
+
+```json
+{
+  "arguments" : ["simctl", "reboot", "<UUID>"],
+  "device" : "<UUID>",
+  "executable" : "/usr/bin/xcrun",
+  "exitCode" : 0,
+  "note" : "simctl exited with status 0 and printed nothing. This says what was sent, not what happened: read the simulator's state or screen to see the effect.",
+  "operation" : "reboot",
+  "platform" : "simulator",
+  "stdout" : "",
+  "verified" : false
+}
+```
+
+`device` is the simulator's UUID; a simulator addressed by name adds `simulatorName`, the name given. The receipt reads nothing on the simulator: whether it booted, the app ended or the page opened is read afterwards, from `devices --simulators`, a tree or a screenshot. Output `simctl` does print is returned as it is (`launch`'s `bundle: pid` line, with its note), and a physical device's commands return `devicectl`'s JSON as before. `--dry-run` still prints the plan.
 
 ### Inline image options
 

@@ -890,7 +890,7 @@ extension ManzaneroCLI {
             discussion: """
             Takes a bundle identifier, or on a device also a PID (see processes). On a device a bundle is resolved \
             first, from the app and process lists, to the one running process whose executable is in the app's \
-            folder; when none or several run, nothing is terminated.
+            folder; when none or several run, nothing is terminated. \(SimctlReceipt.help)
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
@@ -899,7 +899,8 @@ extension ManzaneroCLI {
     }
 
     struct Install: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "install", abstract: "Install an app bundle.")
+        static let configuration = CommandConfiguration(commandName: "install", abstract: "Install an app bundle.",
+                                                        discussion: SimctlReceipt.help)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Argument(help: "Path of the .app.", completion: .directory) var appPath: String
@@ -907,7 +908,8 @@ extension ManzaneroCLI {
     }
 
     struct Uninstall: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "uninstall", abstract: "Uninstall an app and delete its data.")
+        static let configuration = CommandConfiguration(commandName: "uninstall", abstract: "Uninstall an app and delete its data.",
+                                                        discussion: SimctlReceipt.help)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Argument(help: "Bundle identifier.") var bundleID: String
@@ -915,7 +917,8 @@ extension ManzaneroCLI {
     }
 
     struct OpenURL: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "open-url", abstract: "Open a URL.")
+        static let configuration = CommandConfiguration(commandName: "open-url", abstract: "Open a URL.",
+                                                        discussion: SimctlReceipt.help)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         @Argument(help: "An absolute URL with a scheme.") var url: String
@@ -1519,14 +1522,16 @@ extension ManzaneroCLI {
     }
 
     struct Boot: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "boot", abstract: "Boot a simulator.")
+        static let configuration = CommandConfiguration(commandName: "boot", abstract: "Boot a simulator.",
+            discussion: SimctlReceipt.help)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         func request(_ target: Target) throws -> CommandRequest { .tool(try DeviceOperation(target, "boot")) }
     }
 
     struct Shutdown: TargetedCommand {
-        static let configuration = CommandConfiguration(commandName: "shutdown", abstract: "Shut down a simulator; running apps are interrupted.")
+        static let configuration = CommandConfiguration(commandName: "shutdown", abstract: "Shut down a simulator; running apps are interrupted.",
+            discussion: SimctlReceipt.help)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions
         func request(_ target: Target) throws -> CommandRequest { .tool(try DeviceOperation(target, "shutdown")) }
@@ -1538,7 +1543,8 @@ extension ManzaneroCLI {
             A device gets a full reboot through devicectl (device reboot), which returns once the device has accepted it, \
             not when it is back: follow it with readiness or devices. A device with a passcode is locked after it, and \
             most input waits for someone to unlock it. Any call to a sleeping Apple TV may switch on its television. \
-            A simulator is shut down and booted again through simctl (reboot).
+            A simulator is shut down and booted again through simctl (reboot), which prints nothing: the result is a \
+            receipt of the simctl arguments sent and its exit status 0, not a reading of the simulator's state.
             """)
         @OptionGroup var target: TargetOptions
         @OptionGroup var common: CommonOptions

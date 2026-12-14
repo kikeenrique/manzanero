@@ -144,6 +144,28 @@ struct DeviceCommand: Sendable, Equatable {
     }
 }
 
+/// A simulator command passed to `simctl` that printed nothing on stdout
+/// (`boot`, `shutdown`, `reboot`, `terminate`, `install`, `uninstall`,
+/// `open-url`): a receipt of what was sent and that `simctl` exited 0, so
+/// stdout and an MCP result are never empty. It claims no effect: the
+/// simulator's state or screen says what happened. Output `simctl` did
+/// print is left exactly as it was.
+enum SimctlReceipt {
+    /// The sentence the commands' help and MCP descriptions share.
+    static let help = "On a simulator, when simctl prints nothing, the result is a JSON receipt of the simctl arguments sent and its exit status 0, not a reading of the simulator's state."
+    static let note = "simctl exited with status 0 and printed nothing. This says what was sent, not what happened: read the simulator's state or screen to see the effect."
+
+    /// The receipt for an empty stdout of a simulator `simctl` command, or
+    /// nil when the output is not empty or the command is not one.
+    static func receipt(for output: Data, operation: String, device: String, executable: String, arguments: [String]) throws -> Data? {
+        guard arguments.first == "simctl",
+              String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return try ReceiptSeconds.data(["operation": operation, "platform": "simulator", "device": device,
+                                        "executable": executable, "arguments": arguments, "exitCode": 0,
+                                        "stdout": "", "verified": false, "note": note])
+    }
+}
+
 /// The one running process of an installed app on a physical device, read
 /// from `devicectl`'s app and process lists: the process whose executable
 /// sits directly in the app's folder (an extension's sits deeper).

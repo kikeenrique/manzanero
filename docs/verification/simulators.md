@@ -2087,3 +2087,11 @@ The wait for the snapshot SpringBoard abandoned is gone from every command after
 ## `devicectl`'s rarely used reads on Xcode 27.3, a simulator (2026-12-14)
 
 On `manzanero-research-phone` (iPhone 17, iOS 27.3), booted for this and shut down after: `clipboard --set manzanero-check` (through `devicectl device pasteboard copy`) exit 0, `status: written`, and `clipboard` read the same text back. `reboot` goes through `simctl reboot`, not `devicectl`: exit 0, the simulator booted again, and nothing was printed on stdout. `profile` and `paste` are physical only and were not run.
+
+## A receipt where `simctl` prints nothing, on Xcode 27.3 (2026-12-14)
+
+On `manzanero-research-phone` (iPhone 17, iOS 27.3 runtime), Xcode 27.3, macOS 27.2.1, which was shut down: booted for this run through the tool and shut down again through it at the end. The other booted simulators on the Mac belong to other work and the probe app was not installed on any of them, so none was used.
+
+- `boot --simulator manzanero-research-phone`: exit 0, and stdout carried the receipt instead of nothing: `operation: boot`, `platform: simulator`, `device` the resolved UUID, `simulatorName: manzanero-research-phone`, `executable: /usr/bin/xcrun`, `arguments: ["simctl", "boot", <UUID>]`, `exitCode: 0`, `stdout: ""`, `verified: false` and the note that it says what was sent, not what happened. `xcrun simctl list devices` then listed the simulator as Booted.
+- `terminate com.lemambo.manzanero.probeapp --simulator <UUID>`, the probe not being installed: `xcrun failed (3)` with simctl's "found nothing to terminate", exit 1; a failure is not turned into a receipt.
+- `shutdown --simulator <UUID>`: exit 0, the same receipt for `shutdown` (no `simulatorName`, the UUID being given); `xcrun simctl list devices` then listed it as Shutdown.

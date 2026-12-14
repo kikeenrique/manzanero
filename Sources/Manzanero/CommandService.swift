@@ -446,6 +446,11 @@ actor CommandService {
                                            allowInteractive: false, handoffConfirmation: nil).data
                 })
             }
+            if tool.platform == .simulator, !command.jsonOutput,
+               let receipt = try SimctlReceipt.receipt(for: data, operation: tool.operation, device: tool.device,
+                                                       executable: command.executable, arguments: arguments) {
+                return CommandOutput(data: receipt)
+            }
             return CommandOutput(data: data)
         case .simulatorDisplay(let display):
             if dryRun { return try json(display.plan()) }

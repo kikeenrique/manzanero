@@ -315,4 +315,41 @@ struct DeviceCommandsTests {
             #expect(Set(plan.keys) == (simulatorCapture ? ["executable", "arguments", "display"] : ["executable", "arguments"]))
         }
     }
+
+    @Test func emptySimctlOutputBecomesAReceiptOfWhatWasSent() throws {
+        for (operation, operands) in [("boot", []), ("shutdown", []), ("reboot", []), ("terminate", ["com.example.app"]),
+                                      ("install", ["tmp/App.app"]), ("uninstall", ["com.example.app"]),
+                                      ("open-url", ["https://example.com"])] as [(String, [String])] {
+            let plan = try DeviceCommand.plan(physical: false, device: simulator, operation: operation, operands: operands)
+            for output in [Data(), Data("\n".utf8)] {
+                let data = try #require(try SimctlReceipt.receipt(for: output, operation: operation, device: simulator,
+                                                                  executable: plan.executable, arguments: plan.arguments))
+                let receipt = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+                #expect(Set(receipt.keys) == ["operation", "platform", "device", "executable", "arguments", "exitCode", "stdout", "verified", "note"])
+                #expect(receipt["operation"] as? String == operation)
+                #expect(receipt["platform"] as? String == "simulator")
+                #expect(receipt["device"] as? String == simulator)
+                #expect(receipt["executable"] as? String == "/usr/bin/xcrun")
+                #expect(receipt["arguments"] as? [String] == plan.arguments)
+                #expect(receipt["exitCode"] as? Int == 0)
+                #expect(receipt["stdout"] as? String == "")
+                #expect(receipt["verified"] as? Bool == false)
+                // It claims no effect it did not read.
+                let note = try #require(receipt["note"] as? String)
+                for claim in ["booted", "shut down", "rebooted", "terminated", "installed", "uninstalled", "opened"] {
+                    #expect(!note.contains(claim))
+                }
+            }
+        }
+    }
+
+    @Test func printedSimctlOutputAndDevicectlOutputAreLeftAsTheyAre() throws {
+        // simctl's launch prints `bundle: pid`; LaunchFront annotates it.
+        let launch = try DeviceCommand.plan(physical: false, device: simulator, operation: "launch", operands: ["com.example.app"])
+        #expect(try SimctlReceipt.receipt(for: Data("com.example.app: 4242\n".utf8), operation: "launch", device: simulator,
+                                          executable: launch.executable, arguments: launch.arguments) == nil)
+        let physical = try DeviceCommand.plan(physical: true, device: "fixture-phone", operation: "reboot")
+        #expect(try SimctlReceipt.receipt(for: Data(), operation: "reboot", device: "fixture-phone",
+                                          executable: physical.executable, arguments: physical.arguments) == nil)
+    }
 }
