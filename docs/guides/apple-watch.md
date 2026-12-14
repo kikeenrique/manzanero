@@ -50,3 +50,12 @@ The sheet's own keys can be tapped, and that does reach the app. On `manzanero-r
 **Battery and storage.** [`battery`](battery.md), [`storage`](storage.md) and [`diagnostics battery`](diagnostics.md) read a physical watch as they read a phone, over the network; send them in a `batch` right after a launch, so the link is up ([record](../verification/apple-watch.md#battery-storage-and-the-keyboard-the-watch-offers-2026-11-30)).
 
 MCP: `rotate_crown`; `press_button` accepts `side` and `action`; `type_text` takes `pid` on a physical watch.
+
+## Rules for changing this
+
+- The watch adds to the simulator route rather than fork it: `SimulatorCrown` on a simulator; on a physical watch `DirectPhysicalCrown` sends the same steps to the watch's own `hid.scroll` service.
+- `type` on a physical watch is `WatchKeyboard` (`PhysicalWatchTyping`): taps on the on-screen keyboard's keys, read through physical trees from the keyboard process named by the app's `AXRemoteElement`, because keyboard events do not reach watchOS. A watch's keys are read on the full visibility pass, never with `unreadVisibility` ([direct accessibility](direct-accessibility.md#rules-for-changing-this)).
+- `button side` and `action` reach a physical watch through `ADCPressWatchButton`.
+- A physical watch's screen stream is H.264 with its parameter sets in a QuickTime sample description, not HEVC (`MediaVideoAssembler`, `MediaH264Assembler`).
+- `press --tap-if-hidden` is refused on an Apple Watch.
+- How to keep a physical watch's link and display up during a run is in [test devices](../contributing/test-devices.md#an-apple-watch).

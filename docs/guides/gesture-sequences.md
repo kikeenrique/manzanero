@@ -99,3 +99,11 @@ An Apple TV has no touch screen, and refuses `gesture`. The same sequence drives
 [Multitouch](multitouch.md) generates linear two-to-five-path schedules. Generated drags may release at 10001 ms to preserve a full ten-second movement interval; user-supplied JSON remains capped at 10000 ms.
 
 The earlier patched-helper implementation has been removed (git history keeps it). Its results are not proof of the current engine's hardware behavior.
+
+## Rules for changing this
+
+- **`hold <x> <y>` and `release` are batch steps only** (`DigitizerHold.swift`, `docs/guides/gesture-sequences.md#holding-a-contact-across-steps`): a physical device's contact 0 kept down by one live Universal HID stream (`ADCPerformLiveDigitizerReports`, which shares `ADCPerformInput`'s connection, barriers and drain; `ADCRunLiveDigitizer` is its local-sink test boundary) on a thread of its own while the steps between run.
+- `CommandService.runBatch` sends touch steps inside a hold into that stream as contacts 1...4 (`HoldSegment`, built by the same planners) and runs every other step as usual; `BatchCommand` refuses a second hold, a release without one and a five-contact step inside one when the batch is built.
+- A simulator holds the same way, on its interface display's Universal HID touchscreen (`ADCSimulatorPerformLiveDigitizerReports`, `HoldTransport.simulator`, `startSimulatorHold`).
+- The lease is held, and the stream released, from `hold` to `release`, the end of the batch, a failed step or a cancellation (`ActiveHold`); an unknown end quarantines the device.
+- An edge step inside a `hold` is refused (`HoldSegment`), because the held stream's contacts carry no edge ([edge gestures](simulator-input.md#rules-for-changing-this)).

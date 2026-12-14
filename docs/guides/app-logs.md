@@ -177,3 +177,13 @@ Where `last-crash` returns one report, `crashes` answers "has this app crashed l
 - Crash reports in `Retired/` for `last-crash` (`crashes` reads them), and hang or other non-crash report types.
 - A window of a physical device's crash reports: `crashes --device` is refused.
 - Extensions: `--bundle` matching covers anything inside the `.app`, but no extension was tested.
+
+## Rules for changing this
+
+- **Physical `logs` reads the device's log relay** (`OSTraceRelay`, `PhysicalLogCapture`, `docs/guides/app-logs.md#physical-devices`): a lockdown shim service (`RSDDirectoryConnection.shimServicePort`, the bridge's `ADCCopyRSDShimServicePort`) on the tool's own tunnel first, through a relay, and over Apple's tunnel otherwise. It streams one PID, or every process (`Pid: -1`) for a group or `--all`, at every level, and filters on the Mac; the stream is read on a thread of its own so the command service stays free.
+- A one-process capture ends with its process, which the relay does not signal: the tool looks every 2 s, in the relay's `PidList` on the tool's tunnel and in `devicectl`'s process list on Apple's. The relay answers one `PidList` per socket and closes the socket on a second, so each look takes a fresh socket.
+- A directory connection over Apple's tunnel is only good for a few seconds, so open one per stream.
+- Take a PID from a parsed result, never from neighbouring lines of text (lesson: `docs/contributing/lessons.md#logs`).
+- `console` closes the app when it ends; `launch` it again before a command meant for it.
+- `last-crash` lists and downloads with `--quiet`, and its receipt names only the matching report and counts the others (`CrashReport.swift`). It still downloads other apps' reports to the Mac to read their headers, so it is not run on a device under a privacy rule ([test devices](../contributing/test-devices.md)).
+- A physical Apple Watch's `logs` receives nothing until Apple's watchOS logging profile is installed, which is the human owner's step on the iPhone; it lasts three days, and `devicectl device profile remove LoggingProfile` and `reboot` take it off from the Mac (`docs/guides/app-logs.md#an-apple-watch`).

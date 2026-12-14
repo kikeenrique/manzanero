@@ -53,7 +53,10 @@ Start with [status](status.md): what works on which device, and the limits that 
 | [Releasing](contributing/releasing.md) | `mise run release`, signing, notarization, the hardened runtime |
 | [Publication checklist](contributing/public-readiness.md) | License, privacy and the pre-release scans |
 | [Documentation maintenance](contributing/documentation.md) | Where a fact belongs, and what to check in a change |
-| [Lessons](contributing/lessons.md) | The incidents, measurements and history behind the rules in [AGENTS.md](../AGENTS.md) |
+| [Test devices](contributing/test-devices.md) | How each of the human owner's devices and the project's simulators may be used in a run: privacy rules, the Apple TVs' room, the watch's link |
+| [Lessons](contributing/lessons.md) | The incidents, measurements and history behind the instructions in [AGENTS.md](../AGENTS.md) and the "Rules for changing this" of each page |
+
+[AGENTS.md](../AGENTS.md) holds the general instructions for working in the repository. The specific rules for changing one area are at the end of that area's page, under "Rules for changing this".
 
 ## Verification: what was observed
 

@@ -81,3 +81,17 @@ A failed connection or session is not this: the command fails, as above.
 - The `no-battery` answer was seen on an Apple TV 4K, from its own `HasBattery` ([record](../verification/apps-and-logs.md#battery-storage-and-diagnostics-battery-on-the-apple-tv-4k-2026-11-28)); the `not-available` answer is unit-tested and has not been seen on a device. An Apple Watch needs its link woken first: launch an app in the same `batch`, right before the read. [Status](../status.md) says where it has run.
 - Whether a locked device answers has not been tried.
 - The cycle count and capacities are not `battery`'s: [`diagnostics battery`](diagnostics.md) reads them. Settings' maximum-capacity figure is in neither command's answer.
+
+## Rules for changing this
+
+These hold for `battery` and `storage` alike.
+
+- **`battery` and `storage` read lockdown values over the Mac's own `remoted`** (`BatteryCommand`, `StorageCommand`, the shared `LockdownValues` and `LockdownFields`, the bridge's `ADCCopyLockdownValue` in `AppleAccessibilityShim.m`, `docs/guides/battery.md`, `docs/guides/storage.md`): the accessibility shim's open sequence and loader, then `AMDeviceCopyValueWithError(device, domain, NULL, &status)`, the session stopped and the device disconnected on every path; it opens no directory connection of its own, so keep it off the tool's tunnel and off a directory read.
+- That call's form was read from the framework's code: do not add a key or another lockdown request without reading its form the same way.
+- By the human owner's word of 2026-11-28 each command reads one domain and reports nothing else: `battery` `com.apple.mobile.battery`, `storage` `com.apple.disk_usage`; do not put storage back into `battery`.
+- `battery` says `status: no-battery` ("This device has no battery.", no level or charging fields) only on the device's own `HasBattery` false, and `status: not-available` for an answer that cannot tell (the bridge's return 2, `LockdownValues.DomainRefused`: the device connected and refused the domain; or neither `HasBattery` nor a level); never read an empty or refused answer as "no battery". A refused domain fails `storage` (`unsupported-operation`), and a failed connection fails both.
+- Both are observations (in `CommandService.observationOperations`): no lease, no input, no quarantine, no handoff pause, `batch` steps.
+- `LockdownFields` lists a missing key in `notReturned` and never guesses it, and refuses a key of the wrong type; `storage`'s `availableBytes` is `TotalDataAvailable`, the free space Settings › General › iPhone Storage shows, and the smaller `AmountDataAvailable` is `amountDataAvailableBytes`, a name that does not suggest the figure a person sees.
+- A simulator is refused as a usage error; an Apple TV and an Apple Watch are not refused in code.
+- **The lockdown reads need the Mac's connection to the device, which lapses over the network**: `battery`, `storage` and `diagnostics battery` can be refused about a minute after the last `devicectl`-backed command and answer after a `readiness`. Send a `readiness` first before reading a refusal there as a fault; the refusal says so (`LockdownValues.remoteIdentifier`).
+- `battery` reports the level and charging state only, and points at `diagnostics battery` in its `more` field ([diagnostics](diagnostics.md#rules-for-changing-this)).

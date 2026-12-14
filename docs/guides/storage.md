@@ -45,3 +45,9 @@ The device returns two free-space values, about 10.6 GB apart on the iPhone 13 m
 - An iPad answered it over the network, while the Mac held a connection to it: send a `readiness` first there ([battery](battery.md#limits)).
 - An Apple TV 4K answered the domain ([record](../verification/apps-and-logs.md#battery-storage-and-diagnostics-battery-on-the-apple-tv-4k-2026-11-28)). An Apple Watch answered it too, read in a `batch` right after a launch of an app, which wakes its link ([record](../verification/apple-watch.md#battery-storage-and-the-keyboard-the-watch-offers-2026-11-30)). [Status](../status.md) says where it has run.
 - Whether a locked device answers has not been tried.
+
+## Rules for changing this
+
+- `storage` shares `battery`'s lockdown read and its rules, written once in [battery](battery.md#rules-for-changing-this): the read over the Mac's own `remoted`, off the tool's tunnel; no key or request whose form was not read from the framework's code; one domain per command (`storage` reads `com.apple.disk_usage` and nothing else, and storage is not put back into `battery`); missing keys in `notReturned`, never guessed; an observation and a `batch` step; a simulator refused as a usage error; a `readiness` first before reading a refusal over the network as a fault.
+- A refused domain fails `storage` (`unsupported-operation`), and a failed connection fails it.
+- `availableBytes` is `TotalDataAvailable`, the free space Settings › General › iPhone Storage shows, and the smaller `AmountDataAvailable` is `amountDataAvailableBytes`, a name that does not suggest the figure a person sees.

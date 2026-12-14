@@ -121,3 +121,11 @@ The live task types into the current field and writes its screenshots and receip
 ## Historical implementation
 
 The retired Rust bridge registered an owned virtual mainKeyboard and attempted reset/removal. That path has been removed. Its cleanup and layout assumptions are not the current Indigo implementation's guarantees.
+
+## Rules for changing this
+
+- **Typing in a named layout** builds its tables from the Mac's own keyboard layouts (`KeyboardLayout.swift`; every Text Input Sources and `UCKeyTranslate` call runs under one lock, because concurrent calls crashed); `detect-layout` is `LayoutDetection.swift`. A phone's layout cannot be read.
+- Tables are built per keyboard type (`KeyboardLayout.KeyboardType`: ANSI, ISO, JIS; `UCKeyTranslate` types 40, 41, 42): `type --keyboard-type` names it, ISO by default, and without it the operands and the schedule are as they always were (a test holds that).
+- A phone's type cannot be read either, except by `detect-layout`, which compares each layout's distinct tables (types that type a layout alike are one table) and reports the type with the layout, or `not-needed` for the layouts every type types alike; its probe keys are chosen for the layouts first and for the types only after. A simulator applies ISO whatever its simulated keyboard's type, so a type other than ISO can only be shown on a device.
+- Unicode entry is `set-value` on both platforms (`DirectAccessibilitySetValue` over `AccessibilityValueSetting`).
+- `detect-layout` refuses `--with-value`, `--handle` and `--match` ([direct accessibility](direct-accessibility.md#rules-for-changing-this)).

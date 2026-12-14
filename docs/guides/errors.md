@@ -141,3 +141,8 @@ What remains `unclassified`:
 
   The site of such an error is not known, so `inputSent` stays `unknown` and `retry` is `after-inspection`, except that the accessibility action and tree paths, which know their stage, report `none` before the action. Anything else (`EIO`, an unknown domain) is still `unclassified`.
 - A wrapped failure keeps the inner category, so a wrapper around an unrecognised error stays unclassified.
+
+## Rules for changing this
+
+- **Errors that are not `CommandFailure`** get a category from their type and domain in `CommandFailure.foreignCode`; add a domain there, not at call sites (`docs/guides/errors.md#unclassified-sites`).
+- `main.swift` calls `CLI.parse`, never the library's `main()`, and keeps the exit path: usage errors exit 64, other failures 1.

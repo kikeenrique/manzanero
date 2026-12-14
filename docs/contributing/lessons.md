@@ -1,8 +1,8 @@
 # Lessons
 
-The instructions for working in this repository are in [AGENTS.md](../../AGENTS.md), stated as rules. This page keeps what those rules were learnt from: the incidents, the measurements, the mistakes, and how and when a rule came to be. It is grouped as AGENTS.md is. What was observed on a device in a run is recorded in [verification](../verification/readme.md); a lesson here says what a run taught about working on the project, and points at the record where one exists. The human owner's decisions themselves are in [decisions](../decisions.md).
+The general instructions for working in this repository are in [AGENTS.md](../../AGENTS.md); the specific rules of each area are at the end of the area's page, under "Rules for changing this", and the handling of each device is in [test devices](test-devices.md). This page keeps what those rules were learnt from: the incidents, the measurements, the mistakes, and how and when a rule came to be. Its sections follow the areas. What was observed on a device in a run is recorded in [verification](../verification/readme.md); a lesson here says what a run taught about working on the project, and points at the record where one exists. The human owner's decisions themselves are in [decisions](../decisions.md).
 
-A new lesson goes under its section, with its date and what happened, and the rule it supports goes into AGENTS.md as the rule itself.
+A new lesson goes under its section, with its date and what happened, and the rule it supports goes, as the rule itself, onto its area's page under "Rules for changing this" (or into AGENTS.md when it is a general instruction). A rule never lives only here.
 
 ## Commands
 

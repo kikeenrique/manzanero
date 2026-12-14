@@ -53,3 +53,8 @@ On one iPhone 17e simulator the probe app recorded every two-contact pinch and t
 Local tests cover two-to-five-slot encoding, rotation, interpolation, endpoint/timing bounds and input rejection before device queries. Several contacts have since run in landscape on the phone, on an iPad and on both displays of an iPhone Duo ([status](../status.md)). Broad gesture semantics, release after a hardware failure (the Mac [quarantines](native-input.md#quarantine-after-an-uncertain-release) the device; nothing is released on it) and other apps remain unverified.
 
 Earlier ipb/idevice implementations have been removed (git history keeps them). Their tests and receipts do not establish behavior of the current direct backend.
+
+## Rules for changing this
+
+- **iPadOS cancels four contacts that all move the same way by more than a few points** (between 4 and 15), with Four & Five Finger Gestures and Productivity Gestures both off; four of which one or two move, four that spread apart, and three or five contacts arrive whole. So a four-contact `multi-drag` or `gesture` in one direction cannot reach an iPad app, and that is not a fault of the schedule.
+- The Settings switches are pressed by identifier (`com.apple.settings.multitaskingAndGestures.fourAndFiveFingers`, `….productivityGestures`; the sidebar row `com.apple.settings.multitaskingAndGestures` is found with `scroll --search`), and are put back and read back afterwards.

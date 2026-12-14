@@ -108,3 +108,12 @@ One iPhone Duo (iOS 27.2.1) ran on the night of 2026-11-25, inside the probe app
 - **A portrait-only app turns the inner display to portrait** (`rot0`) when the device is held in landscape, unlike the simulator, which letterboxes it; turned again, the app is letterboxed. Launch the probe with `-ProbeAllowRotation YES` for a landscape interface.
 - **`back`** ran on the device full screen, in the right split view pane and folded: a pushed screen and a sheet went back, an alert was refused with nothing sent, and a root answered that nothing went back ([unfolded](../verification/iphone-duo.md#back-full-screen-a-split-view-made-by-the-edge-gesture-and-a-pane-too-slow-to-work-in-2026-12-07-and-08), [folded](../verification/iphone-duo.md#back-and-an-edge-swipe-on-the-folded-display-2026-12-08)). Folded, where a step takes about 2 s, a `back` sent straight after the press that pushes a screen answered that nothing went back: put a `wait` or a read between them.
 - **A fold during input** cancels the contact in iOS. Touch receipts read the display once more after the input and say `displayAfter: changed` with a note; a `wait` stops at its display check.
+
+## Rules for changing this
+
+- The Duo adds to the simulator route rather than fork it: `SimulatorHinge` and `SimulatorDisplays` (fold, display choice and the interface display that touch, trees and captures follow).
+- Unfolded, its outer display stays primary and off while the interface is on the inner one, as on the simulator: every physical display read takes the interface display (`DeviceUIReadiness.interfaceDisplay`), hit tests name it (`AccessibilityDisplay.hitDisplayId`), a screenshot names it to `devicectl`, and touch goes to its own touchscreen (`DirectTouchDisplay.touchscreen`); check a tree's process before reading it.
+- An unfolded Duo's `LCD-1` gets touches as Universal HID reports, so an edge gesture there carries the swipe flags ([simulators](simulator-input.md#rules-for-changing-this)).
+- A full-screen Duo app goes into split view only by the system's Home gesture, which a held `gesture --from-edge bottom` drawn to the side reaches; a straight drag up and aside opens the app switcher, and split view needs the card held at the side.
+- Its windows (letterbox, split view panes) are placed by hit tests, never guessed ([direct accessibility](direct-accessibility.md#rules-for-changing-this)).
+- How the paired device may be used in a run is in [test devices](../contributing/test-devices.md#the-iphone-duo).

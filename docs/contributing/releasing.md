@@ -123,3 +123,12 @@ A release is signed with the Developer ID and the hardened runtime and asks for 
 What none of these covers is a device-side service that judged the Mac binary's signer; none has been seen, and the binary's entitlements are the same, none, in development and in a release. Device behaviour is checked by the runs recorded in [verification](../verification/readme.md), not by the release. The hardened-runtime check replaced, on 2026-11-25, a manual trial before a release (package, sign and notarize locally, then run the signed binary on devices), which tested another build than the published one and needed the version set by hand.
 
 The [public-readiness review](public-readiness.md) was completed before the first publication. See [installing](../guides/installing.md) for the installation experience.
+
+## Rules for changing this
+
+- `mise run release <tag>` (the tag form with its `v`, `v<major>.<minor>.<patch>`, or with a suffix for a prerelease; a bare number is refused before anything runs) is the whole release, each step a mise task: `check:secrets` and `check:identifiers`, the version commit, the tag and one atomic push of `main` and the tag, CI's draft prerelease from `release:ci` (run here when no workflow run comes), then `release:notarize`'s Developer ID signing, notarization and publication on the human owner's Mac; a rerun continues where it stopped.
+- Signing and notary credentials never go to CI, and no tap code lives in this repository: the Homebrew tap is another repository.
+- Do not run `release` or `release:notarize` unless explicitly asked. They and every `git push` are run by the human owner from his own terminal: an agent session's shell has no access to the SSH key, so a push from it fails after the local tag has been created.
+- A release changes no documentation and needs no step by hand: `mise run release <tag>` bumps the version, runs the identifier check and the secrets scan itself and stops at a finding, before a tag makes a later history change expensive. Do not write release results, version numbers of the "current" beta or check results into the docs.
+- `mise run package` copies `skills/manzanero/SKILL.md` and `docs/guides/installing.md` into the release archive; `test:package` compares the skill with the repository's. Keep the installing guide current, and point it at `docs/status.md` rather than listing evidence.
+- Packaging builds one arm64 archive: no Intel slice and no universal build.

@@ -95,3 +95,13 @@ Accessibility reads a page as the browser exposes it ([web content](direct-acces
 ## Open decisions
 
 The human owner's, from the research's questions: whether a caller's script may be evaluated at all, and in what form; whether selectors should ever resolve against the document; which pages a device stage should list, since a device's Safari holds its owner's own tabs (every inspectable page, or only the probe and pages the caller names); and whether the device stage is wanted, and on which device first. This stage took the cautious side of each: simulators only, fixed reads, every page listed.
+
+## Rules for changing this
+
+- **`web pages` and `web read` read a simulator's web pages through its own `webinspectord`** (`WebCommands.swift`, `WebInspectorClient.swift`, `docs/guides/web-pages.md`): the socket `simctl getenv <UUID> RWI_LISTEN_SOCKET` names, spoken by the project's own code (property lists behind a four-byte length; no private framework, so no `doctor` entry), read on a thread of its own with a deadline on every wait, and a page's session closed with `_rpc_forwardDidClose:` on every path.
+- `web read` evaluates only the constant reads in `WebReadCommand.reads`, each a pure read of the document, inside `Target.sendMessageToTarget`.
+- **No caller-supplied script, document selector or expression reaches a page** (no operand, option, environment variable or MCP field, and no navigation, click, DOM change, cookie or storage read) without the human owner's decision: do not add a read to that list that is not a pure read, nor build a way to pass one in.
+- A page is named by application and number and never guessed; an ambiguous or missing one is refused with the list.
+- A physical device is refused as a usage error before anything is contacted: the device route (`com.apple.webinspector.shim.remote`, Web Inspector on in Settings, a person's own tabs) is a stage of its own and waits for the human owner.
+- Both are observations (`CommandService.observationOperations`), and `web read` is under the signal scope so an interrupt closes its session.
+- `WebInspectorSimulatorProbeTests` is opt-in and takes a booted simulator: it lists inspectable pages and sends one read-only evaluation through the simulator's Web Inspector socket, research for a command that does not exist (`docs/archive/web-inspection-research.md`).
