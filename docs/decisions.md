@@ -383,6 +383,10 @@ Later the same day:
 - **Crash analysis moves from armador into manzanero**, as `crashes` with a `--mac` target beside `--device` and `--simulator`: every crash of the named apps in a window, grouped by signature, with `--fail-on-crash` exiting 2 for a CI step; `last-crash` stays as it is. Only the named app's processes are reported, never every crashed process. A physical device's window is not built, because it would download every report on the device ([guide](guides/app-logs.md#crashes)).
 - **The Apple TV HD is used again, to see what runs on a device older than 27** ("try on appletv hd"), setting aside the decision of 2026-11-18 for that check; the tool was paired with it ([record](verification/apple-tv.md#the-apple-tv-hd-on-tvos-2661-what-runs-on-a-device-older-than-27-2026-12-13)).
 
+## Owner decisions, 2026-12-14
+
+- **tvOS 26 is supported, best effort, with the Apple TV HD as its test device** (the human owner's "yes" to laia-LLM's recommendation), replacing the decision of 2026-11-18 that discarded the HD. What tvOS 26 refuses before 27 (screenshots, recording, `frames`) stays refused with the device's own sentence; what runs is kept running and is checked on the HD ([guide](guides/apple-tv.md#a-tvos-26-apple-tv)). Work for tvOS 26 is taken only where it is cheap; tvOS 27 stays the target.
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):

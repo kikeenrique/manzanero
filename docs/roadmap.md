@@ -128,7 +128,9 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | Capability | Checked on |
 | --- | --- |
 | The Siri Remote: eight buttons, held keys, swipes, the focus in a receipt (`remote`) ([guide](guides/apple-tv.md#siri-remote-apple-tv)) | Apple TV 4K, simulators |
-| Sleep and wake as checked sequences (`remote sleep`, `remote wake`) ([guide](guides/apple-tv.md#sleep-and-wake)) | Apple TV 4K |
+| Sleep and wake as checked sequences (`remote sleep`, `remote wake`) ([guide](guides/apple-tv.md#sleep-and-wake)) | Apple TV 4K; Apple TV HD on tvOS 26 (Control Centre by a held Home, Power Off by place, sleep read from the tree) |
+| A held Home that opens Control Centre on a device (`remote home --hold`) ([guide](guides/apple-tv.md#a-held-home-on-a-device)) | Apple TV HD, Apple TV 4K |
+| A tvOS 26 Apple TV, best effort: input, accessibility after `pair`, apps, `battery`, `storage`, a display assumed when none is reported, a device named by name ([guide](guides/apple-tv.md#a-tvos-26-apple-tv)) | Apple TV HD |
 | One finger along a caller's path on the remote's touch surface, and a tap with no click (`remote gesture`, `remote tap`) ([guide](guides/apple-tv.md#remote-touch-surface)) | Apple TV 4K (a right path, a down path, an L, two taps) and a simulator |
 | Seeking in Apple's player (`scrub`) ([guide](guides/apple-tv.md#seeking-in-apples-player)) | Apple TV 4K, a simulator |
 | The Digital Crown (`crown`) ([guide](guides/apple-watch.md#digital-crown-and-side-button-apple-watch)) | Apple Watch, simulators |
@@ -235,7 +237,6 @@ Each is recorded with its reason in [decisions](decisions.md).
 - `pair` as an MCP tool or a batch step, and a profile install.
 - Simulator `wake` and `paste`.
 - A stapled notarization ticket, which a bare executable cannot hold.
-- Anything for the Apple TV HD paired with the same Mac.
 - The items [closed by triage on 2026-11-25](decisions.md#closed-by-triage-2026-11-25): reopen one only if it happens again or new equipment arrives.
 - Battery and storage facts in `details`, which stays Apple's own answer with no extras (the human owner, 2026-11-28).
 - `window` dragging back, by its top bar, a window whose controls are past the screen's left edge (the front window after `thirds` on a narrow iPad): it would be the command's first touch, and a drag from the window's top edge by the caller brings it back (the human owner, 2026-12-10; [decisions](decisions.md#owner-decisions-2026-12-10)). laia-LLM's reason at the time, that `window zoom` brings it back, was wrong: zoom is refused there too ([record](verification/iphone.md#the-ipad-mini-zooms-menu-in-landscape-and-thirds-and-quarters-with-three-apps-2026-12-10)).
