@@ -332,3 +332,20 @@ The probe's back screens ignored `-ProbeAllowRotation NO` until this run, so the
 | `press --id probe.back.alert`, then `back` | `State: alert`; refused, "An alert is in front", nothing sent; still `State: alert`; `press --label Cancel` accepted |
 
 **Not run:** the device in a letterbox, which needs it turned by hand.
+
+## The off-display grid skipped beside a placed window, timed and counted, 2026-12-14
+
+The physical iPhone Duo, unfolded by the human owner, over Apple's tunnel on Wi‑Fi (`transport: apple-network-rsd`; the tool's own tunnel not used, Apple's MobileDevice framework not listing the device); Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main` at the cut of the same day. The device's iOS version was not read in this run. Inside the probe only: installed by `build-run`, launched with `--wait-front` (`in-front`), put into the right split view pane by the held `gesture --from-edge bottom` drawn to x 0.92, read only by `--pid` trees (no screenshot: the left pane showed the Home Screen), and uninstalled after. The pane was placed by hit tests at (482, 0), 469 × 669, and confirmed by each later command. Full screen before the gesture, the tree named a frontmost application other than the probe, not on the display (`frontmostOnDisplay: false`), so the grid applied.
+
+Each row is one `press --id probe.touch.reset --pid <probe>` in the pane, the place already remembered, timed by `/usr/bin/time`. Hit tests were counted by a counter printed on stderr from a build used for this run only and not kept; "without the cut" is the same build with the cut switched off, not an older commit. Every press was `accepted` with `selection: explicit-pid-placed-window` and `foregroundPid` the centre process, and the probe's reset value changed after each, read by a `--pid` tree.
+
+| Build | Hit tests (plain + container) | Time |
+| --- | --- | --- |
+| With the cut | 1 + 11 = 12 | 6.5 s |
+| With the cut | 1 + 11 = 12 | 5.5 s |
+| Without the cut | 1 + 59 = 60 | 8.0 s |
+| Without the cut | 1 + 59 = 60 | 7.9 s |
+
+So the cut takes the 48 hits of the off-display grid out of a `press --pid` beside a placed window, about 2 s on Wi‑Fi here; without it the count is the 60 of 2026-12-08 ([record](#where-a-pane-commands-time-went-and-three-cuts-2026-12-08)). The rest of the time is mostly the `devicectl` calls, not timed by request in this run.
+
+Between the runs the display went off by itself (Auto-Lock): the next press was refused at `stage=display` with nothing sent, and went through after the human owner unlocked the device.
