@@ -51,7 +51,12 @@ struct DirectTouchDisplay: Equatable {
     /// for touch: such a device has no touch screen. With `capture`, for
     /// recording and `frames`, it is taken as it is: it has no backlight
     /// state to check.
-    init(_ data: Data, displayId requested: Int? = nil, capture: Bool = false) throws {
+    ///
+    /// `unknownBacklightAwake` is for a simulator whose display information
+    /// gives no awake state (`backlightState` unknown or missing, an iOS 26
+    /// simulator's) and whose awake state was read elsewhere and found awake
+    /// (`SimulatorDisplay.touch`); a display that is off is still refused.
+    init(_ data: Data, displayId requested: Int? = nil, capture: Bool = false, unknownBacklightAwake: Bool = false) throws {
         func invalid() -> CommandFailure {
             CommandFailure(.transportFailed, "Expected one integrated primary display with valid typed geometry/orientation; no touch or capture started.", inputSent: .none)
         }
@@ -77,7 +82,8 @@ struct DirectTouchDisplay: Equatable {
         if external, !capture { throw CommandFailure.unsupported(AppleTVRemote.touchRefusal) }
         self.external = external
         guard external || (display["type"] as? [String: Any])?["integrated"] is [String: Any] else { throw invalid() }
-        guard external || display["backlightState"] as? String == "activeOn" else {
+        let unknownTakenAwake = unknownBacklightAwake && (display["backlightState"] as? String ?? "unknown") == "unknown"
+        guard external || unknownTakenAwake || display["backlightState"] as? String == "activeOn" else {
             let subject = requested == nil ? "Primary display" : "Display"
             let state = display["backlightState"] as? String == "off" ? "\(subject) is off." : "\(subject) awake state is unknown or unsupported."
             throw CommandFailure(.displayOff, "\(state) Wake and unlock the selected device, then try again; no touch or capture started.", inputSent: .none)

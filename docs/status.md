@@ -97,6 +97,7 @@ Input and text:
 - On an Apple Watch keyboard events reach no app: a simulator refuses `key` and `detect-layout`, a device is sent a `key` to no effect, `type` taps the on-screen keys (no accents), and on a simulator `set-value` changes a field's text without the app's bound value. A physical watch dims within seconds and its link drops between commands: open an app on it, set a long Wake Duration, and send the launch and the steps after it in one `batch` ([Apple Watch](guides/apple-watch.md#digital-crown-and-side-button-apple-watch)).
 - On an Apple TV touch is refused, and seeking in Apple's player is `scrub`.
 - An Apple TV on tvOS 26 takes no screenshot, recording or `frames` (the device refuses them before 27), its `logs` stream is empty, and its display is taken as 1920 × 1080; input, accessibility after `pair`, apps, `battery`, `storage` and `remote sleep`/`wake` run ([Apple TV](guides/apple-tv.md#a-tvos-26-apple-tv)).
+- On an iOS 26 simulator touch of one or two contacts runs, its awake state read from SpringBoard's lock state (a locked simulator is refused), and the touches sent as Universal HID reports (`double-tap`, `multi-tap`, `gesture`, `slider`, `hold`) are refused for want of the display's identifier ([iOS 26 simulator](guides/simulator-input.md#an-ios-26-simulator)).
 
 Accessibility:
 

@@ -344,9 +344,51 @@ struct SimulatorDisplay: Equatable {
         return displayUUID
     }
 
+    /// SpringBoard's lock state, read for touch only when the display
+    /// information gives no awake state (`backlight == "unknown"`, as an iOS
+    /// 26 simulator's does); nil when it was not read.
+    private(set) var lockState: SimulatorLockState?
+
+    /// Where touch's awake state comes from, for the receipt:
+    /// `springboard-lockstate` when the lock state stood in for it.
+    var awakeSource: String { lockState == nil ? "display-backlight" : SimulatorLockState.source }
+
+    /// This display with SpringBoard's lock state read, only when the display
+    /// information gives no awake state; otherwise unchanged, nothing read.
+    func readingLockState(_ uuid: String, environment: SimulatorEnvironment) throws -> Self {
+        guard backlight == "unknown" else { return self }
+        var copy = self
+        copy.lockState = try SimulatorLockState.read(uuid, environment: environment)
+        return copy
+    }
+
+    /// The same display carrying a lock state read before (the second read
+    /// around planning, which does not read it again).
+    func carryingLockState(of other: Self) -> Self {
+        var copy = self
+        copy.lockState = backlight == "unknown" ? other.lockState : nil
+        return copy
+    }
+
     /// The physical touch display: requires an awake display and agreeing
-    /// orientation metadata, exactly as for a phone.
+    /// orientation metadata, exactly as for a phone. When the display
+    /// information gives no awake state, an unlocked SpringBoard (read with
+    /// `readingLockState`) is taken as awake: it locks before the backlight
+    /// turns inactive on iOS 27.3, so it is at least as early as the source
+    /// trusted there. Locked, unreadable or not read: refused, nothing sent.
     func touch() throws -> DirectTouchDisplay {
+        if backlight == "unknown", isPrimary {
+            switch lockState {
+            case .unlocked?:
+                return try DirectTouchDisplay(data, displayId: secondary?.id, unknownBacklightAwake: true)
+            case .locked?:
+                throw CommandFailure(.displayOff, SimulatorLockState.lockedSentence, inputSent: .none)
+            case .unreadable(let reason)?:
+                throw CommandFailure(.displayOff, "The simulator's display information gives no awake state for its display (an iOS 26 simulator's gives none, awake or not), and SpringBoard's lock state, which stands in for it, could not be read (\(reason)), so touch is refused; trees, keys, buttons, typing and the accessibility actions (press, set-value, fill, scroll, back) do not need it. No input sent.", inputSent: .none)
+            case nil:
+                break
+            }
+        }
         do {
             return try DirectTouchDisplay(data, displayId: secondary?.id)
         } catch let failure as CommandFailure where failure.code == .displayOff {
@@ -390,8 +432,57 @@ struct SimulatorDisplay: Equatable {
         try Self(environment.displayInfo(uuid), runtime: { try environment.runtime(uuid) })
     }
 
+    /// The display itself; the lock state read beside it is not compared
+    /// (the second read around planning carries the first one's).
     static func == (a: Self, b: Self) -> Bool {
         a.rotation == b.rotation && a.displayUUID == b.displayUUID && a.backlight == b.backlight && a.secondary == b.secondary
+    }
+}
+
+/// SpringBoard's lock state (`com.apple.springboard.lockstate`), read inside
+/// the simulator with Apple's `notifyutil -g` through `simctl spawn`. It
+/// stands in for the awake state only where the display information gives
+/// none (an iOS 26 simulator's): 0, unlocked, is taken as awake; 1, locked,
+/// refuses touch. Measured on 2026-12-14 (docs/verification/simulators.md):
+/// on iOS 27.3 it turns 1 about 0.08 to 0.16 s before `backlightState` turns
+/// inactive, and both lag the visible dimming by a fraction of a second.
+enum SimulatorLockState: Equatable, Sendable {
+    case unlocked
+    case locked
+    case unreadable(String)
+
+    static let key = "com.apple.springboard.lockstate"
+    static let source = "springboard-lockstate"
+
+    /// The read, for the tool runner: `xcrun simctl spawn <UUID> notifyutil -g <key>`.
+    static func arguments(_ uuid: String) -> [String] {
+        ["simctl", "spawn", uuid, "notifyutil", "-g", key]
+    }
+
+    static let lockedSentence = "The simulator is locked or its display is off (SpringBoard's lock state reads locked, and stands in for the awake state its display information does not give, as on an iOS 26 simulator). Press button home twice, the first press wakes it to the Lock Screen and the second unlocks it, then try again; no input sent."
+
+    static let plan = "When the display information gives no awake state (an iOS 26 simulator's), read SpringBoard's lock state once (xcrun simctl spawn <UUID> notifyutil -g \(key)): 0, unlocked, is taken as awake; 1, locked, or any other answer refuses the touch with nothing sent. Touches sent as Universal HID reports still need the display's identifier."
+
+    /// `notifyutil -g` prints `<key> <value>`; only 0 and 1 are taken.
+    static func parse(_ output: Data) -> Self {
+        let words = String(decoding: output.prefix(256), as: UTF8.self).split(whereSeparator: \.isWhitespace)
+        guard words.count == 2, words[0] == key else { return .unreadable("an answer of another shape") }
+        switch words[1] {
+        case "0": return .unlocked
+        case "1": return .locked
+        default: return .unreadable("the value \(words[1].prefix(20))")
+        }
+    }
+
+    /// One read; a failed read is `unreadable`, a cancellation is thrown.
+    static func read(_ uuid: String, environment: SimulatorEnvironment) throws -> Self {
+        do {
+            return parse(try environment.lockState(uuid))
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            return .unreadable("notifyutil failed")
+        }
     }
 }
 

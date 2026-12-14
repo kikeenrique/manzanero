@@ -804,10 +804,13 @@ actor CommandService {
             throw failure.noInputSent()
         }
         do {
-            display = try SimulatorDisplay.read(hold.device, environment: simulator)
+            // The touchscreen's identifier first: a hold without one is
+            // refused before SpringBoard's lock state would be read.
+            let read = try SimulatorDisplay.read(hold.device, environment: simulator)
+            touchscreen = try read.touchscreen()
+            display = try read.readingLockState(hold.device, environment: simulator)
             touch = try display.touch()
-            touchscreen = try display.touchscreen()
-            let again = try SimulatorDisplay.read(hold.device, environment: simulator)
+            let again = try SimulatorDisplay.read(hold.device, environment: simulator).carryingLockState(of: display)
             guard again == display, try again.touch() == touch else {
                 throw CommandFailure(.preconditionChanged, "Simulator display changed before the hold; no input sent.", inputSent: .none)
             }
@@ -838,6 +841,7 @@ actor CommandService {
         try checkHandoffPause(request)
         if let held = session.simulatorDisplay {
             let now = try SimulatorDisplay.read(input.device, environment: simulator)
+                .readingLockState(input.device, environment: simulator)
             guard now == held, try now.touch() == session.display else {
                 throw CommandFailure(.preconditionChanged, "Simulator display changed during the hold; this step sent nothing, and the hold is released when the batch stops.", inputSent: .none)
             }

@@ -211,6 +211,7 @@ struct SimulatorInput: Sendable, Equatable {
             plan["sampleCount"] = samples.count
             plan["contactCount"] = samples.first?.second == nil ? 1 : 2
             plan["coordinateSpace"] = "normalized-current-interface"
+            plan["awakeCheck"] = SimulatorLockState.plan
             plan["execution"] = "Read the simulator's display information (dtdeviceinfod) twice around planning: awake primary display and its orientation, which rotates the coordinates into the portrait-native digitizer as on a phone. Then in-process host XPC to the simulator's dtuhidd (com.apple.coredevice.feature.remote.hid.digitizer): readiness barrier, the physical Indigo digitizer schedule\(samples.first?.second == nil ? "" : " with both contacts in each event (pointOne, pointTwo)"), release on stop, completion barrier and a short drain before disconnect. When the interface is on another display than the primary one (an unfolded iPhone Duo's LCD-1, which Indigo digitizer events do not reach), the same samples go as Universal HID complete-state reports to that display's touchscreen instead. No helper executable or automatic replay."
             if let edge = try TouchEdge.parse(operands) {
                 plan["fromEdge"] = edge.rawValue
@@ -282,6 +283,12 @@ struct SimulatorEnvironment: Sendable {
     /// The simulator's readable runtime (`iOS 26.5`) from simctl's list,
     /// read only when its display information names no display identifier.
     var runtime: @Sendable (String) throws -> String? = { try SimulatorListing.runtime(of: $0) }
+    /// What `notifyutil -g com.apple.springboard.lockstate` prints inside the
+    /// simulator, read for touch only when its display information gives no
+    /// awake state (`SimulatorLockState`).
+    var lockState: @Sendable (String) throws -> Data = { uuid in
+        try ToolRunner().run(SimulatorLockState.arguments(uuid), timeout: 10)
+    }
     /// A complete keyboard schedule (`type`).
     var keyboard: @Sendable (String, [ADCKeyboardSample]) throws -> Void = DirectSimulatorInput.keyboard
     /// The simulator's `com.apple.keyboard.preferences` as an XML plist, read

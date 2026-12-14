@@ -22,6 +22,10 @@ struct SimulatorInputTests {
         /// The runtime simctl's list names, asked only for a display without an identifier.
         var runtime: String? = "iOS 27.3"
         var runtimeReads = 0
+        /// What `notifyutil -g com.apple.springboard.lockstate` prints, asked
+        /// only for a display without an awake state.
+        var lockState: Result<Data, CommandFailure> = .success(Data("com.apple.springboard.lockstate 0\n".utf8))
+        var lockStateReads = 0
         /// The simulator's keyboard preferences, as `defaults export` prints them.
         var preferences: Result<Data, CommandFailure> = .success(SimulatorInputTests.keyboardPreferences("en_US@sw=QWERTY;hw=Automatic"))
         var preferenceReads = 0
@@ -54,6 +58,11 @@ struct SimulatorInputTests {
             #expect(device == uuid)
             sent.runtimeReads += 1
             return sent.runtime
+        }
+        environment.lockState = { device in
+            #expect(device == uuid)
+            sent.lockStateReads += 1
+            return try sent.lockState.get()
         }
         environment.digitizerReports = { device, display, times, bytes in
             #expect(device == uuid)

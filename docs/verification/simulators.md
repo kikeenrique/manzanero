@@ -2242,3 +2242,26 @@ So `lockstate` is not a safe stand-in for "awake": on both runtimes it turns 1 a
 **No simulator locks or dims by itself.** Left unlocked on the Home Screen and untouched, sampled every 31 s: iOS 26.5 for 5.4 minutes (11 samples), `lockstate` 0 and the Home Screen at full brightness (177) in every one; iOS 27.3 for 5.2 minutes (11 samples), `lockstate` 0 and the Home Screen at full brightness (138) in every one.
 
 **Result.** No source tested gives a 26.5 simulator's awake state: `dtdeviceinfod`'s stream reports none (it never learns of a change), and the lock state lags the dimming by the same order as `hasBlankedScreen` did. On 27.3 the stream is a faithful push form of the one-shot read once the simulator has settled. The touch guard was not changed: every touch stays refused on iOS 26.5.
+
+### Touch on an iOS 26.5 simulator through SpringBoard's lock state, 2026-12-14
+
+Run the same evening, after the human owner's decision to let SpringBoard's lock state stand in for the awake state where the display information gives none ([guide](../guides/simulator-input.md#an-ios-26-simulator)), with Xcode 27.3 (27C47), macOS 27.2.1, the iOS 26.5 runtime (23F77) on `manzanero-research-phone-26` and the iOS 27.3 runtime (24C64) on `manzanero-research-phone`, both iPhone 17, manzanero built from `main` with the change. Each simulator was booted with `boot` for this run, the probe installed with `build-run`, uninstalled with `uninstall` at the end (gone from `apps`) and the simulator shut down with `shutdown`. No other simulator was touched. Each touch was checked against the probe's `probe.touch.last-gesture` readout, read by `tree`.
+
+`notifyutil -g com.apple.springboard.lockstate` through `simctl spawn` printed `com.apple.springboard.lockstate 0` and a newline on the unlocked 26.5 simulator, the shape the tool reads.
+
+| Command on iOS 26.5 | Result |
+| --- | --- |
+| `tap 0.5 0.45` | `awakeSource: springboard-lockstate`; the probe counted one contact at (0.5, 0.45), 0.08 s |
+| `long-press 0.5 0.45 1.0` | one contact, 1.0 s, no moves |
+| `swipe 0.3 0.5 0.7 0.5 0.3` | one contact from 0.30 to 0.70, 15 moves, 0.30 s |
+| `drag 0.3 0.55 0.7 0.6 0.8` | one contact from (0.30, 0.55) to (0.70, 0.60), 30 moves, 0.80 s |
+| `pinch 0.5 0.5 0.2 0.5 0.4` | two contacts, `maxActive` 2, from 0.40 and 0.60 out to 0.25 and 0.75, 0.40 s |
+| `long-press --id probe.touch.summary 1.0` | one contact at the element's centre (0.5, 0.126), 1.0 s |
+| `drag --id probe.touch.summary --toward down` | one contact from (0.5, 0.126) to (0.5, 0.376), 0.50 s |
+| `double-tap 0.5 0.45` | refused, nothing sent (the probe's count unchanged): on a simulator it is a Universal HID `gesture`, which needs the display's identifier ("names no identifier for its display") |
+| `slider 70 --id probe.swiftui.slider` (`-ProbeSwiftUI YES`) | refused the same way, nothing sent; the app's level stayed 25 |
+| `button lock`, then `tap 0.5 0.45` | the lock state read `0` straight after `button lock` returned and `1` after a screenshot (which still showed the probe); a second screenshot showed the dimmed Lock Screen; the tap was refused with the locked sentence ("Press button home twice …"), `display-off`, nothing sent |
+| `button home` (once), then `tap` | lock state `1` on the awake Lock Screen; the tap refused the same way |
+| `button home` again, then `tap` | lock state `0`; a screenshot showed the probe with 0 gestures (the refused taps reached nothing); the tap went, gesture 1 at (0.5, 0.45) |
+
+`multi-drag` with two paths and `swipe --from-edge` go by Indigo as `pinch` and `swipe` do, and were not run. On iOS 27.3 one `tap 0.5 0.45` went with `awakeSource: display-backlight`: the display gave its awake state, so the lock state was not read, and the probe counted the contact at (0.5, 0.45).

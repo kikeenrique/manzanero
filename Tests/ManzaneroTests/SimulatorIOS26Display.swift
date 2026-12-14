@@ -129,17 +129,94 @@ struct SimulatorIOS26DisplayTests {
         #expect(failure?.code == .unsupportedOperation && failure?.inputSent == CommandFailure.InputSent.none && sent.reports.isEmpty)
     }
 
-    @Test func touchOnTheIOS26AnswerSendsNothing() async throws {
+    // MARK: - SpringBoard's lock state where the display gives no awake state
+
+    static func lockState(_ value: String) -> Data { Data("com.apple.springboard.lockstate \(value)\n".utf8) }
+
+    /// The iOS 26.5 answer with the lock state given.
+    static func sent26(lock: Result<Data, CommandFailure>) -> SimulatorInputTests.Sent {
         let sent = SimulatorInputTests.Sent()
         sent.displays = [Self.ios26()]
         sent.runtime = "iOS 26.5"
+        sent.lockState = lock
+        return sent
+    }
+
+    @Test func theLockStateIsReadWithNotifyutilInsideTheSimulator() {
+        #expect(SimulatorLockState.arguments(Self.uuid) == ["simctl", "spawn", Self.uuid, "notifyutil", "-g", "com.apple.springboard.lockstate"])
+    }
+
+    @Test func onlyZeroAndOneAreTaken() {
+        #expect(SimulatorLockState.parse(Self.lockState("0")) == .unlocked)
+        #expect(SimulatorLockState.parse(Self.lockState("1")) == .locked)
+        for output in ["com.apple.springboard.lockstate 2", "com.apple.springboard.lockstate", "", "other.key 0",
+                       "com.apple.springboard.lockstate 0 1", "com.apple.springboard.lockstate -1"] {
+            if case .unreadable = SimulatorLockState.parse(Data(output.utf8)) {} else { Issue.record("taken: \(output)") }
+        }
+    }
+
+    @Test func anUnlockedSimulatorWithoutAnAwakeStateIsTouchedByIndigo() async throws {
+        let sent = Self.sent26(lock: .success(Self.lockState("0")))
         let service = SimulatorInputTests.service(sent)
-        for operands in [["tap", "0.5", "0.5"], ["multi-tap", "0.3", "0.45", "0.7", "0.45"]] {
+        let receipt = try SimulatorInputTests.json(try await service.run(["tap", "0.5", "0.5", "--simulator", Self.uuid]))
+        #expect(sent.touches.count == 1 && sent.reports.isEmpty && sent.lockStateReads == 1)
+        #expect(receipt["awakeSource"] as? String == "springboard-lockstate")
+        // Two contacts go by Indigo too, one lock read per command.
+        _ = try await service.run(["pinch", "0.5", "0.5", "0.2", "0.5", "0.4", "--simulator", Self.uuid])
+        #expect(sent.twoContacts.count == 1 && sent.lockStateReads == 2)
+    }
+
+    @Test func aLockedSimulatorIsRefusedWithTheWayToUnlock() async throws {
+        let sent = Self.sent26(lock: .success(Self.lockState("1")))
+        let failure = try #require(await #expect(throws: CommandFailure.self) {
+            _ = try await SimulatorInputTests.service(sent).run(["tap", "0.5", "0.5", "--simulator", Self.uuid])
+        })
+        #expect(failure.code == .displayOff && failure.inputSent == .none && failure.description == SimulatorLockState.lockedSentence)
+        #expect(failure.description.contains("button home twice"))
+        #expect(sent.touches.isEmpty && sent.twoContacts.isEmpty && sent.lockStateReads == 1)
+    }
+
+    @Test(arguments: [Result<Data, CommandFailure>.success(Data("com.apple.springboard.lockstate 7\n".utf8)),
+                      .success(Data()), .failure(CommandFailure(.toolFailed, "simctl spawn failed", inputSent: .none))])
+    func anUnreadableLockStateIsRefused(lock: Result<Data, CommandFailure>) async throws {
+        let sent = Self.sent26(lock: lock)
+        let failure = try #require(await #expect(throws: CommandFailure.self) {
+            _ = try await SimulatorInputTests.service(sent).run(["tap", "0.5", "0.5", "--simulator", Self.uuid])
+        })
+        #expect(failure.code == .displayOff && failure.inputSent == .none && failure.description.contains("could not be read"))
+        #expect(sent.touches.isEmpty)
+    }
+
+    @Test func aKnownBacklightNeverReadsTheLockState() async throws {
+        for backlight in ["activeOn", "off", "inactiveOn"] {
+            let sent = SimulatorInputTests.Sent()
+            sent.displays = [SimulatorInputTests.displayJSON(backlight: backlight)]
+            let service = SimulatorInputTests.service(sent)
+            let output = try? await service.run(["tap", "0.5", "0.5", "--simulator", Self.uuid])
+            #expect(sent.lockStateReads == 0, "\(backlight)")
+            if backlight == "activeOn" {
+                let receipt = try SimulatorInputTests.json(try #require(output))
+                #expect(receipt["awakeSource"] as? String == "display-backlight" && sent.touches.count == 1)
+            } else {
+                #expect(output == nil && sent.touches.isEmpty, "\(backlight)")
+            }
+        }
+        let display = try SimulatorDisplay(SimulatorInputTests.displayJSON())
+        var environment = SimulatorInputTests.environment(SimulatorInputTests.Sent())
+        environment.lockState = { _ in Issue.record("lock state read"); return Data() }
+        #expect(try display.readingLockState(Self.uuid, environment: environment).awakeSource == "display-backlight")
+    }
+
+    @Test func universalHIDTouchesStayRefusedWithoutTheIdentifier() async throws {
+        let sent = Self.sent26(lock: .success(Self.lockState("0")))
+        let service = SimulatorInputTests.service(sent)
+        for operands in [["multi-tap", "0.3", "0.45", "0.7", "0.45"], ["gesture", #"{"frames":[{"ms":0,"touches":[{"id":0,"x":0.5,"y":0.4}]},{"ms":60,"touches":[]}]}"#]] {
             let failure = await #expect(throws: CommandFailure.self) {
                 _ = try await service.run(operands + ["--simulator", Self.uuid])
             }
-            #expect(failure?.code == .displayOff && failure?.inputSent == CommandFailure.InputSent.none, "\(operands[0])")
+            #expect(failure?.code == .unsupportedOperation && failure?.inputSent == CommandFailure.InputSent.none, "\(operands[0])")
+            #expect(failure?.description.contains("names no identifier") == true, "\(operands[0])")
         }
-        #expect(sent.touches.isEmpty && sent.reports.isEmpty)
+        #expect(sent.touches.isEmpty && sent.reports.isEmpty && sent.lockStateReads == 0)
     }
 }

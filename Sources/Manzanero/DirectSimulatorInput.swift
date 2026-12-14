@@ -19,13 +19,19 @@ enum DirectSimulatorInput {
     }
 
     /// Reads the display twice around planning, as the physical touch and
-    /// gesture paths do; a change in between refuses the input.
-    static func planned<Plan>(_ input: SimulatorInput, environment: SimulatorEnvironment,
+    /// gesture paths do; a change in between refuses the input. Where the
+    /// display information gives no awake state, SpringBoard's lock state is
+    /// read once, with the first read, and decides it. A touch sent as
+    /// Universal HID reports (`touchscreen`) needs the display's identifier
+    /// first: without one it is refused before the lock state is read.
+    static func planned<Plan>(_ input: SimulatorInput, environment: SimulatorEnvironment, touchscreen: Bool = false,
                               _ plan: (DirectTouchDisplay) throws -> Plan) throws -> (SimulatorDisplay, DirectTouchDisplay, Plan) {
-        let display = try SimulatorDisplay.read(input.device, environment: environment)
+        var display = try SimulatorDisplay.read(input.device, environment: environment)
+        if touchscreen { _ = try display.touchscreen() }
+        display = try display.readingLockState(input.device, environment: environment)
         let touch = try display.touch()
         let result = try plan(touch)
-        let again = try SimulatorDisplay.read(input.device, environment: environment)
+        let again = try SimulatorDisplay.read(input.device, environment: environment).carryingLockState(of: display)
         guard again == display, try again.touch() == touch else {
             throw CommandFailure(.preconditionChanged, "Simulator display changed before touch dispatch; no input sent.", inputSent: .none)
         }
@@ -44,10 +50,11 @@ enum DirectSimulatorInput {
             // The physical gesture path: display read twice around planning,
             // the same complete-state frames, then the Universal HID service.
             _ = try DirectPhysicalGesture.sequence(for: input.coreDeviceInput)
-            let (display, touch, sequence) = try planned(input, environment: environment) {
+            let (display, touch, sequence) = try planned(input, environment: environment, touchscreen: true) {
                 try DirectPhysicalGesture.sequence(for: input.coreDeviceInput, transform: $0.portrait)
             }
             result["screen"] = display.screenJSON(info)
+            result["awakeSource"] = display.awakeSource
             try Task.checkCancellation()
             let surface = try environment.digitizerReports(input.device, display.touchscreen(),
                                                            sequence.times.map { UInt64($0) * 1_000_000 }, sequence.reports.flatMap { $0 })
@@ -68,6 +75,7 @@ enum DirectSimulatorInput {
         case let operation where SimulatorInput.touchOperations.contains(operation):
             let (display, touch, samples) = try planned(input, environment: environment) { try touchSamples(input, display: $0) }
             result["screen"] = display.screenJSON(info)
+            result["awakeSource"] = display.awakeSource
             result["displayRotationDegrees"] = touch.rotation
             let wire = samples.map { ADCTouchSample(nanoseconds: $0.nanoseconds, x: $0.x, y: $0.y, phase: $0.phase) }
             let second = samples.compactMap(\.second).map { ADCTouchPoint(x: $0.x, y: $0.y) }
