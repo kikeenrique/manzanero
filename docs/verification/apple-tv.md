@@ -791,3 +791,13 @@ So below tvOS 27 CoreDevice refuses the video stream outright, Control Centre ha
 | `remote home --hold 1.5` in a scratch build with the bridge's 0.4 s limit and the refusal lifted (reverted after the run, never committed) | exit 1 during the hold, "Input stopped after cancellation or transport failure", as on the Apple TV 4K on 2026-11-20; a tree right after showed Settings, with no Control Centre; the device was quarantined and cleared after the look |
 
 A `remote home` sent just before the hold, with Settings in front, left Settings in front as well.
+
+**A held Home through a consumer-control service, the Apple TV HD, 2026-12-14.** With `remote home --hold` on a device sent through a service created on the Universal HID service (`ADCPerformConsumerButtonHold`, `_ServiceID` 0x702, consumer page; 17-byte reports, a down report, the hold, an empty report). Nobody was watching the television; each step was read back with a tree.
+
+| Step | Result |
+| --- | --- |
+| `remote home --hold 0.08` (consumer Menu, 0x40), Settings in front | exit 0; the next tree showed the Home Screen (HeadBoard): a press from the created service reaches the system |
+| `remote home --hold 1.5` (0x40), Home Screen in front | exit 0, no transport failure; a tree at once: PineBoard frontmost, `PBControlCenterWindow` not visible |
+| `MANZANERO_REMOTE_HOME_USAGE=0x223 remote home --hold 1.5` (AC Home), Home Screen in front | exit 0; a tree at once: the Home Screen app frontmost, no Control Centre window |
+
+So a 1.5 s hold now goes through whole on a device, where the button service failed during it, and still no Control Centre opened. Not shown: what the television showed, whether Control Centre opened and closed before the tree, whether PineBoard ignores a long press from a service that is not the remote (its sender and remote-type checks), and what a longer hold does.
