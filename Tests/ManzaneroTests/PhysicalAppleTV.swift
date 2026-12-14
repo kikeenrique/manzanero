@@ -147,7 +147,8 @@ struct PhysicalAppleTVTests {
             #expect(try AppleTVRemote.plan(input)["holdMilliseconds"] as? UInt32 == 1500)
         }
         #expect(keys == 0 && buttons.isEmpty)
-        #expect(throws: CommandFailure.self) {
+        // A held home is taken, for the consumer button service (ConsumerButtonHoldTests).
+        #expect(throws: Never.self) {
             try CoreDeviceInput.validated(device: Self.uuid, operation: "remote", operands: ["home", "--hold", "1.5"])
         }
         #expect(held.map { $0.map(\.usage) } == [[40, 40], [41, 41]])

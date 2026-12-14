@@ -88,9 +88,13 @@ static const ADCRequirementSpec ADCMultiContactInput[] = {
     ADC_SYMBOL("xpc_remote_connection_send_message_with_reply"),
 };
 // ADCOpenKeyboardService and ADCListUniversalHIDServices: a keyboard service
-// of the tool's own on the Universal HID service, held by one connection.
+// of the tool's own on the Universal HID service, held by one connection;
+// ADCPerformConsumerButtonHold (`remote home --hold` on an Apple TV): a
+// consumer button service created on the same connection code, and consumer
+// reports sent to it. That connection code resolves both send functions.
 static const ADCRequirementSpec ADCPhysicalHardwareKeyboard[] = {
     ADC_COREDEVICE_PREPARE, ADC_REMOTE_XPC_DESCRIPTOR_CONTROL,
+    ADC_SYMBOL("xpc_remote_connection_send_message"),
     ADC_SYMBOL("xpc_remote_connection_send_message_with_reply"),
 };
 // ADCOpenRSDDirectoryNetwork, then a plain socket to the advertised AX port.
@@ -276,7 +280,7 @@ static const ADCCapabilitySpec ADCCapabilities[] = {
       ADCPhysicalInput, ADC_COUNT(ADCPhysicalInput) },
     { "multi-contact-input", "gesture, multi-tap, multi-contact multi-drag, a batch's hold (with the touch steps inside it), an Apple TV remote's swipes, tap and gesture through CoreDevice Universal HID digitizer reports", 0, 1,
       ADCMultiContactInput, ADC_COUNT(ADCMultiContactInput) },
-    { "hardware-keyboard", "settings --hardware-keyboard on a physical iPhone or iPad: a keyboard service the device's Universal HID service creates on request, held by one connection while the command or batch runs; no key is sent through it", 0, 1,
+    { "hardware-keyboard", "settings --hardware-keyboard on a physical iPhone or iPad: a keyboard service the device's Universal HID service creates on request, held by one connection while the command or batch runs; no key is sent through it; and remote home --hold on a physical Apple TV, a consumer button service created the same way for the call", 0, 1,
       ADCPhysicalHardwareKeyboard, ADC_COUNT(ADCPhysicalHardwareKeyboard) },
     { "tunnel-assertion", "Exact-UDID tunnel assertion through the public XPC pairing-daemon service; nothing is resolved dynamically", 0, 1,
       NULL, 0 },

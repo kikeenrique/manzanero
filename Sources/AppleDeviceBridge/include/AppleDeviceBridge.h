@@ -257,6 +257,46 @@ int ADCPerformLiveDigitizerReports(const char *uuid, const char *version, const 
                                    ADCInputShouldStop shouldCancel, uint64_t *surface,
                                    char *error, size_t errorCapacity);
 
+/// A held consumer button on a physical device (`remote home --hold` on an
+/// Apple TV): a consumer button service of the tool's own (Consumer page 12,
+/// Consumer Control 1) that the device's Universal HID service creates on
+/// request, in the touch-pad request's shape, for the one call. The report is
+/// UniversalHID.framework's consumer report: report ID 2, four little-endian
+/// 16-bit consumer usages (0 empty), eight timestamp bytes (sent as zeros).
+#define ADCConsumerButtonServiceID 0x702ULL
+#define ADCConsumerButtonServiceProduct "Manzanero remote buttons"
+#define ADCConsumerReportID 2
+#define ADCConsumerReportLength 17
+/// The only usages taken: consumer Menu and AC Home.
+#define ADCConsumerUsageMenu 0x40ULL
+#define ADCConsumerUsageACHome 0x223ULL
+#define ADCConsumerHoldMinimumMicroseconds 80000U
+#define ADCConsumerHoldMaximumMicroseconds 3000000U
+/// Fills `report` (ADCConsumerReportLength bytes) with `usage` in the first
+/// slot, or the empty report for usage 0. Returns 0, or 2 for another usage.
+int ADCConsumerButtonReport(uint64_t usage, uint8_t *report);
+typedef void (^ADCConsumerReportSink)(const uint8_t *report);
+/// The hold's scheduler, also exercised with a local sink: the down report,
+/// the hold in slices of at most 10 ms checking shouldStop, then the empty
+/// report, which is sent whatever ended the hold. Returns 0 completed,
+/// 1 stopped (before anything was sent when shouldStop is set at the start,
+/// otherwise after the empty report), 2 invalid (no callbacks invoked).
+int ADCRunConsumerHold(uint64_t usage, unsigned holdMicroseconds, ADCInputShouldStop shouldStop, ADCConsumerReportSink sendReport);
+/// For tests: the createService request (a retained xpc dictionary the caller
+/// releases), and whether a reply created the service (1 or 0).
+const void *ADCCopyConsumerButtonServiceCreateRequest(void);
+int ADCConsumerButtonServiceCreated(const void *reply);
+/// Opens a Universal HID connection, creates the service and checks its
+/// serviceID, waits for a barrier, runs ADCRunConsumerHold on the connection,
+/// asks for a closing barrier, drains as every input does and closes the
+/// connection, which takes the service away. Usage ADCConsumerUsageMenu or
+/// ADCConsumerUsageACHome; the hold within the bounds above. Same status
+/// contract as ADCPressButton: zero; ADCInputOutcomeUnknown once the down
+/// report was sent and the end is not confirmed (cancellation, transport
+/// failure, no barrier); any other value when nothing was sent.
+int ADCPerformConsumerButtonHold(const char *uuid, const char *version, uint64_t usage, unsigned holdMicroseconds,
+                                 ADCInputShouldStop shouldCancel, char *error, size_t errorCapacity);
+
 /// Returns zero only after sending one down/up pair and a service barrier.
 /// This is transport dispatch, never verification of device UI or key release.
 int ADCPressButton(const char *uuid, const char *version, uint64_t usage,

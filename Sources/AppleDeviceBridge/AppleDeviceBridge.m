@@ -723,11 +723,15 @@ xpc_object_t ADCUniversalRequest(const char *operation, xpc_object_t arguments) 
     return message;
 }
 
-xpc_object_t ADCUniversalReport(const uint8_t *bytes, uint64_t surface) {
+xpc_object_t ADCUniversalReportOfLength(const uint8_t *bytes, size_t length, uint64_t surface) {
     xpc_object_t arguments = xpc_dictionary_create_empty();
-    xpc_dictionary_set_data(arguments, "_0", bytes, 58);
+    xpc_dictionary_set_data(arguments, "_0", bytes, length);
     xpc_dictionary_set_uint64(arguments, "_1", surface);
     return ADCUniversalRequest("send", arguments);
+}
+
+xpc_object_t ADCUniversalReport(const uint8_t *bytes, uint64_t surface) {
+    return ADCUniversalReportOfLength(bytes, 58, surface);
 }
 
 xpc_object_t ADCRemoteTouchCreateRequest(void) {
@@ -1167,7 +1171,8 @@ int ADCPressButton(const char *uuid, const char *version, uint64_t usage,
     // an Apple TV 4K closed the connection on each (docs/guides/apple-tv.md).
     // No long hold either: a Home held 1.5 s on that Apple TV ended with the
     // connection failing during the hold, and neither Control Centre nor the
-    // Home Screen appeared (docs/guides/apple-tv.md).
+    // Home Screen appeared (docs/guides/apple-tv.md). A held Home goes to
+    // ADCPerformConsumerButtonHold instead.
     if ((usage != 64 && usage != 48 && usage != 233 && usage != 234) || hold > 400000)
         return ADCFail(error, capacity, @"Invalid direct button request.");
     return ADCPerformInput(uuid, version, usage, hold, NO, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, shouldCancel, error, capacity);
@@ -1371,6 +1376,7 @@ int ADCPerformTwoContactTouch(const char *uuid, const char *version, const ADCTo
 @property(nonatomic, strong) ADCReplyState *status;
 @property(nonatomic) ADCActivate cancel;
 @property(nonatomic) ADCReply request;
+@property(nonatomic) ADCSend send;
 @property(atomic) BOOL closed;
 @end
 @implementation ADCUniversalHIDConnection
@@ -1407,7 +1413,8 @@ static ADCUniversalHIDConnection *ADCOpenUniversalHID(const char *uuid, const ch
     ADCActivate activate = dlsym(RTLD_DEFAULT, "xpc_remote_connection_activate");
     ADCActivate cancel = dlsym(RTLD_DEFAULT, "xpc_remote_connection_cancel");
     ADCReply request = dlsym(RTLD_DEFAULT, "xpc_remote_connection_send_message_with_reply");
-    if (!create || !handler || !activate || !cancel || !request) {
+    ADCSend send = dlsym(RTLD_DEFAULT, "xpc_remote_connection_send_message");
+    if (!create || !handler || !activate || !cancel || !request || !send) {
         ADCFail(error, capacity, @"Required Apple CoreDevice/RemoteXPC symbols are unavailable; nothing sent.");
         return nil;
     }
@@ -1447,6 +1454,7 @@ static ADCUniversalHIDConnection *ADCOpenUniversalHID(const char *uuid, const ch
     owner.remote = CFBridgingRelease(remote);
     owner.cancel = cancel;
     owner.request = request;
+    owner.send = send;
     ADCReplyState *status = [ADCReplyState new];
     owner.status = status;
     handler(remote, ^(xpc_object_t event) { if (xpc_get_type(event) == XPC_TYPE_ERROR) status.failed = YES; });
@@ -1556,6 +1564,118 @@ int ADCListUniversalHIDServices(const char *uuid, const char *version, void (^si
         int listed = failed ? -1 : ADCForEachUniversalHIDService((__bridge const void *)listing, sink);
         if (listed < 0) return ADCFail(error, capacity, @"Apple Universal HID did not list its services.");
         if (keyboardListed) *keyboardListed = listed;
+        return 0;
+    }
+}
+
+// A held consumer button on a service of the tool's own (`remote home --hold`
+// on a physical Apple TV). The report's form is UniversalHID.framework's own
+// consumer descriptor (CoreDevice's Frameworks/UniversalHID.framework, the
+// builder at 0x393b8 that ConsumerReport.descriptor wraps at 0x39718):
+// report ID 2, four 16-bit consumer usages in an array (logical 1...0x514),
+// and eight vendor bytes the framework fills with a timestamp, sent as zeros
+// as the digitizer report's timestamp is. A usage entering the array is a key
+// down and leaving it a key up (IOHIDEventCreateKeyboardEvent with down 1 and
+// 0, UniversalHID 0x43118 and 0x43134). The device's dtuhidd gives a created
+// service every report decoder by report ID, the consumer one included.
+
+static BOOL ADCConsumerUsageAllowed(uint64_t usage) {
+    return usage == ADCConsumerUsageMenu || usage == ADCConsumerUsageACHome;
+}
+
+int ADCConsumerButtonReport(uint64_t usage, uint8_t *report) {
+    if (!report || (usage != 0 && !ADCConsumerUsageAllowed(usage))) return 2;
+    memset(report, 0, ADCConsumerReportLength);
+    report[0] = ADCConsumerReportID;
+    report[1] = (uint8_t)(usage & 0xFF);
+    report[2] = (uint8_t)(usage >> 8);
+    return 0;
+}
+
+int ADCRunConsumerHold(uint64_t usage, unsigned hold, ADCInputShouldStop shouldStop, ADCConsumerReportSink sendReport) {
+    if (!sendReport || !ADCConsumerUsageAllowed(usage) ||
+        hold < ADCConsumerHoldMinimumMicroseconds || hold > ADCConsumerHoldMaximumMicroseconds) return 2;
+    if (shouldStop && shouldStop()) return 1;
+    uint8_t down[ADCConsumerReportLength], up[ADCConsumerReportLength];
+    ADCConsumerButtonReport(usage, down);
+    ADCConsumerButtonReport(0, up);
+    sendReport(down);
+    // ADCWaitForInput sleeps in slices of at most 10 ms and checks shouldStop
+    // between them. Whatever ends the wait, the empty report follows.
+    BOOL completed = ADCWaitForInput(ADCNow(), (uint64_t)hold * NSEC_PER_USEC, shouldStop);
+    sendReport(up);
+    return !completed || (shouldStop && shouldStop()) ? 1 : 0;
+}
+
+static xpc_object_t ADCConsumerButtonServiceCreateRequest(void) {
+    xpc_object_t description = xpc_dictionary_create_empty(), pairs = xpc_array_create_empty(), pair = xpc_dictionary_create_empty();
+    xpc_dictionary_set_int64(pair, "DeviceUsagePage", 12);
+    xpc_dictionary_set_int64(pair, "DeviceUsage", 1);
+    xpc_array_append_value(pairs, pair);
+    xpc_dictionary_set_uint64(description, "_ServiceID", ADCConsumerButtonServiceID);
+    xpc_dictionary_set_uint64(description, "PrimaryUsagePage", 12);
+    xpc_dictionary_set_uint64(description, "PrimaryUsage", 1);
+    xpc_dictionary_set_string(description, "Product", ADCConsumerButtonServiceProduct);
+    xpc_dictionary_set_value(description, "DeviceUsagePairs", pairs);
+    xpc_object_t arguments = xpc_dictionary_create_empty();
+    xpc_dictionary_set_value(arguments, "_0", description);
+    return ADCUniversalRequest("createService", arguments);
+}
+
+const void *ADCCopyConsumerButtonServiceCreateRequest(void) {
+    return CFBridgingRetain(ADCConsumerButtonServiceCreateRequest());
+}
+
+int ADCConsumerButtonServiceCreated(const void *reply) {
+    xpc_object_t value = (__bridge xpc_object_t)reply;
+    return value && xpc_get_type(value) == XPC_TYPE_DICTIONARY &&
+        !xpc_dictionary_get_value(value, "error") && !xpc_dictionary_get_value(value, "errorContainer") &&
+        !xpc_dictionary_get_value(value, "CoreDevice.error") &&
+        xpc_dictionary_get_uint64(value, "serviceID") == ADCConsumerButtonServiceID;
+}
+
+int ADCPerformConsumerButtonHold(const char *uuid, const char *version, uint64_t usage, unsigned hold,
+                                 ADCInputShouldStop shouldCancel, char *error, size_t capacity) {
+    @autoreleasepool {
+        if (!ADCConsumerUsageAllowed(usage) || hold < ADCConsumerHoldMinimumMicroseconds || hold > ADCConsumerHoldMaximumMicroseconds)
+            return ADCFail(error, capacity, @"Invalid consumer button hold (Menu 0x40 or AC Home 0x223, 0.08...3 s); no input sent.");
+        if (shouldCancel && shouldCancel()) return ADCFail(error, capacity, @"Input cancelled before transport setup; no input sent.");
+        ADCUniversalHIDConnection *hid = ADCOpenUniversalHID(uuid, version, error, capacity);
+        if (!hid) return 1;
+        xpc_object_t created = [hid ask:ADCConsumerButtonServiceCreateRequest() seconds:3];
+        if (hid.status.failed || !ADCConsumerButtonServiceCreated((__bridge const void *)created)) {
+            char *text = created ? xpc_copy_description(created) : NULL;
+            NSString *detail = text ? [[NSString stringWithUTF8String:text] substringToIndex:MIN((size_t)500, strlen(text))] : @"no reply";
+            free(text);
+            [hid close];
+            return ADCFail(error, capacity, [@"Apple Universal HID did not create a consumer button service; no report sent. " stringByAppendingString:detail]);
+        }
+        xpc_object_t ready = [hid ask:ADCUniversalBarrier() seconds:3];
+        if (hid.status.failed || !ADCValidHIDReply(ready)) {
+            [hid close];
+            return ADCFail(error, capacity, @"Apple HID service did not become ready; no input sent.");
+        }
+        if (shouldCancel && shouldCancel()) {
+            [hid close];
+            return ADCFail(error, capacity, @"Input cancelled before the button went down; no input sent.");
+        }
+        ADCReplyState *status = hid.status;
+        int run = ADCRunConsumerHold(usage, hold,
+            ^int { return status.failed || (shouldCancel && shouldCancel()); },
+            ^(const uint8_t *bytes) {
+                hid.send((__bridge ADCRemote)hid.remote, ADCUniversalReportOfLength(bytes, ADCConsumerReportLength, ADCConsumerButtonServiceID));
+            });
+        xpc_object_t confirmed = [hid ask:ADCUniversalBarrier() seconds:3];
+        BOOL failed = hid.status.failed || !ADCValidHIDReply(confirmed);
+        // The same drain as every other input before the connection closes,
+        // which takes the service away.
+        struct timespec drain = { 0, (long)ADCInputDrainNanoseconds };
+        nanosleep(&drain, NULL);
+        [hid close];
+        if (run != 0 || (shouldCancel && shouldCancel()))
+            return ADCFailAfterInput(error, capacity, @"The held button stopped after cancellation or transport failure; the empty report was sent and the connection closed. UI effect and device-side release are unverified; do not replay automatically.");
+        if (failed)
+            return ADCFailAfterInput(error, capacity, @"The held button was sent, but the Apple service barrier was not confirmed. UI effect and release are unknown; do not replay automatically.");
         return 0;
     }
 }

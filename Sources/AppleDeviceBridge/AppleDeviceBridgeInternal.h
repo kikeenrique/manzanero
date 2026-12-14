@@ -23,6 +23,9 @@ int ADCValidateKeyboardSchedule(const ADCKeyboardSample *samples, size_t count, 
 // envelope, the report message and the 58-byte complete-state schedule check.
 xpc_object_t ADCUniversalRequest(const char *operation, xpc_object_t arguments);
 xpc_object_t ADCUniversalReport(const uint8_t *bytes, uint64_t surface);
+/// The same `send` message for a report of another length (the consumer
+/// button report's 17 bytes); ADCUniversalReport is this with 58.
+xpc_object_t ADCUniversalReportOfLength(const uint8_t *bytes, size_t length, uint64_t surface);
 /// The service ID asked for the remote's touch pad. The daemon's own are
 /// 0x101 (touchscreen), 0x200 (keyboard), 0x300 (pointer), 0x402 (buttons)
 /// and 0x500 (vendor-defined); a simulator's accepted this one and answered

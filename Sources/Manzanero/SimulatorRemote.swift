@@ -11,6 +11,10 @@ enum AppleTVRemote {
         case key(UInt64)
         /// A consumer-page usage on hid.button.
         case button(UInt64)
+        /// A held consumer-page usage on a consumer button service the
+        /// device's universalhidservice creates for the call: `remote home
+        /// --hold` on a physical Apple TV (`ConsumerButtonHold`).
+        case consumerHold(UInt64)
         /// One finger drawn across the remote's touch surface, on a touch-pad
         /// service the simulator's universalhidservice creates for the call.
         /// The direction as a unit step: y grows downward.
@@ -95,7 +99,9 @@ enum AppleTVRemote {
     /// opened Control Centre on a tvOS 27.2 simulator. A key (select and the
     /// arrows) is held as one key down and one key up that far apart. On a
     /// device the keys can be held (a held select was a long press on an
-    /// Apple TV 4K) and home cannot.
+    /// Apple TV 4K), and home is held on a consumer button service of the
+    /// tool's own (`ConsumerButtonHold`), because the device's button service
+    /// failed during a 1.5 s hold.
     static let holdOption = "--hold"
     static let holdRange = 0.08...3.0
     static let holdUsage = "remote \(holdOption) takes seconds in 0.08...3 for a button on an Apple TV, not for a swipe; no input sent."
@@ -160,6 +166,7 @@ enum AppleTVRemote {
         switch route {
         case .key(let usage): ["service": "com.apple.coredevice.feature.remote.hid.keyboard", "usagePage": 7, "usage": usage]
         case .button(let usage): ["service": "com.apple.coredevice.feature.remote.hid.button", "usagePage": 12, "usage": usage]
+        case .consumerHold(let usage): ConsumerButtonHold.describe(usage)
         case .swipe(let dx, let dy, let shape):
             ["service": "com.apple.coredevice.feature.remote.universalhidservice", "usagePage": 13, "usage": 5,
              "swipe": ["dx": dx, "dy": dy, "travel": shape.travel, "durationMilliseconds": shape.milliseconds]]
@@ -210,36 +217,33 @@ enum AppleTVRemote {
     static let physicalRoutes: [String: Route] = routes.merging(["menu": .key(41), "play-pause": .key(44)]) { $1 }
 
     /// Operands for a physical device, checked before any contact.
-    static func validatePhysical(_ operands: [String]) throws {
+    static func validatePhysical(_ operands: [String], environment: [String: String] = ProcessInfo.processInfo.environment) throws {
         if AppleTVPower.handles(operands) { return try AppleTVPower.validate(operands) }
-        _ = try parsePhysical(operands)
+        _ = try parsePhysical(operands, environment: environment)
     }
 
     /// `<button> [--hold <seconds>]` for a physical Apple TV: its route
-    /// there, and the hold when one was asked for. A held button goes on the
-    /// button service with that hold; a held key (select, the arrows, and
-    /// Menu and Play/Pause, which are keys on a device) is one key down and
-    /// one key up that far apart, as on a simulator.
-    static func parsePhysical(_ operands: [String]) throws -> (name: String, route: Route, held: UInt32?) {
+    /// there, and the hold when one was asked for. A held key (select, the
+    /// arrows, and Menu and Play/Pause, which are keys on a device) is one key
+    /// down and one key up that far apart, as on a simulator. A held button
+    /// (home, the one button a device takes on its button service) goes to a
+    /// consumer button service of the tool's own (`ConsumerButtonHold`),
+    /// with the usage `MANZANERO_REMOTE_HOME_USAGE` selects; an unpressed
+    /// home stays on the button service.
+    static func parsePhysical(_ operands: [String], environment: [String: String] = ProcessInfo.processInfo.environment) throws -> (name: String, route: Route, held: UInt32?) {
         let parsed = try parse(operands)
         // A path's --hold is its tap's, not a held key.
         if case .path = parsed.route { return (parsed.name, parsed.route, nil) }
         guard var route = physicalRoutes[parsed.name] else { throw CommandFailure.usage(usage) }
         if case .swipe = parsed.route { route = parsed.route }
         let held = operands.contains(holdOption) ? parsed.holdMicroseconds : nil
-        if held != nil, case .button = route { throw CommandFailure.unsupported(physicalHomeHoldRefusal) }
+        if held != nil, case .button = route { route = .consumerHold(try ConsumerButtonHold.usage(environment)) }
         return (parsed.name, route, held)
     }
 
-    /// Home is the one remote button a device takes on its button service,
-    /// and that service does not hold it: on an Apple TV 4K (tvOS 27.2) a
-    /// 1.5 s hold ended with the connection failing during the hold, and
-    /// neither Control Centre nor the Home Screen appeared.
-    static let physicalHomeHoldRefusal = "remote home \(holdOption) works on Apple TV simulators only: a device's button service failed during the hold and nothing opened. select, the arrows, menu and play-pause can be held on a device. No device was contacted."
-
-    static func plan(_ input: CoreDeviceInput) throws -> [String: Any] {
+    static func plan(_ input: CoreDeviceInput, environment: [String: String] = ProcessInfo.processInfo.environment) throws -> [String: Any] {
         if AppleTVPower.handles(input.operands) { return try AppleTVPower.plan(input) }
-        let (_, route, held) = try parsePhysical(input.operands)
+        let (_, route, held) = try parsePhysical(input.operands, environment: environment)
         var plan = describe(route)
         if let held { plan["holdMilliseconds"] = held / 1000 }
         else if case .button = route { plan["holdMilliseconds"] = holdMicroseconds / 1000 }
@@ -248,6 +252,9 @@ enum AppleTVRemote {
             "execution": "Read the device's details; only if they say it is an Apple TV, send one press in process over Apple CoreDevice/RemoteXPC, or for a swipe create a touch-pad service on the device's Universal HID service and send it one finger's reports. No helper executable, no retry."]) { $1 }
         if case .path = route {
             plan["execution"] = "Read the device's details; only if they say it is an Apple TV, " + RemoteTouchPath.execution
+        }
+        if case .consumerHold = route {
+            plan["execution"] = "Read the device's details; only if they say it is an Apple TV, " + ConsumerButtonHold.execution
         }
         return plan
     }
@@ -259,8 +266,10 @@ enum AppleTVRemote {
                         key: (DirectPhysicalKeyboard.Key) throws -> Void = DirectPhysicalKeyboard.dispatch,
                         button: (DirectPhysicalInput.Button) throws -> Void = DirectPhysicalInput.dispatch,
                         heldKey: (DirectPhysicalKeyboard.Sequence) throws -> Void = DirectPhysicalKeyboard.dispatchSequence,
-                        swipe: (Swipe) throws -> Void = AppleTVRemote.dispatchSwipe) throws -> Data {
-        let (name, route, held) = try parsePhysical(input.operands)
+                        swipe: (Swipe) throws -> Void = AppleTVRemote.dispatchSwipe,
+                        consumerHold: (ConsumerButtonHold) throws -> Void = ConsumerButtonHold.dispatch,
+                        environment: [String: String] = ProcessInfo.processInfo.environment) throws -> Data {
+        let (name, route, held) = try parsePhysical(input.operands, environment: environment)
         guard input.operation == "remote" else { throw CommandFailure.usage(usage) }
         let details = try query(input.identityPlan())
         let identity = try DirectPhysicalInput.identity(input, query: { _ in details })
@@ -275,6 +284,8 @@ enum AppleTVRemote {
             } else { try key(.init(uuid: identity.uuid, version: identity.version, name: name, usage: usage)) }
         case .button(let usage):
             try button(.init(uuid: identity.uuid, version: identity.version, usage: usage, holdMicroseconds: held ?? holdMicroseconds))
+        case .consumerHold(let usage):
+            try consumerHold(.init(uuid: identity.uuid, version: identity.version, usage: usage, holdMicroseconds: held ?? holdMicroseconds))
         case .swipe(let dx, let dy, let shape):
             let frames = swipeFrames(dx: dx, dy: dy, shape: shape)
             try swipe(.init(uuid: identity.uuid, version: identity.version, times: frames.times, reports: frames.reports.flatMap { $0 }))
