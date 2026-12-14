@@ -11,9 +11,11 @@ import Foundation
 /// display instead of failing. Any other failure, and the same refusal from
 /// any other kind of device, fails as before.
 ///
-/// Not used for `record` and `frames`: the media stream is started for a
-/// display by its identifier (`ADCStartVideoSession`, `VideoStreamForDisplayID`),
-/// which only the device's own read gives.
+/// `record` and `frames` use it too (`stream`): the media stream is started
+/// for a display by its identifier (`ADCStartVideoSession`,
+/// `VideoStreamForDisplayID`), which the assumed display gives as 1, the
+/// identifier an Apple TV that does report its display gives. Their receipts
+/// say so with a second note (`streamNote`).
 enum AssumedDisplay {
     /// The receipt field and its value for a command that used the
     /// assumed display.
@@ -21,6 +23,8 @@ enum AssumedDisplay {
     static let value = "assumed"
     static let noteField = "displayInformationNote"
     static let note = "The device does not report display information; an Apple TV's display is taken as 1920 x 1080 points."
+    static let streamNoteField = "displayIdentifierNote"
+    static let streamNote = "The video stream was requested for display identifier 1, assumed because the device does not report its displays."
 
     /// The capability CoreDevice names when it refuses the display read.
     static let capability = "com.apple.coredevice.feature.getdisplayinfo"
@@ -68,6 +72,25 @@ enum AssumedDisplay {
             guard let details, AppleTVRemote.deviceType(details) == "appleTV" else { throw error }
             return reply(uuid: uuid)
         }
+    }
+
+    /// The display a physical device's media stream is started for: the one
+    /// `read` reports, or for an Apple TV that refuses the read for want of
+    /// the capability the assumed display (identifier 1), with `assumed` set.
+    static func stream(details: Data, uuid: String, read: () throws -> Data) throws
+        -> (display: DirectTouchDisplay, assumed: Bool)
+    {
+        let data = try displays(details: details, uuid: uuid, read: read)
+        return (try DirectTouchDisplay(data, capture: true), isAssumed(data))
+    }
+
+    /// Adds the field and both notes to a stream command's receipt (`record`,
+    /// `frames`) when its display was assumed.
+    static func annotateStream(_ receipt: inout [String: Any], assumed: Bool) {
+        guard assumed else { return }
+        receipt[field] = value
+        receipt[noteField] = note
+        receipt[streamNoteField] = streamNote
     }
 
     /// The device UUID a display plan names (`--device <UUID>`).

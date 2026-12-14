@@ -74,9 +74,10 @@ extension NativeVideoEncoder: NativeRecordingSink {}
     /// identity, tunnel assertion, media endpoint and display, read once;
     /// a restart after a lost link reads the details, assertion and
     /// endpoint again. `reserved` is the device's CoreDevice UUID, for the
-    /// one-stream-per-device reservation.
+    /// one-stream-per-device reservation. `displayAssumed` says the display
+    /// is an Apple TV's assumed one (`AssumedDisplay.stream`), identifier 1.
     static func device(_ device: String, operation: String, runner: ToolRunner) throws
-        -> (link: NativeRecordingLink, reserved: String, display: DirectTouchDisplay)
+        -> (link: NativeRecordingLink, reserved: String, display: DirectTouchDisplay, displayAssumed: Bool)
     {
         let input = CoreDeviceInput(device: device, operation: operation, operands: [])
         let details = try runner.run(input.identityPlan().arguments, timeout: 20)
@@ -88,10 +89,11 @@ extension NativeVideoEncoder: NativeRecordingSink {}
         do {
             let inventory = try runner.run(["devicectl", "list", "devices", "--timeout", "15", "--json-output", "-", "--quiet"])
             var endpoint = try NativeMediaEndpoint.resolve(details: details, inventory: inventory, requested: udid)
-            // No assumed display here (`AssumedDisplay`): the stream is
-            // started for the display's own identifier, which only this read gives.
-            let display = try DirectTouchDisplay(
-                runner.run(AccessibilityDisplay.plan(device: identity.uuid).arguments, timeout: 15), capture: true)
+            // The display's own identifier, or for an Apple TV that does not
+            // report its displays the assumed display's, 1 (`AssumedDisplay`).
+            let (display, displayAssumed) = try AssumedDisplay.stream(details: details, uuid: identity.uuid) {
+                try runner.run(AccessibilityDisplay.plan(device: identity.uuid).arguments, timeout: 15)
+            }
             let link = NativeRecordingLink(
                 open: { try NativeMediaFrames(endpoint: endpoint, version: identity.version, plainOffer: display.external) },
                 decoder: { try NativeHEVCDecoder(width: $0, height: $1) },
@@ -109,7 +111,7 @@ extension NativeVideoEncoder: NativeRecordingSink {}
                 idle: { try await Task.sleep(for: .milliseconds(2)) },
                 pause: { Thread.sleep(forTimeInterval: 1) },
                 firewallHint: { HostFirewall.check().recordingHint })
-            return (link, endpoint.uuid, display)
+            return (link, endpoint.uuid, display, displayAssumed)
         } catch {
             assertion.close()
             throw error
@@ -336,7 +338,7 @@ extension NativeVideoEncoder: NativeRecordingSink {}
     static func execute(_ command: RecordingCommand, staging: URL, runner: ToolRunner) async throws
         -> NativeRecordingReceipt
     {
-        let (link, reserved, display) = try NativeRecordingLink.device(command.device, operation: "record", runner: runner)
+        let (link, reserved, display, displayAssumed) = try NativeRecordingLink.device(command.device, operation: "record", runner: runner)
         defer { _ = link.release() }
         let encoder = try NativeVideoEncoder(destination: staging, seconds: command.seconds, codec: command.codec, audio: command.audio)
         try await sessions.begin(reserved)
@@ -352,6 +354,7 @@ extension NativeVideoEncoder: NativeRecordingSink {}
             var receipt = try await record(seconds: command.seconds, audio: command.audio, displayID: Int64(display.id),
                                            crop: crop, turn: display.pictureTurn, encoder: encoder, link: link)
             receipt.pictureTurn = display.pictureTurn
+            receipt.displayAssumed = displayAssumed
             await sessions.end(reserved)
             return receipt
         } catch {

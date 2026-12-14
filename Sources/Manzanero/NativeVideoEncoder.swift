@@ -200,6 +200,9 @@ struct NativeRecordingReceipt: Sendable {
     /// Clockwise degrees the pictures were turned, into the interface's
     /// orientation when the recording started (`DirectTouchDisplay.pictureTurn`).
     var pictureTurn = 0
+    /// Whether the stream was started for an Apple TV's assumed display
+    /// (`AssumedDisplay.stream`).
+    var displayAssumed = false
     var interrupted: Bool { stopCause == "interrupted" }
 }
 

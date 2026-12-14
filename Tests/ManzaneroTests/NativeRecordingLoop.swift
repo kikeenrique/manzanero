@@ -70,7 +70,12 @@ import Testing
         }
 
         func startAudio() throws { audioStarted = true; audioProfile = soundProfile }
-        func start(displayID: Int64) throws { if let startError { throw startError } }
+        /// The display each start named.
+        private(set) var startedDisplays: [Int64] = []
+        func start(displayID: Int64) throws {
+            startedDisplays.append(displayID)
+            if let startError { throw startError }
+        }
         func packetProfile() -> [String: UInt64]? { profile }
         func requireActive() throws {
             if let endsAfter, clock.now - opened >= endsAfter {
@@ -253,6 +258,50 @@ import Testing
             writes += 1
             data += picture
         }
+    }
+
+    /// An Apple TV that does not report its displays gets the assumed one
+    /// (`AssumedDisplay.stream`): external, so the plain offer, and display
+    /// identifier 1, which both loops start their session for.
+    @Test func anAppleTVWithoutDisplayInformationStreamsDisplayOne() async throws {
+        let details = try JSONSerialization.data(withJSONObject: ["info": ["outcome": "success"], "result": [
+            "identifier": "fixture", "properties": ["hardware": ["deviceType": "appleTV"]]]])
+        let (display, assumed) = try AssumedDisplay.stream(details: details, uuid: "fixture") { throw AssumedDisplayTests.refusal }
+        #expect(assumed && display.id == 1 && display.external && display.width == 1920 && display.height == 1080)
+        let device = Device()
+        var command = FramesCommand(device: "00008110-000A11112222801E", directory: URL(fileURLWithPath: "-"), count: 1, seconds: nil,
+                                    intervalMilliseconds: 0, overwrite: false)
+        command.standardOutput = true
+        _ = try await NativeFrameCapture.capture(command, displayID: Int64(display.id), link: device.link(), write: { _ in }) { _, _ in (4, 2) }
+        #expect(device.sessions.first?.startedDisplays == [1])
+        let recorder = Device()
+        _ = try await NativeRecording.record(seconds: 1, audio: false, displayID: Int64(display.id), crop: { _, _ in nil }, encoder: Sink(), link: recorder.link())
+        #expect(recorder.sessions.first?.startedDisplays == [1])
+        // Its receipt says so; one whose display was read is unchanged.
+        var receipt: [String: Any] = ["status": "captured"]
+        AssumedDisplay.annotateStream(&receipt, assumed: true)
+        #expect(receipt[AssumedDisplay.field] as? String == "assumed" && receipt[AssumedDisplay.noteField] as? String == AssumedDisplay.note)
+        #expect(receipt[AssumedDisplay.streamNoteField] as? String == AssumedDisplay.streamNote)
+        var read: [String: Any] = ["status": "captured"]
+        AssumedDisplay.annotateStream(&read, assumed: false)
+        #expect(read.count == 1)
+    }
+
+    /// The same refusal from a phone fails the stream as before, and a
+    /// reported display is used as it is.
+    @Test func onlyAnAppleTVStreamsTheAssumedDisplay() throws {
+        for type in ["iPhone", "iPad"] {
+            let details = try JSONSerialization.data(withJSONObject: ["info": ["outcome": "success"], "result": [
+                "identifier": "fixture", "properties": ["hardware": ["deviceType": type]]]])
+            let failure = #expect(throws: CommandFailure.self) {
+                try AssumedDisplay.stream(details: details, uuid: "fixture") { throw AssumedDisplayTests.refusal }
+            }
+            #expect(failure?.description == AssumedDisplayTests.refusal.description)
+        }
+        let details = try JSONSerialization.data(withJSONObject: ["info": ["outcome": "success"], "result": [
+            "identifier": "fixture", "properties": ["hardware": ["deviceType": "appleTV"]]]])
+        let (_, assumed) = try AssumedDisplay.stream(details: details, uuid: "fixture") { try DirectPhysicalAccessibilityTests.externalDisplay() }
+        #expect(!assumed)
     }
 
     @Test func framesToStandardOutputConcatenateThePicturesAndWriteNoFile() async throws {

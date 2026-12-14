@@ -177,6 +177,7 @@ struct RecordingCommand: Sendable, Equatable {
                 result["sourceFrames"] = nativeReceipt.frames
                 result["timeline"] = "host-pixel-delivery"
                 result["pictureTurn"] = nativeReceipt.pictureTurn
+                AssumedDisplay.annotateStream(&result, assumed: nativeReceipt.displayAssumed)
                 result["audio"] = nativeReceipt.audio != nil
                 if let sound = nativeReceipt.audio {
                     result["audioTrack"] = ["received": "AAC-ELD", "written": "AAC", "sampleRate": Int(NativeAudioDecoder.sampleRate),

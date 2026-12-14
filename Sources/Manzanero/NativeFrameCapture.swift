@@ -19,7 +19,7 @@ import Foundation
         // A reader that closes the pipe must end the run, not the process:
         // the stream on the device still has to be stopped.
         if command.standardOutput { signal(SIGPIPE, SIG_IGN) }
-        let (link, reserved, display) = try NativeRecordingLink.device(command.device, operation: "frames", runner: runner)
+        let (link, reserved, display, displayAssumed) = try NativeRecordingLink.device(command.device, operation: "frames", runner: runner)
         defer { _ = link.release() }
         try await NativeRecordingSessions.shared.begin(reserved)
         do {
@@ -33,6 +33,7 @@ import Foundation
             result.stream["pictureTurn"] = display.pictureTurn
             result.json["stream"] = result.stream
             result.json["setupMilliseconds"] = FrameRun.decimal(Double(result.started - begun) / 1_000_000)
+            AssumedDisplay.annotateStream(&result.json, assumed: displayAssumed)
             let receipt = command.standardOutput ? result.json : ScreenshotBlank.annotateFrames(result.json, directory: command.directory)
             return try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys])
         } catch {
