@@ -67,6 +67,7 @@ Lasting limits worth knowing before reading a failure:
 - A tree of more than 512 nodes is returned in part and marked `truncated`; `tree --max-nodes` reads up to 2048, and the commands that look an element up read the whole tree or refuse it. A screen of some thousands of elements can end the list before `--max-nodes` does (`truncation.valueLimited`) ([how large a tree can be](direct-accessibility.md#how-large-a-tree-can-be)).
 - On an iPhone or iPad `settings --hardware-keyboard` lasts only while it is held: with `--hardware-keyboard-seconds`, or between `on` and `off` steps of a `batch` ([device settings](device-settings.md#a-hardware-keyboard-on-a-device)).
 - An Apple TV's accessibility commands need the tool's own pairing (`manzanero pair`, [transport](../internals/transport.md#a-pairing-of-the-tools-own)).
+- An Apple TV on tvOS 26 is supported best effort: it takes no screenshot, recording or `frames` before tvOS 27 ([Apple TV](apple-tv.md#a-tvos-26-apple-tv)).
 - An Apple Watch's `logs` receives nothing unless Apple's watchOS logging profile is installed, for three days at a time ([app logs](app-logs.md#an-apple-watch)).
 - `fold`, `unfold` and `hinge` are for an iPhone Duo simulator; a physical Duo is folded by hand, and every command follows the display in use.
 - A simulator refuses `wake` and `paste`.

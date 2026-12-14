@@ -20,6 +20,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | A simulator by its exact name in `--simulator`, `MANZANERO_SIMULATOR` and MCP, resolved once and never guessed: a name several share, or none has, refused with the matches listed ([guide](guides/simulator-input.md#a-simulator-by-name)) | A simulator, a shared name included; one listing per MCP call by unit tests |
 | The simulator list narrowed to booted ones and an exact name (`devices --simulators --booted --name`; MCP `list_devices` `booted`, `name`) ([guide](guides/simulator-input.md#a-simulator-by-name)) | A simulator |
 | A step for a person that ends by itself when the device shows it (`handoff --until`), or at a terminal or an MCP host's form ([guide](guides/handoff.md)) | iPhone, simulators; `--until` on every family |
+| A device named by its name (`--device <name>`), resolved to the one paired device with that name before anything is sent, none or several refused ([Apple TV](guides/apple-tv.md#a-physical-apple-tv)) | Apple TV HD, while it listed an unpaired twin; unit tests |
 
 ### Touch, buttons and keys
 
@@ -105,6 +106,7 @@ This page has two parts: what has been [achieved](#achieved), one line per capab
 | An open-ended recording, ended by SIGINT or SIGTERM or a 300-second limit, its movie kept (`record` without seconds) ([guide](guides/recording.md#open-ended-recording)) | Simulators; the iPhone 13 mini and the iPad mini with `--backend coredevice` |
 | The device's sound in a recording, in step to the end (`record --audio`) ([guide](guides/recording.md#sound)) | iPhone (four minutes measured), Apple TV |
 | Many pictures from one stream, to files or to a pipe (`frames`, `frames --stdout`) ([guide](guides/recording.md#frames-repeated-screenshots-from-one-stream)) | iPhone, iPad, Apple TV, Apple Watch, iPhone Duo; `--stdout` on the iPhone |
+| Recording through Apple's `devicectl` with Xcode 27.3, whose subcommand is `screenrecording` (`record`, the default backend) ([guide](guides/recording.md)) | Apple TV 4K |
 
 ### Apps, files, logs and crashes
 
@@ -184,6 +186,7 @@ The order is laia-LLM's suggestion, not one the human owner set. Which hardware 
 
 1. **Decisions of the human owner's:**
    - `mirror`: whether and when; it is the largest build left ([not built](#not-built)).
+   - `logs` on tvOS 26: the Apple TV HD's log relay answers its process list and streams nothing, on both tunnels, with a request that matches the reference projects'. One `logs --all` on the Apple TV 4K would tell a tvOS 26 limit from an Apple TV one ([record](verification/apple-tv.md#the-apple-tv-hd-on-tvos-2661-what-runs-on-a-device-older-than-27-2026-12-13)).
    - After a boot of the iPhone Duo simulator, `tree` fails at `AX tree stage=select-process` until SpringBoard's accessibility server is up (under 23 s in two boots on 2026-12-12, with a sentence that says so); a refused frontmost request goes on to the centre hit since 2026-12-12, as on a phone. The 8 minutes of 2026-12-11 and which request answers errors 17 and 18 are still unexplained ([boot](verification/simulators.md#the-first-seconds-after-a-boot-no-frontmost-application-and-a-refused-centre-hit-2026-12-12), [8 minutes](verification/simulators.md#the-iphone-duo-simulators-home-screen-lists-one-displays-icons-2026-12-11)).
 2. **Waiting on setup:**
    - The skill's description has not been tuned with sample requests, so how reliably an agent picks the skill up is unmeasured. The requests are written and reviewed by the human owner (`skills/manzanero/evals/trigger-queries.json`: ten the skill should catch, ten near-misses); the tuning run was made on 2026-11-30 with the skill-creator's optimizer and measured nothing: every request, in every round and for every rewrite, loaded the skill 0 times in 3, on this Mac with the MCP server configured (the sessions went straight to its tools) and again with no MCP server (they went to Bash). The description was left as it was. A useful run needs a clean machine or account: no global skills (about 100 compete here, one of which names manzanero), no global instructions, no manzanero MCP server, and the optimizer's parallel workers each seeing only their own copy.
