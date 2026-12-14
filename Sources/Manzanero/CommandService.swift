@@ -38,7 +38,9 @@ actor CommandService {
        tunnelLinks: @escaping @Sendable () -> [String: String] = DeviceTunnelLinks.live,
        inspector: @escaping InspectorRoute.Open = InspectorRoute.live, holdTransport: HoldTransport = .live,
        simulatorHoldTransport: HoldTransport = .simulator, keyboardService: KeyboardServiceTransport = .live,
-       keyboardWait: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
+       keyboardWait: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+       screenRecordingSubcommand: @escaping ScreenRecordingSubcommand.Lookup = ScreenRecordingSubcommand.live) {
+        self.screenRecordingSubcommand = screenRecordingSubcommand
         self.keyboardService = keyboardService
         self.keyboardWait = keyboardWait
         self.inspector = inspector
@@ -53,6 +55,8 @@ actor CommandService {
         self.handoffWatchPause = handoffWatchPause
     }
 
+    /// The devicectl recorder's name, read from the selected devicectl's help.
+    private let screenRecordingSubcommand: ScreenRecordingSubcommand.Lookup
     /// The pause between two looks at the device while a handoff watches it.
     private let handoffWatchPause: Duration
     /// remoted's state dump, read only after a query has timed out.
@@ -1176,6 +1180,17 @@ actor CommandService {
     private func executeRecording(_ recording: RecordingCommand, dryRun: Bool) async throws -> CommandOutput {
             let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
                 .appendingPathComponent("tmp/recording-\(UUID().uuidString)")
+            var recording = recording
+            // The devicectl backend's recorder name, read from the selected
+            // devicectl's own help (local, no device), for the plan and the run
+            // alike, before anything reaches the device.
+            if recording.physical, !recording.native {
+                do {
+                    recording.screenRecordingSubcommand = try screenRecordingSubcommand()
+                } catch let failure as CommandFailure {
+                    throw failure.noInputSent()
+                }
+            }
             if dryRun {
                 // An open-ended recording has no duration: a limit and the signals that stop it.
                 let timing: [String: Any] = recording.openEnded
@@ -1199,7 +1214,6 @@ actor CommandService {
                 }
                 return try json(output)
             }
-            var recording = recording
             // Recording sends no input, so none of its failures can have.
             do {
                 if recording.physical { try preflight(recording.device, operation: "record screen") }

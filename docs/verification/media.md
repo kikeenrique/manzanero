@@ -288,3 +288,5 @@ So a recording of four minutes with sound keeps both tracks to its end, loses no
 ## `record` through devicectl on Xcode 27.3, the Apple TV 4K (2026-12-14)
 
 After the change to `devicectl device capture screenrecording` (Xcode 27.3 has no `screen-record`), `record <file>.mp4 3` with the default backend on the Apple TV 4K (tvOS 27.2), the tvOS probe in front: exit 0, `status: recorded`, `backend: devicectl`, `durationSeconds: 3.028`; the movie read with AVFoundation had one video track, 3840 x 2160, 3.03 s. The movie was deleted after reading.
+
+With the subcommand read from `devicectl device capture --help` (since the same day, so that Xcode 27.2's `screen-record` and 27.3's `screenrecording` both work), `record <file>.mp4 3` on the Apple TV 4K, the probe in front: exit 0, `status: recorded`, `backend: devicectl`, `durationSeconds: 3.007`, 12 MB; Xcode 27.3's help listed `screenrecording`. The 27.2 path ran only against a fixture of the help text, since only Xcode 27.3 is used on this Mac. The movie was deleted.

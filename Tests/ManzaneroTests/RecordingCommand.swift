@@ -9,10 +9,98 @@ struct RecordingCommandTests {
     let simulator = "11111111-2222-3333-4444-555555555555"
 
     @Test func nativeDurationAndTimeoutCoverWholePhysicalRecording() throws {
-        let recording = try RecordingCommand(physical: true, device: "phone", output: "tmp/My Video.mp4", seconds: "300", codec: "hevc", backend: nil)
+        var recording = try RecordingCommand(physical: true, device: "phone", output: "tmp/My Video.mp4", seconds: "300", codec: "hevc", backend: nil)
+        // Planned only once the recorder's name has been read.
+        #expect(throws: CommandFailure.self) { try recording.command(staging: URL(fileURLWithPath: "/project/tmp/capture.mp4")) }
+        recording.screenRecordingSubcommand = "screen-record"
         let plan = try recording.command(staging: URL(fileURLWithPath: "/project/tmp/capture.mp4"))
-        #expect(plan.arguments == ["devicectl", "device", "capture", "screenrecording", "--device", "phone", "--destination", "/project/tmp/capture.mp4", "--duration", "300.0", "--codec", "hevc", "--timeout", "360", "--json-output", "-"])
+        #expect(plan.arguments == ["devicectl", "device", "capture", "screen-record", "--device", "phone", "--destination", "/project/tmp/capture.mp4", "--duration", "300.0", "--codec", "hevc", "--timeout", "360", "--json-output", "-"])
         #expect(plan.jsonOutput)
+    }
+
+    /// Xcode 27.3's `devicectl device capture --help`, as it lists its subcommands.
+    static let help273 = """
+    OVERVIEW: Capture the device's screen.
+
+    USAGE: devicectl device capture [--verbose] [--quiet] [--timeout <seconds>] <subcommand>
+
+    OPTIONS:
+      --version               Show the version.
+      -h, --help              Show help information.
+
+    SUBCOMMANDS:
+      screenrecording         Record the device's screen.
+      screenshot              Capture a screenshot from the device.
+
+      See 'devicectl help device capture <subcommand>' for detailed help.
+    """
+
+    /// A fixture, not a copy of Apple's text: a SUBCOMMANDS block of the
+    /// same shape listing the name Xcode 27.2's devicectl used, with a
+    /// wrapped description line that must not count as a name.
+    static let help272 = """
+    OVERVIEW: Capture the device's screen.
+
+    SUBCOMMANDS:
+      screen-record           Record the device's screen for a fixed
+                              duration.
+      screenshot              Capture a screenshot from the device.
+
+      See 'devicectl help device capture <subcommand>' for detailed help.
+    """
+
+    /// A fixture with neither name; `screenrecording` outside the list does not count.
+    static let helpWithNeither = """
+    OVERVIEW: Capture the device's screen (screenrecording is not listed below).
+
+    SUBCOMMANDS:
+      screenshot              Capture a screenshot from the device.
+
+      See 'devicectl help device capture screenrecording' for detailed help.
+    """
+
+    @Test func theRecordersNameComesFromWhatDevicectlLists() throws {
+        #expect(ScreenRecordingSubcommand.listed(help: Self.help273) == ["screenrecording", "screenshot"])
+        #expect(try ScreenRecordingSubcommand.choose(help: Self.help273) == "screenrecording")
+        #expect(ScreenRecordingSubcommand.listed(help: Self.help272) == ["screen-record", "screenshot"])
+        #expect(try ScreenRecordingSubcommand.choose(help: Self.help272) == "screen-record")
+        // Both listed: the newer name.
+        let both = Self.help272.replacingOccurrences(of: "  screenshot  ", with: "  screenrecording  ")
+        #expect(try ScreenRecordingSubcommand.choose(help: both) == "screenrecording")
+        for help in [Self.helpWithNeither, "", "OVERVIEW: no list"] {
+            let failure = try #require(throws: CommandFailure.self) { try ScreenRecordingSubcommand.choose(help: help) }
+            #expect(failure.code == .unsupportedOperation && failure.inputSent == .none)
+            #expect(failure.description.contains("neither screenrecording nor screen-record"))
+        }
+    }
+
+    /// The plan names what would run, read through the injected lookup;
+    /// a devicectl that lists neither name refuses the plan and the run
+    /// before any device query.
+    @Test func theDevicectlPlanUsesTheListedName() async throws {
+        let udid = "00008110-000A11112222801E"
+        for (help, name) in [(Self.help273, "screenrecording"), (Self.help272, "screen-record")] {
+            let service = CommandService(readinessQuery: { _ in Issue.record("Dry run queried a device"); return Data() },
+                                         screenRecordingSubcommand: { try ScreenRecordingSubcommand.choose(help: help) })
+            let plan = try #require(JSONSerialization.jsonObject(with: try await service.run(
+                ["record", "tmp/v.mp4", "2", "--device", udid], dryRun: true).data) as? [String: Any])
+            let arguments = try #require(plan["arguments"] as? [String])
+            #expect(Array(arguments.prefix(4)) == ["devicectl", "device", "capture", name])
+        }
+        let refusing = CommandService(readinessQuery: { _ in Issue.record("A refused recording queried a device"); return Data() },
+                                      screenRecordingSubcommand: { try ScreenRecordingSubcommand.choose(help: Self.helpWithNeither) })
+        for dryRun in [true, false] {
+            do {
+                _ = try await refusing.run(["record", "tmp/v.mp4", "2", "--device", udid], dryRun: dryRun)
+                Issue.record("A devicectl listing neither name was accepted")
+            } catch let failure as CommandFailure {
+                #expect(failure.code == .unsupportedOperation && failure.inputSent == .none)
+            }
+        }
+        // The in-process backend and a simulator never read it.
+        let unused = CommandService(screenRecordingSubcommand: { Issue.record("Read the devicectl recorder's name"); return "" })
+        _ = try await unused.run(["record", "tmp/v.mp4", "2", "--backend", "coredevice", "--device", udid], dryRun: true)
+        _ = try await unused.run(["record", "tmp/v.mp4", "2", "--simulator", simulator], dryRun: true)
     }
 
     @Test func simulatorUsesExplicitTargetAndDoesNotForceOverwrite() throws {

@@ -56,7 +56,7 @@ struct DeviceReadinessTests {
 
     @Test func disabledPreflightStopsRecordingAndBuildBeforeSideEffects() async throws {
         let data = try fixture(mode: ["disabled": [:]])
-        let service = CommandService(readinessQuery: { _ in data })
+        let service = CommandService(readinessQuery: { _ in data }, screenRecordingSubcommand: { ScreenRecordingSubcommand.current })
         do {
             _ = try await service.run(["record", "tmp/blocked.mp4", "1", "--device", "fixture"])
             Issue.record("Disabled device reached recording")

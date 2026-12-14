@@ -1,5 +1,59 @@
 import Foundation
 import AVFoundation
+import Synchronization
+
+/// The name the selected Xcode's `devicectl` gives its screen recorder under
+/// `device capture`: Xcode 27.3's lists `screenrecording`, Xcode 27.2's
+/// `screen-record`. The tool supports Xcode 27, so the name is read from
+/// what that `devicectl` lists in its help, never from a version number and
+/// never hard-coded (docs/guides/recording.md#rules-for-changing-this).
+enum ScreenRecordingSubcommand {
+    /// Xcode 27.3's name, chosen first when both are listed.
+    static let current = "screenrecording"
+    /// The name before Xcode 27.3.
+    static let earlier = "screen-record"
+    /// The local help read; it contacts no device.
+    static let helpArguments = ["devicectl", "device", "capture", "--help"]
+
+    /// Reads the name once per process; only a success is kept.
+    typealias Lookup = @Sendable () throws -> String
+
+    private static let cache = Mutex<String?>(nil)
+
+    static let live: Lookup = {
+        if let known = cache.withLock({ $0 }) { return known }
+        let help = try ToolRunner().run(helpArguments, timeout: 30)
+        let name = try choose(help: String(decoding: help, as: UTF8.self))
+        cache.withLock { $0 = name }
+        return name
+    }
+
+    /// The names in the help's SUBCOMMANDS list: each entry's first word,
+    /// on lines indented less than a wrapped description, up to the blank
+    /// line that ends the list.
+    static func listed(help: String) -> [String] {
+        var names: [String] = []
+        var inList = false
+        for line in help.split(separator: "\n", omittingEmptySubsequences: false) {
+            if !inList {
+                inList = line.trimmingCharacters(in: .whitespaces) == "SUBCOMMANDS:"
+                continue
+            }
+            if line.trimmingCharacters(in: .whitespaces).isEmpty { break }
+            let indent = line.prefix(while: { $0 == " " }).count
+            guard indent < 4, let word = line.split(separator: " ").first else { continue }
+            names.append(String(word))
+        }
+        return names
+    }
+
+    static func choose(help: String) throws -> String {
+        let names = listed(help: help)
+        if names.contains(current) { return current }
+        if names.contains(earlier) { return earlier }
+        throw CommandFailure.unsupported("The selected Xcode's devicectl lists neither \(current) nor \(earlier) under 'devicectl device capture', so record's devicectl backend cannot run with it; use --backend coredevice. Nothing was sent to the device.")
+    }
+}
 
 struct RecordingCommand: Sendable, Equatable {
     let physical: Bool
@@ -15,6 +69,9 @@ struct RecordingCommand: Sendable, Equatable {
     /// `--audio`: the device's sound in the movie, with the in-process
     /// backend only (docs/guides/recording.md#sound).
     private(set) var audio = false
+    /// The devicectl backend's recorder name, read by `ScreenRecordingSubcommand`
+    /// from the selected devicectl before the command is planned.
+    var screenRecordingSubcommand: String? = nil
 
     /// `--audio` is the in-process physical backend's.
     func withAudio(_ requested: Bool) throws -> RecordingCommand {
@@ -89,7 +146,10 @@ struct RecordingCommand: Sendable, Equatable {
     func command(staging: URL) throws -> DeviceCommand {
         guard !native else { throw CommandFailure(.internal, "Native recording runs in process through Apple media frameworks.", inputSent: .none) }
         if physical {
-            return DeviceCommand(arguments: ["devicectl", "device", "capture", "screenrecording", "--device", device,
+            guard let subcommand = screenRecordingSubcommand else {
+                throw CommandFailure(.internal, "The devicectl recorder's name was not read before planning.", inputSent: .none)
+            }
+            return DeviceCommand(arguments: ["devicectl", "device", "capture", subcommand, "--device", device,
                 "--destination", staging.path, "--duration", String(seconds), "--codec", codec,
                 "--timeout", String(Int(ceil(seconds)) + 60), "--json-output", "-"], jsonOutput: true)
         }
