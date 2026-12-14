@@ -2083,3 +2083,7 @@ Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main` with the change be
 | `tree --max-nodes 50` | 13.70 s | 0 | 462 (`matchesOnly: false`) |
 
 The wait for the snapshot SpringBoard abandoned is gone from every command after the first; what is left of a `tree` there is the live read of every element's visibility.
+
+## `devicectl`'s rarely used reads on Xcode 27.3, a simulator (2026-12-14)
+
+On `manzanero-research-phone` (iPhone 17, iOS 27.3), booted for this and shut down after: `clipboard --set manzanero-check` (through `devicectl device pasteboard copy`) exit 0, `status: written`, and `clipboard` read the same text back. `reboot` goes through `simctl reboot`, not `devicectl`: exit 0, the simulator booted again, and nothing was printed on stdout. `profile` and `paste` are physical only and were not run.
