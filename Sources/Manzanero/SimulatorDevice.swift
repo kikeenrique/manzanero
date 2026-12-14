@@ -216,8 +216,11 @@ struct SimulatorDisplay: Equatable {
     /// the physical parser computes it: (native + current) mod 360.
     let rotation: Int
     /// The unique identifier of the display the interface is on; it names
-    /// that display's Universal HID touchscreen.
-    let displayUUID: String
+    /// that display's Universal HID touchscreen. Nil when the answer has
+    /// none: an iOS 26.5 simulator's dtdeviceinfod (Xcode 27.3) gives no
+    /// `uniqueId`, which trees, hit tests and Indigo touch do not need; a
+    /// Universal HID touch asks `touchscreen()`, which refuses then.
+    let displayUUID: String?
     let backlight: String
     /// The interface display, when it is not the primary one: an unfolded
     /// iPhone Duo keeps the primary flag on its outer display (LCD) while the
@@ -264,9 +267,19 @@ struct SimulatorDisplay: Equatable {
         let active = others.count == 1 ? others[0] : nil
         let chosen = active ?? primary
         guard let native = rotations[chosen["nativeOrientation"] as? String ?? ""],
-              let current = rotations[chosen["currentOrientation"] as? String ?? ""],
-              let unique = chosen["uniqueId"] as? String, let identifier = UUID(uuidString: unique) else {
-            throw CommandFailure(.transportFailed, "The simulator's display information has no single \(active == nil ? "primary" : "active") display with a known orientation and identifier; nothing was sent.", inputSent: .none)
+              let current = rotations[chosen["currentOrientation"] as? String ?? ""] else {
+            throw CommandFailure(.transportFailed, "The simulator's display information has no single \(active == nil ? "primary" : "active") display with a known orientation; nothing was sent.", inputSent: .none)
+        }
+        // An identifier that is there must be one; a missing one is left
+        // for `touchscreen()` to refuse.
+        let identifier: UUID?
+        if let unique = chosen["uniqueId"] {
+            guard let text = unique as? String, let parsed = UUID(uuidString: text) else {
+                throw CommandFailure(.transportFailed, "The simulator's display information names its \(active == nil ? "primary" : "active") display with an identifier that is not a UUID; nothing was sent.", inputSent: .none)
+            }
+            identifier = parsed
+        } else {
+            identifier = nil
         }
         if let active {
             func number(_ value: Any?) -> Double? { (value as? NSNumber).map(\.doubleValue).flatMap { $0.isFinite && $0 > 0 ? $0 : nil } }
@@ -281,9 +294,22 @@ struct SimulatorDisplay: Equatable {
             secondary = nil
         }
         rotation = (native + current) % 360
-        displayUUID = identifier.uuidString
+        displayUUID = identifier?.uuidString
         backlight = chosen["backlightState"] as? String ?? "unknown"
         self.data = data
+    }
+
+    /// The identifier that names the interface display's Universal HID
+    /// touchscreen, for a touch sent as reports to it (`gesture`,
+    /// `multi-tap`, a `hold`, every touch on an unfolded iPhone Duo's inner
+    /// display). Refused, with nothing sent, when the display information
+    /// gives none, as an iOS 26.5 simulator's does: the touchscreen is
+    /// never picked without its name.
+    func touchscreen() throws -> String {
+        guard let displayUUID else {
+            throw CommandFailure.unsupported("The simulator's display information names no identifier for its display (an iOS 26 simulator's gives none), so the touchscreen this touch is sent to cannot be chosen; nothing was sent.")
+        }
+        return displayUUID
     }
 
     /// The physical touch display: requires an awake display and agreeing
@@ -292,6 +318,9 @@ struct SimulatorDisplay: Equatable {
         do {
             return try DirectTouchDisplay(data, displayId: secondary?.id)
         } catch let failure as CommandFailure where failure.code == .displayOff {
+            if backlight == "unknown" {
+                throw CommandFailure(.displayOff, "The simulator's display information gives no awake state for its display (an iOS 26 simulator's gives none, awake or not), so touch is refused there; trees, keys, buttons, typing and the accessibility actions (press, set-value, fill, scroll, back) do not need it. No input sent.", inputSent: .none)
+            }
             throw CommandFailure(.displayOff, "The simulator's display is off or its state is unknown (locked with button lock?). Press button home and unlock it, then try again; no input sent.", inputSent: .none)
         }
     }

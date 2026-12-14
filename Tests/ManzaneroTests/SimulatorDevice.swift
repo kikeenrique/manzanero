@@ -31,7 +31,10 @@ struct SimulatorDeviceTests {
     }
 
     @Test func displayInformationMustNameOnePrimaryDisplay() throws {
-        for data in [SimulatorInputTests.displayJSON(uniqueId: nil), SimulatorInputTests.displayJSON(current: "sideways"),
+        // A missing identifier is read since 2026-12-14 (an iOS 26.5
+        // simulator sends none; SimulatorIOS26DisplayTests); one that is
+        // not a UUID is still refused.
+        for data in [SimulatorInputTests.displayJSON(uniqueId: "not-a-uuid"), SimulatorInputTests.displayJSON(current: "sideways"),
                      Data("{\"info\":{\"outcome\":\"failure\"}}".utf8), Data("[]".utf8)] {
             let failure = try #require(throws: CommandFailure.self) { try SimulatorDisplay(data) }
             #expect(failure.code == .transportFailed && failure.inputSent == .none)

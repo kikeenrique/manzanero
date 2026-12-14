@@ -796,6 +796,7 @@ actor CommandService {
         let lease: DeviceLease
         let display: SimulatorDisplay
         let touch: DirectTouchDisplay
+        let touchscreen: String
         do {
             _ = try SimulatorDevice.requireBooted(hold.device, operation: HoldStep.operation, lookup: simulator.lookup)
             lease = try leases.acquire(device: hold.device, operation: HoldStep.operation)
@@ -805,6 +806,7 @@ actor CommandService {
         do {
             display = try SimulatorDisplay.read(hold.device, environment: simulator)
             touch = try display.touch()
+            touchscreen = try display.touchscreen()
             let again = try SimulatorDisplay.read(hold.device, environment: simulator)
             guard again == display, try again.touch() == touch else {
                 throw CommandFailure(.preconditionChanged, "Simulator display changed before the hold; no input sent.", inputSent: .none)
@@ -820,7 +822,7 @@ actor CommandService {
         let session = HoldSession(span: span, stream: stream, device: hold.device, uuid: hold.device, display: touch, lease: lease,
                                   simulatorDisplay: display)
         active.set(session)
-        simulatorHoldTransport.start(stream, uuid: hold.device, version: display.displayUUID)
+        simulatorHoldTransport.start(stream, uuid: hold.device, version: touchscreen)
         guard let early = stream.waitUntilHolding() else { return session }
         active.set(nil)
         let outcome = session.finish()

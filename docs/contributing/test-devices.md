@@ -70,5 +70,6 @@ On a device under a privacy rule (the iPad mini, the iPhone 17 Pro Max, the iPho
 
 - `manzanero-research-ipad-mini6` has the paired iPad mini's own 744 x 1133 points, so a side tile runs 4 points past the edge there as on the device: develop a window fault on it, against SpringBoard's card, before asking for the device.
 - `manzanero-research-phone` is the project's own iPhone simulator for the web probe and the simplest Home Screen to time (iPhone 17, iOS 27.3, recreated on 2026-12-14, the human owner's decision).
+- `manzanero-research-phone-26` is the project's iPhone simulator on an iOS older than 27 (iPhone 17, iOS 26.5, 23F77), created on 2026-12-14 for [the iOS 26 run](../verification/simulators.md#ios-265-on-a-simulator-what-runs-on-an-ios-older-than-27-2026-12-14) by the human owner's decision; kept shut down between runs. Touch is refused there (its display information gives no awake state), so drive it by elements.
 - An iPhone Duo simulator's split view (long-press an icon, **Open in Split View**, then the other app) reproduces the device's panes.
 - Do not reboot or shut down a simulator, nor boot or erase one, unless the task needs it (the human owner, 2026-11-27). A reboot also resets state such as `settings --hardware-keyboard`, which should be left off after a run. Say in the record when one was restarted and why.

@@ -49,7 +49,7 @@ enum DirectSimulatorInput {
             }
             result["screen"] = display.screenJSON(info)
             try Task.checkCancellation()
-            let surface = try environment.digitizerReports(input.device, display.displayUUID,
+            let surface = try environment.digitizerReports(input.device, display.touchscreen(),
                                                            sequence.times.map { UInt64($0) * 1_000_000 }, sequence.reports.flatMap { $0 })
             result["surfaceID"] = surface
             result["frameCount"] = sequence.times.count
@@ -85,7 +85,7 @@ enum DirectSimulatorInput {
                     // as Device Hub's filter writes them for an edge touch.
                     let flags = TouchEdge.reportFlags(digitizerEdge: value)
                     let frames = try reportFrames(samples, flags: flags)
-                    result["surfaceID"] = try environment.digitizerReports(input.device, display.displayUUID, frames.times, frames.reports.flatMap { $0 })
+                    result["surfaceID"] = try environment.digitizerReports(input.device, display.touchscreen(), frames.times, frames.reports.flatMap { $0 })
                     result["route"] = "universal-hid"
                     result["frameCount"] = frames.times.count
                     result["reportFlagBits"] = flags
@@ -97,7 +97,7 @@ enum DirectSimulatorInput {
                 // unfolded Duo's LCD-1 received none, whatever their target
                 // field); its own Universal HID touchscreen does.
                 let frames = try reportFrames(samples)
-                result["surfaceID"] = try environment.digitizerReports(input.device, display.displayUUID, frames.times, frames.reports.flatMap { $0 })
+                result["surfaceID"] = try environment.digitizerReports(input.device, display.touchscreen(), frames.times, frames.reports.flatMap { $0 })
                 result["route"] = "universal-hid"
                 result["frameCount"] = frames.times.count
             } else if second.isEmpty {

@@ -2126,3 +2126,44 @@ The same simulator and build, unfolded, after the check above. `launch com.apple
 | `tree`, no `--pid` | 94 | 88, measuring Settings' pane for the first time | 2 frontmost requests (selection and recheck), each naming Settings, which was taken |
 
 Each command took about a second. **The 48 hits that ask whether the application the device names frontmost is on the display are not sent on a simulator**: the simulator's session takes the frontmost application it is told and hit-tests the screen centre only when none is named (`SimulatorAccessibilitySession.foregroundProcess`); the grid is the device session's (`AccessibilitySession.foregroundProcess`, through `WindowPlace.reaches`). They can only be counted on a device. On a device, `tree` and `wait` with `--pid` select no foreground process, and the actions (`press`, `set-value`, `back`, `window`) select it even with `--pid` and again after acting, which is where the 48 of a lone `press --pid` came from on 2026-12-08 ([record](iphone-duo.md#where-a-pane-commands-time-went-and-three-cuts-2026-12-08)).
+
+## iOS 26.5 on a simulator: what runs on an iOS older than 27, 2026-12-14
+
+Xcode 27.3 (27C47), macOS 27.2.1, the iOS 26.5 runtime (23F77), manzanero built from `main`. By the human owner's decision of 2026-12-14, the method of [the tvOS 26 Apple TV HD's record](apple-tv.md#the-apple-tv-hd-on-tvos-2661-what-runs-on-a-device-older-than-27-2026-12-13). The simulator `manzanero-research-phone-26` (iPhone 17, iOS 26.5) was created for this with `create-simulator --type "iPhone 17" --runtime com.apple.CoreSimulator.SimRuntime.iOS-26-5`, booted with `boot`, rebooted once with `reboot` (to check that command) and shut down at the end; it is kept, shut down. No other simulator was touched. The probe was built and installed with `build-run`.
+
+**The display information.** What blocked most commands is the simulator's `dtdeviceinfod` answer (read with `devicectl device info displays --device <UUID>`, whose answer has the shape the tool reads): the one display, `LCD`, primary, 1206 × 2622 pixels at scale 3, `rot0`, has **no `uniqueId`** and gives `backlightState: unknown`, while the answer's top-level `backlightState` is `off`, with the screen on and the probe drawn on it (read from a screenshot). It answered the same after the reboot. The iOS 27 simulators' answers the tool was built on name the display's identifier and give `activeOn` (not read again on 27 that day). `simctl io screenshot` does know the display's UUID (it prints it), so CoreSimulator has it; `dtdeviceinfod` on 26.5 does not send it.
+
+At first every tree, `hit` and touch command failed on that answer: "The simulator's display information has no single primary display with a known orientation and identifier; nothing was sent" (`AX tree stage=display`; `launch --wait-front` came back `front-unknown` with the same sentence). The identifier names the Universal HID touchscreen only, so the tool was changed the same day: a display without `uniqueId` is read (an identifier that is there must still be a UUID), and only a touch sent as reports to a touchscreen (`gesture`, `multi-tap`, `multi-drag` of three or more paths, a `hold`, a touch on an unfolded iPhone Duo's inner display) refuses without it, with nothing sent. An unknown awake state is not taken as awake: touch is refused as before, now with a sentence that says the display information gives no awake state, as an iOS 26 simulator's does. The results after the change:
+
+| Command | Result |
+| --- | --- |
+| `create-simulator`, `boot`, `devices --simulators --booted --name manzanero-research-phone-26`, `reboot`, `shutdown` | work |
+| `details`, `processes` | refused as on every simulator: "Unsupported simulator operation" (physical-device commands) |
+| `apps` | works |
+| `build-run` of the probe (install and launch), `uninstall` | work; after `uninstall` the probe was gone from `apps`, and a second `build-run` installed it again |
+| `launch --wait-front`, `launch --relaunch … -- -ProbeBack uikit` (and the other probe screens) | work: `in-front` in 0.2 s; before the change `front-unknown` |
+| `terminate` | works |
+| `open-url 'manzanero-probe://hello?n=26'` | works: iOS asked "Open in “Probe”?", as on 27; the tree read the alert and `press --label Open --trait button` answered it; `probe.url` then read the URL |
+| `tree`, `tree --compact`, `tree --pid` | work after the change: the probe's 15 nodes, `selection: frontmost-or-centre-hit`, frontmost named |
+| `tree` of the Home Screen | works: 197 nodes in 13 s, read without the visibility attribute (`liveVisibility`, 197 reads), as on 27. A tree read within a second of `button home` still read the probe (18 nodes): the frontmost answer during the transition |
+| `wait` (`--until value` too), `press --id`, `press --label … --trait button`, `scroll --id probe.list.row.45 --search 20` (3 steps, `postcondition-verified`), `set-value` with accents and a check mark (`valueMatches: true`), `fill` (`route: set-value`, read back) | work |
+| `hit 0.5 0.5` | works: the probe's element, pid named |
+| `back` on the probe's pushed screen and sheet | works: `went-back`, the state read `popped` and `sheet-dismissed`; on its alert refused, by design, with the sentence that names the alert |
+| `tap`, `swipe`, `drag`, `long-press`, `double-tap`, `pinch`, `multi-tap`, `gesture`, `swipe --from-edge bottom`, `double-tap --id`, `long-press --id`, `slider` | refused, nothing sent: "The simulator's display information gives no awake state for its display (an iOS 26 simulator's gives none, awake or not), so touch is refused there" (`display-off`, `inputSent: none`) |
+| `button home`, `button volume-up`, `key escape`, `key backspace`, `type` | work: Home reached the Home Screen (screenshot); typed text reached the focused field; `deviceLayout: not-checked`, "The simulator records no current input mode" |
+| `detect-layout --id probe.text.field` | works: `automatic`, the US-compatible candidates |
+| `settings --hardware-keyboard on`, `off` | work (`status: set`, `stateReadable: false`), left off |
+| `screenshot`, `screen` (accessibility, 18 nodes), `record <path> 3` | work |
+| `logs --bundle <probe> --last 600` | works: 2000 entries, all the probe's |
+| `console <probe> --seconds 5` | works: the probe's stdout tail |
+| `last-crash --bundle`, `--process ProbeApp`, `crashes` after `-probeCrash abort` and `-probeCrash trap` | the probe died (the Home Screen in a screenshot after the abort), and no report for it was written to `~/Library/Logs/DiagnosticReports`, so `found: false`; not looked into further |
+| `web pages`, `web read <probe> 1` on `-ProbeWeb YES` | work: the probe's page, `about:blank`, text "Web probe … Top button Web field … Bottom button", as on 27 |
+| `settings` (read), `settings --appearance dark`, `light` | work |
+| `rotate landscape-left`, `rotate portrait` | work: `devicectl` read back landscape left (display `rot270`); the probe and Settings, portrait only on an iPhone, stayed upright |
+| `location 48.8566,2.3522`, `location --clear`, `status-bar --time 9:41`, `status-bar --clear` | work |
+| `clipboard --set "clip 26 ✓"`, `clipboard` | work: read back exactly |
+| `batch` of `launch --relaunch --wait-front`, `wait`, `set-value`, `press`, `tree` | works: `completed`, five steps |
+| `mise run test:mcp-live <UUID>` with the probe in front | handshake, `list_devices`, `get_ui_tree` and `press_element` passed; the test failed at its check that the probe counted one gesture after the MCP `tap`, which the CLI's refusal of touch accounts for (the MCP tap's own result was not read) |
+| `doctor` | works (host check) |
+
+So on an iOS 26.5 simulator everything but touch runs: trees, waits and the accessibility actions, keys, buttons and typing, captures, logs, apps, web pages, settings and batches. Touch stops at the display information, which on 26.5 gives no awake state: the tool does not take an unknown state as awake, so every touch command, the gestures by element and `slider` are refused with a sentence and nothing sent. A Universal HID touch would also lack the touchscreen's identifier, which 26.5 does not send.
