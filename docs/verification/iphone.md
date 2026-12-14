@@ -1975,3 +1975,7 @@ Settings and the App Store were each launched, read as full screen and in front,
 Every window was placed in both arrangements. `press --id probe.swiftui.level --pid` in the probe's quarter was `accepted`.
 
 **At the end** Settings and the App Store were made full screen with `window zoom --pid` (each root 1133 x 744, no window entry) and the probe was uninstalled. Nothing is owed on this iPad for `window` after this run.
+
+## `profile list` and `paste` on the iPhone 17 Pro Max with Xcode 27.3 (2026-12-14)
+
+Inside the probe, under the phone's privacy rule, on the human owner's word, over Wi‑Fi on the tool's own tunnel. `readiness`: unlocked, display on. `profile list` exit 0, through `devicectl`: its four lists counted only (configuration 2, provisioning 66, both partial lists 0); no profile is named here. The probe installed and launched by `build-run`; `press --id probe.text.field`, then `paste "ñandú ✓ 42"`: dispatched, and iOS asked whether the probe may paste ("Allow Paste" / "Don't Allow Paste", in the system's tree). The prompt went away by itself before a separate `press --label "Allow Paste"`, which was refused before anything was sent (no match). One `batch` of `paste`, `wait --label "Allow Paste"` and `press --label "Allow Paste"`, on the human owner's word to allow it, then put the text in the field: the probe read `ñandú ✓ 42`, 10 scalars, 14 UTF-8 bytes, one edit. The probe was uninstalled after.
