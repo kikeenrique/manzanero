@@ -199,6 +199,85 @@ struct AppleTVPowerTests {
         #expect(AppleTVPower.systemUIProcess(Data("{}".utf8)) == nil)
     }
 
+    /// CoreDevice's refusal of every screenshot on a device without the
+    /// capability, as `ToolRunner` throws it.
+    static let noScreenshots = CommandFailure(.toolFailed, """
+        xcrun failed (1): ERROR: This device does not support “Capture Screenshot”. (com.apple.dt.CoreDeviceError error 1001 (0x3E9))
+               CapabilityName = Capture Screenshot
+        """, inputSent: .unknown)
+
+    /// A device that takes no screenshots: each tree read takes the next
+    /// answer (asleep or not, or a failure), and the last one repeats.
+    private final class TreeDevice: @unchecked Sendable {
+        var asleep: [Bool?]
+        var pressed: [String] = []
+        var trees = 0
+        init(asleep: [Bool?]) { self.asleep = asleep }
+        func environment() -> AppleTVPower.Environment {
+            AppleTVPower.Environment(
+                capture: { throw AppleTVPowerTests.noScreenshots },
+                pressPowerOff: { self.pressed.append("power-off"); return true },
+                press: { self.pressed.append($0) },
+                settle: { _ in },
+                treeShowsSleep: {
+                    self.trees += 1
+                    let answer = self.asleep.count > 1 ? self.asleep.removeFirst() : self.asleep[0]
+                    guard let answer else { throw CommandFailure(.transportFailed, "AX tree stage=snapshot failed.", inputSent: .none) }
+                    return answer
+                })
+        }
+    }
+
+    @Test func withoutScreenshotsSleepAndWakeReadTheTree() async throws {
+        let sleeper = TreeDevice(asleep: [false, true])
+        let slept = try await Self.run("sleep", sleeper.environment())
+        #expect(sleeper.pressed == ["lock", "power-off"] && slept["status"] as? String == "asleep")
+        #expect(slept["sleepStateFrom"] as? String == "tree")
+        let waker = TreeDevice(asleep: [true, false])
+        let woke = try await Self.run("wake", waker.environment())
+        #expect(waker.pressed == ["home"] && woke["status"] as? String == "awake" && woke["sleepStateFrom"] as? String == "tree")
+        // Already in the state asked for: nothing pressed.
+        let asleep = TreeDevice(asleep: [true])
+        #expect(try await Self.run("sleep", asleep.environment())["status"] as? String == "already-asleep" && asleep.pressed.isEmpty)
+        let awake = TreeDevice(asleep: [false])
+        #expect(try await Self.run("wake", awake.environment())["status"] as? String == "already-awake" && awake.pressed.isEmpty)
+    }
+
+    @Test func withoutScreenshotsATreeThatCannotBeReadSendsNothing() async throws {
+        for name in ["sleep", "wake"] {
+            let device = TreeDevice(asleep: [nil])
+            let failure = await #expect(throws: CommandFailure.self) { try await Self.run(name, device.environment()) }
+            #expect(device.pressed.isEmpty && failure?.inputSent == CommandFailure.InputSent.none)
+            #expect(failure?.description.contains("whether it is asleep is unknown") == true)
+        }
+    }
+
+    /// A device that gives screenshots never reads its tree.
+    @Test func theScreenshotRouteDoesNotReadTheTree() async throws {
+        let device = Device(awake: [true, false])
+        var environment = device.environment()
+        environment.treeShowsSleep = { Issue.record("The tree was read"); return false }
+        let result = try await Self.run("sleep", environment)
+        #expect(result["status"] as? String == "asleep" && result["sleepStateFrom"] as? String == "screenshot")
+        #expect(!AppleTVPower.captureCapabilityRefusal(Self.captureFailed) && AppleTVPower.captureCapabilityRefusal(Self.noScreenshots))
+        #expect(!AppleTVPower.captureCapabilityRefusal(AssumedDisplayTests.refusal))
+    }
+
+    @Test func sleepIsPineBoardFrontmostWithItsBlackWindow() throws {
+        let processes = try JSONSerialization.data(withJSONObject: ["result": ["runningProcesses": [
+            ["executable": "file:///Applications/PineBoard.app/PineBoard", "processIdentifier": 41],
+            ["executable": "file:///Applications/TVSystemUIService.app/TVSystemUIService", "processIdentifier": 10040]]]])
+        func tree(pid: Int, labels: [String]) throws -> Data {
+            try JSONSerialization.data(withJSONObject: ["application": ["pid": pid, "selection": "frontmost"],
+                "nodes": labels.map { ["id": 0, "label": $0, "nativeAttributes": ["class": $0]] }])
+        }
+        #expect(try AppleTVPower.asleepInTree(tree(pid: 41, labels: ["PineBoard", "PBHotBlackWindow"]), processes: processes))
+        #expect(try !AppleTVPower.asleepInTree(tree(pid: 41, labels: ["PineBoard", "Home"]), processes: processes))
+        #expect(try !AppleTVPower.asleepInTree(tree(pid: 10040, labels: ["PBHotBlackWindow"]), processes: processes))
+        #expect(throws: CommandFailure.self) { try AppleTVPower.asleepInTree(Data("{}".utf8), processes: processes) }
+        #expect(throws: CommandFailure.self) { try AppleTVPower.asleepInTree(tree(pid: 41, labels: []), processes: Data("{}".utf8)) }
+    }
+
     @Test func theDryRunPlanNamesThePressesAndTheMCPToolTakesTheNames() async throws {
         let service = CommandService(readinessQuery: { _ in Issue.record("Dry run queried the device"); return Data() })
         for (name, presses) in [("sleep", ["lock": 1, "power-off": 1]), ("wake", ["home": 1])] {

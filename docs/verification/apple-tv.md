@@ -766,3 +766,18 @@ So on tvOS 26.6.1 every input route of the remote and every `devicectl` read tri
 | `frames` | still refused at the display read: the stream names a display by its identifier, which only the device's own display read gives |
 
 While Settings showed the screen that lists the paired devices, CoreDevice listed two devices with the television's name again, and a command naming the device by name was refused; by identifier it ran.
+
+**On 2026-12-14, after three more changes** (frames and record on the assumed display with identifier 1; sleep read from the tree when the screenshot is refused with that capability error; a device named by name resolved to the one paired device with that name). Nobody was watching the television.
+
+| Command | Result |
+| --- | --- |
+| `readiness`, `tree` by the name `Apple HD` | resolved and ran |
+| `frames --count 1`, the device asleep | refused by Apple's pairing daemon: it "did not select the exact hardware endpoint within the bounded browse"; no stream requested |
+| `tree` before any input | PineBoard frontmost (30 nodes), windows `PBWorkspaceHostingWindow`, `PBControlCenterWindow`, `PBScreenSaverWindow`, `PBRootSceneWindow`; no `PBHotBlackWindow`; whether the television was on, on its screen saver or asleep was not seen |
+| `remote home`, then `tree` | the Home Screen's HeadBoard tree (39 nodes) |
+| `frames --count 1` | refused by CoreDevice: "Remote control requires tvOS 27.0 or later on this device" (`com.apple.dt.CoreDeviceError 9021`), 0 packets |
+| `remote sleep` | `sleepStateFrom: tree`; the power button pressed once, then `control-centre-not-seen`: Power Off was not found, nothing more pressed |
+| `tree` right after | PineBoard frontmost (35 nodes) with `PBControlCenterWindow` and no labelled element under it; `processes` lists no `TVSystemUIService` |
+| `logs --process HeadBoard --process backboardd --seconds 10` and `logs --process backboardd --seconds 8`, on the tool's own paired tunnel, with two focus moves sent meanwhile | the relay's `PidList` answered (the process was found), and the stream received 0 bytes both times |
+
+So below tvOS 27 CoreDevice refuses the video stream outright, Control Centre has no element an accessibility press can find, and the log relay accepts a stream and sends nothing.

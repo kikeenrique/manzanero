@@ -153,6 +153,8 @@ struct DeviceUIReadiness: Encodable, Sendable {
             if error is CancellationError || Task.isCancelled { throw CancellationError() }
             observed.diagnostics.append(AppleTVPower.captureRefused(error)
                 ? "sleepStateUnknown: the screenshot that tells an Apple TV's sleep was refused with error 25004, seen once on a device asleep for ten minutes; wake presses Home once in this case."
+                : AppleTVPower.captureCapabilityRefusal(error)
+                ? "sleepStateUnknown: the device takes no screenshots (Capture Screenshot capability); readiness does not read its accessibility tree, which remote sleep, remote wake and wake read instead."
                 : "sleepStateUnknown: the screenshot that tells an Apple TV's sleep failed for another reason.")
         }
         return observed

@@ -17,7 +17,10 @@ import Foundation
 /// picture that showed Power Off in focus.
 ///
 /// A sleeping Apple TV is told from an awake one by its screenshot, which
-/// fails with a zero-sized display; one Home press wakes it.
+/// fails with a zero-sized display; one Home press wakes it. A device that
+/// does not take screenshots at all (CoreDevice error 1001 for "Capture
+/// Screenshot", an Apple TV on a tvOS older than 27) is told by its
+/// accessibility tree instead (`asleepInTree`), and only then.
 enum AppleTVPower {
     static let names = ["sleep", "wake"]
     static let usage = "remote sleep and remote wake take no option; no input sent."
@@ -42,8 +45,8 @@ enum AppleTVPower {
             "identityArguments": try input.identityPlan().arguments,
             "maximumPresses": sleep ? ["lock": 1, "power-off": 1] : ["home": 1],
             "execution": sleep
-                ? "Read the device's details; only if they say it is an Apple TV, take a screenshot. If it fails with a zero-sized display the device is asleep already and nothing is sent. Otherwise press the power button once (button lock), which opens Control Centre, find the system UI process among the device's processes, and press Power Off there by accessibility, by its identifier sleep: the element must be in that process's tree and visible, and it is activated once (a connection to the device's service directory, as every accessibility command on an Apple TV). No remote select is sent. Then take screenshots until one fails. No press is repeated."
-                : "Read the device's details; only if they say it is an Apple TV, take a screenshot. If it succeeds the device is awake already and nothing is sent. Otherwise (a zero-sized display, or a capture refused with error 25004) press Home once, then take screenshots until one succeeds. While the device's HID service refuses the press before any input (\"did not become ready\"), wait \(hidWaitInterval.components.seconds) s and ask again, at most \(hidWaits) times. The television connected to the device may come on. No press is repeated."]
+                ? "Read the device's details; only if they say it is an Apple TV, take a screenshot. If it fails with a zero-sized display the device is asleep already and nothing is sent. (When the device does not take screenshots at all, CoreDevice error 1001 for Capture Screenshot, asleep is read from its accessibility tree instead, here and below: PineBoard frontmost with a PBHotBlackWindow element; when the tree cannot be read nothing is sent.) Otherwise press the power button once (button lock), which opens Control Centre, find the system UI process among the device's processes, and press Power Off there by accessibility, by its identifier sleep: the element must be in that process's tree and visible, and it is activated once (a connection to the device's service directory, as every accessibility command on an Apple TV). No remote select is sent. Then take screenshots until one fails. No press is repeated."
+                : "Read the device's details; only if they say it is an Apple TV, take a screenshot. If it succeeds the device is awake already and nothing is sent. (When the device does not take screenshots at all, CoreDevice error 1001 for Capture Screenshot, asleep is read from its accessibility tree instead, here and below: PineBoard frontmost with a PBHotBlackWindow element; when the tree cannot be read nothing is sent.) Otherwise (a zero-sized display, or a capture refused with error 25004) press Home once, then take screenshots until one succeeds. While the device's HID service refuses the press before any input (\"did not become ready\"), wait \(hidWaitInterval.components.seconds) s and ask again, at most \(hidWaits) times. The television connected to the device may come on. No press is repeated."]
     }
 
     /// The system UI process among a device's running processes.
@@ -66,6 +69,58 @@ enum AppleTVPower {
         /// One press: `lock` or `home`.
         var press: (String) throws -> Void
         var settle: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        /// Whether the accessibility tree shows the device asleep
+        /// (`asleepInTree`); asked only when `capture` is refused for want of
+        /// the screenshot capability. Throws when the tree cannot be read.
+        var treeShowsSleep: () async throws -> Bool = {
+            throw CommandFailure(.unsupportedOperation, "No accessibility tree route was given.", inputSent: .none)
+        }
+    }
+
+    /// The process an Apple TV's Home Screen, and its sleep, belong to.
+    static let pineBoardExecutable = "/PineBoard.app/PineBoard"
+    /// The element PineBoard's tree has while the device sleeps, and an
+    /// awake tree does not.
+    static let sleepWindow = "PBHotBlackWindow"
+
+    /// CoreDevice's refusal of a screenshot for want of the capability
+    /// (error 1001 naming "Capture Screenshot"), as from an Apple TV on a
+    /// tvOS older than 27; the sentence around the name is not compared.
+    static func captureCapabilityRefusal(_ error: any Error) -> Bool {
+        let text = String(describing: error)
+        return text.contains("com.apple.dt.CoreDeviceError error 1001") && text.contains("Capture Screenshot")
+    }
+
+    /// Whether a frontmost-application tree (`tree`'s receipt) shows the
+    /// device asleep: the application it read is PineBoard, by its PID in
+    /// `processes` (`devicectl device info processes`), and one of its
+    /// elements names `PBHotBlackWindow`. Throws when either answer cannot
+    /// be read, so that a sleep state is never guessed.
+    static func asleepInTree(_ tree: Data, processes: Data) throws -> Bool {
+        func unreadable(_ what: String) -> CommandFailure {
+            CommandFailure(.transportFailed, "The \(what) could not be read for the Apple TV's sleep state.", inputSent: .none)
+        }
+        guard tree.count <= 16_777_216, let root = (try? JSONSerialization.jsonObject(with: tree)) as? [String: Any],
+              let pid = (root["application"] as? [String: Any])?["pid"] as? Int,
+              let nodes = root["nodes"] as? [[String: Any]] else { throw unreadable("accessibility tree") }
+        guard let list = (try? JSONSerialization.jsonObject(with: processes)) as? [String: Any],
+              let running = (list["result"] as? [String: Any])?["runningProcesses"] as? [[String: Any]] else {
+            throw unreadable("process list")
+        }
+        let pineBoard = running.contains {
+            ($0["processIdentifier"] as? Int) == pid && ($0["executable"] as? String)?.hasSuffix(pineBoardExecutable) == true
+        }
+        func names(_ value: Any?) -> Bool {
+            switch value {
+            case let text as String: text.contains(sleepWindow)
+            case let fields as [String: Any]: fields.values.contains(where: names)
+            default: false
+            }
+        }
+        let window = nodes.contains { node in
+            ["label", "identifier", "value", "nativeAttributes"].contains { names(node[$0]) }
+        }
+        return pineBoard && window
     }
 
     /// The live environment: screenshots through `query` into `directory`,
@@ -98,6 +153,16 @@ enum AppleTVPower {
                 } else {
                     _ = try AppleTVRemote.execute(CoreDeviceInput(device: input.device, operation: "remote", operands: [name]), query: { _ in details })
                 }
+            },
+            treeShowsSleep: {
+                // A whole read of the frontmost application's tree, on the
+                // routes every Apple TV tree takes (the tool's own tunnel).
+                var plan = try DeviceCommand.plan(physical: true, device: input.device, operation: "processes", operands: [])
+                plan.arguments.append("--quiet")
+                let processes = try query(plan)
+                let tree = try await DirectPhysicalAccessibility.executeNativeRSD(
+                    CoreDeviceInput(device: input.device, operation: "tree", operands: []), query: query)
+                return try asleepInTree(tree, processes: processes)
             })
     }
 
@@ -160,7 +225,7 @@ enum AppleTVPower {
             throw CommandFailure.unsupported("remote drives an Apple TV; this device reports the type \(AppleTVRemote.deviceType(details) ?? "unknown"). No input sent.")
         }
         var result: [String: Any] = ["backend": "coredevice-direct", "operation": operation, "device": input.device,
-            "limitations": ["Asleep and awake are read from whether the device gives a screenshot, before and after; nothing else says so.",
+            "limitations": ["Asleep and awake are read from whether the device gives a screenshot, before and after, or on a device that takes no screenshots from its accessibility tree (sleepStateFrom); nothing else says so.",
                             "Any command to a sleeping Apple TV may switch it on, and its television with it."]]
         if operation == "remote" { result["remote"] = name }
         var pressed: [String] = []
@@ -185,12 +250,32 @@ enum AppleTVPower {
             result["exitCode"] = Int(exitCode)
             return try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
         }
-        /// Whether a screenshot shows the device awake. For a wake, a
-        /// screenshot refused with 25004 counts as not awake yet.
+        // How sleep was read: from screenshots, or, on a device that takes
+        // none, from its accessibility tree.
+        result["sleepStateFrom"] = "screenshot"
+        /// Whether the device is awake: it gives a screenshot, or, when
+        /// screenshots are refused for want of the capability, its tree does
+        /// not show PineBoard's sleep window. A tree that cannot be read
+        /// leaves the state unknown, and the command fails.
+        func awake() async throws -> Bool {
+            do {
+                return try environment.capture() != nil
+            } catch where captureCapabilityRefusal(error) {
+                result["sleepStateFrom"] = "tree"
+                do {
+                    return try await !environment.treeShowsSleep()
+                } catch {
+                    let code = (error as? CommandFailure)?.code ?? .transportFailed
+                    throw CommandFailure(code, "The device takes no screenshots and its accessibility tree could not be read, so whether it is asleep is unknown: \(error)", inputSent: .none)
+                }
+            }
+        }
+        /// Whether the device shows itself awake. For a wake, a screenshot
+        /// refused with 25004 counts as not awake yet.
         func givesPicture() async throws -> Bool {
             try await guarded {
                 do {
-                    return try environment.capture() != nil
+                    return try await awake()
                 } catch where name == "wake" && captureRefused(error) {
                     return false
                 }
@@ -206,14 +291,14 @@ enum AppleTVPower {
         }
 
         if name == "wake" {
-            let before: URL?
+            let before: Bool
             do {
-                before = try environment.capture()
+                before = try await awake()
             } catch where captureRefused(error) {
-                before = nil
+                before = false
                 result["screenshotRefused"] = "The screenshot before the press was refused with CoreDevice error 25004, not the zero-sized display of a sleeping device; Home is pressed once all the same, as for a sleeping one."
             }
-            guard before == nil else { return try finish("already-awake") }
+            guard !before else { return try finish("already-awake") }
             var waits = 0
             while true {
                 do {
@@ -232,7 +317,7 @@ enum AppleTVPower {
                 ? finish("awake")
                 : finish("not-awake", action: "Home was pressed once and the device still gives no screenshot. It is not pressed again automatically; an Apple TV asleep for hours can take a minute to answer.", exitCode: 1)
         }
-        guard try environment.capture() != nil else { return try finish("already-asleep") }
+        guard try await awake() else { return try finish("already-asleep") }
         try await press("lock")
         try await guarded { try await environment.settle(controlCentreSettle) }
         guard try await guarded({ try await environment.pressPowerOff() }) else {
