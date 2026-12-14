@@ -6,7 +6,7 @@ How each of the human owner's devices, and each of the project's simulators, may
 
 The privacy rules below are about runs on those devices, not about what the tool may be designed to do (the human owner, 2026-11-29): they say what an agent may read or capture on the human owner's own iPad mini, iPhone 17 Pro Max and iPhone Duo during a test. They do not rule out a feature that reads a system process on a device (SpringBoard's tree for a window's place, for instance); such a feature is judged on its own merits, and only its test run on one of those devices needs the human owner's word. Do not give a device's privacy rule as a reason against a design.
 
-On a device under a privacy rule (the iPad mini, the iPhone 17 Pro Max, the iPhone Duo):
+On a device under a privacy rule (the iPad mini, the iPhone 17 Pro Max, the iPhone Duo, the iPad Pro 11):
 
 - Never print what answers a measuring hit of a window's place.
 - Do not run `last-crash`: it downloads other apps' reports to the Mac to read their headers.
@@ -33,6 +33,10 @@ On a device under a privacy rule (the iPad mini, the iPhone 17 Pro Max, the iPho
 - Never capture or read its Home Screen, notifications, other apps, files or logs; `files`, `reports`, `logs`, `console` and `last-crash` only for the probe's own bundle or PID, and `last-crash` not at all (see above). Delete any capture after reading it, write nothing it showed into the docs (its name and identifiers included), and uninstall the probe after the run.
 - `console` closes the app when it ends; `launch` it again before a command meant for it.
 - Unfolded, its interface is on the inner display while the outer one stays primary and off; check a tree's process before reading it. The tool's handling of that is in [iPhone Duo](../guides/iphone-duo.md#rules-for-changing-this).
+
+## The iPad Pro 11
+
+- **The iPad Pro (11-inch, 1st generation) paired with the Mac runs iPadOS 26.6 and is the test device for iOS and iPadOS 26** (the human owner, 2026-12-14), with the same privacy rules as the iPad mini: keep to the probe app's own screens, ask before anything else (a read included), delete any capture after reading it, write nothing it showed into the docs, and uninstall the probe after the run. It was registered with the development team on 2026-12-14 so `build-run` can install the probe; Developer Mode is on.
 
 ## The Apple TVs
 

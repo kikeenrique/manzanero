@@ -1981,3 +1981,25 @@ Every window was placed in both arrangements. `press --id probe.swiftui.level --
 Inside the probe, under the phone's privacy rule, on the human owner's word, over Wi‑Fi on the tool's own tunnel. `readiness`: unlocked, display on. `profile list` exit 0, through `devicectl`: its four lists counted only (configuration 2, provisioning 66, both partial lists 0); no profile is named here. The probe installed and launched by `build-run`; `press --id probe.text.field`, then `paste "ñandú ✓ 42"`: dispatched, and iOS asked whether the probe may paste ("Allow Paste" / "Don't Allow Paste", in the system's tree). The prompt went away by itself before a separate `press --label "Allow Paste"`, which was refused before anything was sent (no match). One `batch` of `paste`, `wait --label "Allow Paste"` and `press --label "Allow Paste"`, on the human owner's word to allow it, then put the text in the field: the probe read `ñandú ✓ 42`, 10 scalars, 14 UTF-8 bytes, one edit. The probe was uninstalled after.
 
 **The Allow Paste prompt timed, the same day.** The probe installed again for this and uninstalled after; field focused, `paste` sent, then `wait --label "Allow Paste" --until visible` (0.25 s polls) and `--until gone`, nothing pressed. Three pastes in a row: the prompt was there at the first poll, 3.4 to 3.6 s after each paste returned, and still there when the 60 s wait for it to go ended; a plain `press --label "Allow Paste"` then pressed it (so the earlier refused press had come after the prompt had gone, not too soon). A fourth: there at 6 s, gone 135 s later, the phone unlocked with its display on. A fifth raised no prompt within 15 s. The human owner explained the closes: the prompt has no timeout and stays until something else is copied. So the sentence above, that it "went away by itself", was wrong: something had been copied meanwhile.
+
+## The iPad Pro 11 on iPadOS 26.6: what runs on a device older than 27, 2026-12-14
+
+Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main`. The iPad Pro (11-inch, 1st generation) on iPadOS 26.6 (23G71), on its cable (`transportType: wired`, the tool's own tunnel `cable`), Developer Mode turned on by the human owner after the cable connection, and registered with the development team the same evening. Inside the probe only (installed by `build-run --configuration Release`, launched, uninstalled after); the recording was deleted after its facts were read.
+
+`readiness` answered `prerequisitesPresent` with `displayPower: unknown` and "displaysUnavailable: the Apple query failed". Apple's own query says why: `devicectl device info displays` answered "This device does not support "Get Display Information" because it does not report display information" (CoreDeviceError 1001, feature `com.apple.coredevice.feature.getdisplayinfo`), as the Apple TV HD on tvOS 26 does. Every command that reads the display information stops there, before anything is sent.
+
+| Command | Result |
+| --- | --- |
+| `build-run` | works, once the device was registered with the team (before that, the build stopped at the provisioning profile, nothing sent) |
+| `tree --pid <probe>` | works: the probe's 19 nodes, frames and values |
+| `wait --id … --pid <probe>` | works: `condition-met` |
+| `files list <probe bundle> .` | works |
+| `key escape` | sent (`dispatched`); its effect not read |
+| `type a` | sent (`dispatched`, layout `not-read`); nothing reached the probe's field, which was not focused, and focusing it needs `press` |
+| `record <file> 3` (devicectl, the default backend) | works: a 3.1 s H.264 movie, 1668 × 2388 |
+| `logs --pid <probe> --seconds 5` | ran on the own tunnel and received nothing; the probe wrote no line meanwhile, so this says nothing yet about the relay |
+| `launch --wait-front` | launched; `front-unknown` |
+| `tree` without `--pid`, `press` (with and without `--pid`), `set-value --pid`, `hit`, `tap`, `frames`, `record --backend coredevice` | fail at the display information (error 1001), nothing sent |
+| `screenshot` | refused by the device: "does not support "Capture Screenshot"" (CoreDeviceError 1001, `com.apple.coredevice.feature.capturescreenshot`) |
+
+So on iPadOS 26 the accessibility reads by `--pid` and Apple's recorder run, and every action, every touch, the foreground selection and screenshots do not: the actions and touch for want of the display information (size, orientation and the awake state), which the device does not offer before 27, and the screenshot because the device refuses it. Not run: `battery`, `storage`, `apps`, `button` (a Home press would leave the probe), `console`.
