@@ -66,6 +66,22 @@ struct SimulatorListing: Sendable, Equatable {
     static func live() throws -> [SimulatorListing] {
         try parse(ToolRunner().run(arguments, timeout: 30))
     }
+
+    /// The major version of a readable runtime (`26` for `iOS 26.5`); nil
+    /// for any other shape, which is never guessed at.
+    static func majorVersion(_ runtime: String) -> Int? {
+        let words = runtime.split(separator: " ")
+        guard words.count == 2, let major = words[1].split(separator: ".").first, let value = Int(major) else { return nil }
+        return value
+    }
+
+    /// The readable runtime simctl's list names for one simulator, from the
+    /// listing simulator names are resolved against; nil when the list does
+    /// not have it.
+    static func runtime(of uuid: String) throws -> String? {
+        guard let wanted = UUID(uuidString: uuid) else { return nil }
+        return try SimulatorTarget.listing().first { UUID(uuidString: $0.udid) == wanted }?.runtime
+    }
 }
 
 /// `devices --simulators --booted --name <name>`: which simulators the list
@@ -217,9 +233,10 @@ struct SimulatorDisplay: Equatable {
     let rotation: Int
     /// The unique identifier of the display the interface is on; it names
     /// that display's Universal HID touchscreen. Nil when the answer has
-    /// none: an iOS 26.5 simulator's dtdeviceinfod (Xcode 27.3) gives no
-    /// `uniqueId`, which trees, hit tests and Indigo touch do not need; a
-    /// Universal HID touch asks `touchscreen()`, which refuses then.
+    /// none, which is accepted only on a runtime older than 27 (simctl's
+    /// list names it): an iOS 26.5 simulator's dtdeviceinfod (Xcode 27.3)
+    /// gives no `uniqueId`, which trees, hit tests and Indigo touch do not
+    /// need; a Universal HID touch asks `touchscreen()`, which refuses then.
     let displayUUID: String?
     let backlight: String
     /// The interface display, when it is not the primary one: an unfolded
@@ -242,7 +259,15 @@ struct SimulatorDisplay: Equatable {
     /// Whether the interface is on the display marked primary.
     var isPrimary: Bool { secondary == nil }
 
-    init(_ data: Data) throws {
+    /// The sentence a primary display without a usable answer is refused with.
+    static let noPrimary = "The simulator's display information has no single primary display with a known orientation and identifier; nothing was sent."
+
+    /// `runtime` gives the simulator's readable runtime (`iOS 26.5`) as
+    /// simctl's list names it; it is asked only when the display has no
+    /// `uniqueId`, which is accepted on a runtime older than 27 and refused
+    /// on 27 or later, or when the runtime is unknown (the default: a
+    /// display without an identifier is then refused).
+    init(_ data: Data, runtime: () throws -> String? = { nil }) throws {
         let rotations = ["rot0": 0, "rot90": 90, "rot180": 180, "rot270": 270]
         guard data.count <= 1_048_576, let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               (root["info"] as? [String: Any])?["outcome"] as? String == "success",
@@ -251,7 +276,7 @@ struct SimulatorDisplay: Equatable {
         }
         let primaries = displays.filter { ($0["primary"] as? Bool) == true }
         guard primaries.count == 1, let primary = primaries.first else {
-            throw CommandFailure(.transportFailed, "The simulator's display information has no single primary display with a known orientation and identifier; nothing was sent.", inputSent: .none)
+            throw CommandFailure(.transportFailed, Self.noPrimary, inputSent: .none)
         }
         // Another display only when the primary one is not awake and exactly
         // one other integrated display with a framebuffer is: an unfolded
@@ -270,8 +295,9 @@ struct SimulatorDisplay: Equatable {
               let current = rotations[chosen["currentOrientation"] as? String ?? ""] else {
             throw CommandFailure(.transportFailed, "The simulator's display information has no single \(active == nil ? "primary" : "active") display with a known orientation; nothing was sent.", inputSent: .none)
         }
-        // An identifier that is there must be one; a missing one is left
-        // for `touchscreen()` to refuse.
+        // An identifier that is there must be one. A missing one is accepted
+        // only on a runtime older than 27 (left for `touchscreen()` to
+        // refuse); on 27 or later, or a runtime not known, it is refused.
         let identifier: UUID?
         if let unique = chosen["uniqueId"] {
             guard let text = unique as? String, let parsed = UUID(uuidString: text) else {
@@ -279,6 +305,12 @@ struct SimulatorDisplay: Equatable {
             }
             identifier = parsed
         } else {
+            guard let named = try runtime() else {
+                throw CommandFailure(.transportFailed, "The simulator's display information names no identifier for its display, and simctl's list of simulators names no runtime for this one, so it is not taken for one older than iOS 27 (whose display information gives none); nothing was sent.", inputSent: .none)
+            }
+            guard let major = SimulatorListing.majorVersion(named), major < 27 else {
+                throw CommandFailure(.transportFailed, Self.noPrimary, inputSent: .none)
+            }
             identifier = nil
         }
         if let active {
@@ -355,7 +387,7 @@ struct SimulatorDisplay: Equatable {
     }
 
     static func read(_ uuid: String, environment: SimulatorEnvironment) throws -> Self {
-        try Self(environment.displayInfo(uuid))
+        try Self(environment.displayInfo(uuid), runtime: { try environment.runtime(uuid) })
     }
 
     static func == (a: Self, b: Self) -> Bool {

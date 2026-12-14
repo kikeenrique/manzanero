@@ -19,6 +19,9 @@ struct SimulatorInputTests {
         var keys: [UInt64] = []
         var buttons: [(usage: UInt64, hold: UInt32)] = []
         var lookups = 0
+        /// The runtime simctl's list names, asked only for a display without an identifier.
+        var runtime: String? = "iOS 27.3"
+        var runtimeReads = 0
         /// The simulator's keyboard preferences, as `defaults export` prints them.
         var preferences: Result<Data, CommandFailure> = .success(SimulatorInputTests.keyboardPreferences("en_US@sw=QWERTY;hw=Automatic"))
         var preferenceReads = 0
@@ -46,6 +49,11 @@ struct SimulatorInputTests {
             #expect(device == uuid)
             defer { sent.displayReads += 1 }
             return sent.displays[min(sent.displayReads, sent.displays.count - 1)]
+        }
+        environment.runtime = { device in
+            #expect(device == uuid)
+            sent.runtimeReads += 1
+            return sent.runtime
         }
         environment.digitizerReports = { device, display, times, bytes in
             #expect(device == uuid)

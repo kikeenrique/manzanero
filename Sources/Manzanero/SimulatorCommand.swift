@@ -279,6 +279,9 @@ struct SimulatorEnvironment: Sendable {
     var remoteTouch: @Sendable (String, [UInt64], [UInt8]) throws -> Void = DirectSimulatorInput.remoteTouch
     /// The simulator's display information as devicectl-shaped JSON.
     var displayInfo: @Sendable (String) throws -> Data = DirectSimulatorInput.displayInfo
+    /// The simulator's readable runtime (`iOS 26.5`) from simctl's list,
+    /// read only when its display information names no display identifier.
+    var runtime: @Sendable (String) throws -> String? = { try SimulatorListing.runtime(of: $0) }
     /// A complete keyboard schedule (`type`).
     var keyboard: @Sendable (String, [ADCKeyboardSample]) throws -> Void = DirectSimulatorInput.keyboard
     /// The simulator's `com.apple.keyboard.preferences` as an XML plist, read
