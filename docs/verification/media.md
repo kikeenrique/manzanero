@@ -284,3 +284,7 @@ Measured from the movie with AVFoundation, as on [2026-11-24](#sound-across-a-pu
 | Picture against sound | The flash before the beep by 31 to 121 ms, median 60 ms: per minute medians 56, 61, 61 and 63 ms; the first ten rounds' median 51 ms, the last ten's 60 ms |
 
 So a recording of four minutes with sound keeps both tracks to its end, loses nothing, and does not drift: the offset moved by less than a frame (16.7 ms) over the four minutes. The constant 60 ms includes the probe's own flash, which follows the player's position less the output latency the audio session reports, so it does not say by itself how far the stream's picture and sound are apart. The movie was deleted after measuring.
+
+## `record` through devicectl on Xcode 27.3, the Apple TV 4K (2026-12-14)
+
+After the change to `devicectl device capture screenrecording` (Xcode 27.3 has no `screen-record`), `record <file>.mp4 3` with the default backend on the Apple TV 4K (tvOS 27.2), the tvOS probe in front: exit 0, `status: recorded`, `backend: devicectl`, `durationSeconds: 3.028`; the movie read with AVFoundation had one video track, 3840 x 2160, 3.03 s. The movie was deleted after reading.
