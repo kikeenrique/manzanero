@@ -204,6 +204,7 @@ enum MCPServerInstructions {
     On a simulator the Home Screen's tree takes 20 to 36 seconds and a lookup by label there about 20 seconds (liveVisibility in the result): open an app with app_action launch rather than by pressing its icon. On a foldable simulator (iPhone Duo) it lists one display's icons only, so an icon on the other display cannot be found by label.
     A physical Apple Watch sleeps: its display dims within seconds and its link drops between calls. Ask the user to open an app on it (Apple's Home app brings the link back) and to set a long Wake Duration (Settings › Display & Brightness, 70 seconds), then send the launch and the steps after it in one run_batch; type_text takes pid when the watch's foreground cannot be read.
     For a password or other secret, pass text_file (a file on the server's Mac) instead of the text itself.
+    paste_text on a device may raise iOS's Allow Paste prompt, which has no timeout and stays until answered or until something else is copied; the text arrives only once it is allowed, which is the user's decision. Once decided, send paste, wait_for_element for the label Allow Paste, and press_element on it in one run_batch; the prompt does not always come, so a timed-out wait only means nothing was asked.
     Act only on the devices and apps the user named, and change no setting unasked: a device shows a person's own apps and data.
     Paths are relative to the server's working directory. There is no built-in approval policy: the MCP host controls approvals.
     """

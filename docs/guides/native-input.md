@@ -96,7 +96,15 @@ Paste accepts `1...65536` UTF-8 bytes without NUL. It uses Apple's `devicectl de
 
 **Paste replaces the phone clipboard and does not restore it.** It does not focus a field, select all, submit, approve a paste prompt or verify the inserted value. The text reaches the Apple subprocess through private file-backed stdin under `tmp/`, not shell interpolation.
 
-An unconfirmed clipboard copy sends no paste keys and reports uncertain clipboard state. Failure or cancellation after a confirmed copy can leave the clipboard replaced and insertion unknown. An iOS Allow Paste prompt can remain after dispatch completes. Inspect the screen rather than repeating insertion automatically.
+An unconfirmed clipboard copy sends no paste keys and reports uncertain clipboard state. Failure or cancellation after a confirmed copy can leave the clipboard replaced and insertion unknown. Inspect the screen rather than repeating insertion automatically.
+
+**The Allow Paste prompt.** iOS can ask whether the app may paste: a system prompt with **Allow Paste** and **Don't Allow Paste**, in the frontmost tree, about 3.5 s after the paste was dispatched. It has no timeout: it stays until it is answered or something else is copied (on the device, or on a Mac sharing its clipboard through Universal Clipboard), and then the text does not arrive. Whether to allow it is the person's decision. To paste and answer it in one call, once allowing is decided:
+
+```sh
+manzanero batch '[["paste","mañana 🚀 中"],["wait","--label","Allow Paste","--timeout","10"],["press","--label","Allow Paste"]]' --device <UDID>
+```
+
+The prompt does not come every time (one paste in four on 2026-12-14 raised none), so a `wait` that times out there means only that nothing was asked; read the field to see whether the text arrived ([record](../verification/iphone.md#profile-list-and-paste-on-the-iphone-17-pro-max-with-xcode-273-2026-12-14)).
 
 Accented text, emoji and CJK text were visually verified in Settings search after explicit approval of the visible paste prompt. Other apps and permission states need their own checks.
 
