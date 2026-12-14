@@ -2095,3 +2095,34 @@ On `manzanero-research-phone` (iPhone 17, iOS 27.3 runtime), Xcode 27.3, macOS 2
 - `boot --simulator manzanero-research-phone`: exit 0, and stdout carried the receipt instead of nothing: `operation: boot`, `platform: simulator`, `device` the resolved UUID, `simulatorName: manzanero-research-phone`, `executable: /usr/bin/xcrun`, `arguments: ["simctl", "boot", <UUID>]`, `exitCode: 0`, `stdout: ""`, `verified: false` and the note that it says what was sent, not what happened. `xcrun simctl list devices` then listed the simulator as Booted.
 - `terminate com.lemambo.manzanero.probeapp --simulator <UUID>`, the probe not being installed: `xcrun failed (3)` with simctl's "found nothing to terminate", exit 1; a failure is not turned into a receipt.
 - `shutdown --simulator <UUID>`: exit 0, the same receipt for `shutdown` (no `simulatorName`, the UUID being given); `xcrun simctl list devices` then listed it as Shutdown.
+
+## Two `fold`s from the inner display, not reproduced (2026-12-14)
+
+Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main`. `manzanero-research-duo` (iPhone Duo, iOS 27.3, 24C64) was booted for this run, because both this check and the next one need it (`simctl bootstatus` printed "Data Migration Failed" again, and the simulator answered), and shut down after both. The question was the one of 2026-12-11 ([record](#folded-home-screen-reads-the-first-request-without-the-visibility-attribute-waits-behind-the-abandoned-snapshot-2026-12-11)): two `fold`s sent from the inner display had left `LCD-1` awake with the hinge at 0 degrees.
+
+The simulator booted folded. The first `displays` after the boot read both `LCD` and `LCD-1` `activeOn` with the hinge at 0 (`hinge` gave `activeDisplay: null`); a read about 15 s later had `LCD-1` `off`. Each sequence below started from `unfold` (observed in 2 to 5 reads), and each was followed by three or four `displays` and one `hinge`:
+
+| Sequence, from unfolded | First `fold` | Second `fold` | Afterwards |
+| --- | --- | --- | --- |
+| Home Screen; one `fold`, `displays` and `hinge`, then the second | `displayObserved: true`, 14 reads | `displayObserved: true`, 1 read | `LCD` `activeOn`, `LCD-1` `off`, angle and mechanical angle 0 |
+| Home Screen; the two sent back to back | 14 reads | 1 read | The same |
+| Settings in front (drawing a blank window, as on 2026-11-22) | 17 reads | 1 read | The same |
+| Two started at the same moment, in two processes | 17 reads | Refused, nothing sent: "Device is controlled by another manzanero process (pid …, fold). Wait for it to finish or stop it; no input sent." | The same |
+| Home Screen, a `tree` of it running in another process | 53 reads, about 13 s | 1 read | The same; the `tree` failed at `stage=display-recheck`, "Display geometry/orientation changed during observation" |
+| Home Screen, two `tree`s running | 14 reads | 1 read | The same; both `tree`s failed the same way |
+| Settings and Safari in split view | 18 reads | 1 read | The same |
+
+So in seven sequences `LCD-1` never stayed awake. The code agrees with that: `fold` sends 0 degrees and then reads the display information until `LCD` is awake and `LCD-1` off (`SimulatorHinge.execute`), so a `fold` whose receipt says `displayObserved: true` saw that state, and a `fold` on a folded simulator sees it at the first read and returns. The receipts of 2026-12-11 were not kept, so whether the first `fold` then was observed, or ran out its 20 s bound with `displayObserved: false` and its note, is not known; a `tree` running beside a fold made it take 53 reads here, still inside the bound. No cause was found and nothing in the tool changed.
+
+## The hit tests of a lone command in a split view pane, counted (2026-12-14)
+
+The same simulator and build, unfolded, after the check above. `launch com.apple.Preferences`, then the held `gesture --from-edge bottom` drawn to the left ([guide](../guides/iphone-duo.md#split-view-on-the-inner-display)) put Settings in the left pane and the Home Screen in the right one, and a `tap` at Safari's dock icon, its point read from a screenshot, put Safari in the right pane; a screenshot showed both. Each accessibility request was counted with a temporary trace on the simulator session's requests, removed before the final build; nothing in the tool changed.
+
+| Lone command | Requests | Hit tests | Other |
+| --- | --- | --- | --- |
+| `tree --pid <Safari>`, the first in this boot | 115 | 111: 64 container hits measuring the pane (the screen centre, 5 of the search grid until one reached Safari, then its four edges, three lower rows and a corner) and 47 plain hits (one for the divider, 46 along two rows reading Safari's own elements' edges) | 2 application, 1 attribute (the divider's identifier), 1 snapshot; no frontmost request; placed 469 × 669 at (482, 0), `source: hit-tests` |
+| `tree --pid <Safari>`, the next | 15 | 12: 9 container hits on each side of the remembered edges, 3 plain | 2 application, 1 snapshot; `confirmed: true` |
+| `wait --id NewTabButton --pid <Safari>` | 17 | 12, as the confirmation above | `condition-met`; no frontmost request |
+| `tree`, no `--pid` | 94 | 88, measuring Settings' pane for the first time | 2 frontmost requests (selection and recheck), each naming Settings, which was taken |
+
+Each command took about a second. **The 48 hits that ask whether the application the device names frontmost is on the display are not sent on a simulator**: the simulator's session takes the frontmost application it is told and hit-tests the screen centre only when none is named (`SimulatorAccessibilitySession.foregroundProcess`); the grid is the device session's (`AccessibilitySession.foregroundProcess`, through `WindowPlace.reaches`). They can only be counted on a device. On a device, `tree` and `wait` with `--pid` select no foreground process, and the actions (`press`, `set-value`, `back`, `window`) select it even with `--pid` and again after acting, which is where the 48 of a lone `press --pid` came from on 2026-12-08 ([record](iphone-duo.md#where-a-pane-commands-time-went-and-three-cuts-2026-12-08)).
