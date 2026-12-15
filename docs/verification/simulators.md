@@ -2294,3 +2294,13 @@ Besides `Product`, `_ServiceID`, the usages and `displayUUID`, a descriptor carr
 | `slider 70 --id probe.swiftui.slider` (`-ProbeSwiftUI YES`) | `reached`, observed 71 %; the app's level read 71.2 (25 before) |
 
 **Live on iOS 27.3**: `multi-tap 0.3 0.6 0.7 0.6` went to `surfaceID` 257, the LCD's touchscreen named by its UUID, with `awakeSource: display-backlight`; the probe counted two contacts at the two points.
+
+## Xcode 27.3 final: the same build as the release candidate, 2026-12-15
+
+Xcode 27.3 as released by Apple, installed in place of the release candidate, on macOS 27.2.1 (26B131), manzanero 0.5.0 built from `main` with no source change. Its build is 27C47, the release candidate's ([record](#xcode-273-release-candidate-the-ci-tasks-and-ios-273-simulators-2026-12-09)), so every record made with 27C47 since 2026-12-09 stands for the final release. This Mac's untracked pin (`DEVELOPER_DIR` in `.env.local`) was moved to the final app; until then every `xcrun` call, `git` through its shim included, failed with "missing DEVELOPER_DIR path", because the release candidate's app had been removed. No simulator or device was used.
+
+| Check | Observed |
+| --- | --- |
+| `xcodebuild -version` | Xcode 27.3, build 27C47 |
+| `mise tasks validate`, `build`, `check:hardened`, `test` | All passed: no error or warning, 1466 tests, 17 private-interface capabilities loaded under the hardened runtime |
+| GitHub's `xcode-27` runner image (its readme, last changed 2026-11-27, image 20261123.0387.2) | Offers Xcode 27.0, 27.1 (default) and 27.2, not 27.3; CI and the release workflow stay on 27.2 |
