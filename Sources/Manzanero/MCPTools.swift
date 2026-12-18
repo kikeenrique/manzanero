@@ -565,7 +565,7 @@ enum MCPTools {
         do {
             let output = try await execute(command)
             let value = try? JSONDecoder().decode(Value.self, from: output.data)
-            var content: [Tool.Content] = [.text(text: String(decoding: output.data, as: UTF8.self), annotations: nil, _meta: nil)]
+            var content: [Tool.Content] = [.text(String(decoding: output.data, as: UTF8.self))]
             var structured: [String: Value] = [:]
             if let value { structured["result"] = value }
             if output.exitCode == 0, let key = definition.imagePath,
@@ -573,10 +573,10 @@ enum MCPTools {
                 let outcome = try InlineImage.attachment(for: URL(fileURLWithPath: path), options: imageOptions)
                 switch outcome {
                 case .attached(let attachment):
-                    content.append(.image(data: attachment.data.base64EncodedString(), mimeType: attachment.mimeType, annotations: nil, _meta: nil))
-                    if let note = attachment.note { content.append(.text(text: note, annotations: nil, _meta: nil)) }
+                    content.append(.image(attachment.data, mimeType: attachment.mimeType))
+                    if let note = attachment.note { content.append(.text(note)) }
                 case .omitted(let reason):
-                    content.append(.text(text: reason, annotations: nil, _meta: nil))
+                    content.append(.text(reason))
                 }
                 // The same facts as data: an agent that reads pixel positions
                 // off the inline image needs its size and scale to compute with.
@@ -590,7 +590,7 @@ enum MCPTools {
         } catch {
             // The text stays as before; structuredContent adds the same
             // classification the CLI prints with --error-format json.
-            return .init(content: [.text(text: String(describing: error), annotations: nil, _meta: nil)],
+            return .init(content: [.text(String(describing: error))],
                          structuredContent: Optional(errorContent(error)), isError: true)
         }
     }

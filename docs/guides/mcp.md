@@ -212,7 +212,7 @@ Read-only/destructive annotations are host hints, not permission enforcement. Se
 
 ## Protocol and validation
 
-The SDK is pinned to 0.12.1. Supported protocol versions are `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`; later versions are not supported. The implementation follows the pinned [stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) and [tool](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) specifications.
+The SDK is pinned to 1.0.0. Supported protocol versions are `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`, the revisions opened with `initialize`. The SDK can also serve the stateless `2026-07-28` revision, but the server is configured not to (`AppleMCPServer.configuration`): that revision has no `initialize` to hold calls behind and no server-to-client request for the handoff form, and a request for it is answered with error -32022. A message from the host longer than 16 MiB ends the session: the SDK's stdio transport closes its input on it (its default limit, which applies to what it reads, not to what the server sends). The implementation follows the pinned [stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) and [tool](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) specifications.
 
 HTTP/authentication, resources/prompts, automatic prompt detection, general progress and durable sessions remain absent.
 

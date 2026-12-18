@@ -332,21 +332,24 @@ struct MCPToolsTests {
     @Test(.timeLimit(.minutes(1))) func sdkHandshakeDiscoveryAndToolError() async throws {
         let service = CommandService()
         let server = await AppleMCPServer.make(service: service)
-        let (clientTransport, serverTransport) = await InMemoryTransport.createConnectedPair()
+        let (clientTransport, serverTransport) = InMemoryTransport.makePair()
+        // The SDK's default client: it asks for 2026-07-28 first, which the
+        // server does not serve, and then sends `initialize`.
         let client = Client(name: "manzanero-test", version: "1")
         try await server.start(transport: serverTransport)
         do {
             let initialized = try await client.connect(transport: clientTransport)
             #expect(initialized.protocolVersion == "2025-11-25")
-            let (tools, _) = try await client.listTools()
+            #expect(!initialized.isStateless)
+            let tools = try await client.listTools().tools
             #expect(tools.contains { $0.name == "build_run" })
             #expect(tools.contains { $0.name == "get_ui_tree" })
             #expect(tools.contains { $0.name == "multi_drag" })
             #expect(tools.contains { $0.name == "pinch" })
             #expect(tools.contains { $0.name == "decode_accessibility_archive" })
             #expect(tools.contains { $0.name == "paste_text" })
-            let (_, failed) = try await client.callTool(name: "tap", arguments: ["platform": "physical", "device": "fixture", "x": 2, "y": 0])
-            #expect(failed == true)
+            let failed = try await client.callTool(name: "tap", arguments: ["platform": "physical", "device": "fixture", "x": 2, "y": 0]).isError
+            #expect(failed)
         } catch {
             await client.disconnect()
             await server.stop()

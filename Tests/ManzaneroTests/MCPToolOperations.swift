@@ -92,9 +92,9 @@ struct MCPToolOperationsTests {
     @Test(.timeLimit(.minutes(1))) func sessionStopResolvesPendingElicitationBeforeDraining() async throws {
         let session = await AppleMCPServer.make(service: CommandService()), gate = ShutdownGate()
         let formRequested = TestSignal()
-        let (clientTransport, serverTransport) = await InMemoryTransport.createConnectedPair()
+        let (clientTransport, serverTransport) = InMemoryTransport.makePair()
         let client = Client(name: "shutdown-test", version: "1", capabilities: .init(elicitation: .init()))
-        await client.withElicitationHandler { _ in
+        await client.setElicitationHandler { _, _ in
             formRequested.signal()
             await gate.wait()
             return .init(action: .cancel)

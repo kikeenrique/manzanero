@@ -9,7 +9,7 @@ let package = Package(
     products: [.executable(name: "manzanero", targets: ["Manzanero"])],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser.git", exact: "1.8.2"),
-        .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", exact: "0.12.1"),
+        .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", exact: "1.0.0"),
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", exact: "1.0.2"),
         // lwIP with a Swift package manifest and a small C surface, from the
         // human owner's fork: TCP over IPv6 in user space for the tool's own tunnel.

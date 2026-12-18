@@ -44,7 +44,7 @@ struct HandoffCommandTests {
 
     @Test func theHostsOwnButtonsAreTheAnswer() throws {
         // The form has no fields: Accept is done, Decline and Cancel are not.
-        #expect(MCPHandoffChannel.schema.properties.isEmpty && MCPHandoffChannel.schema.required == [])
+        #expect(MCPHandoffChannel.schema.properties.isEmpty && MCPHandoffChannel.schema.requiredProperties == [])
         for content: [String: Value]? in [nil, [:]] {
             #expect(MCPHandoffChannel.status(.init(action: .accept, content: content)) == .acknowledged)
         }
@@ -202,9 +202,9 @@ struct HandoffCommandTests {
 
     @Test(arguments: [true, false]) func sdkFormRoundTripRespectsTheButton(_ completed: Bool) async throws {
         let session = await AppleMCPServer.make(service: CommandService())
-        let (clientTransport, serverTransport) = await InMemoryTransport.createConnectedPair()
+        let (clientTransport, serverTransport) = InMemoryTransport.makePair()
         let client = Client(name: "handoff-test", version: "1", capabilities: .init(elicitation: .init()))
-        await client.withElicitationHandler { params in
+        await client.setElicitationHandler { params, _ in
             guard case .form(let form) = params else { throw CommandFailure(description: "Expected form mode") }
             #expect(form.requestedSchema.properties.isEmpty)
             #expect(form.message.hasPrefix("Accept = step finished (any choice on the device). Decline = not done.\nStep: "))
@@ -213,7 +213,7 @@ struct HandoffCommandTests {
         try await session.start(transport: serverTransport)
         do {
             _ = try await client.connect(transport: clientTransport)
-            let (_, isError) = try await client.callTool(name: "request_handoff", arguments: ["platform": "simulator", "device": .string(device), "message": "Synthetic device step"])
+            let isError = try await client.callTool(name: "request_handoff", arguments: ["platform": "simulator", "device": .string(device), "message": "Synthetic device step"]).isError
             #expect(isError == !completed)
         } catch {
             await client.disconnect(); await session.stop(); throw error
@@ -223,14 +223,14 @@ struct HandoffCommandTests {
 
     @Test(arguments: [false, true]) func unsupportedOrURLOnlyHostsNeverReceiveAForm(_ urlOnly: Bool) async throws {
         let session = await AppleMCPServer.make(service: CommandService())
-        let (clientTransport, serverTransport) = await InMemoryTransport.createConnectedPair()
+        let (clientTransport, serverTransport) = InMemoryTransport.makePair()
         let client = Client(name: "unsupported-handoff-test", version: "1", capabilities: .init(elicitation: urlOnly ? .init(form: nil, url: .init()) : nil))
-        await client.withElicitationHandler { _ in Issue.record("Unsupported host received a form"); return .init(action: .cancel) }
+        await client.setElicitationHandler { _, _ in Issue.record("Unsupported host received a form"); return .init(action: .cancel) }
         try await session.start(transport: serverTransport)
         do {
             _ = try await client.connect(transport: clientTransport)
-            let (_, isError) = try await client.callTool(name: "request_handoff", arguments: ["platform": "simulator", "device": .string(device), "message": "Synthetic step"])
-            #expect(isError == true)
+            let isError = try await client.callTool(name: "request_handoff", arguments: ["platform": "simulator", "device": .string(device), "message": "Synthetic step"]).isError
+            #expect(isError)
         } catch {
             await client.disconnect(); await session.stop(); throw error
         }

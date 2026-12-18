@@ -37,7 +37,7 @@ Build products live under `.build/`; task caches and working files use `tmp/`, w
 | Package | Pin | Purpose |
 | --- | --- | --- |
 | [Swift Argument Parser](https://github.com/apple/swift-argument-parser) | 1.8.2, `6a52f3251125d74daf04fcbd5e6f08a75d074382` | Command-line parsing, generated help and shell completion |
-| [Swift MCP SDK](https://github.com/modelcontextprotocol/swift-sdk) | 0.12.1, `a0ae212ebf6eab5f754c3129608bc5557637e605` | Optional MCP mode in the standard executable |
+| [Swift MCP SDK](https://github.com/modelcontextprotocol/swift-sdk) | 1.0.0, `b91d1f08f156dafb5028e59f652b02a2ead029fa` | Optional MCP mode in the standard executable. Taken from 0.12.1 to 1.0.0 with the human owner's approval of 2026-12-18, which covered the two packages it brings, below |
 | [Swift Subprocess](https://github.com/swiftlang/swift-subprocess) | 1.0.2, `dbe21bd7dfd4ffef8c32588918542a8abfa1b54c` | Scoped asynchronous process output, cancellation and reaping |
 | [lwIP](https://github.com/kikeenrique/lwip), the human owner's fork, branch `swift-package-main` | `2.2.1-swiftpm-dev.1`, `728f189b05d02d3562a084baa96e2abacdd4404b` | TCP over IPv6 in user space, for [the tool's own tunnel](transport.md#a-tunnel-of-the-tools-own) to a device, whose packets the tool carries itself. Authorized by the human owner on 2026-11-19. BSD licence: [notice](../../ThirdParty/lwip-LICENSE.txt) |
 
@@ -47,11 +47,21 @@ Two branches exist on the fork. `swift-package-main`, the one pinned here, sits 
 
 The product exposes none of lwIP's headers, only `CLwIP.h`. lwIP's structures change shape with its options, a client that included its headers would have to be compiled with the same ones, and a package's C settings are not passed on to the packages that depend on it. For the same reason the configuration is not offered as package traits ([SE-0450](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0450-swiftpm-package-traits.md)): a trait does switch a C define inside a dependency, which was tried here, but with only that surface exposed there is nothing for one to switch yet. lwIP keeps its state in globals, so a process has one stack and every call is made from one thread.
 
+The MCP SDK 1.0.0 brings two packages of its own, authorized with it:
+
+| Package | Pin | Why the SDK needs it | In the executable |
+| --- | --- | --- | --- |
+| [Swift Crypto](https://github.com/apple/swift-crypto) | 5.4.0, `df01f95c89b1e93435419ed15ffd51c9d98293db` | AES-GCM sealing of the 2026-07-28 `requestState`, PKCE and `private_key_jwt` for its OAuth client | Linked: `Crypto.o` is in the link file list of `manzanero` (debug build of 2026-12-18), and both the debug and the release (`mise run package`) binaries define Crypto's symbols. On macOS it builds over CryptoKit, without BoringSSL. Apache 2.0: [notice](../../ThirdParty/swift-crypto-LICENSE.txt) |
+| [Yams](https://github.com/jpsim/Yams) | 6.4.1, `ec58c1dfc0eed69642d2a68458449e72edcdcabf` | YAML frontmatter of the skills extension | Linked: `Yams.o` and `CYaml.o` are in the same link file list, and both binaries define their symbols. MIT: [notice](../../ThirdParty/Yams-LICENSE.txt) |
+| [Swift ASN.1](https://github.com/apple/swift-asn1) | 1.8.1, `298eca20ac3bff311aea140d21ee221f1cc04460` | Needed by Swift Crypto's other products | Resolved only: no object of it is in the link file list and neither binary defines any of its symbols. Apache 2.0: [notice](../../ThirdParty/swift-asn1-LICENSE.txt) |
+
+manzanero uses neither directly: the server serves only the `initialize` revisions, so no `requestState` is sealed, and it serves no skills. The 1.0.0 SDK no longer depends on eventsource, which is no longer resolved. Swift Crypto also builds a resource bundle, `swift-crypto_Crypto.bundle`, holding its privacy manifest; packaging copies only the executable, and no code path of this tool is known to read that bundle.
+
 The MCP SDK also resolves packages used by its other products; resolution alone does not prove every package is compiled into this executable. Swift Subprocess does not implement device protocols. Existing synchronous paths still use `ToolRunner`; streaming paths use `StreamingToolRunner`.
 
 Swift Argument Parser parses the CLI's arguments only; it runs no command itself, and the CLI keeps its own exit path, error format and signal handling.
 
-Preserve the [Argument Parser license](../../ThirdParty/swift-argument-parser-LICENSE.txt), [MCP license/transition notice](../../ThirdParty/swift-mcp-sdk-LICENSE.txt), [Subprocess license](../../ThirdParty/swift-subprocess-LICENSE.txt), [lwIP license](../../ThirdParty/lwip-LICENSE.txt) and applicable transitive notices when distributing binaries. Packaging gathers notices from the resolved source graph.
+Preserve the [Argument Parser license](../../ThirdParty/swift-argument-parser-LICENSE.txt), [MCP license/transition notice](../../ThirdParty/swift-mcp-sdk-LICENSE.txt), [Swift Crypto notice](../../ThirdParty/swift-crypto-LICENSE.txt), [Yams license](../../ThirdParty/Yams-LICENSE.txt), [Swift ASN.1 notice](../../ThirdParty/swift-asn1-LICENSE.txt), [Subprocess license](../../ThirdParty/swift-subprocess-LICENSE.txt), [lwIP license](../../ThirdParty/lwip-LICENSE.txt) and applicable transitive notices when distributing binaries. Packaging gathers notices from the resolved source graph.
 
 ## Apple interfaces
 

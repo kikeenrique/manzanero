@@ -18,13 +18,19 @@ enum AppleMCPServer {
         let ordering = MCPCallOrdering()
         let server = Server(name: "manzanero", version: manzaneroVersion,
             instructions: MCPServerInstructions.text,
-            capabilities: .init(tools: .init(listChanged: false)), configuration: .strict)
-        await server.withMethodHandler(ListTools.self) { _ in
+            capabilities: .init(tools: .init(listChanged: false)), configuration: configuration,
+            admissionCheck: { context in
+                // Runs before the SDK records the session as initialized. It
+                // also runs for a request read before then (a ping), which
+                // carries no capabilities and must not change the answer.
+                guard context.method == Initialize.name else { return }
+                await handoff.admit(supportsForm: context.clientCapabilities?.elicitation?.form != nil)
+            })
+        await server.setHandler(for: ListTools.self) { _, _ in
             .init(tools: MCPTools.definitions.map(\.tool))
         }
-        await server.withMethodHandler(CallTool.self) { [weak server] params in
-            guard let server else { throw MCPError.internalError("Server unavailable") }
-            let ticket = params._meta?[MCPCallOrdering.ticketKey]?.intValue
+        await server.setHandler(for: CallTool.self) { params, context in
+            let ticket = params.meta?[MCPCallOrdering.ticketKey]?.intValue
             return try await operations.perform {
                 // Waiting for the device's earlier mutations is part of the
                 // owned operation, so cancellation and shutdown reach it.
@@ -37,14 +43,14 @@ enum AppleMCPServer {
                             // The handoff is pending now: later mutations of the
                             // device run and meet the handoff pause.
                             slot.release()
-                            return try await handoff.confirm(command, server: server)
+                            return try await handoff.confirm(command, context: context)
                         }
                     }
                     // A simulator named by name was resolved once, when the
                     // call was put in its device's lane; the run resolves the
                     // name against that listing and does not list again.
                     guard let simulators = slot.simulators else { return try await run() }
-                    return try await SimulatorTarget.$listing.withValue({ simulators }, operation: run)
+                    return try await SimulatorTarget.$listing.withValue({ simulators }) { try await run() }
                 }
                 // What the host's form actually returned, so a result that is
                 // not an acknowledgement can be told apart from a host fault.
@@ -52,7 +58,7 @@ enum AppleMCPServer {
                     // In the structured result too: some hosts show only that.
                     var structured = result.structuredContent?.objectValue ?? [:]
                     structured["formAnswer"] = .string(answer)
-                    return .init(content: result.content + [.text(text: answer, annotations: nil, _meta: nil)],
+                    return .init(content: result.content + [.text(answer)],
                                  structuredContent: .object(structured), isError: result.isError)
                 }
                 return result
@@ -60,6 +66,12 @@ enum AppleMCPServer {
         }
         return AppleMCPServerSession(server: server, handoff: handoff, operations: operations, ordering: ordering)
     }
+
+    /// Strict, and only the revisions negotiated through `initialize`. SDK
+    /// 1.0.0 also serves the stateless 2026-07-28 revision by default, where
+    /// there is no `initialize` to hold requests behind or to order calls
+    /// after, and no server-to-client request, so no handoff form.
+    static let configuration = Server.Configuration(isStrict: true, protocolVersions: Version.handshake)
 
     static func run() async throws {
         let server = await make(service: CommandService())
@@ -69,7 +81,7 @@ enum AppleMCPServer {
                 try Task.checkCancellation()
                 try await server.start(transport: StdioTransport())
                 try Task.checkCancellation()
-                await server.server.waitUntilCompleted()
+                try await server.server.waitUntilFinished()
             } catch {
                 await server.stop()
                 throw error
@@ -94,10 +106,8 @@ struct AppleMCPServerSession: Sendable {
     /// records the session as initialized; tests use it to widen that window.
     func start(transport: any Transport, initializing: (@Sendable () async -> Void)? = nil) async throws {
         try await operations.checkOpen()
-        try await server.start(transport: MCPSessionTransport(transport, ordering: ordering), initializeHook: { _, capabilities in
-            await handoff.configure(supportsForm: capabilities.elicitation?.form != nil)
-            await initializing?()
-        })
+        await handoff.setInitializing(initializing)
+        try await server.start(transport: MCPSessionTransport(transport, ordering: ordering))
     }
     func stop() async {
         await operations.cancel()
@@ -105,22 +115,39 @@ struct AppleMCPServerSession: Sendable {
         await server.stop()
         await operations.drain()
     }
-    func waitUntilCompleted() async {
-        await server.waitUntilCompleted()
+    func waitUntilFinished() async throws {
+        do {
+            try await server.waitUntilFinished()
+        } catch {
+            await stop()
+            throw error
+        }
         await stop()
     }
 }
 
 actor MCPHandoffChannel {
     private var supportsForm = false
+    /// Run inside the `initialize` admission, after the form support is
+    /// recorded; tests use it to widen the window before the SDK records the
+    /// session as initialized.
+    private var initializing: (@Sendable () async -> Void)?
     func configure(supportsForm: Bool) { self.supportsForm = supportsForm }
+    func setInitializing(_ hook: (@Sendable () async -> Void)?) { initializing = hook }
 
-    func confirm(_ command: HandoffCommand, server: Server) async throws -> HandoffStatus {
+    /// The `initialize` request's admission: what the host's capabilities
+    /// say about forms.
+    func admit(supportsForm: Bool) async {
+        configure(supportsForm: supportsForm)
+        await initializing?()
+    }
+
+    func confirm(_ command: HandoffCommand, context: Server.HandlerContext) async throws -> HandoffStatus {
         try Task.checkCancellation()
         guard supportsForm else {
             throw CommandFailure(.hostRequirement, "This MCP host does not support form elicitation. Use a host with form support or perform the handoff in an interactive CLI terminal.", inputSent: .none)
         }
-        let response = try await server.requestElicitation(message: Self.message(command), requestedSchema: Self.schema, mode: .form)
+        let response = try await context.requestElicitation(message: Self.message(command), requestedSchema: Self.schema)
         lastAnswer = Self.describe(response)
         return Self.status(response)
     }
@@ -151,7 +178,7 @@ actor MCPHandoffChannel {
     /// second time: a checkbox was submitted unticked four times by a person
     /// who had done the step, and a required done/not-done choice was shown
     /// in an error state beside the host's buttons (docs/verification/readme.md).
-    static let schema = Elicitation.RequestSchema(title: "Device step", properties: [:], required: [])
+    static let schema = Elicitation.RequestedSchema(title: "Device step", properties: [:], requiredProperties: [])
 
     private var lastAnswer: String?
     /// The description of the last form answer, once.
@@ -181,12 +208,13 @@ actor MCPHandoffChannel {
 
     /// Accept acknowledges, decline and cancel do not. The form has no
     /// fields, so an accepted answer that carries any is not what was asked
-    /// and is not an acknowledgement.
+    /// and is not an acknowledgement, nor is an action this SDK does not know.
     static func status(_ response: CreateElicitation.Result) -> HandoffStatus {
         switch response.action {
         case .decline: return .declined
         case .cancel: return .cancelled
         case .accept: return (response.content ?? [:]).isEmpty ? .acknowledged : .notCompleted
+        default: return .notCompleted
         }
     }
 }

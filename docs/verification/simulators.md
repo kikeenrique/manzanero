@@ -2304,3 +2304,16 @@ Xcode 27.3 as released by Apple, installed in place of the release candidate, on
 | `xcodebuild -version` | Xcode 27.3, build 27C47 |
 | `mise tasks validate`, `build`, `check:hardened`, `test` | All passed: no error or warning, 1466 tests, 17 private-interface capabilities loaded under the hardened runtime |
 | GitHub's `xcode-27` runner image (its readme, last changed 2026-11-27, image 20261123.0387.2) | Offers Xcode 27.0, 27.1 (default) and 27.2, not 27.3; CI and the release workflow stay on 27.2 |
+
+## The MCP server on Swift MCP SDK 1.0.0, through a live host, 2026-12-18
+
+Xcode 27.3 (27C47), macOS 27.2.1, manzanero built from `main` with the SDK moved from 0.12.1 to 1.0.0 ([dependencies](../internals/dependencies.md)) and the server configured to serve only the revisions opened with `initialize` ([MCP](../guides/mcp.md)). `mise tasks validate`, `build`, `check:hardened` and `test` passed with no warning, 1467 tests. The host was Claude Code in a one-shot run (`claude -p` with a configuration naming only the debug build's `mcp`, the tools allowed limited to `list_devices` and `doctor`). No simulator or device received input; three simulators were already booted for other work and were only listed.
+
+| Call | Observed |
+| --- | --- |
+| Connection, `tools/list` | The host connected over stdio and offered the tools |
+| `list_devices` `platform simulator`, `booted true` | A result, not an error: the booted simulators by runtime |
+| `doctor` | A result, not an error: Xcode, CoreDevice and CoreSimulator available |
+| `list_devices` `platform physical`, `booted true` | An error result with the refusal's sentence: "--booted and --name filter simulators: add --simulators. Physical devices are not filtered." |
+
+Not run through a host: the handoff form (elicitation), cancellation of a call in progress, and calls ordered per device; each is covered by unit tests on the new SDK.

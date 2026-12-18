@@ -3,9 +3,10 @@ import Logging
 import MCP
 
 /// The transport the MCP server reads from: the host's transport with one
-/// correction to how the pinned SDK (0.12.1) dispatches what it reads.
+/// correction to how the SDK dispatches what it reads.
 ///
-/// The SDK's receive loop starts every request in a task of its own and
+/// The SDK's receive loop (0.12.1, where this was found) starts every
+/// request in a task of its own and
 /// handles notifications inline, so a request can run before an earlier one
 /// has. In strict mode a request other than `ping` that reaches the server
 /// before the `initialize` handler has recorded initialization is rejected,
@@ -21,9 +22,15 @@ import MCP
 /// registered with `MCPCallOrdering` as it is read and carries its ticket to
 /// the handler in `params._meta`, and `notifications/cancelled` withdraws a
 /// call that has not started.
-actor MCPSessionTransport: Transport {
+///
+/// It is a `TransportWrapper`, so the SDK's optional transport hooks
+/// (`didNegotiate`, `abandonRequest`, `prepare(servingProtocolVersions:)`,
+/// `isSessionless`, `httpRequest(for:)` and the two authorization ones) reach
+/// the host's transport unchanged; only connecting, reading and sending are
+/// its own.
+actor MCPSessionTransport: TransportWrapper {
     nonisolated let logger: Logger
-    private let inner: any Transport
+    nonisolated let wrapped: any Transport
     private let ordering: MCPCallOrdering
     private let stream: AsyncThrowingStream<Data, any Error>
     private let continuation: AsyncThrowingStream<Data, any Error>.Continuation
@@ -40,15 +47,15 @@ actor MCPSessionTransport: Transport {
 
     init(_ inner: any Transport, ordering: MCPCallOrdering = MCPCallOrdering(),
          logger: Logger = Logger(label: "manzanero.mcp.transport")) {
-        self.inner = inner
+        self.wrapped = inner
         self.ordering = ordering
         self.logger = logger
         (stream, continuation) = AsyncThrowingStream.makeStream()
     }
 
     func connect() async throws {
-        try await inner.connect()
-        let source = await inner.receive()
+        try await wrapped.connect()
+        let source = await wrapped.receive()
         pump = Task {
             do {
                 for try await data in source { self.accept(data) }
@@ -64,12 +71,12 @@ actor MCPSessionTransport: Transport {
         pump = nil
         held.removeAll()
         continuation.finish()
-        await inner.disconnect()
+        await wrapped.disconnect()
     }
 
     func receive() -> AsyncThrowingStream<Data, any Error> { stream }
 
-    func send(_ data: Data) async throws {
+    func send(_ data: Data, options: TransportSendOptions) async throws {
         defer {
             if let initializing, let message = Self.object(data), message["method"] == nil,
                Self.id(message["id"]) == initializing {
@@ -78,7 +85,7 @@ actor MCPSessionTransport: Transport {
                 flush()
             }
         }
-        try await inner.send(data)
+        try await wrapped.send(data, options: options)
     }
 
     private func accept(_ data: Data) {

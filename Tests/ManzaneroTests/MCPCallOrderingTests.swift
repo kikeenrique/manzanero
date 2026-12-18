@@ -55,7 +55,7 @@ private final class FakeDevices: Sendable {
     /// A started session and a client that has initialized it.
     func session(form: Bool = false) async throws -> (AppleMCPServerSession, RawMCPClient) {
         let session = await AppleMCPServer.make { [self] arguments, confirm in try await execute(arguments, confirm: confirm) }
-        let (clientTransport, serverTransport) = await InMemoryTransport.createConnectedPair()
+        let (clientTransport, serverTransport) = InMemoryTransport.makePair()
         try await session.start(transport: serverTransport)
         var client = try await RawMCPClient(clientTransport)
         try await client.initialize(form: form)

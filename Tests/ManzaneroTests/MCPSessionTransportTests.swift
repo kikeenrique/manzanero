@@ -80,7 +80,7 @@ struct MCPSessionTransportTests {
     /// calls has been answered, so the calls have reached the server first.
     @Test(.timeLimit(.minutes(1))) func requestsSentBehindInitializeAreAnswered() async throws {
         let session = await AppleMCPServer.make(service: CommandService()), pinged = TestSignal()
-        let (clientTransport, serverTransport) = await InMemoryTransport.createConnectedPair()
+        let (clientTransport, serverTransport) = InMemoryTransport.makePair()
         try await session.start(transport: serverTransport, initializing: { await pinged.wait() })
         var client = try await RawMCPClient(clientTransport)
         try await client.initialize()

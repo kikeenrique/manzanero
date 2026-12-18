@@ -152,9 +152,9 @@ struct ScreenCommandTests {
             let result = try await MCPTools.call(name: "get_screen", arguments: ["platform": "simulator", "device": .string(device)]) { _ in CommandOutput(data: output) }
             #expect(result.isError == false)
             let content = try #require(result.content.first { if case .image = $0 { return true }; return false })
-            if case .image(let base64, let mime, _, _) = content {
+            if case .image(let data, let mime, _, _) = content {
                 #expect(mime == "image/png")
-                #expect(Data(base64Encoded: base64) == (try Data(contentsOf: image)))
+                #expect(data == (try Data(contentsOf: image)))
             }
         }
     }

@@ -205,7 +205,7 @@ struct InlineImageTests {
             })
         }
         func images(_ result: CallTool.Result) -> [(Data, String)] {
-            result.content.compactMap { if case .image(let data, let mimeType, _, _) = $0 { return (Data(base64Encoded: data) ?? Data(), mimeType) }; return nil }
+            result.content.compactMap { if case .image(let data, let mimeType, _, _) = $0 { return (data, mimeType) }; return nil }
         }
         func facts(_ result: CallTool.Result) -> [String: Value]? { result.structuredContent?.objectValue?["inlineImage"]?.objectValue }
 
