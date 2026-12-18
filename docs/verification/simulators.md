@@ -2304,6 +2304,7 @@ Xcode 27.3 as released by Apple, installed in place of the release candidate, on
 | `xcodebuild -version` | Xcode 27.3, build 27C47 |
 | `mise tasks validate`, `build`, `check:hardened`, `test` | All passed: no error or warning, 1466 tests, 17 private-interface capabilities loaded under the hardened runtime |
 | GitHub's `xcode-27` runner image (its readme, last changed 2026-11-27, image 20261123.0387.2) | Offers Xcode 27.0, 27.1 (default) and 27.2, not 27.3; CI and the release workflow stay on 27.2 |
+| The same image on 2026-12-18 (image 20261216.0451.1) | Lists Xcode 27.3 (27C47) at `/Applications/Xcode_27.3.app`; both workflows moved to it. The first CI run on it (run 50330655717, commit `ad561ac`) selected it, recorded Xcode 27.3 build 27C47, and passed `mise tasks validate`, `build` (no warning), `check:hardened` and `test` (1466 tests, no warning) in 7 min 34 s |
 
 ## The MCP server on Swift MCP SDK 1.0.0, through a live host, 2026-12-18
 
