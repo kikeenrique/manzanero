@@ -396,6 +396,20 @@ Later the same day:
 - **SpringBoard's lock state stands in for the awake state on a simulator whose display information gives none** (iOS 26): `com.apple.springboard.lockstate` read with `notifyutil -g` inside the simulator, once per touch command; unlocked lets the touch through, locked refuses it with the way to unlock (`button home` twice), anything else refuses as before. It turns locked before the display's `backlightState` turns inactive on iOS 27.3, so it is at least as early as the source trusted there; both lag the visible dimming by a fraction of a second, which the guide says ([guide](guides/simulator-input.md#an-ios-26-simulator)).
 - **An iOS 26 simulator's Universal HID touches go to `CoreDevice touchscreen(nil)`** ("yes, accepted"), replacing the refusal in the bullet above: only when the display information gives no identifier (a runtime older than 27), the interface is on the primary display, that display is the only one with a framebuffer, and exactly one service has that exact name; otherwise refused with nothing sent. The rule rests on the service listing and on live runs against the probe, not on a reading of `dtuhidd`'s code ([guide](guides/simulator-input.md#an-ios-26-simulator)).
 
+## Owner decisions, 2026-12-18
+
+- **The MCP server moves to Swift MCP SDK 1.0.0** ("yes, adopt it"), with Swift Crypto and Yams, the two packages it brings, authorized with it; Swift ASN.1 is resolved but not linked. The server serves only the revisions opened with `initialize` and answers a request for the stateless 2026-07-28 revision with error -32022, so no request state is sealed and no skills are served ([dependencies](internals/dependencies.md#linked-packages), [MCP](guides/mcp.md#protocol-and-validation)).
+- **CI and the release workflow on Xcode 27.3** ("update ci to use xcode 27.3"): GitHub's `xcode-27` image lists Xcode 27.3, build 27C47, at `/Applications/Xcode_27.3.app` (its readme, image 20261216.0451.1, read on 2026-12-18), and both workflows select it. The exception to the decision of 2026-12-10 is gone ([releasing](contributing/releasing.md#github-workflow)).
+- **`mise run release` refuses a version that is not higher than the newest release tag** ("ok"), after laia-LLM asked, following the v0.1.2 released by mistake on 2026-12-15. It names the version and the repository first, and a tag that exists already (a rerun) skips the comparison ([releasing](contributing/releasing.md#publish-a-release), [lesson](contributing/lessons.md#commands)).
+- **Six small items closed** ("ok"), each reopened only if it is seen again:
+  - two `fold`s from the iPhone Duo simulator's inner display that left `LCD-1` awake once, on 2026-12-11, not reproduced in seven sequences ([record](verification/simulators.md#two-folds-from-the-inner-display-not-reproduced-2026-12-14));
+  - a window 2 points past the screen's edge kept on the screen, within the size tolerance, as designed ([record](verification/simulators.md#a-middle-third-with-no-element-wholly-showing-placed-and-fewer-requests-for-a-cut-window-2026-12-11));
+  - a unit test that failed once in a full run on 2026-12-11, whose name was not kept;
+  - which display's icons the iPhone Duo simulator's Home Screen lists: a documented limit, and an app is opened with `launch` ([record](verification/simulators.md#the-iphone-duo-simulators-home-screen-lists-one-displays-icons-2026-12-11));
+  - the iPad mini's window under another application's in the same column read as one region with it, as a small item; the iPad mini `window quarters` run owed stays and covers it ([roadmap](roadmap.md#hardware-runs-owed));
+  - the iPhone Duo simulator's first seconds after a boot (`AX tree stage=select-process`), the unexplained 8 minutes of 2026-12-11 and errors 17 and 18 ([boot](verification/simulators.md#the-first-seconds-after-a-boot-no-frontmost-application-and-a-refused-centre-hit-2026-12-12)).
+- **The Homebrew tap is not this repository's to check** (the human owner: it "was already done by homebrew-tap, the owner of this checks"): the tap's own repository checks its formula, with `brew test` and installs, and this repository does not track it. The pending item to run `brew upgrade` and `brew test` of 0.5.0 here is removed.
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):
@@ -405,3 +419,4 @@ Which hardware comes next and when to release are the human owner's to name, as 
 - Whether to add `last-crash --wait <seconds>`, a bounded wait for a simulator crash report the Mac has not written yet (laia-LLM's recommendation of 2026-12-14).
 - The skill's trigger tuning, on a clean machine or account.
 - Whether a device's Apple app may be read in a split view pane, to see if its root reports the display's size as the simulator's does.
+- Whether to research `XCUIHinge`, new in Xcode 27.3, as a route to the iPhone Duo's hinge on a device.

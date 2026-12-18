@@ -37,7 +37,7 @@ The workflow uses its repository name at runtime rather than assuming a remote U
 
 The job is one mise task, so it runs on the human owner's Mac just as well; `mise run release` runs it there when no workflow run comes. Source version and tag must agree, and an existing release is left as it is. The job has `contents: write` to create the draft.
 
-The workflow selects Xcode 27.2 (`/Applications/Xcode_27.2.app`) on the `xcode-27` image, the one exception to the project's use of Xcode 27.3 alone ([decisions](../decisions.md#owner-decisions-2026-12-10)) until the image lists 27.3, following its [runner inventory](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). The `macos-26` image tops out at Xcode 26.6 (Swift 6.3); `xcode-27` is still a GitHub [preview](https://github.com/actions/runner-images/issues/14404) and defaults to Xcode 27.1, so the path is selected explicitly. Each run records the actual Xcode and Swift versions. A CI build is not live-device verification. See the [CI review](../archive/ci-review.md) for the original failure and subsequent validation.
+The workflow selects Xcode 27.3 (`/Applications/Xcode_27.3.app`) on the `xcode-27` image, the project's only Xcode ([decisions](../decisions.md#owner-decisions-2026-12-10)), following its [runner inventory](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). The `macos-26` image tops out at Xcode 26.6 (Swift 6.3); `xcode-27` defaults to Xcode 27.1, so the path is selected explicitly, and `xcode-select` fails the job if the path disappears. Each run records the actual Xcode and Swift versions. A CI build is not live-device verification. See the [CI review](../archive/ci-review.md) for the original failure and subsequent validation.
 
 ## CI and caching
 
@@ -70,6 +70,8 @@ mise run release v0.2.0
 ```
 
 It runs, in order, and stops at the first failure; running it again continues from where it stopped. Each step is a mise task, and nothing is edited by hand before, between or after them, documentation included: what a release carries is in its notes on GitHub.
+
+Before any step, it prints what it is about to release and where (`Releasing v0.6.0 of <owner>/<repository>`, the repository as `gh repo view` names it), so a release started in the wrong folder shows at once. Then, unless the tag exists already (a rerun of the same release), it refuses a version that is not higher than the newest `v*` tag in the repository, naming both, and nothing is changed. The comparison follows semantic-version precedence: major, minor and patch as numbers; with equal numbers a version without a suffix is higher than one with a suffix (`v0.6.0` above `v0.6.0-beta.2`); two suffixes compare by `sort -V` (`beta.10` above `beta.2`).
 
 1. `check:secrets` and `check:identifiers` on everything since the previous release tag; a finding stops the release, and nothing is written;
 2. sets `Sources/Manzanero/Version.swift` to the version and commits it ("Set the version to <version>") unless it is set already, creates the tag (or reuses it at HEAD; a tag is never moved), and pushes `main` and the tag together in one atomic push;
@@ -127,6 +129,7 @@ The [public-readiness review](public-readiness.md) was completed before the firs
 ## Rules for changing this
 
 - `mise run release <tag>` (the tag form with its `v`, `v<major>.<minor>.<patch>`, or with a suffix for a prerelease; a bare number is refused before anything runs) is the whole release, each step a mise task: `check:secrets` and `check:identifiers`, the version commit, the tag and one atomic push of `main` and the tag, CI's draft prerelease from `release:ci` (run here when no workflow run comes), then `release:notarize`'s Developer ID signing, notarization and publication on the human owner's Mac; a rerun continues where it stopped.
+- `mise run release` names the version and the repository first and refuses, before anything is scanned, committed, tagged or pushed, a new tag that is not higher than the newest `v*` tag by semantic-version precedence. The check stays, and no flag or variable bypasses it: a version that must go out below the newest tag is not released by this task (lesson: [lessons](lessons.md#commands)).
 - Signing and notary credentials never go to CI, and no tap code lives in this repository: the Homebrew tap is another repository.
 - Do not run `release` or `release:notarize` unless explicitly asked. They and every `git push` are run by the human owner from his own terminal: an agent session's shell has no access to the SSH key, so a push from it fails after the local tag has been created.
 - A release changes no documentation and needs no step by hand: `mise run release <tag>` bumps the version, runs the identifier check and the secrets scan itself and stops at a finding, before a tag makes a later history change expensive. Do not write release results, version numbers of the "current" beta or check results into the docs.

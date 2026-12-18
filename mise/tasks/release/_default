@@ -12,15 +12,57 @@
 # business and follows the published release on its own.
 set -euo pipefail
 
+tag_format='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$'
+
+# version-compare:begin
+# Succeeds when tag $1 is strictly higher than tag $2 by semantic-version
+# precedence: major, minor and patch as numbers; with equal numbers, a version
+# without a pre-release suffix is higher than one with a suffix; two suffixes
+# compare by sort -V.
+version_is_higher() {
+  local a="${1#v}" b="${2#v}" a_pre="" b_pre="" a1 a2 a3 b1 b2 b3 i
+  [[ "$a" == *-* ]] && a_pre="${a#*-}"
+  [[ "$b" == *-* ]] && b_pre="${b#*-}"
+  IFS=. read -r a1 a2 a3 <<<"${a%%-*}"
+  IFS=. read -r b1 b2 b3 <<<"${b%%-*}"
+  local -a an=("$a1" "$a2" "$a3") bn=("$b1" "$b2" "$b3")
+  for i in 0 1 2; do
+    (( 10#${an[i]} > 10#${bn[i]} )) && return 0
+    (( 10#${an[i]} < 10#${bn[i]} )) && return 1
+  done
+  [ "$a_pre" != "$b_pre" ] || return 1
+  [ -n "$a_pre" ] || return 0
+  [ -n "$b_pre" ] || return 1
+  [ "$(printf '%s\n%s\n' "$a_pre" "$b_pre" | sort -V | tail -1)" = "$a_pre" ]
+}
+# version-compare:end
+
 tag="$usage_version"
-[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]] || { echo "Provide a version tag such as v0.2.0" >&2; exit 1; }
+[[ "$tag" =~ $tag_format ]] || { echo "Provide a version tag such as v0.2.0" >&2; exit 1; }
 version="${tag#v}"
+gh auth status >/dev/null 2>&1 || { echo "Sign in with gh auth login first." >&2; exit 1; }
+repository=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+# Said first, so that a release started in the wrong folder shows at once.
+echo "Releasing $tag of $repository"
+
+# 0. The version must be higher than the newest release tag, unless the tag
+# exists already (a rerun of the same release continues).
+if ! git show-ref --verify --quiet "refs/tags/$tag"; then
+  newest=""
+  while IFS= read -r existing; do
+    [[ "$existing" =~ $tag_format ]] || continue
+    if [ -z "$newest" ] || version_is_higher "$existing" "$newest"; then newest="$existing"; fi
+  done < <(git tag --list 'v*')
+  if [ -n "$newest" ] && ! version_is_higher "$tag" "$newest"; then
+    echo "$tag is not higher than $newest, the newest release tag of $repository; choose a higher version. Nothing was changed." >&2
+    exit 1
+  fi
+fi
+
 # tmp/ is untracked on purpose and never ignored, so it is left out of the check.
 [[ -z "$(git status --porcelain -- . ':(exclude)tmp')" ]] || { echo "Commit or set aside working-tree changes before releasing." >&2; exit 1; }
 [ "$(git branch --show-current)" = "main" ] || { echo "Release from main." >&2; exit 1; }
 [ -n "${MANZANERO_SIGN_IDENTITY:-}" ] || { echo "Set MANZANERO_SIGN_IDENTITY in .env.local (docs/contributing/releasing.md#notarization)." >&2; exit 1; }
-gh auth status >/dev/null 2>&1 || { echo "Sign in with gh auth login first." >&2; exit 1; }
-repository=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 
 # 1. Secrets scans of everything since the previous release; a finding stops
 # the release, and nothing is written.

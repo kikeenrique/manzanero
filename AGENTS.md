@@ -7,7 +7,7 @@ This file holds the general instructions for working in this repository. The spe
 ## Project
 
 - `manzanero` is a Swift command-line tool that inspects and drives Apple devices and simulators (iPhone, iPad, Apple TV, Apple Watch, iPhone Duo), with an optional MCP server that shares the same operations.
-- It needs an Apple silicon Mac, macOS 26.6 or later and Xcode 27. Use **only Xcode 27.3** for building, testing and every device or simulator command; never select another Xcode to get past a version check, change the check instead. CI and the release workflow select 27.2 until GitHub's image offers 27.3. The toolchain is Swift 6.4 or later, with strict concurrency checking. No Intel slice, universal build or check for an older macOS.
+- It needs an Apple silicon Mac, macOS 26.6 or later and Xcode 27. Use **only Xcode 27.3** for building, testing and every device or simulator command; never select another Xcode to get past a version check, change the check instead; CI and the release workflow select it too. The toolchain is Swift 6.4 or later, with strict concurrency checking. No Intel slice, universal build or check for an older macOS.
 - Open-source third-party libraries are allowed, with their licenses and attribution kept. No proprietary device-control binary is a runtime dependency.
 - Keep implemented features apart from verified device behaviour: a passing build or dry run proves nothing about a device.
 

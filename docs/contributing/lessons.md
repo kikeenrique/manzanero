@@ -9,6 +9,7 @@ A new lesson goes under its section, with its date and what happened, and the ru
 - **Only Xcode 27.3.** The human owner said on 2026-12-10: "we must only use xcode 27.3".
 - `WebInspectorSimulatorProbeTests` has been an opt-in suite since 2026-11-28.
 - **Pushing from an agent's shell.** An agent session's shell has no access to the SSH key, so a push from it fails after the local tag has been created; that is why a release and every `git push` are run by the human owner from his own terminal.
+- **A release in the wrong folder.** On 2026-12-15 `mise run release v0.1.2`, meant for another project, was run in this repository after v0.5.0. Nothing stopped it: it committed the version, tagged, pushed `main` and the tag, and published v0.1.2 as the Latest release before anyone noticed. Nothing reached the Homebrew tap and the release had no downloads; the human owner removed the release, the tag and the commit by hand. Since 2026-12-18 the task names the version and the repository first and refuses a version that is not higher than the newest release tag ([releasing](releasing.md#rules-for-changing-this)).
 
 ## Architecture
 
