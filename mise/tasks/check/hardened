@@ -18,6 +18,7 @@ set -euo pipefail
 binary="${usage_binary:-.build/debug/manzanero}"
 [ -x "$binary" ] || { echo "No executable at $binary; run mise run build first." >&2; exit 1; }
 expected=$(sed -n 's/^let manzaneroVersion = "\(.*\)"$/\1/p' Sources/Manzanero/Version.swift)
+mkdir -p tmp
 work=$(mktemp -d tmp/hardened.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 

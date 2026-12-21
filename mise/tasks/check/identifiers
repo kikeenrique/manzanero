@@ -11,6 +11,7 @@ set -euo pipefail
 
 since="${usage_since:-origin/main}"
 git rev-parse --verify --quiet "$since^{commit}" >/dev/null || { echo "Unknown revision: $since" >&2; exit 1; }
+mkdir -p tmp
 work=$(mktemp -d tmp/identifiers.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 

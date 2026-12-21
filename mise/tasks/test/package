@@ -5,6 +5,7 @@ set -euo pipefail
 version=$(sed -n 's/^let manzaneroVersion = "\(.*\)"$/\1/p' Sources/Manzanero/Version.swift)
 directory="$PWD/tmp/dist/$version"
 (cd "$directory" && shasum -a 256 -c SHA256SUMS)
+mkdir -p tmp
 work=$(mktemp -d tmp/package-smoke.XXXXXX)
 payload="$work/Cellar/manzanero/$version/libexec"
 mkdir -p "$payload" "$work/bin"
