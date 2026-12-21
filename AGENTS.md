@@ -24,7 +24,7 @@ mise tasks validate                 # after editing task definitions
 mise run check:hardened             # the build under the hardened runtime; doctor must load every private interface
 ```
 
-- Run one suite or test through xcsift with the task's cache path: `swift test --cache-path tmp/swift-cache --filter ToolRunnerTests 2>&1 | xcsift -f toon --warnings`.
+- Run one suite or test through xcsift: `swift test --filter ToolRunnerTests 2>&1 | xcsift -f toon --warnings`. Builds and caches stay in SwiftPM's standard places (`.build`, and the per-user cache in `~/Library/Caches/org.swift.swiftpm`), never under `tmp/`.
 - CI runs exactly `mise tasks validate`, `build`, `check:hardened` and `test`. Run those before committing.
 - Opt-in device tests (`test:mcp-*`, `test:media-*`, `test:rsd-*` and the others listed in development tasks, and suites enabled by a `MANZANERO_*` variable) need a real device or a booted simulator, and several send input or record. Read `mise run <task> --help` first, and run one only against a device the human owner has named.
 - `--dry-run` prints a device command's plan without contacting the device.
@@ -80,7 +80,7 @@ Each principle is general; the specific rules that apply it live on the area pag
 
 - Commit each completed task separately with a descriptive message, after verifying it. If a git write fails, report it and do not claim a commit exists.
 - Stage files by name, never with `git add -A`, `git add .` or `git commit -a`, and read `git status` after `git add` (paths match by exact case; the readme is `readme.md`).
-- `tmp/` holds downloads, scratch tools, caches and investigation output. Not `.tmp/`, not `/tmp`. It stays untracked and visible: never commit it and never add it to an ignore file. Nothing in it is a record: never write that evidence is or was there; write what was observed into `docs/`.
+- `tmp/` holds downloads, scratch tools, the generated probe project and investigation output; builds and caches use SwiftPM's standard places, not `tmp/`. Not `.tmp/`, not `/tmp`. It stays untracked and visible: never commit it and never add it to an ignore file. Nothing in it is a record: never write that evidence is or was there; write what was observed into `docs/`.
 - Never commit credentials, local device data (a device identifier included: use `<UDID>` or the fixture UDID) or downloaded commercial app binaries. Never name a third-party app a run was made in.
 - Where each kind of fact goes is in [documentation](docs/contributing/documentation.md): guides, internals, verification, status, roadmap, decisions, area rules, test devices, lessons. Keep the root `readme.md` as the entry point. `DocumentationLinksTests` fails on a link or anchor that does not resolve.
 - A new general instruction goes here; a rule for one area goes to that page's "Rules for changing this"; its story goes to lessons. Not into an agent's private memory.

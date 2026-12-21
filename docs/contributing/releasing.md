@@ -43,17 +43,17 @@ The workflow selects Xcode 27.3 (`/Applications/Xcode_27.3.app`) on the `xcode-2
 
 `.github/workflows/ci.yml` builds and tests pushes to `main` and pull requests, validates mise tasks, and runs the build under the hardened runtime ([the hardened runtime](#the-hardened-runtime)). A newer run for the same ref cancels an older CI run. Release runs for the same ref are serialized without cancellation to avoid interrupting publication.
 
-Both workflows use the same mise tasks and cache these generated paths:
+Builds and caches use SwiftPM's standard places, locally and in CI, never `tmp/` ([decisions](../decisions.md#owner-decisions-2026-12-21)): products, the resolved checkouts and the compiler's module cache in the package's `.build` (debug and release products side by side there), and downloaded dependencies in the per-user cache, `~/Library/Caches/org.swift.swiftpm`. Both workflows use the same mise tasks and cache these paths:
 
-| Cache | Paths | Reuse |
-| --- | --- | --- |
-| SwiftPM dependencies | `tmp/swift-cache` | Shared between ordinary CI and packaging |
-| Debug products/compiler modules | `.build`, `tmp/clang-cache` | Shared between ordinary CI and packaging |
-| Release products/checkouts | `tmp/release-build` | Packaging only |
+| Cache | Path | Key part | Reuse |
+| --- | --- | --- | --- |
+| SwiftPM dependencies | `~/Library/Caches/org.swift.swiftpm` | `dependencies` | Shared between ordinary CI and packaging |
+| Debug products, checkouts, modules | `.build` | `build-debug` | Saved by CI; restored by CI, and by the release workflow when it has no cache of its own |
+| Debug and release products, checkouts, modules | `.build` | `build-release` | Saved and restored by the release workflow only |
 
-Keys include the runner OS/architecture, a fingerprint of Xcode and Swift versions, and `Package.swift`/`Package.resolved`. Build-product keys also include the commit, with restore prefixes for incremental reuse. Debug and release products remain separate. The project-level mise environment sets the compiler cache path so nested tasks use the same root cache.
+Keys include the runner OS/architecture, a fingerprint of Xcode and Swift versions, and `Package.swift`/`Package.resolved`. Build-product keys also include the commit, with restore prefixes for incremental reuse. The release job's `.build` holds debug products (its tests) and release ones (the package), so it is saved under its own key: CI's restore prefixes never match it, and CI's cache stays debug-only.
 
-Caches contain disposable generated state. Moving a checkout can invalidate absolute paths inside compiler modules; delete the affected caches under `tmp/` and rebuild rather than changing source to work around stale output.
+Caches contain disposable generated state. Moving a checkout can invalidate absolute paths inside compiler modules; delete `.build` (`swift package clean` keeps the checkouts, `swift package reset` removes them too) and rebuild rather than changing source to work around stale output.
 
 ## Publish a release
 

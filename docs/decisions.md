@@ -410,6 +410,10 @@ Later the same day:
   - the iPhone Duo simulator's first seconds after a boot (`AX tree stage=select-process`), the unexplained 8 minutes of 2026-12-11 and errors 17 and 18 ([boot](verification/simulators.md#the-first-seconds-after-a-boot-no-frontmost-application-and-a-refused-centre-hit-2026-12-12)).
 - **The Homebrew tap is not this repository's to check** (the human owner: it "was already done by homebrew-tap, the owner of this checks"): the tap's own repository checks its formula, with `brew test` and installs, and this repository does not track it. The pending item to run `brew upgrade` and `brew test` of 0.5.0 here is removed.
 
+## Owner decisions, 2026-12-21
+
+- **Builds and caches use SwiftPM's standard places, not `tmp/`** ("modify compilation to stop using tmp for builds and caches, let it use standards"): products, checkouts and the compiler's module cache in the package's `.build` (release products beside the debug ones, the probe core's in its own `.build`), downloaded dependencies in the per-user `~/Library/Caches/org.swift.swiftpm`; no task passes `--cache-path`, `--scratch-path` or `CLANG_MODULE_CACHE_PATH`, and CI caches those same paths. `tmp/` keeps only disposable scratch, the generated probe project and its signing file, and run output ([development tasks](contributing/development-tasks.md#rules-for-changing-this), [releasing](contributing/releasing.md#ci-and-caching)).
+
 ## Waiting for the human owner
 
 Which hardware comes next and when to release are the human owner's to name, as always. What waits ([roadmap](roadmap.md#next-in-the-order-suggested)):

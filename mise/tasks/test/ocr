@@ -14,4 +14,4 @@ if [ "${usage_expect_timeout:-false}" = "true" ]; then
 else
   unset MANZANERO_OCR_EXPECT_TIMEOUT
 fi
-swift test --cache-path tmp/swift-cache --filter ScreenTextTests.explicitlySelectedLocalImageUsesNativeVisionWithDeadline 2>&1 | xcsift -f toon --warnings
+swift test --filter ScreenTextTests.explicitlySelectedLocalImageUsesNativeVisionWithDeadline 2>&1 | xcsift -f toon --warnings

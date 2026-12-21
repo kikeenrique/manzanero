@@ -17,4 +17,4 @@ if [ "${usage_native_tunnel:-false}" = "true" ]; then
   export MANZANERO_RSD_TREE_NATIVE_TUNNEL=1
 fi
 
-MANZANERO_RSD_TREE_DEVICE="$usage_device" MANZANERO_RSD_TREE_PID="$usage_pid" swift test --cache-path tmp/swift-cache --filter RSDPhysicalTreeTests 2>&1 | xcsift -f toon --warnings
+MANZANERO_RSD_TREE_DEVICE="$usage_device" MANZANERO_RSD_TREE_PID="$usage_pid" swift test --filter RSDPhysicalTreeTests 2>&1 | xcsift -f toon --warnings

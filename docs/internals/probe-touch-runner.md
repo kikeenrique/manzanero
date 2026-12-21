@@ -39,12 +39,14 @@ Other flags: `--settle <seconds>` (pause before each readback, default 0.5), `--
 
 Every Manzanero command the runner builds names the operation first and ends with the target: `--device <UDID>`, or with `--platform simulator` (where the device argument must be the simulator's UUID) `--simulator <UUID>`. Manzanero has no simulator app-data pull, so the pull is skipped and the recent-gestures and last-gesture readouts are the evidence. Every action kind of the built-in plan, including the two-to-five-contact ones, runs on a simulator ([results](#simulator-runs)). The pull uses `PROBE_APP_BUNDLE_ID` when it is set (for example in `.env.local`), else the tracked default. The UDID is required; there is no default device.
 
-The executable can also be run directly after `swift build --package-path Fixtures/ProbeApp/ProbeCore --scratch-path tmp/probe-app/core-build --product probe-touch`:
+The executable can also be run directly. It builds into the probe core's own `.build`, and `--show-bin-path` names the folder:
 
 ```sh
-tmp/probe-app/core-build/debug/probe-touch run <UDID> --dry-run
-tmp/probe-app/core-build/debug/probe-touch plan > tmp/my-plan.json   # built-in plan as a starting point
-tmp/probe-app/core-build/debug/probe-touch compare tmp/probe-touch/<run>   # rebuild the report offline
+swift build --package-path Fixtures/ProbeApp/ProbeCore --product probe-touch
+products=$(swift build --package-path Fixtures/ProbeApp/ProbeCore --show-bin-path)
+"$products/probe-touch" run <UDID> --dry-run
+"$products/probe-touch" plan > tmp/my-plan.json   # built-in plan as a starting point
+"$products/probe-touch" compare tmp/probe-touch/<run>   # rebuild the report offline
 ```
 
 Exit status: 0 when every action was sent; 3 when the run stopped early (the report is still written for what was sent); 2 for a usage error, an invalid plan or a dry-run command that `manzanero --dry-run` rejects.

@@ -4,4 +4,4 @@
 
 set -e -o pipefail
 
-MANZANERO_NATIVE_RSD_WIRE=1 swift test --cache-path tmp/swift-cache --filter NativeRemoteXPCWireTests 2>&1 | xcsift -f toon --warnings
+MANZANERO_NATIVE_RSD_WIRE=1 swift test --filter NativeRemoteXPCWireTests 2>&1 | xcsift -f toon --warnings

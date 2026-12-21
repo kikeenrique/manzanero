@@ -33,30 +33,28 @@ jobs:
           echo "key=$fingerprint" >> "$GITHUB_OUTPUT"
       # Installs the tools pinned in mise.toml, including the xcsift formatter.
       - uses: jdx/mise-action@v4
+      # SwiftPM's standard places: the per-user dependency cache, and the
+      # package's .build (products, checkouts and the module cache).
       - name: Cache SwiftPM dependencies
         uses: actions/cache@v6
         with:
-          path: tmp/swift-cache
-          key: swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-dependencies-${{ hashFiles('Package.swift', 'Package.resolved') }}
-          restore-keys: swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-dependencies-
-      - name: Cache debug builds
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swift-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-dependencies-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          restore-keys: swift-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-dependencies-
+      # The release job's .build holds both the debug products (the tests) and
+      # the release ones (the package), so it is saved under its own
+      # `build-release-` key, which CI never restores. Without one of its own,
+      # it starts from CI's debug products.
+      - name: Cache builds
         uses: actions/cache@v6
         with:
-          path: |
-            .build
-            tmp/clang-cache
-          key: swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-debug-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.sha }}
+          path: .build
+          key: swift-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-build-release-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.sha }}
           restore-keys: |
-            swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-debug-${{ hashFiles('Package.swift', 'Package.resolved') }}-
-            swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-debug-
-      - name: Cache release builds
-        uses: actions/cache@v6
-        with:
-          path: tmp/release-build
-          key: swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-release-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.sha }}
-          restore-keys: |
-            swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-release-${{ hashFiles('Package.swift', 'Package.resolved') }}-
-            swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-release-
+            swift-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-build-release-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+            swift-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-build-release-
+            swift-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-build-debug-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+            swift-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-build-debug-
       # The whole job is one mise task, which also runs on the human owner's
       # Mac when no workflow run comes (docs/contributing/releasing.md). A pushed tag gets a
       # draft prerelease, unseen by the public: its binaries are signed with

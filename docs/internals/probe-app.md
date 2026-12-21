@@ -35,11 +35,10 @@ Build for a simulator (the simulator must exist; building does not boot it):
 
 ```sh
 xcodebuild -workspace tmp/probe-app/generated/ProbeApp.xcworkspace -scheme ProbeApp \
-  -destination 'platform=iOS Simulator,id=<simulator-UUID>' \
-  -derivedDataPath tmp/probe-app/DerivedData build 2>&1 | xcsift -f toon --warnings
+  -destination 'platform=iOS Simulator,id=<simulator-UUID>' build 2>&1 | xcsift -f toon --warnings
 ```
 
-Replace `build` with `test` to run the XCUITest target on a booted simulator. Then install and launch with `xcrun simctl install <simulator-UUID> <path>/ProbeApp.app` and `xcrun simctl launch <simulator-UUID> com.lemambo.manzanero.probeapp`. Or use Manzanero's Build & Run, which takes the generated workspace:
+The products go to Xcode's standard DerivedData (`~/Library/Developer/Xcode/DerivedData`), not `tmp/`; the same command with `-showBuildSettings` in place of `build` prints their folder as `BUILT_PRODUCTS_DIR`. Replace `build` with `test` to run the XCUITest target on a booted simulator. Then install and launch with `xcrun simctl install <simulator-UUID> <path>/ProbeApp.app` and `xcrun simctl launch <simulator-UUID> com.lemambo.manzanero.probeapp`. Or use Manzanero's Build & Run, which takes the generated workspace:
 
 ```sh
 manzanero build-run tmp/probe-app/generated/ProbeApp.xcworkspace ProbeApp --simulator <simulator-UUID>
@@ -552,9 +551,10 @@ Arrows are recorded through `onMoveCommand`, so one arrives only when focus coul
 
 ```sh
 mise run probe-app:generate
-xcodebuild build -workspace tmp/probe-app/generated/ProbeApp.xcworkspace -scheme ProbeTV \
-  -destination 'generic/platform=tvOS Simulator' -derivedDataPath tmp/probe-app/DerivedData 2>&1 | xcsift -f toon --warnings
-manzanero install tmp/probe-app/DerivedData/Build/Products/Debug-appletvsimulator/ProbeTV.app --simulator <UUID>
+tv=(-workspace tmp/probe-app/generated/ProbeApp.xcworkspace -scheme ProbeTV -destination 'generic/platform=tvOS Simulator')
+xcodebuild build "${tv[@]}" 2>&1 | xcsift -f toon --warnings
+products=$(xcodebuild -showBuildSettings "${tv[@]}" | sed -n 's/^ *BUILT_PRODUCTS_DIR = //p' | head -n 1)
+manzanero install "$products/ProbeTV.app" --simulator <UUID>
 manzanero launch com.lemambo.manzanero.probetv --simulator <UUID>
 ```
 
@@ -609,9 +609,10 @@ Each event also goes to the unified log, category `watch`. The list does not scr
 
 ```sh
 mise run probe-app:generate
-xcodebuild build -workspace tmp/probe-app/generated/ProbeApp.xcworkspace -scheme ProbeWatch \
-  -destination 'generic/platform=watchOS Simulator' -derivedDataPath tmp/probe-app/DerivedData 2>&1 | xcsift -f toon --warnings
-manzanero install tmp/probe-app/DerivedData/Build/Products/Debug-watchsimulator/ProbeWatch.app --simulator <UUID>
+watch=(-workspace tmp/probe-app/generated/ProbeApp.xcworkspace -scheme ProbeWatch -destination 'generic/platform=watchOS Simulator')
+xcodebuild build "${watch[@]}" 2>&1 | xcsift -f toon --warnings
+products=$(xcodebuild -showBuildSettings "${watch[@]}" | sed -n 's/^ *BUILT_PRODUCTS_DIR = //p' | head -n 1)
+manzanero install "$products/ProbeWatch.app" --simulator <UUID>
 manzanero launch com.lemambo.manzanero.probewatch --simulator <UUID>
 ```
 

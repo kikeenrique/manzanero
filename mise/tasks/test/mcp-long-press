@@ -2,7 +2,6 @@
 #MISE extends = "swift"
 #MISE description = "Send one native physical long-press through real MCP and capture its result"
 #MISE depends = ["build"]
-#MISE env = { PATH = "{{ config_root }}/tmp/bin:{{ env.PATH }}" }
 #USAGE arg "<device>" help="Explicit physical device UDID"
 #USAGE arg "<x>" help="Normalized x coordinate 0...1"
 #USAGE arg "<y>" help="Normalized y coordinate 0...1"
@@ -17,4 +16,4 @@ if [ "${usage_cancel:-false}" = "true" ]; then
 else
   export MANZANERO_MCP_TEST_LONG_PRESS="$usage_x,$usage_y,$usage_seconds"
 fi
-MANZANERO_MCP_LIVE=1 MANZANERO_MCP_TEST_PHYSICAL="$usage_device" swift test --cache-path tmp/swift-cache --filter MCPStdioTests 2>&1 | xcsift -f toon --warnings
+MANZANERO_MCP_LIVE=1 MANZANERO_MCP_TEST_PHYSICAL="$usage_device" swift test --filter MCPStdioTests 2>&1 | xcsift -f toon --warnings

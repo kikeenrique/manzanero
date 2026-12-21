@@ -21,8 +21,8 @@
 
 set -e -o pipefail
 
-swift build --package-path Fixtures/ProbeApp/ProbeCore --scratch-path tmp/probe-app/core-build \
-  --cache-path tmp/swift-cache --product probe-touch 2>&1 | xcsift -f toon --warnings >&2
+swift build --package-path Fixtures/ProbeApp/ProbeCore --product probe-touch 2>&1 | xcsift -f toon --warnings >&2
+products=$(swift build --package-path Fixtures/ProbeApp/ProbeCore --show-bin-path)
 
 args=(run "$usage_device" --repeat "$usage_repeat" --readback "$usage_readback"
   --bundle-id "${PROBE_APP_BUNDLE_ID:-com.lemambo.manzanero.probeapp}")
@@ -35,4 +35,4 @@ if [ -n "${usage_plan:-}" ]; then args+=(--plan "$usage_plan"); fi
 if [ -n "${usage_settle:-}" ]; then args+=(--settle "$usage_settle"); fi
 if [ -n "${usage_out:-}" ]; then args+=(--out "$usage_out"); fi
 
-exec tmp/probe-app/core-build/debug/probe-touch "${args[@]}"
+exec "$products/probe-touch" "${args[@]}"

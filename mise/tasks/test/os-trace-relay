@@ -8,4 +8,4 @@
 
 set -e -o pipefail
 
-MANZANERO_OS_TRACE_LIMIT="${usage_limit:-50}" MANZANERO_OS_TRACE_SECONDS="${usage_seconds:-5}" MANZANERO_OS_TRACE_DEVICE="$usage_device" MANZANERO_OS_TRACE_PID="$usage_pid" swift test --cache-path tmp/swift-cache --filter OSTraceRelayProbeTests 2>&1 | xcsift -f toon --warnings
+MANZANERO_OS_TRACE_LIMIT="${usage_limit:-50}" MANZANERO_OS_TRACE_SECONDS="${usage_seconds:-5}" MANZANERO_OS_TRACE_DEVICE="$usage_device" MANZANERO_OS_TRACE_PID="$usage_pid" swift test --filter OSTraceRelayProbeTests 2>&1 | xcsift -f toon --warnings

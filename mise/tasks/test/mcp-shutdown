@@ -11,4 +11,4 @@
 set -e -o pipefail
 
 unset MANZANERO_MCP_CANCEL_GESTURE_FILE
-MANZANERO_MCP_LIVE=1 MANZANERO_MCP_TEST_PHYSICAL="$usage_device" MANZANERO_MCP_CANCEL_LONG_PRESS="$usage_x,$usage_y,$usage_seconds" MANZANERO_MCP_TEST_SHUTDOWN="$usage_mode" swift test --cache-path tmp/swift-cache --filter MCPStdioTests 2>&1 | xcsift -f toon --warnings
+MANZANERO_MCP_LIVE=1 MANZANERO_MCP_TEST_PHYSICAL="$usage_device" MANZANERO_MCP_CANCEL_LONG_PRESS="$usage_x,$usage_y,$usage_seconds" MANZANERO_MCP_TEST_SHUTDOWN="$usage_mode" swift test --filter MCPStdioTests 2>&1 | xcsift -f toon --warnings

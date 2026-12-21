@@ -32,22 +32,24 @@ jobs:
           echo "key=$fingerprint" >> "$GITHUB_OUTPUT"
       # Installs the tools pinned in mise.toml, including the xcsift formatter.
       - uses: jdx/mise-action@v4
+      # SwiftPM's standard places: the per-user dependency cache, and the
+      # package's .build (products, checkouts and the module cache).
       - name: Cache SwiftPM dependencies
         uses: actions/cache@v6
         with:
-          path: tmp/swift-cache
-          key: swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-dependencies-${{ hashFiles('Package.swift', 'Package.resolved') }}
-          restore-keys: swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-dependencies-
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swift-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-dependencies-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          restore-keys: swift-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-dependencies-
+      # Debug products only. The release workflow saves its .build (debug and
+      # release) under a `build-release-` key, which these prefixes never match.
       - name: Cache debug builds
         uses: actions/cache@v6
         with:
-          path: |
-            .build
-            tmp/clang-cache
-          key: swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-debug-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.sha }}
+          path: .build
+          key: swift-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-build-debug-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.sha }}
           restore-keys: |
-            swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-debug-${{ hashFiles('Package.swift', 'Package.resolved') }}-
-            swift-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-debug-
+            swift-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-build-debug-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+            swift-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.key }}-build-debug-
       - run: mise tasks validate
       - run: mise run build
       - run: mise run check:hardened

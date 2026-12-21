@@ -18,9 +18,11 @@ mkdir -p "$destination" "$work/payload/ThirdParty/packages"
 # directory. Swift's own file prefix map is not used: it also rewrote the
 # paths of precompiled modules, which the release build then could not find
 # (30 warnings in CI on 2026-11-21).
+# SwiftPM's default scratch path, .build, keeps the release products apart
+# from the debug ones; the resolved sources are under .build/checkouts.
 prefix_maps=(-Xcc "-fmacro-prefix-map=$PWD=.")
-swift build -c release --arch arm64 --product manzanero --force-resolved-versions --cache-path tmp/swift-cache --scratch-path tmp/release-build "${prefix_maps[@]}" 2>&1 | xcsift -f toon --warnings
-products=$(swift build -c release --arch arm64 --show-bin-path --scratch-path tmp/release-build "${prefix_maps[@]}")
+swift build -c release --arch arm64 --product manzanero --force-resolved-versions "${prefix_maps[@]}" 2>&1 | xcsift -f toon --warnings
+products=$(swift build -c release --arch arm64 --show-bin-path "${prefix_maps[@]}")
 cp "$products/manzanero" "$work/payload/manzanero"
 test "$(xcrun lipo -archs "$work/payload/manzanero")" = "arm64"
 mkdir -p "$work/payload/lib"
@@ -62,7 +64,7 @@ for dependency in swift-argument-parser swift-asn1 swift-atomics swift-collectio
   mkdir -p "$work/payload/ThirdParty/packages/$dependency"
   notices=0
   for notice in LICENSE LICENSE.txt LICENSE.md NOTICE NOTICE.txt; do
-    path="tmp/release-build/checkouts/$dependency/$notice"
+    path=".build/checkouts/$dependency/$notice"
     if [ -f "$path" ]; then
       cp "$path" "$work/payload/ThirdParty/packages/$dependency/"
       notices=$((notices + 1))
@@ -72,7 +74,7 @@ for dependency in swift-argument-parser swift-asn1 swift-atomics swift-collectio
 done
 # llhttp's separate MIT notice belongs to the C module linked by SwiftNIO.
 mkdir -p "$work/payload/ThirdParty/packages/swift-nio/CNIOLLHTTP"
-cp tmp/release-build/checkouts/swift-nio/Sources/CNIOLLHTTP/LICENSE "$work/payload/ThirdParty/packages/swift-nio/CNIOLLHTTP/"
+cp .build/checkouts/swift-nio/Sources/CNIOLLHTTP/LICENSE "$work/payload/ThirdParty/packages/swift-nio/CNIOLLHTTP/"
 cp docs/guides/installing.md "$work/payload/installing.md"
 # The skill that teaches an agent to use the tool, beside the binary it
 # describes: SKILL.md alone, since its evals run against this repository's

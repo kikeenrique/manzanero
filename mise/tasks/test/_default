@@ -4,4 +4,4 @@
 
 set -e -o pipefail
 
-swift test --cache-path tmp/swift-cache 2>&1 | xcsift -f toon --warnings --Werror --exit-on-failure
+swift test 2>&1 | xcsift -f toon --warnings --Werror --exit-on-failure

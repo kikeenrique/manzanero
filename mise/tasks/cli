@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 #MISE dir = "{{ config_root }}"
-#MISE description = "Run the built Swift CLI with the local physical bridge on PATH"
-#MISE env = { PATH = "{{ config_root }}/tmp/bin:{{ env.PATH }}" }
+#MISE description = "Run the built Swift CLI (.build/debug/manzanero); does not build first"
 
 set -e -o pipefail
 

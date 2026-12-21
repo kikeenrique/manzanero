@@ -4,4 +4,4 @@
 
 set -e -o pipefail
 
-swift test --package-path Fixtures/ProbeApp/ProbeCore --scratch-path tmp/probe-app/core-build --cache-path tmp/swift-cache 2>&1 | xcsift -f toon --warnings
+swift test --package-path Fixtures/ProbeApp/ProbeCore 2>&1 | xcsift -f toon --warnings
